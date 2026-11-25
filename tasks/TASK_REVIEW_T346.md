@@ -11,7 +11,7 @@ Mode: auto
 Checks: tests `python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t346_heredoc_gh_merge.py .claude/hooks/tests/test_t320_gh_merge_gate.py` — 72 passed (red first: `2 failed, 12 passed` on `main`); Reviewer round 2 `89 passed` with the guard pins; full suite `99 failed, 8075 passed` on the branch (before the guard edit) vs `108 failed, 8052 passed` on `main`, the three extra branch failures being the gate-file pins the guard edit fixed (the rest are the hot-memory budget and parallel-session noise)
 Stage 4 (Supervisor): `code-review` — no P0/P1/P2; P3: the lane check says C0 is under-labelled (4 files). `security-review` — no finding at confidence 8 or higher; the one note (an interpreter heredoc is data on `main` too) is the pre-existing P3-2
 Memory: nothing new
-Not done: merge (admin: after the auto verify pass); auto verify (starts when the task is at Ready for Review); push (the `[admin]` push goes to `EASY_KIT_ADMIN_REMOTE` after the merge)
+Not done: merge (admin: after the auto verify pass); auto verify: ☑ pass (session e0f886d0-fc47-45d6-94be-838b00dbe526, commit f697d5d8eb4fa89eacfb9f9e14ca2fcfee7bd7b2, log .claude/verify-runs/T346-f697d5d8eb4f.log); push (the `[admin]` push goes to `EASY_KIT_ADMIN_REMOTE` after the merge)
 
 > Sibling of `tasks/TASK_GUIDE_T346.md`. Reviewer: fresh-context QA reviewer, 2026-11-25, commit
 > `a500f5eb6df5ac327b5d2d7145bb374647b6b80c`, diff `main...a500f5eb` (base `48a73f81`).
@@ -20,6 +20,7 @@ Not done: merge (admin: after the auto verify pass); auto verify (starts when th
 > invoking the skills. The caller should know this.
 
 **Verdict: PASS** (no P0, no P1, no P2; three P3 notes).
+Paused: done not moved — Gate 6: the `UI: Visual regression` row is blank; Gate 6: the `UI: Design-system compliance` row is blank; Gate 6: the `UI: Responsiveness` row is blank; report incomplete: auto verify slot
 
 ## Scope
 
@@ -146,11 +147,13 @@ cat <<'EOF' with $(gh pr merge 12 --squash)   main=True  branch=False  (data: a 
 | **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `.claude/hooks/tests/test_t346_heredoc_gh_merge.py`: AC1 (5 data forms), AC2 (same through the gate), AC3 (4 real-merge forms). AC4 is the T320 file. |
 | Verification command run | ☑ pass | See below: `70 passed in 1.45s` |
 | Negative cases hold | ☑ pass | The 5 data forms on `main` vs the branch: only `commit-message` is red on `main` (`main=True branch=False`), matching the guide's "2 failed" (that form, in the hit test and in the gate test). The real-merge forms hit on both. `git diff --stat` for the change: `3 files changed, 194 insertions(+), 1 deletion(-)`. |
-| verify | ☐ N/A | Left for the auto verify hook (it writes this row). |
+| verify | ☑ pass | auto-run by hook, session e0f886d0-fc47-45d6-94be-838b00dbe526, commit f697d5d8eb4fa89eacfb9f9e14ca2fcfee7bd7b2, log .claude/verify-runs/T346-f697d5d8eb4f.log — pass; done not moved: Gate 6: the `UI: Visual regression` row is blank; Gate 6: the `UI: Design-system compliance` row is blank; Gate 6: the `UI: Responsiveness` row is blank |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | Reviewed `_gh_merge_hit`, `strip_heredoc_bodies` / `_read_heredoc`, `GH_QUOTED_WORD`, the T320 and T346 tests, `merge_gate_guard.AUTHORISED_TASKS`. Skipped: unrelated hooks, skills, docs. |
 | Full smoke suite still green (no regression) | ☑ pass (no new failure) | Full run `python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests tests` on the branch: `98 failed, 8076 passed, 7 skipped`. Same run on a `git archive` of the base `48a73f81` (a non-git copy, noisier): `136 failed, 8018 passed, 13 skipped`. Set difference: **0 tests fail on the branch that pass on the base**. The failures are not about this change: `tests/test_token_meter.py` (70), `tests/test_plugin_double_install.py` (15, `sh: getcwd() failed`), `test_memory_channel_and_budget.py` (hot tier 44,683 / 42,000 chars), and a few site / plugin-name tests. Two guard tests (`test_stop_auto_mode_check.py::test_merge_gate_is_untouched`, `tests/test_auto_mode.py::test_ac4_merge_gate_file_is_unchanged`) showed red in that full run with `git log failed ... bad revision 'effd395..HEAD'` and pass when run alone on the branch (`2 passed in 0.08s`): an artefact of the two suites running at once from a shared checkout, not of the diff. |
 | **Companion score (easy-verifier)** | ☑ N/A | Not run by this reviewer. |
-| UI rows | ☑ N/A | No UI: a PreToolUse hook. |
+| **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | No UI |
+| **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | No UI |
+| **UI: Responsiveness at target viewports** | ☑ N/A | No UI |
 
 Verification Command, run in `/home/hungnguyenhuu/workspace/pets/wt-t346`:
 
