@@ -137,9 +137,13 @@ GATE_REL = ".claude/hooks/pre_bash_block_unsafe_merge.py"
 #          (`_admin_remote_text`, `_main_push_refusal`); texts only, no allow or refusal changes
 #          (`tasks/TASK_GUIDE_T365.md`, AC 1-4). Authorised by the user, 2026-11-25 (gate sign-off
 #          question under session `[admin]`).
+#   T346 — `_gh_merge_hit` strips heredoc bodies before it unquotes words, so a heredoc body that only
+#          names a `gh` merge command is data and not a hit; a real merge stays a hit
+#          (`tasks/TASK_GUIDE_T346.md`, AC 1-4). Authorised by the user, 2026-11-25 (gate sign-off
+#          question under session `[admin]`).
 AUTHORISED_TASKS = ("T182", "T188", "T190", "T197", "T196", "T210", "T211", "T232", "T250", "T284",
                     "T289", "T291", "T296", "T295", "T308", "T309", "T317", "T323", "T326", "T341",
-                    "T320", "T354", "T321", "T372", "T370", "T365")
+                    "T320", "T354", "T321", "T372", "T370", "T365", "T346")
 
 
 def _git(root, *args):

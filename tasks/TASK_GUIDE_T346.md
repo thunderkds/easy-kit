@@ -113,6 +113,7 @@ No UI. ☐ N/A: a PreToolUse hook.
 |------|--------|
 | `.claude/hooks/pre_bash_block_unsafe_merge.py` | `_gh_merge_hit`: strip heredoc bodies before unquoting |
 | `.claude/hooks/tests/test_t346_heredoc_gh_merge.py` (new) | AC 1–3 |
+| `.claude/hooks/tests/merge_gate_guard.py` | `AUTHORISED_TASKS` gains T346, with the rule it owns (the user signed off, 2026-11-25, under session `[admin]`) |
 
 ## Files Must NOT Touch
 
