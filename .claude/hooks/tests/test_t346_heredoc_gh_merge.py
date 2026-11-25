@@ -46,3 +46,13 @@ def test_ac2_the_gate_lets_such_a_command_through_while_a_task_is_open(gate, com
 @pytest.mark.parametrize("command", STILL_MERGES.values(), ids=STILL_MERGES.keys())
 def test_ac3_a_real_gh_merge_next_to_a_heredoc_is_still_a_hit(command):
     assert merge_gate.gh_merge_hit(command) is True, command
+
+
+# Review round 1, P3-1: the one security boundary of the change. The shell expands `$(…)` in an
+# unquoted-tag body, so that body can run a merge; a quoted-tag body is never expanded.
+def test_ac5_an_unquoted_tag_body_that_runs_a_gh_merge_is_still_a_hit():
+    assert merge_gate.gh_merge_hit(f"cat <<EOF\n$({MERGE})\nEOF\n") is True
+
+
+def test_ac6_a_quoted_tag_body_with_a_command_substitution_is_data():
+    assert merge_gate.gh_merge_hit(f"cat <<'EOF'\n$({MERGE})\nEOF\n") is False
