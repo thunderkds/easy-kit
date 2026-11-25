@@ -1,5 +1,18 @@
 # TASK_REVIEW — T346: `gh_merge_hit` strips heredoc bodies before it unquotes words
 
+## Auto decisions
+
+Mode: auto
+1. Took T346 (the free task with the smallest scope) because a parallel session had created the worktree `../wt-t375` one minute before this session would have claimed T375 — RULE: `docs/claude-md/tracks.md` `### Admin tag` (one request runs each task Stage 0–5); the user's request "continue your work by picking tasks [admin]"
+2. Track extended — RULE: `docs/claude-md/tracks.md` § Track rule (Risk Medium row); the guide label C0 is low for what the task touched (lane check: 4 files, 214 lines), recorded as a P3, not relabelled after the review
+3. The Supervisor wrote the code, test first (`2 failed, 12 passed` on `main`, then `70 passed`), and spawned one fresh `Reviewer: T346` per code commit (two rounds) — RULE: `docs/claude-md/pipeline-stages.md:198` "the Supervisor writes the code itself, in the task's worktree, test first"
+4. Added T346 to `AUTHORISED_TASKS` (`.claude/hooks/tests/merge_gate_guard.py`) only after asking the user, who answered "Yes, authorise T346" on 2026-11-25 — RULE: `.claude/hooks/tests/merge_gate_guard.py` header "A task that must touch the gate adds its ID to `AUTHORISED_TASKS` with the Supervisor's sign-off"
+5. Closed round-1 P3-1 with two boundary tests (AC 5, 6) and spawned the reviewer again on the new commit; left P3-2 (pre-existing, T294's allowlist) and P3-3 (a second `strip_heredoc_bodies` call, Surgical Changes) alone — RULE: `AGENTS.md` Karpathy "Surgical Changes"
+Checks: tests `python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t346_heredoc_gh_merge.py .claude/hooks/tests/test_t320_gh_merge_gate.py` — 72 passed (red first: `2 failed, 12 passed` on `main`); Reviewer round 2 `89 passed` with the guard pins; full suite `99 failed, 8075 passed` on the branch (before the guard edit) vs `108 failed, 8052 passed` on `main`, the three extra branch failures being the gate-file pins the guard edit fixed (the rest are the hot-memory budget and parallel-session noise)
+Stage 4 (Supervisor): `code-review` — no P0/P1/P2; P3: the lane check says C0 is under-labelled (4 files). `security-review` — no finding at confidence 8 or higher; the one note (an interpreter heredoc is data on `main` too) is the pre-existing P3-2
+Memory: nothing new
+Not done: merge (admin: after the auto verify pass); auto verify (starts when the task is at Ready for Review); push (the `[admin]` push goes to `EASY_KIT_ADMIN_REMOTE` after the merge)
+
 > Sibling of `tasks/TASK_GUIDE_T346.md`. Reviewer: fresh-context QA reviewer, 2026-11-25, commit
 > `a500f5eb6df5ac327b5d2d7145bb374647b6b80c`, diff `main...a500f5eb` (base `48a73f81`).
 > Note: the `Skill` tool was not available in this reviewer session, so `code-review` and
@@ -178,5 +191,76 @@ gate blocking the command, and no real merge got through that was caught before.
 (commands above). The auto verify hook's trace record is the witness of record.
 
 ---
+
+**PASS** (round 1; round 2 follows)
+
+---
+
+## Round 2
+
+> Reviewer: fresh-context QA reviewer, 2026-11-25, commit `ba936aed55f70e2da7355d058f9a0e5e3f373267`,
+> diff `main...ba936aed` and `a500f5eb..ba936aed`. Reviewed only what changed since round 1; the round-1
+> grid (556 commands) is not repeated. The `Skill` tool was not used (checklists applied by hand).
+
+**Verdict: PASS** (no P0, no P1, no P2; one cosmetic P3 on guide wording; round-1 P3-1 closed).
+
+### What changed since round 1 (`git diff --stat a500f5eb..ba936aed`)
+
+```
+.claude/hooks/tests/merge_gate_guard.py           |   6 +-
+.claude/hooks/tests/test_t346_heredoc_gh_merge.py |  10 ++
+tasks/TASK_GUIDE_T346.md                          |   3 +
+tasks/TASK_REVIEW_T346.md                         | 182 +++++
+```
+
+`.claude/hooks/pre_bash_block_unsafe_merge.py` is not in that list: the code change is identical to
+round 1. Against `main` it is still the one swapped line (`strip_quoted_spans(GH_QUOTED_WORD.sub(r"\2",
+strip_heredoc_bodies(command)))`) plus the one comment line above it (3 changed diff lines: one `-`, two `+`).
+`.claude/hooks/lib/shell_data.py` and `.claude/settings.json` are not in the diff.
+
+### Findings
+
+**P0 / P1 / P2: none.**
+
+**P3 (closed): round-1 P3-1.** Both boundary rows now exist and each one fails when the behaviour it pins is
+broken (mutation check on a copy of the gate loaded in memory; no repo file edited). `M` is the merge command:
+
+```
+cat <<EOF   + $(M)        main=True  branch=True    (AC 5: a pin; the swap keeps it)
+cat <<'EOF' + $(M)        main=True  branch=False   (AC 6: red on main, green now)
+same two with backticks   main=True branch=True  /  main=True branch=False
+git commit -m "$(cat <<EOF $(M) ...)"   main=True  branch=True
+cat <<"EOF" + $(M)        main=True  branch=False   (double-quoted tag: data, as for single quotes)
+mutant "strip every heredoc body, quoted or not":  AC 5 case returns False, the test wants True -> AC 5 goes red
+mutant "strip no heredoc body":                    AC 6 case returns True, the test wants False -> AC 6 goes red
+```
+
+So AC 5 guards the security boundary (an unquoted tag still exposes `$(...)`), and AC 6 guards the fix
+for the `$` shape that round 1 saw flip. The tests build `MERGE` from a split string like the rest of the
+file, so the file never holds the whole command as one literal.
+
+**`merge_gate_guard.py` edit:** one rule comment and one tuple entry (`"T346"` appended), nothing else. The
+comment names the task, what the change does, the guide and AC range, and the user's sign-off (2026-11-25,
+session `[admin]`), in the same shape as the T365 entry above it. The sign-off is the user's, as the caller
+states; I cannot verify it from the repo alone, and the file records it as the rule asks.
+Correction to round 1: it said `AUTHORISED_TASKS` "already lists T346". At `a500f5eb` it did not
+(`git show a500f5eb:.claude/hooks/tests/merge_gate_guard.py | grep -c T346` gives `0`); the entry arrives in
+`c0aae165`. No effect on the verdict, and the guard tests are green now.
+
+**Guide:** AC 5 and AC 6 added, plus the `merge_gate_guard.py` row in "Files to Change". Consistent with the
+tests. Cosmetic drift, not a defect (P3, optional): the Success Criteria table (rows 1-4), the test-file row
+("AC 1-3") and the guard comment ("AC 1-4") do not mention AC 5-6.
+
+### Run (worktree `/home/hungnguyenhuu/workspace/pets/wt-t346`)
+
+```
+$ python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t346_heredoc_gh_merge.py .claude/hooks/tests/test_t320_gh_merge_gate.py .claude/hooks/tests/test_stop_auto_mode_check.py::test_merge_gate_is_untouched tests/test_auto_mode.py::test_ac4_merge_gate_file_is_unchanged tests/test_t341_gate1_doctrine.py
+........................................................................ [ 80%]
+.................                                                        [100%]
+89 passed in 0.83s
+```
+
+Both gate-file guard tests (`test_merge_gate_is_untouched`, `test_ac4_merge_gate_file_is_unchanged`) are
+green with T346 authorised; the T320 suite passes unchanged (AC 4).
 
 **PASS**
