@@ -79,16 +79,17 @@ Words (T375): a word that holds a quote, a backslash or `$'…'` is also read as
 Shell spellings (T378): words are read a second time with quotes paired as the shell pairs them, and
 a built part is also cut before quotes are removed (`.e"$x"nv`). The folder rule and the read test
 judge lines both as written and as a backslash-newline joins them. Adjacent built parts are one `*`,
-never `**`. Two pattern shapes ask, unwalked, also under `[admin]` and `[ticket]` (no log line): an
-absolute pattern, in a word with a variable, with two wildcard folders in a row
-(`mkdir /tmp/b/$A/$B`), and a typed `**` that an empty leading variable moves under `/`
-(`ls $SRC/**/x`). A `scheme://` URL is not walked. A `**` the user typed is otherwise still walked,
-and a relative pattern with many variable folders can be slow. Code in `"${ …; }"` is read for
-paths, not by the folder rule (`echo "${ rm -rf config; }"` is silent).
+never `**`; a typed `*` beside a variable keeps its meaning (`certs/*$x` is `certs/**`). An
+absolute pattern, in a word with a variable, with a `**` or two wildcard folders in a row asks,
+unwalked, also under `[admin]` and `[ticket]` (no log line): `mkdir /tmp/b/$A/$B`, `ls $SRC/**/x`.
+A `scheme://` URL is not walked. A relative `**` is still walked, and a relative pattern with many
+variable folders can be slow. Code in `"${ …; }"` is read for paths, not by the folder rule
+(`echo "${ rm -rf config; }"` is silent).
 
 Recorded limitations (cut list, TASK_GUIDE_T146; T363; T375):
-* A word that is only a variable (`cat "$F"`), `eval`, `$'\x65'` escapes, and the code of
-  `python -c` / `node -e` spans are not resolved (T363 option C, T375). A built part is a `*`:
+* A word that is only a variable (`cat "$F"`), `eval` and `$'\x65'` escapes are not resolved, and
+  the code of `python -c` / `node -e` spans is read for names only, never run (T363 option C,
+  T375). A built part is a `*`:
   it stays in one folder (a variable holding `/` is missed) and its glob finds only a file that
   exists (`echo x > server$x.pem` with no such file is silent) (T375 Debate). A word of variables
   and punctuation only (`/$a/$b`) is not read. A built part made by `$(…)` or a
@@ -187,18 +188,19 @@ GLOB_CHARS = re.compile(r"[*?\[]")
 # T375: a word the shell reads as one: plain characters, `\x` pairs, `$'…'`, and quoted spans with no space.
 SHELL_WORD_PATTERN = re.compile(r"""(?:[^\s;&|<>()`'"\\]|\\[\s\S]|\$?'[^'\s]*'|\$?"[^"\s]*")+""")
 SHELL_WORD_MARKS = re.compile(r"""['"\\]|\$[{\w@*!]""")
-# T378: `${ cmd; }` and `${| cmd; }` (bash 5.3) run a command, so they are code, not a built part.
-BUILT_PART_PATTERN = re.compile(r"\$\{(?![\s|])[^}]*\}|\$\w+|\$[@*!]")
+BUILT_PART_PATTERN = re.compile(r"\$\{[^}]*\}|\$\w+|\$[@*!]")
+# T378: `${ cmd; }` and `${| cmd; }` (bash 5.3) run a command. A second reading keeps them as code.
+SPARING_PART_PATTERN = re.compile(r"\$\{(?![\s|])[^}]*\}|\$\w+|\$[@*!]")
 # T378: quotes and escapes paired as the shell pairs them: a backslash escapes inside `"…"` and
 # `$'…'`, never inside `'…'`.
 QUOTE_SOURCE = r"""\$'(?:\\[\s\S]|[^'\\])*'|'[^']*'|\$?"(?:\\[\s\S]|[^"\\])*"|\\[\s\S]"""
 QUOTE_PATTERN = re.compile(QUOTE_SOURCE)
 LEXED_WORD_PATTERN = re.compile(r"""(?:%s|[^\s;&|<>()`'"\\])+""" % QUOTE_SOURCE)
 SUBSTITUTION_PATTERN = re.compile(r"\$\(|`|\$\{[\s|]")
-BRACE_SUBSTITUTION_PATTERN = re.compile(r"\$\{[\s|]")  # T378: `${ cmd; }` runs inside `"…"` too
 # T378: stands where a built part was, so a `*` the user typed is told apart from one a variable made.
-BUILT_MARK = "\1"
-MARKED_RUN_PATTERN = re.compile(r"[*\1]+")
+BUILT_MARK = "\x01"
+# Two or more built parts with no typed `*` beside them: one folder level, never a `**`.
+VARIABLE_RUN_PATTERN = re.compile(r"(?<![*\x01])\x01{2,}(?![*\x01])")
 # T378: `scheme://…` is a URL, not a folder to walk; `file:` names a local path.
 URL_SCHEME_PATTERN = re.compile(r"(?<![\w+.-])(?!(?i:file):)[A-Za-z][\w+.-]+:\Z")
 # Round 7: a quoted span with a space is a message only behind these commands; behind `bash -c`,
@@ -484,52 +486,33 @@ def join_continued_lines(text):
 
 
 def blank_lexed_messages(text):
-    """`text` with each message turned into spaces, quotes paired as the shell pairs them (T378): a
-    quoted span with a space, behind a `MESSAGE_COMMAND_PATTERN` command, with no substitution and
-    no executor in it. Behind a `NO_GLOB_COMMAND_PATTERN` command the glob characters of such a
-    span become `_`, as in `unexpanded_globs` (T342)."""
+    """`text` with quotes paired as the shell pairs them (T378): a quoted span with a space behind a
+    `MESSAGE_COMMAND_PATTERN` command, with no executor, turns into spaces. In any other quoted span
+    a glob character becomes `_`: the shell expands no quoted glob. A span with a substitution is
+    code and stays as it is."""
     out, segment_start, scanned = list(text), 0, 0
     for match in QUOTE_PATTERN.finditer(text):
         for boundary in SEGMENT_BOUNDARY_PATTERN.finditer(text, scanned, match.start()):
             segment_start = boundary.end()
         scanned = match.end()
         span = match.group()
-        if span[0] == "\\" or SUBSTITUTION_PATTERN.search(span) or SPAN_EXECUTOR_PATTERN.search(span):
+        if SUBSTITUTION_PATTERN.search(span):
             continue
-        before = text[segment_start:match.start()]
-        command = NO_GLOB_COMMAND_PATTERN.match(before)
-        if re.search(r"\s", span) and MESSAGE_COMMAND_PATTERN.match(before):
+        if (span[0] != "\\" and re.search(r"\s", span) and not SPAN_EXECUTOR_PATTERN.search(span)
+                and MESSAGE_COMMAND_PATTERN.match(text[segment_start:match.start()])):
             out[match.start():match.end()] = " " * len(span)
-        elif command and not (command.group(1) == "sed" and SED_EXECUTE_PATTERN.search(span)):
+        else:
             out[match.start():match.end()] = GLOB_CHARS.sub("_", span)
     return "".join(out)
 
 
-def star_run(match):
-    """A run of `*` and built parts as one `*`: `$a$b` is one folder level, never a `**` (T378)."""
-    return "*" if BUILT_MARK in match.group() else match.group()
-
-
-def empty_run(match):
-    """The same run with the variables empty: only a `**` the user typed stays recursive (T378)."""
-    run = match.group()
-    if BUILT_MARK not in run:
-        return run
-    return "**" if "**" in run else "*" if "*" in run else ""
-
-
-def walks_from_root(marked):
-    """True for a typed `**` that an empty leading variable moves under `/` (`$R/**/x`) (T378)."""
-    return marked.startswith(BUILT_MARK) and marked.lstrip(BUILT_MARK).startswith("/") and "**" in marked
-
-
 def too_wide(token):
-    """True for an absolute pattern with two `*` folders in a row, `.` and `..` not counted: a walk
-    of the machine (T378)."""
+    """True for an absolute pattern that walks the machine: a `**` folder in it, or two `*` folders
+    in a row (`.` and `..` not counted) (T378)."""
     if not token.startswith("/"):
         return False
     parts = [part for part in token.split("/") if part not in ("", ".", "..")]
-    return any("*" in first and "*" in second for first, second in zip(parts, parts[1:]))
+    return "**" in parts or any("*" in first and "*" in second for first, second in zip(parts, parts[1:]))
 
 
 def dequoted_tokens(text, cwd):
@@ -547,25 +530,25 @@ def dequoted_tokens(text, cwd):
     for word in dict.fromkeys(words):
         if not SHELL_WORD_MARKS.search(word):
             continue
-        expanded = re.sub(r"'[^']*'", "", word)  # what the shell still expands
-        if WHOLLY_QUOTED_PATTERN.fullmatch(word) and not (
-                BUILT_PART_PATTERN.search(expanded) or BRACE_SUBSTITUTION_PATTERN.search(expanded)):
-            continue  # data behind a data command; a built part (round 2 P2-B) or code (T378) is read
+        if WHOLLY_QUOTED_PATTERN.fullmatch(word) and not BUILT_PART_PATTERN.search(
+                re.sub(r"'[^']*'", "", word)):
+            continue  # data behind a data command; a built part in it is read (round 2 P2-B)
         raw = re.sub(r"'[^']*'", lambda m: m.group().replace("$", "\0"), word)  # `$` in '…' is a letter
         plain = shell_word(raw)
         literal, built = [plain], []
-        # built parts are cut after dequoting (T375) and before it (T378: a quote ends a name)
+        # built parts are cut after dequoting (T375) and before it (T378: a quote ends a name); each
+        # with and without `${ …; }` as a part, so the code reading only adds words (T378)
         for source, dequote in ((plain, str), (raw, shell_word)):
-            marked = BUILT_PART_PATTERN.sub(BUILT_MARK, source)
-            if marked == source:
-                continue
-            marked = dequote(marked)
-            starred = MARKED_RUN_PATTERN.sub(star_run, marked)
-            if starred.strip("*/"):
-                if any(walks_from_root(t) for t in TOKEN_PATTERN.findall(marked)):
-                    raise ValueError("an empty variable leaves `**` under `/`, too wide a pattern to search")
-                built += [starred, MARKED_RUN_PATTERN.sub(empty_run, marked)]
-            literal = []
+            for part in (BUILT_PART_PATTERN, SPARING_PART_PATTERN):
+                marked = part.sub(BUILT_MARK, source)
+                if marked == source:
+                    continue
+                marked = dequote(marked)
+                if marked.strip("*/" + BUILT_MARK):
+                    built += [VARIABLE_RUN_PATTERN.sub("*", marked).replace(BUILT_MARK, "*"),
+                              marked.replace(BUILT_MARK, "")]
+                if part is SPARING_PART_PATTERN:
+                    literal = []
         for reading in dict.fromkeys(literal + built):
             shown = reading.replace("\0", "$")
             for token in TOKEN_PATTERN.finditer(shown):

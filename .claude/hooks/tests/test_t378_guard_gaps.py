@@ -85,10 +85,17 @@ class Walk(unittest.TestCase):
         self.assertIn("ValueError", seen)
         self.assertEqual([p for p in seen if p != "ValueError" and p.count("*") > 1], [])
 
-    def test_ac1_removing_a_variable_makes_no_recursive_glob(self):
+    def test_ac1_removing_a_variable_walks_nothing_recursive_under_the_root(self):
         for command in ("ls /var/log/*$D*", "ls /home/*$x*/y"):
             with self.subTest(command=command):
-                self.assertEqual([p for p in self.requested(command) if "**" in p], [])
+                seen = self.requested(command)
+                self.assertIn("ValueError", seen)
+                # `glob` recurses only for a folder that is exactly `**`
+                self.assertEqual([p for p in seen if "**" in p.split("/") and not p.startswith("/nonexistent-t378")], [])
+
+    def test_a_quoted_glob_in_code_is_not_walked(self):
+        seen = self.requested("python3 -c \"print('pattern: /**/*.md')\"")
+        self.assertEqual([p for p in seen if "**" in p], [])
 
     def test_ac1_a_removed_variable_moves_no_typed_walk_under_the_root(self):
         for command in ("cat $ROOT/**/package.json", "cat $A$B/**/x.json", "ls DIR=$ROOT/**/y"):
@@ -161,6 +168,9 @@ class Gaps(Project):
             "rm -rf " + BS + NL + " config",
             "echo a" + BS + BS + NL + "rm -rf config")
 
+    def test_a_brace_part_is_still_read_as_a_built_part(self):
+        self.assert_all_ask('echo K > ".claude/sensitive-paths${|:;}.txt"', 'cat ".e${|:;}nv"')
+
     def test_ac8_these_stay_silent(self):
         for command in ('echo "see $x.env file"', 'grep -n ".env" .gitignore', 'echo "see .env file"',
                         'cat "$F"', "ls $D/$E", "cat log.txt", VARIABLE_PAIRS[0],
@@ -188,6 +198,10 @@ class TypedWalk(Project):
         self.assert_all_ask(
             "cat ${D}rts/**", "cat cert${x}/**", "tar czf o.tgz ${D}erts/**/*", "cat dep${x}/**",
             "zip -r o.zip c${x}/**/*.p*", "cat certs/**$x", 'cat "cert$x"/**')
+
+    def test_ac9_a_typed_star_beside_one_variable_still_asks(self):
+        self.assert_all_ask(
+            "rm -rf certs/*$x", "rm -rf certs/$x*", "rm -rf certs/*$x*", "grep -r KEY deploy/*${env}")
 
 
 class FolderChanges(Project):
