@@ -31,6 +31,11 @@ Test-run note for the Supervisor: the Auto decisions section carries a `Paused:`
 | No pin or anchor leaks to the home folder from the suite | `find <temp HOME A> <temp HOME B> -name pins -o -name '*.anchors'` after the full runs | no output: the suite writes no pin to a default anchors base |
 | Mutation: remove 3 of 4 `pin_slug` lines | scratch copy of `a60d2392` with the lines in `post_tool_trace.py`, `subagent_stop_reviewer_done.py`, `pre_tool_sensitive_path.py` deleted; run the T369, trace_chain, t371, t376, t377, t341 tests | `107 passed, 74 subtests passed`: mutation survives (finding 1) |
 | Probes (finding 2, 3, race, modes) | `python3 -I` script in the scratchpad, `CLAUDE_TRACE_ANCHOR_DIR` temp | see findings; race: 30 threads, 1 pin, 0 `.tmp`; pins folder `0o700`, pin file `0o600` |
+| verify | ☐ pass / ☐ fail / ☐ N/A | left for the auto verify hook |
+| **Companion score (easy-verifier)** | ☑ N/A | Not run. |
+| **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | No UI: a hook library and its callers. |
+| **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | No UI. |
+| **UI: Responsiveness at target viewports** | ☑ N/A | No UI. |
 
 ## Demonstration
 
@@ -98,4 +103,4 @@ Mode: auto
 8. Round 1 fixes in the next commit: P2-1 (one pin test per writer hook: trace, reviewer-done, admin log; each fails when its `pin_slug` line is removed) and P3-1 (`O_NONBLOCK` on the pin read, a FIFO test); P3-2 is a guide edge-case line fix; P3-3 and P3-4 have no code change, because they are already in the guide's Cut list and AC 4 — RULE: skills/code-review/SKILL.md:28 "| **P3** | Style, minor improvement, documentation | Optional |"
 9. Left round 2's two P3 notes (R2-1: the FIFO test hangs on a regression instead of failing; R2-2: mid-file imports of three test modules) without a code change, so the reviewed commit stays the merged code — RULE: skills/code-review/SKILL.md:28 "| **P3** | Style, minor improvement, documentation | Optional |"
 Memory: memory/decisions.md — T369 entry (hot index not extended: MEMORY.md is over its budget)
-Not done: auto verify (after Stage 4); merge and push
+Not done: auto verify: pending; merge and push (after the auto verify pass)
