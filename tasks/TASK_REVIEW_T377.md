@@ -56,3 +56,28 @@ Hook header (`pre_tool_sensitive_path.py` ~l.60): "Under `[admin]` (T371), and u
 - The diff is small and surgical; it follows the `admin_in_force` pattern; the `tag="admin"` default keeps other callers valid.
 - The new test file reuses the T376 harness and is red on `main` for the right reasons (see the Negative cases row).
 - Note: at review time the worktree held uncommitted edits by someone else (hook header, tracks.md, two test docstrings) that fix P2-1 and P3-1. They are not part of the reviewed commit. This commit contains only this file.
+
+---
+
+# Round 2 — fix commit `31732c82d3f27c392b2b94e414ad90ca16d97d32`
+
+Reviewer: fresh context, alone, from the repo only. Diff of the fix round: `git diff 99a8088c 31732c82` (5 files besides this record: hook header comment, 2 test docstrings, `test_t377_ticket_tag.py` +16, `tracks.md` ±3). Whole branch: `git diff main...31732c82`, 6 files. Skills run: `code-review`, `security-review` (Risk High), bounded to the same blast radius as round 1. The only change to `pre_tool_sensitive_path.py` in this round is the module docstring (2 lines); no executable line changed.
+
+## Round 2 Evidence
+
+| Check | Result | Notes / output snippet |
+|-------|--------|------------------------|
+| Verification command run | ☑ pass | Worktree `wt-t377` at `31732c82`, tree clean, the guide's command unchanged: `291 passed, 319 subtests passed in 33.75s` (round 1: 289 passed; +2 = the two new pin tests) |
+| New tests cover the round 1 gaps | ☑ pass | `AdminAndTicketInOneRequest::test_ticket_wins_and_the_rule_holds` (`[admin] [ticket]` in one request: Write of `.env` approved, log `tag` is `["ticket"]`) and `AdminThenTicket::test_the_later_tag_is_in_force` (`[admin]` then `[ticket]` in two requests: same). Both assert the tag, so a reader change that made `[admin]` win would fail them |
+| Round 1 findings closed | ☑ pass | P2-1: `tracks.md:661` now reads "Outside `[admin]` and `[ticket]` every sensitive call asks". P3-1: hook header reads "the session tag `[admin]` or `[ticket]` holds" and lists `tag`; `tracks.md:653` lists `tag`; the T371 and T376 test docstrings say "Outside `[admin]` and `[ticket]` (T377)". `grep` for the old wording in the hook, `tracks.md` and `test_t37*.py`: no stale hit. P3-2: the two pin tests above |
+| Full smoke suite | ☑ pass (not re-run) | Round 1 full-suite result still stands: the fix round changes no executable hook line, only a docstring, two test docstrings, two added tests and doctrine text. Verification command above is green |
+| `auto_mode.py`, merge gate, `.claude/settings.json` untouched | ☑ pass | `git diff main...31732c82 --stat` lists only the hook, 3 test files, `tracks.md` and this record |
+
+## Round 2 Findings
+
+Verdict: PASS. P0: 0, P1: 0, P2: 0, P3: 1.
+
+### P3-3 (carried from round 1, optional, unchanged) — Variable `admin` holds a tag name or None
+`pre_tool_sensitive_path.py:1033`: `admin = admin_in_force(event)  # T377: "admin" or "ticket", else None`. The comment now says what the value is, so the confusion is smaller. A local rename to `tag` is optional; `admin_in_force` is not renamed by guide cut.
+
+No new finding. Security review (Risk High) re-run on the delta: no executable change, so the round 1 conclusions hold (no `allow`, controls still ask, tag only from `auto_mode.session_request`, tag value limited to `admin`/`ticket`, merge gate unchanged). The new tests add a pin on tag precedence, which is a control on which tag the log names; no widening of authority.
