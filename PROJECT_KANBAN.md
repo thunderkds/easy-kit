@@ -97,6 +97,7 @@
 
 
 ### In Progress
+- [ ] **T377** — The `[ticket]` session tag gets the sensitive-path hook's `[admin]` rule | common-infrastructure | C2 | Risk: High | P1 | Guide: `tasks/TASK_GUIDE_T377.md` | Registered 2026-11-26, user: "let apply to the [ticket] tag also" | Track: extended | Started 2026-11-26: branch `fix/t377-ticket-sensitive-path`, worktree `../wt-t377`
 
 
 
