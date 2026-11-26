@@ -41,6 +41,50 @@ Test-run note for the Supervisor: the Auto decisions section carries a `Paused:`
 
 **Verdict line**: PASS — P0 0 / P1 0 / P2 1 / P3 4
 
+## Round 2
+
+**Reviewer**: fresh-context reviewer, 2026-11-26, commit `ea8470b7bac53e87fba54269f913e7d8664a8704`, diff `main...ea8470b7` (the fix round itself is `ac2ca09d..ea8470b7`: 1 line of `trace_chain.py`, 38 lines of tests, two guide and review text edits).
+**Verdict**: PASS — P0 0, P1 0, P2 0, P3 2 (new). Round 1 P2-1, P3-1 and P3-2 are fixed. Round 1 P3-3 and P3-4 stay as noted (design, no code change, as the author decided).
+**Method**: the `Skill` tool is not available in this reviewer context, so the code-review and security-review criteria were applied by hand to the whole diff and its callers, as in round 1. No code was changed. `~/.claude/harness-anchors` was not listed or read; every run used `CLAUDE_TRACE_ANCHOR_DIR` or a temp `HOME`.
+
+### Round 1 findings, re-checked
+
+| Round 1 | Status | How checked |
+|---------|--------|-------------|
+| P2-1 untested writers | Fixed | Mutation on a scratch copy of `ea8470b7`: delete each `pin_slug` line in turn and run `test_t369_stable_slug.py`. `post_tool_trace.py` gives `1 failed, 18 passed` (`test_p2_the_trace_hook_pins_the_slug`); `subagent_stop_reviewer_done.py` gives `1 failed, 18 passed` (`test_p2_the_reviewer_done_hook_pins_the_slug`); `pre_tool_sensitive_path.py` gives `1 failed, 18 passed` (`AdminLogPins::test_p2_the_admin_log_write_pins_the_slug`); `lib/verify_record.py` gives `1 failed, 18 passed` (`test_ac2_a_verify_record_survives_a_remote_rename`). Each of the four writers now has a test that dies when its line goes. |
+| P3-1 FIFO hang | Fixed | `_read_pin` now opens with `O_NONBLOCK`; the `S_ISREG` check rejects the FIFO. With the flag removed (mutation), `test_ac4_a_fifo_pin_does_not_hang_the_reader` does not finish: `timeout 15` returned 124. So the test guards the fix (see R2-1). |
+| P3-2 symlink edge line | Fixed | The guide edge-case line now says a symlinked root with another name falls back to the formula. Matches the probe in round 1. |
+| P3-3, P3-4 | Open, noted only | Unchanged: both are in the guide (Cut list, AC 4). |
+
+### New findings
+
+| # | Sev | Finding | Where |
+|---|-----|---------|-------|
+| R2-1 | P3 | The FIFO test fails by hanging, not by failing: it has no timeout, so a regression stalls the whole run until CI kills it. The result is still red (killed), and the guard works. Fix if wanted: run the read in a thread or subprocess with a short join/timeout. | `test_t369_stable_slug.py::test_ac4_a_fifo_pin_does_not_hang_the_reader` |
+| R2-2 | P3 | The new test file imports three other test modules (`test_t341_reviewer_done`, `test_t371_admin_approval`, `test_trace_chain`) at module level, after the first tests, with a `sys.path.insert` (`# noqa: E402`). It couples this file to those helpers (a rename there breaks this file at collect time) and the T371 subclass defines a test inside a class derived from `AdminApproval`. Works today: 19 collected, 19 pass, no extra inherited tests. Style only. | `test_t369_stable_slug.py` lines 163-168 |
+
+Checked and sound (round 2 delta): `os.O_NONBLOCK` on a read-only open of a regular file changes nothing (regular files do not block); a FIFO opens at once and is rejected by `S_ISREG` before any read; a directory at the pin path also fails `S_ISREG`; no write path was touched by the fix round, so the `os.link` write-once logic, the `0600` / `0700` modes, the `lexists` check and the swallow-`OSError`-only rule hold as in round 1. The four `pin_slug` call sites sit before their record write and inside the existing error handling (`_write_anchor`'s `try`; `log_admin_approval` still raises on its own failures). The new tests run hooks with `CLAUDE_TRACE_ANCHOR_DIR` set: with the override removed and a temp `HOME`, the T369 file passes 19 of 19 and leaves no `pins` folder in that home. The deny rules for the anchors base in `.claude/settings.json` still cover the pin folder; `.claude/settings.json` was not touched by the diff.
+
+### Evidence (round 2)
+
+| Check | Command (run in `/home/hungnguyenhuu/workspace/pets/wt-t369`) | Result |
+|-------|------|--------|
+| Guide Verification Command, with a temp anchors folder | `CLAUDE_TRACE_ANCHOR_DIR=$(mktemp -d) python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t369_stable_slug.py .claude/hooks/tests/test_trace_chain.py .claude/hooks/tests/test_t377_ticket_tag.py .claude/hooks/tests/test_t376_admin_state_folder.py .claude/hooks/tests/test_t371_admin_approval.py .claude/hooks/tests/test_t317_fix_round.py .claude/hooks/tests/test_t341_reviewer_done.py tests/test_auto_verify.py` | `392 passed, 74 subtests passed in 108.58s` (round 1 ran 353 without `test_t341_reviewer_done.py`, which the guide command now includes; the 4 new tests are in this count) |
+| New tests cover acceptance criteria | `python3 -m pytest -p no:cacheprovider .claude/hooks/tests/test_t369_stable_slug.py --collect-only -q` | 19 tests: AC1 x4, AC2, AC3, AC4 x7 (six bad-pin cases incl. the FIFO), AC5, AC6 x2, plus 3 writer-hook pin tests; all pass. AC7 = the older suites in the command above pass unchanged |
+| Mutation, 4 writers | scratch copy of `ea8470b7` from `git archive`, one `pin_slug(...)  # T369` line deleted per run, then the T369 test file | each run: `1 failed, 18 passed` (names in the table above) |
+| Mutation, FIFO flag | same scratch copy, `O_NONBLOCK` removed from the open call, `-k fifo` | `timeout 15` rc 124: the test hangs without the fix |
+| No leak to a default home | `env -u CLAUDE_TRACE_ANCHOR_DIR HOME=$(mktemp -d) python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t369_stable_slug.py`, then `find $HOME -name pins` | `19 passed in 0.76s`; `find` printed nothing |
+| Full-suite regression | not re-run: the fix round changes 1 line of `trace_chain.py` plus tests, and round 1 showed the branch and `main` with identical failure lists (100 = 100 under a temp `HOME`; 8 = 8 under the real `HOME`) | see round 1 Evidence |
+
+### Demonstration (round 2)
+
+- **BEFORE** (round 1 state, `a60d2392`): deleting the `pin_slug` line in the trace hook, the reviewer-done hook or the admin log left every test green (`107 passed, 74 subtests passed`); a FIFO at the pin path blocked `repo_slug` (`timeout 5` returned 124).
+- **AFTER** (`ea8470b7`): each deletion turns one named test red; the FIFO pin is rejected at once and the test passes.
+- **DELTA**: the tamper-evidence writers can no longer lose their pin line unseen, and a planted FIFO cannot hang every hook that reads the slug.
+- **WITNESS**: this reviewer run, 2026-11-26, a fresh context that did not write the code.
+
+**Verdict line**: PASS — P0 0 / P1 0 / P2 0 / P3 2
+
 ## Auto decisions
 
 Mode: auto
