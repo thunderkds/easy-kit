@@ -97,7 +97,6 @@
 
 
 ### In Progress
-- [ ] **T376** — Under `[admin]` the sensitive-path hook stops asking about `.claude/state`, except the guard's controls | common-infrastructure | C2 | Risk: High | P1 | Guide: `tasks/TASK_GUIDE_T376.md` | Registered 2026-11-26, user: "with the normal, it will ask but with teh admin tag, it will auto approve"; scope: "State folder only (Recommended)" | Track: extended | Started 2026-11-26: branch `fix/t376-admin-state-folder`, worktree `../wt-t376` | Ready for Review 2026-11-26: Reviewer: T376 round 1 FAIL (P1-1 link to the approval file, P2-1 shell-built part to `pending/`), fixed in `acd3a538`; round 2 PASS (`673d1f48`, P3 only: `Sensitive-Approvals.json` case on macOS, symlinked project root over-asks, read through a link to the list); code-review and security-review run by the reviewer; auto verify next
 
 
 
@@ -111,6 +110,7 @@
 
 
 ### Ready for Review
+- [ ] **T376** — Under `[admin]` the sensitive-path hook stops asking about `.claude/state`, except the guard's controls | common-infrastructure | C2 | Risk: High | P1 | Guide: `tasks/TASK_GUIDE_T376.md` | Registered 2026-11-26, user: "with the normal, it will ask but with teh admin tag, it will auto approve"; scope: "State folder only (Recommended)" | Track: extended | Started 2026-11-26: branch `fix/t376-admin-state-folder`, worktree `../wt-t376` | Ready for Review 2026-11-26: Reviewer: T376 round 1 FAIL (P1-1 link to the approval file, P2-1 shell-built part to `pending/`), fixed in `acd3a538`; round 2 PASS (`673d1f48`, P3 only: `Sensitive-Approvals.json` case on macOS, symlinked project root over-asks, read through a link to the list); code-review and security-review run by the reviewer; auto verify next
 
 
 
