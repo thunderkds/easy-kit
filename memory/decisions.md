@@ -2999,3 +2999,9 @@ Second half of the "add this one to the detail docs" request (T311 made the data
 **Why**: at Risk Medium/High the hook read its own pause line (it quotes `⚠`) as a choice and blocked the next stop.
 **Trap**: the auto verify and its close-out read the task's report from its worktree copy first. With the review file only on `main`, the verify (started by this session and by other sessions' Stop hooks) ran on `main` commits that do not hold the fix, and the close-out moved the row to Done before any merge. Put the review file on the task branch before `--start`, and restore a row moved early. A bare "yes" binds a merge only when the Supervisor's last message names exactly one task; a message that also mentions another task's ID does not count. The pipeline gate also refuses any merge while another session's task is In Progress; wait, never move its row. Never offer the user a `!` merge: it skips the gate (T313).
 **Files**: .claude/hooks/stop_auto_mode_check.py, .claude/hooks/tests/test_t318_paused_line_not_a_decision.py → memory/decisions.md
+
+### 2026-11-26 — T346: the merge gate strips heredoc bodies before it unquotes words
+**Decision** (extended track, 2 reviewer rounds, auto verify pass on `f697d5d8`, merged on the user's "merge T346"): the GitHub merge check (`_gh_merge_hit`) calls `strip_heredoc_bodies` before it unquotes a quoted word, so a body under a quoted marker such as `<<'EOF'` stays data. `T346` is in `merge_gate_guard.AUTHORISED_TASKS`.
+**Why**: unquoting first turned `<<'EOF'` into `<<EOF`, so heredoc text naming a GitHub merge blocked the command (T320 close-out defect).
+**Accepted limit** (review note P3-2, same before this task): an interpreter heredoc is treated as data.
+**Files**: .claude/hooks/pre_bash_block_unsafe_merge.py, .claude/hooks/tests/test_t346_heredoc_gh_merge.py, .claude/hooks/tests/merge_gate_guard.py
