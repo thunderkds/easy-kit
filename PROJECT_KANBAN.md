@@ -96,7 +96,6 @@
 
 
 ### In Progress
-- [ ] **T369** — The verify run-record and trace-anchor folder slug (`repo_slug`, `.claude/hooks/lib/trace_chain.py:61`) hashes `remote.origin.url` whatever `EASY_KIT_ADMIN_REMOTE` says, so renaming, removing or adding `origin` moves every earlier pass and anchor out of sight; pick a slug that no remote change moves, and a migration that keeps the existing records and anchors readable (tamper-evidence state: a design choice, not a text fix) | common-infrastructure | C2 | Risk: High | P2 | Registered 2026-11-25 [admin], split out of T365 item 2; numbered T369 because a parallel session took T368 the same minute (user: "continue your work on the pending tasks, [admin]") | Before start: brainstorming (re-slugging every installed project is the risk) | Track: extended | Started 2026-11-26 [admin], user: "no need, continue T369 [admin]": branch `fix/t369-stable-repo-slug`, worktree `../wt-t369`; brainstorming `docs/brainstorming/BRAINSTORMING_LOG_T369-stable-slug.md` (on the branch) | Guide: `tasks/TASK_GUIDE_T369.md` | Direction (3-Advocate Debate): a write-once slug pin per checkout, no migration
 - [ ] **T378** — The sensitive-path hook answers in time (no `**` walk from adjacent variables) and sees six more shell spellings | common-infrastructure | C2 | Risk: High | P0 | Guide: `tasks/TASK_GUIDE_T378.md` | Registered 2026-11-26, user: "yes, should run" | Track: extended | Started 2026-11-26: branch `fix/t378-guard-gaps`, worktree `../wt-t378` | Same file as T377: whichever merges second rebases
 
 
@@ -111,6 +110,7 @@
 
 
 ### Ready for Review
+- [ ] **T369** — The verify run-record and trace-anchor folder slug (`repo_slug`, `.claude/hooks/lib/trace_chain.py:61`) hashes `remote.origin.url` whatever `EASY_KIT_ADMIN_REMOTE` says, so renaming, removing or adding `origin` moves every earlier pass and anchor out of sight; pick a slug that no remote change moves, and a migration that keeps the existing records and anchors readable (tamper-evidence state: a design choice, not a text fix) | common-infrastructure | C2 | Risk: High | P2 | Registered 2026-11-25 [admin], split out of T365 item 2; numbered T369 because a parallel session took T368 the same minute (user: "continue your work on the pending tasks, [admin]") | Before start: brainstorming (re-slugging every installed project is the risk) | Track: extended | Started 2026-11-26 [admin], user: "no need, continue T369 [admin]": branch `fix/t369-stable-repo-slug`, worktree `../wt-t369`; brainstorming `docs/brainstorming/BRAINSTORMING_LOG_T369-stable-slug.md` (on the branch) | Guide: `tasks/TASK_GUIDE_T369.md` | Direction (3-Advocate Debate): a write-once slug pin per checkout, no migration | Ready for Review 2026-11-26 [admin]: Reviewer: T369 round 1 PASS (P2-1, P3-1, P3-2 fixed in `ea8470b7`), round 2 PASS (P3 only, `cea8e925`); auto verify next
 
 
 
