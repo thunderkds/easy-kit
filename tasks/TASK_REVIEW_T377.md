@@ -21,7 +21,7 @@ Skills run: `code-review`, `security-review` (Risk High). Scope (blast radius): 
 ## Demonstration
 
 **BEFORE**: `main`'s hook, new test file: `3 failed, 3 passed, 3 subtests passed in 0.67s`; under `[ticket]` a Write of `.env` asked.
-**AFTER**: `99a8088c`: the new file passes; verification command `289 passed, 319 subtests passed in 37.41s`.
+**AFTER**: `99a8088c`: the new file passes; verification command `289 passed, 319 subtests passed in 37.41s`. Fix round `31732c82`: `291 passed, 319 subtests passed in 33.75s` (+2 pin tests).
 **DELTA**: under `[ticket]` a read passes with no log, and a write of a sensitive file gets no decision after one log line with `"tag": "ticket"` and a `[ticket]` note. Controls, `[stop]` and `[auto]` alone still ask.
 **WITNESS**: this reviewer, fresh context, in `/home/hungnguyenhuu/workspace/pets/wt-t377`, 2026-11-26.
 
@@ -81,3 +81,19 @@ Verdict: PASS. P0: 0, P1: 0, P2: 0, P3: 1.
 `pre_tool_sensitive_path.py:1033`: `admin = admin_in_force(event)  # T377: "admin" or "ticket", else None`. The comment now says what the value is, so the confusion is smaller. A local rename to `tag` is optional; `admin_in_force` is not renamed by guide cut.
 
 No new finding. Security review (Risk High) re-run on the delta: no executable change, so the round 1 conclusions hold (no `allow`, controls still ask, tag only from `auto_mode.session_request`, tag value limited to `admin`/`ticket`, merge gate unchanged). The new tests add a pin on tag precedence, which is a control on which tag the log names; no widening of authority.
+
+## Auto decisions
+
+Mode: auto
+1. Continued T377 (In Progress, this board's only In Progress row) before any Todo row — RULE: `docs/claude-md/tracks.md` `### Session tags` (one ticket at a time); the user's request "continue run the next tasks [admin]" (2026-11-26, session 01bd1b32)
+2. Track extended — RULE: `AGENTS.md` § Tracks (Risk High, C2)
+3. The Supervisor wrote the code test first; fresh `Reviewer: T377` spawns, round 1 on `99a8088c`, round 2 on `31732c82` — RULE: `docs/claude-md/pipeline-stages.md:198` "on the extended track the Supervisor writes the code itself"
+4. Two round-1 reviewer reports exist (`a06cb042` and `f7f85686`, one spawned before this session's `/clear`); both PASS with the same findings; `f7f85686` is the kept record — FACT: `git log main..HEAD`
+5. Fixed round-1 P2-1, P3-1 and P3-2 in `31732c82`; left P3-3 (rename of the `admin` variable) — RULE: the guide's Cut list "no rename of `admin_in_force`"; `skills/code-review/SKILL.md` P3 is optional
+6. The Demonstration BEFORE was taken after the implementation commit, by running the new test file against the unchanged `main` code — SAFER OPTION: it shows the old behaviour (`ask` on a `[ticket]` Write of `.env`) and changes no code ⚠ decided for you — please review
+7. The 96 full-suite failures are not from T377: the sorted FAILED lists on the branch and on `main` 31578ac1 are identical — FACT: Reviewer round 1 Evidence (`96 failed, 8274 passed` branch, `96 failed, 8268 passed` main)
+8. Scope of the `[ticket]` rule: every sensitive path (`.env`, `secrets/`, `infra/`, `.claude/state`), as for `[admin]`, kept as the branch has it — DEBATED: Advocate 1 (keep all paths; ask the user one question, as T376 did, "All sensitive paths, same as [admin]" recommended), Advocate 2 (keep all paths: T317 defines `[ticket]` as "no need my actions", and the tags differ only in the merge gate; one line asking the user to confirm), Advocate 3, smallest safe thing (keep the branch unchanged, as narrowing adds a per-tag path policy nobody asked for; one yes/no question before the merge). All three agree: full scope, and an explicit user yes before the merge, because the scope is a Supervisor assumption (guide line 29) and no confirmation is on record. The merge waits for that answer ⚠ decided for you — please review
+Checks: tests — red first on `main` code `3 failed, 3 passed, 3 subtests passed in 0.76s`; guide Verification Command `289 passed, 319 subtests passed` (Supervisor, `99a8088c`), `291 passed, 319 subtests passed in 33.75s` (Reviewer round 2, `31732c82`); full suite `96 failed, 8274 passed` on the branch and `96 failed, 8268 passed` on `main`, identical FAILED lists (Reviewer round 1); reviews: `Reviewer: T377` round 1 PASS (P2 1, P3 3), round 2 PASS (P3 1); `security-review` by both rounds, no P0 or P1
+Memory: memory/decisions.md — T377 entry (hot index not extended: MEMORY.md is over its budget, `45106 <= 42000` fails on `main`)
+Sensitive-path log: under `[admin]` the hook did not ask about two Bash calls of this run that named `.env` paths (the Supervisor's BEFORE note written to the scratchpad; Advocate 2's read-only `git diff --stat`), logged to `sensitive-admin-01bd1b32-1ab0-408f-8dc2-02b4c1ec646d.jsonl`
+Not done: merge and push — wait for the user's yes on the scope (decision 8); P3-3 rename (cut list); the 96 failures already on `main` (not registered as a task in this run)
