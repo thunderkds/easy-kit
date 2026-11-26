@@ -27,7 +27,7 @@
 **Restated intent**:
 1. The hook must answer quickly for an ordinary command. A word with two adjacent variables (`curl "http://${HOST}${PORT}/health"`) makes it walk the whole filesystem (T375 introduced this).
 2. A command that names a sensitive path or deletes a sensitive folder in one of the reported spellings must ask.
-3. The change only adds asks or removes a filesystem walk. No call that asks today goes silent.
+3. The change only adds asks or removes a filesystem walk. No call that asks today goes silent. One exception, which AC 1 requires: a match found only through a `**` that two variables made (`cert$x/$a$b`) is no longer searched.
 
 **Out of scope**: see the cut list under Approach.
 
@@ -54,14 +54,15 @@ Project: root `.env`, `config/.env`, `my dir/.env`, `.claude/sensitive-paths.txt
 
 | # | Criterion (testable) | Traces to |
 |---|----------------------|-----------|
-| 1 | The hook requests no recursive (`**`) glob that a variable created, for `curl "http://${HOST}${PORT}/health"`, `ls /$a$b/x`, `ls "$a$b/x"`. An absolute pattern with two wildcard folders in a row that variables created (`ls /$a/$b/x`) is not walked: the hook asks. Wildcard folders with a fixed name between them stay silent. | 1 |
+| 1 | The hook requests no recursive (`**`) glob that a variable created, for `curl "http://${HOST}${PORT}/health"`, `ls /$a$b/x`, `ls "$a$b/x"`. An absolute pattern with two wildcard folders in a row that variables created (`ls /$a/$b/x`) is not walked: the hook asks. Wildcard folders with a fixed name between them stay silent (`.` and `..` are not names). Removing a variable creates no `**` either; a typed `**` that an empty leading variable moves under `/` (`cat $ROOT/**/package.json`) asks, unwalked. | 1 |
 | 2 | These ask: `printf 'x\n';echo "A B">.e"n"v`, `echo "line one\nline two">.e"n"v`, `grep 'S\w' f; cat "my dir"/.e"n"v`, `echo "say \"hi\" now">.e"n"v`, `cat "a \" b" "my dir"/.e"n"v`, `cat "my dir"/.e"n"v`. | 2 |
 | 3 | `echo "$(date +%F)" 'a b';cat<.env$x;f='1'` asks. | 2 |
 | 4 | `echo x > $'.env'` and `echo x >> $".env"` ask. | 2 |
-| 5 | `echo "${ cat .e''nv; }"` and `echo "${\| cat .e''nv; }"` ask. | 2 |
+| 5 | `echo "${ cat .e''nv; }"`, `echo "${\| cat .e''nv; }"`, `echo "${ cat .env; }"` and `echo "${\| cat .env; }"` ask. | 2 |
 | 6 | With no `.env` file present, `echo K > .e"$x"nv`, `echo K > .e$x''nv` and `echo K > ."$E"env` ask. | 2 |
 | 7 | `find config -de\⏎lete`, `r\⏎m -rf config` and `rm -rf \⏎ config` ask. `echo a\\⏎rm -rf config` (an even number of backslashes: two commands) still asks. | 2, 3 |
-| 8 | Stay silent: `echo "see $x.env file"`, `grep -n ".env" .gitignore`, `echo "see .env file"`, `cat "$F"`, `ls $D/$E`, `curl "http://${HOST}${PORT}/health"`, `cat log.txt`, `curl "http://${HOST}/users/${ID}"`. Every existing sensitive-path test passes unchanged. | 1, 3 |
+| 8 | Stay silent: `echo "see $x.env file"`, `grep -n ".env" .gitignore`, `echo "see .env file"`, `cat "$F"`, `ls $D/$E`, `curl "http://${HOST}${PORT}/health"`, `cat log.txt`, `curl "http://${HOST}/users/${ID}"`, `git clone "https://github.com/$ORG/$REPO.git"`, `sed "s/$OLD/ .* /" log.txt`, `echo '${ cat .env; }'`. Every existing sensitive-path test passes unchanged. | 1, 3 |
+| 9 | With `certs/a/b/server.pem` and `deploy/x/prod.yml` present, these ask: `cat ${D}rts/**`, `cat cert${x}/**`, `tar czf o.tgz ${D}erts/**/*`, `cat dep${x}/**`. | 3 |
 
 ---
 
@@ -72,7 +73,7 @@ Project: root `.env`, `config/.env`, `my dir/.env`, `.claude/sensitive-paths.txt
 | # | Given | Expect | How it's checked |
 |---|-------|--------|------------------|
 | 1 | AC 1 commands | no variable-made `**` walk; the wide absolute pattern asks; each run ends under 10 s | automated (`.claude/hooks/tests/test_t378_guard_gaps.py`) |
-| 2 | AC 2-7 commands | ask | automated (same file) |
+| 2 | AC 2-7 and 9 commands | ask | automated (same file) |
 | 3 | AC 8 commands | silent; older suites pass | automated |
 
 ### Verification Command (exact, runnable)

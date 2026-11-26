@@ -9,6 +9,7 @@
   * AC 6: quotes end a variable name.
   * AC 7: a backslash-newline does not hide a folder-level verb.
   * AC 8: what stays silent.
+  * AC 9: a `**` the user typed in a word with a variable still asks (review round 1).
 
 Same harness as `test_t375_dequote_tokens.py`.
 
@@ -84,6 +85,38 @@ class Walk(unittest.TestCase):
         self.assertIn("ValueError", seen)
         self.assertEqual([p for p in seen if p != "ValueError" and p.count("*") > 1], [])
 
+    def test_ac1_removing_a_variable_makes_no_recursive_glob(self):
+        for command in ("ls /var/log/*$D*", "ls /home/*$x*/y"):
+            with self.subTest(command=command):
+                self.assertEqual([p for p in self.requested(command) if "**" in p], [])
+
+    def test_ac1_a_removed_variable_moves_no_typed_walk_under_the_root(self):
+        for command in ("cat $ROOT/**/package.json", "cat $A$B/**/x.json", "ls DIR=$ROOT/**/y"):
+            with self.subTest(command=command):
+                seen = self.requested(command)
+                self.assertIn("ValueError", seen)
+                self.assertEqual([p for p in seen if "**" in p and not p.startswith("/nonexistent-t378")], [])
+
+    def test_ac1_dot_folders_do_not_split_a_wide_pattern(self):
+        for command in ("ls /$a/./$b/./$c/x", "ls /$a/../$b/../$c/x"):
+            with self.subTest(command=command):
+                self.assertIn("ValueError", self.requested(command))
+
+    def test_ac1_a_long_word_is_judged_quickly(self):
+        for command in ("ls /" + "a*" * 20000 + "$v", "ls " + "*" * 40000 + "$v"):
+            with self.subTest(command=command[:12]):
+                start = time.monotonic()
+                self.requested(command)
+                self.assertLess(time.monotonic() - start, 2)
+
+    def test_ac8_a_url_is_not_a_path_to_walk(self):
+        for command in ('git clone "https://github.com/$ORG/$REPO.git"', 'curl "http://$HOST/$page/x"'):
+            with self.subTest(command=command):
+                seen = self.requested(command)
+                self.assertNotIn("ValueError", seen)
+                self.assertEqual([p for p in seen if p.startswith("/")], [])
+        self.assertIn("ValueError", self.requested("cat file:///$a/$b/x"))
+
 
 class Gaps(Project):
     def test_ac1_the_hook_answers_in_time(self):
@@ -115,6 +148,12 @@ class Gaps(Project):
     def test_ac5_a_brace_substitution_is_code(self):
         self.assert_all_ask("echo \"${ cat .e''nv; }\"", "echo \"${| cat .e''nv; }\"")
 
+    def test_ac5_a_plain_brace_substitution_in_quotes_is_code(self):
+        self.assert_all_ask(
+            'echo "${ cat .env; }"', 'echo "${| cat .env; }"', 'echo "x ${ cat .env; } y"',
+            'printf "%s" "${ cat .env; }"', 'echo "${ cat config/.env; }"',
+            "echo \"'${ cat .env; }'\"")
+
     def test_ac7_a_backslash_newline_hides_no_folder_verb(self):
         self.assert_all_ask(
             "find config -de" + BS + NL + "lete",
@@ -125,9 +164,35 @@ class Gaps(Project):
     def test_ac8_these_stay_silent(self):
         for command in ('echo "see $x.env file"', 'grep -n ".env" .gitignore', 'echo "see .env file"',
                         'cat "$F"', "ls $D/$E", "cat log.txt", VARIABLE_PAIRS[0],
-                        'curl "http://${HOST}/users/${ID}"'):
+                        'curl "http://${HOST}/users/${ID}"', 'sed "s/$OLD/ .* /" log.txt',
+                        "sed 's/ .* \"x\"//' log.txt", "echo '${ cat .env; }'",
+                        'git clone "https://github.com/$ORG/$REPO.git"'):
             with self.subTest(command=command):
                 self.assert_silent(self.pre("Bash", command))
+
+
+class TypedWalk(Project):
+    """Relative patterns only, so the real walk stays inside the temp project."""
+
+    env_files = ()
+
+    def setUp(self):
+        super().setUp()
+        for name in ("certs/a/b/server.pem", "deploy/x/prod.yml"):
+            path = os.path.join(self.project, name)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w") as f:
+                f.write("x\n")
+
+    def test_ac9_a_typed_double_star_beside_a_variable_still_asks(self):
+        self.assert_all_ask(
+            "cat ${D}rts/**", "cat cert${x}/**", "tar czf o.tgz ${D}erts/**/*", "cat dep${x}/**",
+            "zip -r o.zip c${x}/**/*.p*", "cat certs/**$x", 'cat "cert$x"/**')
+
+
+class FolderChanges(Project):
+    def test_a_continued_line_applies_each_cd_once(self):
+        self.assert_silent(self.pre("Bash", "cd a && cd b && cd c && cd d && ls " + BS + NL + " -l"))
 
 
 class NoEnvFile(Project):
