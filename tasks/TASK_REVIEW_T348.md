@@ -55,7 +55,7 @@
 |-------|--------|------------------------|
 | **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `.claude/hooks/tests/test_t348_admin_parallel.py` (AC 1-8), `.claude/hooks/tests/test_t348_loop_main_push.py` (AC 4, `main` push); repointed pins `test_t317_loop_binding.py` (AC 3), `tests/test_t322_session_tags_docs.py`, `test_agent_guide_dedup.py` (`8d2eb8de`). Verification Command at `c47504f2`: `111 passed` (round 2) |
 | Full smoke suite still green (no regression) | ☑ pass | `main` @ `c5a500c5`: `101 failed, 8290 passed, 7 skipped, 384 subtests passed in 508.01s`. Branch @ `b56261e9`: `106 failed, 8313 passed`; the 5 new failures were fixed in `8d2eb8de`/`56232f5c` except `test_t324_test_run_not_work.py::test_ac3_the_merge_gate_is_byte_identical_to_main`, which compares the gate with the branch's fork point and passes once merged (decision 7) |
-| verify | ☐ pass / ☐ fail / ☐ N/A | left for the auto verify hook |
+| verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
 | **Companion score (easy-verifier)** | ☑ N/A | easy-verifier was not run for this task (optional tool) |
 | **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | no UI component: `site/docs.html` gets doc sentences only, pinned by `tests/test_t322_session_tags_docs.py` |
 | **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | text only, no markup, style or token change |
@@ -81,4 +81,4 @@ Mode: auto
 8. T348 added to `AUTHORISED_TASKS` as a Supervisor sign-off under session `[admin]` — RULE: `.claude/hooks/tests/merge_gate_guard.py:22 "**Adding a task is the record.** A task that must touch the gate adds its ID to `AUTHORISED_TASKS`"`, line 23 "with the Supervisor's sign-off"; same form as T323, T326, T341.
 Checks: tests — Verification Command `111 passed` at `c47504f2`; full suite `main` 101 failed vs branch 106 failed at `b56261e9`, 4 of the 5 new fixed, 1 expected (decision 7); reviews — round 1 PASS (P0 0/P1 0/P2 2/P3 2), round 2 PASS (P0 0/P1 0/P2 1/P3 1), code-review and security-review applied by hand (auto-checked, not /verify)
 Memory: nothing new yet (the memory pass runs after the merge, on `main`)
-Not done: merge (admin: after the auto verify pass); auto verify: ☐ pending
+Not done: merge (admin: after the auto verify pass); auto verify: one retry after `blocked` (no single verdict line) at 5734b758ef07, retry running
