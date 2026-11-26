@@ -959,7 +959,9 @@ ignores every tag typed before that time. Type the tag again to turn it back on.
 **First line.** While a session tag holds, the Supervisor names it in the first line of every reply,
 for example `Session tag: [admin] — type [stop] to end it.`
 
-**The loop.** Under a session tag the Supervisor works the board, one ticket at a time:
+**The loop.** Under a session tag the Supervisor works the board. With `[ticket]` it runs one ticket
+at a time. With `[admin]` it runs up to 3 ready tickets at once (T348), each in its own branch and
+worktree:
 
 1. Pick the next ready ticket. A ticket is ready when it is in Todo, every `Depends on` task is Done,
    and it is not claimed by another live session. Take the highest Priority first (P0, then P1, then
@@ -972,11 +974,32 @@ for example `Session tag: [admin] — type [stop] to end it.`
    `blocked` or `fail`, push and merge nothing.
    After the merge, with the task in Done, run `python3 scripts/cleanup_task.py <ID>` from the main
    checkout (T327). With `[ticket]` nothing is merged by the loop, so nothing is cleaned.
-5. Write the ticket's own final report. Then go back to step 1.
+5. Write the ticket's own final report. Then go back to step 1. With `[admin]`, pick the next ready
+   ticket as soon as fewer than 3 run.
 
-The session ends when no ticket is ready. The loop pauses only for `### Stops that stay`. Each pause
-sends one `PushNotification`: one line, under 200 characters, task ID first. The loop opens no pull
-request and runs no two tickets at once.
+Merges into `main` stay one at a time: one task branch, after its own auto verify pass, then the
+`main` push, before the next merge starts. Each merge is checked against `main` as it is then. A merge
+conflict, or a branch that no longer holds the commit of its pass, pauses that ticket, not the
+session. The gate never rebases.
+
+A stop pauses only its ticket. The loop pauses a ticket only for `### Stops that stay`: the ticket's
+report gets its `Paused:` line, and the Supervisor sends one `PushNotification`: one line, under 200
+characters, task ID first. A paused ticket is not ready for the rest of the session. Its row stays
+In Progress, so it still counts toward the 3. The other tickets go on, and the loop picks the next
+ready ticket. The Stop check (`stop_auto_mode_check.py`) skips a ticket whose row is In Progress and
+whose report holds a `Paused: unsure — …` line, with one stderr line. At Ready for Review it checks
+the ticket again.
+
+The session ends when no ticket is ready and none runs. After `[stop]` the running tickets finish
+their current step, no new ticket starts, and nothing is merged. The loop opens no pull request. With
+`[ticket]` it runs no two tickets at once.
+
+**Session report.** When the loop ends, the Supervisor writes one file,
+`tasks/SESSION_REPORT_<YYYY-MM-DD>_<session id short>.md` (the first 8 characters of the session
+id), from `templates/SESSION_REPORT_template.md`. For each ticket the loop touched, it lists each
+Acceptance Criterion as met or not met, with an evidence pointer, and the outcome: merged at `<sha>`,
+paused: `<reason>`, or verify `<verdict>`. The same text is the Supervisor's last chat message. No
+hook writes or reads this file. Each ticket keeps its own final report.
 
 **The merge gate under a session tag.**
 
@@ -992,8 +1015,10 @@ request and runs no two tickets at once.
   `Done <date>: auto verify pass (session <id>, commit <sha>)`, and that commit has the hook's pass
   record from that session, written after this session's `--start` call and held by the branch; a
   Done row with no note, or a note for other code, binds nothing. The `main` push after the merge may
-  follow the close-out. This session changed it since the tag request, and holds no other task In Progress or
-  Ready for Review. This session ran `python3 .claude/hooks/stop_auto_verify.py --start <ID>` for it,
+  follow the close-out. This session changed it since the tag request, and holds at most 2 other tasks In
+  Progress or Ready for Review (T348: a task this session changed since the tag request; a Done task
+  and another session's task do not count). With a 4th task held, the gate refuses and names the cap
+  of 3. This session ran `python3 .claude/hooks/stop_auto_verify.py --start <ID>` for it,
   after the tag request; an echoed or quoted mention, or one in a sub-agent's prompt, does not count.
   The gate sees that call in either of two ways: the transcript shows it as a Bash command of its own,
   or the hook's run record carries its start stamp (T372). `--start` writes the stamp (`started_by`,
@@ -1003,8 +1028,13 @@ request and runs no two tickets at once.
   For the loop's task, "the tag request" is the request that turned the tag on. A later request with
   the same tag (for example a reply that only mentions `[admin]`) does not move it; `[stop]`, another
   tag or a resume do (T372). The other three bindings read the latest tag request.
+  When the loop binds the merge, the task branch push or the `main` push, the other tasks this
+  session holds do not block it, unless the command brings in their commits (for the `main` push:
+  past the remote's real `main`); on any doubt they block. Every other task on the board keeps every
+  check.
 - `[ticket]`: only a plain push of the task branch to `origin`, to the same name, after a passed auto
-  verify, for the loop's task only. The gate blocks a merge, a `main` push, a pull, a force push, a
+  verify, for the loop's task only; under `[ticket]` the session holds no other task In Progress or
+  Ready for Review. The gate blocks a merge, a `main` push, a pull, a force push, a
   `+ref`, another destination, `--all`, `--tags`, `--no-verify`, another remote and a hidden git verb
   such as `eval`.
 - The remote (T321): `origin` unless `EASY_KIT_ADMIN_REMOTE` in `.claude/settings.json` `"env"` names

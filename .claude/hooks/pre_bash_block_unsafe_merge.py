@@ -1376,18 +1376,20 @@ def _merged_refs(command, cwd):
     return sources
 
 
-def branch_carries_task_work(command, cwd, task_id, row):
+def branch_carries_task_work(command, cwd, task_id, row, refs=None, head="HEAD"):
     """False only when every merged ref is proven to bring in none of the task's own commits: for
     each merged ref M and each branch B of the task (its board row's, and each of its worktrees'),
     `git merge-base M B` is already in HEAD. True on any doubt — no branch known, no merged ref, a
-    missing ref, a git error (fail closed)."""
+    missing ref, a git error (fail closed). T348: `refs` (`[(directory, ref)]`) replaces the refs
+    the command merges, and `head` replaces HEAD; for the `main` push after a loop merge they are
+    the merged task branch and the remote's real `main` (None, unread: True)."""
     try:
         branches = {auto_mode.row_branch(row or "")}
         branches.update(auto_mode.branch_of(path)
                         for path in session_work.task_worktrees(ROOT, task_id, row))
         branches.discard(None)
-        refs = _merged_refs(command, cwd)
-        if not branches or not refs:
+        refs = _merged_refs(command, cwd) if refs is None else refs
+        if not branches or not refs or head is None:
             return True
         for where, ref in refs:
             if where is None:
@@ -1396,7 +1398,7 @@ def branch_carries_task_work(command, cwd, task_id, row):
                 base = _git(where, "merge-base", f"{ref}^{{commit}}", f"{branch}^{{commit}}")
                 if base is None or base.returncode != 0 or not base.stdout.strip():
                     return True
-                held = _git(where, "merge-base", "--is-ancestor", base.stdout.strip(), "HEAD")
+                held = _git(where, "merge-base", "--is-ancestor", base.stdout.strip(), head)
                 if held is None or held.returncode != 0:
                     return True
         return False
@@ -2513,26 +2515,37 @@ def _guides_added_since(directory, when):
     return {task for task, at in first.items() if at >= when.timestamp()}
 
 
+# T348: how many tasks a session tag's loop may hold In Progress or Ready for Review at once.
+LOOP_CAP = {"admin": 3, "ticket": 1}
+# T348: set by `admin_refusal` when the `[admin]` loop binding allowed a merge or push:
+# `(task ID, [(directory, task branch)], other tasks this session holds, the commit their work is
+# judged against: "HEAD", or for the `main` push the remote's real `main`)`. `main()` resets it.
+LOOP_BOUND = None
+
+
 def _session_holds(transcript_path, when, task_id):
-    """T317 G1: True when this session (or a sub-agent of it) changed task `task_id` since `when`, the
-    time of the request that set the session tag, and changed no other task that the board shows In
-    Progress or Ready for Review. False on any doubt (no transcript, no board, an error)."""
+    """T317 G1, T348: the other tasks this session holds, or None. None unless this session (or a
+    sub-agent of it) changed task `task_id` since `when`, the time of the request that set the
+    session tag; else the set of every other task (upper-cased) that the board shows In Progress or
+    Ready for Review and that this session changed since `when`. A Done task is never held. The
+    caller compares the count with the tag's `LOOP_CAP`. None on any doubt (no transcript, no
+    board, an error)."""
     try:
         calls = session_work.load_work(transcript_path, since=when)
         with open(KANBAN, encoding="utf-8") as f:
             kanban = f.read()
     except Exception:
-        return False
+        return None
     if calls is None:
-        return False
+        return None
     rows = auto_mode.board_rows(kanban, ("In Progress", "Ready for Review", "Done"))
     own_row = next((row for tid, row in rows if tid.upper() == task_id), None)
     if not session_work.worked_on(calls, task_id,
                                   session_work.task_worktrees(ROOT, task_id, own_row)):
-        return False
-    return not any(tid.upper() != task_id and session_work.worked_on(
-        calls, tid, session_work.task_worktrees(ROOT, tid, row))
-        for tid, row in auto_mode.board_rows(kanban))
+        return None
+    return {tid.upper() for tid, row in auto_mode.board_rows(kanban)
+            if tid.upper() != task_id and session_work.worked_on(
+                calls, tid, session_work.task_worktrees(ROOT, tid, row))}
 
 
 START_SCRIPT = ".claude/hooks/stop_auto_verify.py"
@@ -2794,6 +2807,7 @@ def admin_refusal(command, cwd, transcript_path, admin, tag=None):
 
         bound = tag != "ticket" and (task_id in _named_tasks(text, id_regex) or _guides_added_since(
             sorted(targets)[0][2], when) == {task_id} or answered())
+        loop_bound = None
         if not bound and tag is not None:
             # R1: the loop binds only through this session's own `--start` call after the tag
             # request, and a pass record written after that call. R4: for the merge and the task
@@ -2802,6 +2816,8 @@ def admin_refusal(command, cwd, transcript_path, admin, tag=None):
             # hook's close-out of that same run, which moves a `Mode: auto` row at once.
             # T372: the window starts at the tag's onset (a repeated same tag keeps it), and the
             # own start is the transcript's `--start` call or the run record's start stamp.
+            # T348/T348: the session holds at most `LOOP_CAP[tag]` tasks In Progress or Ready for
+            # Review, this one included.
             _, branch, where = sorted(targets)[0]
             onset = auto_mode.session_onset(transcript_path)
             since = onset[1] if onset is not None and onset[0] == tag and onset[1] <= when else when
@@ -2809,15 +2825,30 @@ def admin_refusal(command, cwd, transcript_path, admin, tag=None):
                                     _stamped_start_since(transcript_path, since, task_id, branch,
                                                          where)) if at is not None]
             started = min(starts) if starts else None
+            others = _session_holds(transcript_path, since, task_id)
+            cap = LOOP_CAP[tag]
+            if tag == "admin" and others is not None and len(others) + 1 > cap:
+                return (f"{task_id} is not bound by the `[admin]` loop: this session holds "
+                        f"{len(others) + 1} tasks In Progress or Ready for Review "
+                        f"({', '.join(sorted(others | {task_id}))}), above the loop's cap of {cap} "
+                        "tickets at once (a paused ticket counts until its row leaves In Progress)")
             bound = (started is not None
                      and (main_push or _ready_for_review(task_id)
                           or _closed_out_since(task_id, branch, where, started))
-                     and _session_holds(transcript_path, since, task_id)
+                     and others is not None and len(others) + 1 <= cap
                      and _pass_recorded_since(task_id, branch, where, started))
+            if bound and tag == "admin":
+                # The `main` push publishes the merged branch on top of the remote's real `main`, so
+                # another task's work is judged against that commit, not the local HEAD.
+                loop_bound = (task_id, [(w, b) for _, b, w in sorted(targets)], frozenset(others),
+                              _remote_main(where) if main_push else "HEAD")
         if not bound:
+            held = ("its only task In Progress or Ready for Review" if tag == "ticket" else
+                    f"one of at most {LOOP_CAP['admin']} tasks it holds In Progress or Ready for "
+                    "Review")
             loop = ("the task of this session's loop (its row in Ready for Review, or in Done by the "
                     "hook's close-out of that same pass, changed by this "
-                    "session since the tag request, its only task In Progress or Ready for Review, "
+                    f"session since the tag request, {held}, "
                     "its auto verify started by this session's own `python3 "
                     ".claude/hooks/stop_auto_verify.py --start <ID>` call after the request, and "
                     "the pass recorded after that call)")
@@ -2830,6 +2861,8 @@ def admin_refusal(command, cwd, transcript_path, admin, tag=None):
             if committed_verify_row(task_id, branch, where, hook_only=True) is not True:
                 return (f"{task_id} has no passed auto verify committed on {branch} (a hook-written "
                         "`auto-run by hook` row with its run record for that commit)")
+        global LOOP_BOUND
+        LOOP_BOUND = loop_bound
         return None
     except Exception as exc:
         return f"the `[admin]` check failed ({type(exc).__name__})"
@@ -3157,7 +3190,8 @@ def main():
 
     # T250 G1: the folder holding this session's transcript, where a user `/verify` line's own
     # session file is looked up. No path, no folder: such a line never passes.
-    global TRANSCRIPTS_DIR
+    global TRANSCRIPTS_DIR, LOOP_BOUND
+    LOOP_BOUND = None  # T348: only this call's `[admin]` check may set it
     transcript_path = event.get("transcript_path")
     if isinstance(transcript_path, str) and os.path.isabs(transcript_path):
         TRANSCRIPTS_DIR = os.path.dirname(transcript_path)
@@ -3286,6 +3320,21 @@ def main():
     if narrowed_push:
         in_progress = [tid for tid in in_progress if tid.upper() == scoped]
         ready_review = [tid for tid in ready_review if tid.upper() == scoped]
+
+    # T348: the `[admin]` loop runs up to 3 tickets at once. When its binding allowed this merge or
+    # push, the other tasks this session holds do not block it, unless the command brings in their
+    # commits (`branch_carries_task_work`, true on any doubt). Every other task keeps every check.
+    if LOOP_BOUND is not None:
+        _, loop_refs, loop_others, loop_head = LOOP_BOUND
+        loop_rows = dict(tasks_in_section("In Progress", id_pattern, with_lines=True))
+        loop_rows.update(tasks_in_section("Ready for Review", id_pattern, with_lines=True))
+
+        def carried(tid):
+            return (tid.upper() not in loop_others or branch_carries_task_work(
+                command, event.get("cwd"), tid, loop_rows.get(tid, ""), refs=loop_refs,
+                head=loop_head))
+        in_progress = [tid for tid in in_progress if carried(tid)]
+        ready_review = [tid for tid in ready_review if carried(tid)]
 
     # T250 G2: of the In Progress tasks left, only this session's work blocks a merge.
     if in_progress:

@@ -35,7 +35,9 @@ def test_scope_and_end():
 
 def test_loop_and_push():
     t = _text()
-    for w in ("one ready ticket", "auto verify", "origin", "main", "blocked", "pull request"):
+    # T348: `[ticket]` keeps "one ready ticket"; `[admin]` runs "up to 3 ready tickets at once".
+    for w in ("one ready ticket", "up to 3 ready tickets at once", "one merge at a time",
+              "session report", "auto verify", "origin", "main", "blocked", "pull request"):
         assert w in t
 
 

@@ -92,6 +92,10 @@ def test_a_second_open_task_of_the_session_does_not_bind(gate, tmp_path):
     fx = gate(kanban(ready=("T900", "T901")))
     auto_verified(fx)
     pass_written_at(fx, TAG_AT + 60)
+    # REPOINTED (T348): `[admin]` now binds the loop task while the session holds up to 3 tasks
+    # (TASK_GUIDE_T348 AC 1, decision 9), so this pin checks `[ticket]`, which still holds one.
+    # Was: `[admin]` and `MERGE + " " + BRANCH` from `fx.main`. The `[admin]` cap is pinned by
+    # `test_t348_admin_parallel.py` (AC 2).
     other = wrote(os.path.join(fx.main, "tasks", "TASK_REVIEW_T901.md"), TAG_AT + 20)
-    text = reason(MERGE + " " + BRANCH, fx.main, loop(tmp_path, "admin", extra=[other]))
+    text = reason(PUSH + " origin " + BRANCH, fx.wt, loop(tmp_path, "ticket", extra=[other]))
     assert text is not None and "not the task" in text, text
