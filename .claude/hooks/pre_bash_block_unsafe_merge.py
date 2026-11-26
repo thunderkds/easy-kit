@@ -167,7 +167,8 @@ def gh_merge_hit(command):
 
 def _gh_merge_hit(command):
     command = command.replace("\\\n", "")  # the shell removes a backslash-newline: it joins the words
-    scan = strip_quoted_spans(strip_heredoc_bodies(GH_QUOTED_WORD.sub(r"\2", command)))
+    # heredoc bodies first (T346): unquoting `<<'EOF'` to `<<EOF` first made the commit-message form unreadable
+    scan = strip_quoted_spans(GH_QUOTED_WORD.sub(r"\2", strip_heredoc_bodies(command)))
     if any(re.search(p, scan) for p in GH_MERGE_PATTERNS) or GH_VERB_HIDDEN.search(scan):
         return True
     for segment in COMMAND_SEPARATOR_PATTERN.split(strip_heredoc_bodies(command)):
