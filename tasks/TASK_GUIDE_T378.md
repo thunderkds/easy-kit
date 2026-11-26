@@ -1,0 +1,164 @@
+# TASK_GUIDE — T378: The sensitive-path hook answers in time and sees six more shell spellings
+**Date**: 2026-11-26
+**Complexity Level**: C2
+**Risk Level**: High
+**Priority**: P0
+**Assigned agent**: common-infrastructure (the Supervisor writes the code, DDR-0011)
+**Agent guide**: `agents/common-infrastructure.md`
+
+> This repo has no `docs/legacy/`: `PROJECT_SPEC.md` and `docs/claude-md/` are the source of truth.
+
+---
+
+## Mandatory Startup (Do Not Skip)
+
+1. Read `PROJECT_SPEC.md`
+2. Read the memory slice in your spawn prompt (`<!-- memory-slice -->`); `memory/MEMORY.md` in full only if the slice misses what your work reaches
+3. Read this file completely
+4. Read `agents/common-infrastructure.md`
+5. Apply the C2 process from the Complexity matrix in your role guide
+
+---
+
+## Requirement (Pillar 1 — Adapt the requirement)
+
+**User request (verbatim, 2026-11-26)**: "yes, should run" — the answer to the Supervisor's question "Shall I register the guard fix as a new task, coordinated with T377?" The question followed a report that four experiment reviewers found open problems in `pre_tool_sensitive_path.py`, which the Supervisor re-ran on commit `31578ac1`.
+
+**Restated intent**:
+1. The hook must answer quickly for an ordinary command. A word with two adjacent variables (`curl "http://${HOST}${PORT}/health"`) makes it walk the whole filesystem (T375 introduced this).
+2. A command that names a sensitive path or deletes a sensitive folder in one of the reported spellings must ask.
+3. The change only adds asks or removes a filesystem walk. No call that asks today goes silent.
+
+**Out of scope**: see the cut list under Approach.
+
+**Requirement Refs**: T375 (`tasks/TASK_REVIEW_T375.md`), T363 (folder rule).
+
+### Requirement Fidelity Gate (sign off BEFORE implementation)
+
+- [x] Restated intent matches the request — user, 2026-11-26 ("yes, should run" to registering the guard fix)
+- [x] Domain terms align with the `PROJECT_SPEC.md` glossary (sensitive path: no new term)
+- [x] Every Acceptance Criterion traces to a line of the Requirement
+
+---
+
+## Dependencies & Reachability
+
+**Depends on**: None. T377 (Ready for Review, another session) edits other lines of the same hook: whichever merges second rebases and re-runs its tests.
+**Entry point**: `.claude/hooks/pre_tool_sensitive_path.py` `main()` (PreToolUse hook on `Edit|Write|Bash`).
+
+---
+
+## Acceptance Criteria
+
+Project: root `.env`, `config/.env`, `my dir/.env`, `.claude/sensitive-paths.txt`. No `[admin]`. `⏎` is a newline.
+
+| # | Criterion (testable) | Traces to |
+|---|----------------------|-----------|
+| 1 | The hook requests no recursive (`**`) glob that a variable created, for `curl "http://${HOST}${PORT}/health"`, `ls /$a$b/x`, `ls "$a$b/x"`. An absolute pattern with two or more wildcard folders that variables created (`ls /$a/$b/x`) is not walked: the hook asks. | 1 |
+| 2 | These ask: `printf 'x\n';echo "A B">.e"n"v`, `echo "line one\nline two">.e"n"v`, `grep 'S\w' f; cat "my dir"/.e"n"v`, `echo "say \"hi\" now">.e"n"v`, `cat "a \" b" "my dir"/.e"n"v`, `cat "my dir"/.e"n"v`. | 2 |
+| 3 | `echo "$(date +%F)" 'a b';cat<.env$x;f='1'` asks. | 2 |
+| 4 | `echo x > $'.env'` and `echo x >> $".env"` ask. | 2 |
+| 5 | `echo "${ cat .e''nv; }"` and `echo "${\| cat .e''nv; }"` ask. | 2 |
+| 6 | With no `.env` file present, `echo K > .e"$x"nv`, `echo K > .e$x''nv` and `echo K > ."$E"env` ask. | 2 |
+| 7 | `find config -de\⏎lete`, `r\⏎m -rf config` and `rm -rf \⏎ config` ask. `echo a\\⏎rm -rf config` (an even number of backslashes: two commands) still asks. | 2, 3 |
+| 8 | Stay silent: `echo "see $x.env file"`, `grep -n ".env" .gitignore`, `echo "see .env file"`, `cat "$F"`, `ls $D/$E`, `curl "http://${HOST}${PORT}/health"`, `cat log.txt`. Every existing sensitive-path test passes unchanged. | 1, 3 |
+
+---
+
+## Evaluation & Acceptance
+
+### Success Criteria (observable, pass/fail)
+
+| # | Given | Expect | How it's checked |
+|---|-------|--------|------------------|
+| 1 | AC 1 commands | no variable-made `**` walk; the wide absolute pattern asks; each run ends under 10 s | automated (`.claude/hooks/tests/test_t378_guard_gaps.py`) |
+| 2 | AC 2-7 commands | ask | automated (same file) |
+| 3 | AC 8 commands | silent; older suites pass | automated |
+
+### Verification Command (exact, runnable)
+
+```bash
+python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t378_guard_gaps.py .claude/hooks/tests/test_t375_dequote_tokens.py .claude/hooks/tests/test_t376_admin_state_folder.py .claude/hooks/tests/test_t371_admin_approval.py .claude/hooks/tests/test_t374_folder_rule_followups.py .claude/hooks/tests/test_t363_folder_level.py .claude/hooks/tests/test_pre_tool_sensitive_path.py .claude/hooks/tests/test_t316_list_self_protect.py .claude/hooks/tests/test_t314_fix_round.py .claude/hooks/tests/test_t314_online_approval.py .claude/hooks/tests/test_t342_quoted_glob.py
+```
+
+### Evidence (filled by reviewer at Stage 4/5)
+
+> Filled in `tasks/TASK_REVIEW_T378.md`.
+
+---
+
+## UI / Design Acceptance Criteria
+
+No UI. ☐ N/A: a PreToolUse hook.
+
+---
+
+## Approach
+
+**Pattern reference**: `test_t375_dequote_tokens.py` (harness); `MAX_CD_FOLDERS` in the hook (too wide to judge: raise, so the hook asks).
+
+**Vital slice**: in the hook only —
+- a second word reading that pairs quotes as the shell does, added to the T375 reading (union: it only adds asks);
+- built parts replaced before quotes are removed; `${ …}` and `${|…}` are not built parts;
+- `$` allowed before a quoted redirect target;
+- backslash-newline (odd count only) joined before segments are split;
+- runs of `*` made by variables collapsed to one; a too-wide absolute pattern raises.
+
+**Cut list** (not built; each stays open):
+- a `**` the user typed (walked before T375 too)
+- relative patterns with many variable folders in a very large project (slow, bounded by the project)
+- the heredoc-apostrophe report (not reproduced on `31578ac1`)
+- reviewer P3 items: extra asks on messages, `${x:-${y}}` nesting, quadratic time on many unclosed `${`
+- `eval`, `python -c`, words built from a variable alone (recorded limits since T375)
+
+Design reason: three Advocates (2026-11-26) agreed that patching one shape at a time does not converge, and that a fix should fail toward asking.
+
+---
+
+## Edge Case Checklist
+
+- [ ] The added reading must not undo `echo "see $x.env file"` staying silent
+- [ ] `echo a\\⏎…` is two commands: do not join
+- [ ] A hook error still asks (fail closed)
+- [ ] Pin-test pre-flight: the sensitive-path suites in the Verification Command
+- [ ] Stale references: the hook header's list of recorded limits
+
+---
+
+## Files to Change (Predicted)
+
+| File | Change |
+|------|--------|
+| `.claude/hooks/pre_tool_sensitive_path.py` | the vital slice and the header |
+| `.claude/hooks/tests/test_t378_guard_gaps.py` (new) | AC 1-8 |
+| Pre-existing pin tests | the sensitive-path suites: expected unchanged; a failure is escalated, not repointed |
+
+## Files Must NOT Touch
+
+| File | Reason |
+|------|--------|
+| `.claude/settings.json` | the user's settings (uncommitted edits present) |
+| `.claude/sensitive-paths.txt` | which paths are sensitive is unchanged |
+| `.claude/hooks/pre_bash_block_unsafe_merge.py` | the merge gate is unchanged |
+| `../wt-t377` | another session's worktree |
+
+---
+
+## Test Plan
+
+Test first: the new file fails on `main`. Then the change, the Verification Command, and the full suite compared with the `main` baseline.
+
+---
+
+## Completion Checklist
+
+- [ ] Implementation done
+- [ ] `code-review` run; `security-review` run
+- [ ] Tests written AND pass — output in `tasks/TASK_REVIEW_T378.md` Evidence
+- [ ] Auto verify pass
+- [ ] `memory/` updated (if new patterns)
+- [ ] Board current
+
+---
+
+## Questions Log

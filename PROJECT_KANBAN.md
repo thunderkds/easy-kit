@@ -97,6 +97,7 @@
 
 
 ### In Progress
+- [ ] **T378** — The sensitive-path hook answers in time (no `**` walk from adjacent variables) and sees six more shell spellings | common-infrastructure | C2 | Risk: High | P0 | Guide: `tasks/TASK_GUIDE_T378.md` | Registered 2026-11-26, user: "yes, should run" | Track: extended | Started 2026-11-26: branch `fix/t378-guard-gaps`, worktree `../wt-t378` | Same file as T377: whichever merges second rebases
 
 
 
