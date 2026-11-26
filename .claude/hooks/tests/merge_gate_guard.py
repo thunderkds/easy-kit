@@ -130,9 +130,10 @@ GATE_REL = ".claude/hooks/pre_bash_block_unsafe_merge.py"
 #          tasks In Progress or Ready for Review (`LOOP_CAP`, `_session_holds` returns the held set,
 #          counted over the T372 onset window), and the other held tasks do not block a loop-bound
 #          merge or push unless it brings in their commits (`LOOP_BOUND`, `branch_carries_task_work`
-#          `refs`/`head`) (`tasks/TASK_GUIDE_T348.md`, AC 1-4). Authorised by the user: the T348
-#          board row, registered on "yes, register T347–T349" (2026-11-24), names this file as the
-#          port's conflict; the T327 design was settled by the user on 2026-11-16.
+#          `refs`/`head`) (`tasks/TASK_GUIDE_T348.md`, AC 1-4). Supervisor sign-off under session
+#          `[admin]`, 2026-11-26 (the user's "continue the next tasks [admin]"); the T348 board row,
+#          registered on "yes, register T347–T349" (2026-11-24), names this file as the port's
+#          conflict, and the T327 design was settled by the user on 2026-11-16.
 #   T370 — the default branch is the setting `EASY_KIT_DEFAULT_BRANCH` (`.claude/settings.json`
 #          `"env"`, default `main`; `_main_branch`, `_default_branch_refusal`): the branch pushed
 #          after the merge, the remote ref `_remote_main` reads, and the review span base; a bad

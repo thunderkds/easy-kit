@@ -2816,7 +2816,7 @@ def admin_refusal(command, cwd, transcript_path, admin, tag=None):
             # hook's close-out of that same run, which moves a `Mode: auto` row at once.
             # T372: the window starts at the tag's onset (a repeated same tag keeps it), and the
             # own start is the transcript's `--start` call or the run record's start stamp.
-            # T348/T348: the session holds at most `LOOP_CAP[tag]` tasks In Progress or Ready for
+            # T348: the session holds at most `LOOP_CAP[tag]` tasks In Progress or Ready for
             # Review, this one included.
             _, branch, where = sorted(targets)[0]
             onset = auto_mode.session_onset(transcript_path)
