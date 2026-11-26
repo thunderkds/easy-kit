@@ -97,7 +97,6 @@
 
 
 ### In Progress
-- [ ] **T377** — The `[ticket]` session tag gets the sensitive-path hook's `[admin]` rule | common-infrastructure | C2 | Risk: High | P1 | Guide: `tasks/TASK_GUIDE_T377.md` | Registered 2026-11-26, user: "let apply to the [ticket] tag also" | Track: extended | Started 2026-11-26: branch `fix/t377-ticket-sensitive-path`, worktree `../wt-t377`
 
 
 
@@ -111,6 +110,7 @@
 
 
 ### Ready for Review
+- [ ] **T377** — The `[ticket]` session tag gets the sensitive-path hook's `[admin]` rule | common-infrastructure | C2 | Risk: High | P1 | Guide: `tasks/TASK_GUIDE_T377.md` | Registered 2026-11-26, user: "let apply to the [ticket] tag also" | Track: extended | Started 2026-11-26: branch `fix/t377-ticket-sensitive-path`, worktree `../wt-t377` | Ready for Review 2026-11-26 [admin]: Reviewer: T377 round 1 PASS (P2-1 and P3-1/P3-2 fixed in `31732c82`), round 2 PASS (P3 only, `001b4204`); 3-Advocate Debate: full scope kept, merge waits for the user's yes on the scope; auto verify next
 
 
 
