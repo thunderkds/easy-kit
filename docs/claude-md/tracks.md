@@ -654,8 +654,12 @@ appends one line (time, session, agent, task, tool, target, paths, patterns) to
 `<anchors base>/<repo slug>/sensitive-admin-<session>.jsonl`, the folder agents may not write to; the
 task's final report gets one line per call. The log is a record kept by convention, not a tamper-proof
 one: the deny rules that keep agents out of that folder are patterns. A call that touches the guard's
-own files (`.claude/state/**`, the approval file, `.claude/sensitive-paths.txt`) still asks, and so
-does a call whose log line cannot be written. Outside `[admin]` every sensitive call asks.
+controls (the approval file, `.claude/state/pending/**`, `.claude/sensitive-paths.txt`) still asks, a
+read included, and so does a call whose log line cannot be written. The rest of `.claude/state/**`
+follows the rule above (T376), but a write passes only for a named file in it. A write on a folder,
+after a `cd` into `.claude`, or through a link asks. A state path with a part the shell builds
+(`$P`, `$(…)`, a glob) or a `pending` folder in any case asks too. Outside `[admin]` every
+sensitive call asks.
 
 **The remote (T321).** `origin` unless `EASY_KIT_ADMIN_REMOTE` in `.claude/settings.json` `"env"` names
 another one (set it by hand, then start a new session); every `origin` in the list below then reads as that
