@@ -57,12 +57,13 @@ listed or protected file in it, or the walk cannot finish or cannot read a folde
 segment, wrapped or not, adds its target to the folders later segments are judged against (T374). A `{a,b}` brace token is expanded and each
 expansion is checked as a path; a token over `MAX_BRACE_EXPANSIONS` paths asks.
 
-Under `[admin]` (T371): when the session tag `[admin]` holds (`auto_mode.session_request`, which
+Under `[admin]` (T371), and under `[ticket]` the same (T377; the log line's `tag` names which): when
+the session tag `[admin]` or `[ticket]` holds (`auto_mode.session_request`, which
 honours `[stop]`, another tag and a resume), the hook does not ask. A call that only reads
 (`READ_ONLY_COMMANDS`, words dequoted, no environment prefix, redirect, `tee` or word the shell still
 builds with `$`, a backtick or `{`) gets no output. Any
 other call gets no decision (the normal permission flow, never `allow`) after one JSON line (time,
-session, agent, task, tool, target, paths, patterns) is appended to
+session, agent, task, tool, target, paths, patterns, tag) is appended to
 `<anchors base>/<repo slug>/sensitive-admin-<session>.jsonl` (the folder must be ours, mode 0700 and
 not a link; the file is opened `O_APPEND|O_NOFOLLOW`, 0600), and an `additionalContext` note asks for a
 line in the task's final report. A call that touches the guard's controls (`ADMIN_ASK_PATTERNS`:
@@ -823,13 +824,13 @@ def admin_must_ask(hits, cwd, reads):
 
 
 def admin_in_force(event):
-    """T371: True when `[admin]` holds for this call: the session tag, or the latest request the user
-    typed (outside code spans and quotes, `[stop]` in it turns it off). Read only from the
-    transcript, as the merge gate reads it; any doubt is False (the hook asks)."""
+    """T371: the session tag in force for this call when it gets the approve-and-log rule: "admin",
+    or (T377) "ticket"; else None. Read only from the transcript, as the merge gate reads it; any
+    doubt is None (the hook asks)."""
     # The session tag only: every typed `[admin]` sets it, and it is the reader that honours `[stop]`,
     # another tag and a resume (round 1: a fallback to the latest request kept a pre-resume tag).
     session = auto_mode.session_request(event.get("transcript_path"))
-    return session is not None and session[0] == "admin"
+    return session[0] if session is not None and session[0] in ("admin", "ticket") else None
 
 
 def only_reads(tool_name, tool_input):
@@ -872,7 +873,7 @@ def admin_log_path(root, session_id):
     return os.path.join(base, repo_slug(root), f"{ADMIN_LOG_PREFIX}{session_id}.jsonl")
 
 
-def log_admin_approval(root, event, task_id, listed):
+def log_admin_approval(root, event, task_id, listed, tag="admin"):
     """T371: append one JSON line for an approved write; the path of the log. Any failure raises
     (main() then asks): the approval exists only with its log line."""
     path = admin_log_path(root, event.get("session_id"))
@@ -885,7 +886,7 @@ def log_admin_approval(root, event, task_id, listed):
     tool_input = event.get("tool_input") or {}
     target = tool_input.get("command") if event.get("tool_name") == "Bash" else tool_input.get("file_path")
     line = {"time": datetime.now(timezone.utc).isoformat(), "session": event.get("session_id"),
-            "decision": "not asked by the hook ([admin])",
+            "decision": f"not asked by the hook ([{tag}])", "tag": tag,
             "agent": event.get("agent_id"), "task": task_id, "tool": event.get("tool_name"),
             "target": str(target)[:2000], "paths": [p for p, _ in listed],
             "patterns": [pat for _, pat in listed]}
@@ -1029,15 +1030,15 @@ def main():
                 keys.append(key)
         if not unpredicted:
             sys.exit(0)
-        admin = admin_in_force(event)
+        admin = admin_in_force(event)  # T377: "admin" or "ticket", else None
         reads = admin and only_reads(tool_name, tool_input)
         if admin and not admin_must_ask(unpredicted_hits, cwd, reads):
             # T371: the guard's controls always ask, a read form included (round 1, V1); T376:
             # the rest of `.claude/state` is an ordinary sensitive path here
             if reads:
                 sys.exit(0)  # a read passes under [admin], with no log
-            log = log_admin_approval(root, event, task_id, unpredicted)
-            note = ("[admin]: the sensitive-path hook did not ask about this " + tool_name + " call (" +
+            log = log_admin_approval(root, event, task_id, unpredicted, admin)
+            note = (f"[{admin}]: the sensitive-path hook did not ask about this " + tool_name + " call (" +
                     ", ".join(f"{p} (pattern `{pat}`)" for p, pat in unpredicted) +
                     f"); not asked, logged to {log}. The normal permission flow still applies. "
                     "Add one line for it to the task's final report.")
