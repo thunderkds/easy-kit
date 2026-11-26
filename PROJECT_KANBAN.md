@@ -95,7 +95,6 @@
 
 
 ### In Progress
-- [ ] **T348** — `[admin]` session loop runs tickets in parallel and skips a paused ticket (was local T327; renumbered 2026-11-24 — upstream T327 is a different task) | common-infrastructure | C3 | Risk: High | P1 | Registered 2026-11-24, user: "yes, register T347–T349" | Source: branch `feat/t327-admin-parallel`; merged into local `main` only as `0cd9d7ba`, kept on `local/nov20-t326-t328`; never reached `github/main` | Port: re-apply onto current `main`; conflicts expected in `AGENTS.md`, `docs/claude-md/tracks.md`, `site/docs.html`, `.claude/hooks/pre_bash_block_unsafe_merge.py` (upstream T320 changed the merge gate) and the AGENTS.md byte-identity pin; old Stage 4 and verify results do not carry over — redo Stage 4 and auto verify on the ported code | Guide: `tasks/TASK_GUIDE_T348.md` | Track: extended | Started 2026-11-26 [admin]: branch `feat/t348-admin-parallel`, worktree `../wt-t348`
 - [ ] **T378** — The sensitive-path hook answers in time (no `**` walk from adjacent variables) and sees six more shell spellings | common-infrastructure | C2 | Risk: High | P0 | Guide: `tasks/TASK_GUIDE_T378.md` | Registered 2026-11-26, user: "yes, should run" | Track: extended | Started 2026-11-26: branch `fix/t378-guard-gaps`, worktree `../wt-t378` | Same file as T377: whichever merges second rebases
 
 
@@ -110,6 +109,7 @@
 
 
 ### Ready for Review
+- [ ] **T348** — `[admin]` session loop runs tickets in parallel and skips a paused ticket (was local T327; renumbered 2026-11-24 — upstream T327 is a different task) | common-infrastructure | C3 | Risk: High | P1 | Registered 2026-11-24, user: "yes, register T347–T349" | Source: branch `feat/t327-admin-parallel`; merged into local `main` only as `0cd9d7ba`, kept on `local/nov20-t326-t328`; never reached `github/main` | Port: re-apply onto current `main`; conflicts expected in `AGENTS.md`, `docs/claude-md/tracks.md`, `site/docs.html`, `.claude/hooks/pre_bash_block_unsafe_merge.py` (upstream T320 changed the merge gate) and the AGENTS.md byte-identity pin; old Stage 4 and verify results do not carry over — redo Stage 4 and auto verify on the ported code | Guide: `tasks/TASK_GUIDE_T348.md` | Track: extended | Started 2026-11-26 [admin]: branch `feat/t348-admin-parallel`, worktree `../wt-t348` | Ready for Review 2026-11-26 (Reviewer round 2 PASS at `c47504f2`)
 
 
 
