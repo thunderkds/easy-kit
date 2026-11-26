@@ -79,7 +79,7 @@
 ### Verification Command (exact, runnable)
 
 ```bash
-python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t369_stable_slug.py .claude/hooks/tests/test_trace_chain.py .claude/hooks/tests/test_t377_ticket_tag.py .claude/hooks/tests/test_t376_admin_state_folder.py .claude/hooks/tests/test_t371_admin_approval.py .claude/hooks/tests/test_t317_fix_round.py tests/test_auto_verify.py
+python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t369_stable_slug.py .claude/hooks/tests/test_trace_chain.py .claude/hooks/tests/test_t377_ticket_tag.py .claude/hooks/tests/test_t376_admin_state_folder.py .claude/hooks/tests/test_t371_admin_approval.py .claude/hooks/tests/test_t317_fix_round.py .claude/hooks/tests/test_t341_reviewer_done.py tests/test_auto_verify.py
 ```
 
 ### Evidence (filled by reviewer at Stage 4/5)
@@ -107,7 +107,7 @@ No UI. ☐ N/A: a hook library and its callers.
 ## Edge Case Checklist
 
 - [ ] Two hooks pin at once: the pin is made with `os.link` from a temp file, so the second gets `FileExistsError` and keeps the first
-- [ ] The pin key uses `realpath(root)`: a symlinked `CLAUDE_PROJECT_DIR` and the real path share a pin
+- [ ] The pin key uses `realpath(root)`, but the pin is trusted only when its basename part equals the given root's basename: a symlinked `CLAUDE_PROJECT_DIR` with another name falls back to the formula (safe; its slug can still move on a remote change)
 - [ ] `CLAUDE_TRACE_ANCHOR_DIR` (tests): the pin lives under that base
 - [ ] `test_t317_fix_round.py:184` removes the override and calls a reader: no pin is written to the real home
 - [ ] Pin-test pre-flight: `test_trace_chain.py:143` pins the `-noremote` slug form
