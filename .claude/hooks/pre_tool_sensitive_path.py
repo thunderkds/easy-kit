@@ -164,7 +164,7 @@ try:
     from task_context import resolve_task_id  # noqa: E402
     from board.moments import board_mode  # noqa: E402
     import auto_mode  # noqa: E402
-    from trace_chain import ANCHOR_DIR_ENV, DEFAULT_ANCHOR_BASE, repo_slug  # noqa: E402
+    from trace_chain import ANCHOR_DIR_ENV, DEFAULT_ANCHOR_BASE, pin_slug, repo_slug  # noqa: E402
     IMPORT_ERROR = None
 except Exception as exc:  # pragma: no cover - exercised via subprocess test
     IMPORT_ERROR = exc
@@ -876,6 +876,7 @@ def admin_log_path(root, session_id):
 def log_admin_approval(root, event, task_id, listed, tag="admin"):
     """T371: append one JSON line for an approved write; the path of the log. Any failure raises
     (main() then asks): the approval exists only with its log line."""
+    pin_slug(root)  # T369: a writer pins the slug before its first record
     path = admin_log_path(root, event.get("session_id"))
     folder = os.path.dirname(path)
     os.makedirs(folder, mode=0o700, exist_ok=True)

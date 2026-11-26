@@ -79,7 +79,9 @@ class Sandbox:
 
     def anchor_files(self):
         found = []
-        for dirpath, _, names in os.walk(self.anchor_base):
+        for dirpath, dirs, names in os.walk(self.anchor_base):
+            if dirpath == self.anchor_base and "pins" in dirs:
+                dirs.remove("pins")  # T369: the slug pin is not an anchor
             found += [os.path.join(dirpath, n) for n in names]
         return found
 
