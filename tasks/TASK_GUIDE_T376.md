@@ -107,11 +107,11 @@ No UI. ☐ N/A: a PreToolUse hook and doctrine text.
 
 ## Edge Case Checklist
 
-- [ ] A symlink in `.claude/state` that resolves outside the project: a floating form, so a write asks
-- [ ] `sensitive-approvals.json.bak` under the state folder: the approvals name pattern, asks
-- [ ] `rm -rf .claude/state` when the folder holds only `foo.json`: a folder, asks
-- [ ] Pin-test pre-flight: T371 AC4 still lists only controls (`.claude/sensitive-paths.txt`, `rm -rf .claude`, the approval file)
-- [ ] Stale references: the hook header (`[admin]` paragraph); `docs/claude-md/tracks.md` `### Admin tag`
+- [x] A symlink in `.claude/state` that resolves outside the project: a floating form, so a write asks
+- [x] `sensitive-approvals.json.bak` under the state folder: the approvals name pattern, asks
+- [x] `rm -rf .claude/state` when the folder holds only `foo.json`: a folder, asks
+- [x] Pin-test pre-flight: T371 AC4 still lists only controls (`.claude/sensitive-paths.txt`, `rm -rf .claude`, the approval file)
+- [x] Stale references: the hook header (`[admin]` paragraph); `docs/claude-md/tracks.md` `### Admin tag`
 
 ---
 
@@ -152,3 +152,5 @@ Test first: the new file fails on `main`. Then the change, the Verification Comm
 ---
 
 ## Questions Log
+
+- 2026-11-26, Reviewer: T376 round 1 FAIL (P1-1 a link in the state folder to a control passed; P2-1 a shell-built part reached `pending/`; P3-1 `Pending/`). Fixed in round 2: any link on a state write asks; a state part outside `[A-Za-z0-9._/-]` asks; `pending` is matched in any case. Not fixed (P3): creating a link in the state folder is itself a logged write; a write through it then asks.
