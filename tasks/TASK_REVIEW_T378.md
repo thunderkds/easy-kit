@@ -136,7 +136,7 @@ hook; I did not work around it.
 | **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | At `d7ed7e8f`: `.claude/hooks/tests/test_t378_guard_gaps.py` covers the listed AC 1-9 commands. Round 3 passes. One AC 1 sentence does not hold for a quoted variable (R3-P2-1, open) |
 | Verification command run | ☑ pass | Supervisor, `d7ed7e8f`: `206 passed, 419 subtests passed in 32.73s` |
 | Negative cases hold | ☑ pass | Each test set failed before its fix: `22 failed, 8 passed, 7 subtests passed in 2.10s` (before the first commit), `25 failed, 17 passed, 33 subtests passed in 5.74s` (round 1), `9 failed, 20 passed, 55 subtests passed in 3.08s` (round 2). Reviewer, merge-base hook: `38 failed, 18 passed, 28 subtests passed in 38.17s`. Round 3 random run: no unexplained ask-to-silent case |
-| verify | ☐ pass / ☐ fail / ☐ N/A | |
+| verify | ☑ fail | auto-run by hook, session 4a32d91a-5d65-434b-92b2-12d77cfaa2fc, commit 99a54a0330f4b907149a8fbfcc0b68ff3543ba75, log .claude/verify-runs/T378-99a54a0330f4.log — fail |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | The hook, the new test, the guide diff, `lib/shell_data.py`, `lib/project_root.py`, the sensitive-path test suites |
 | Full smoke suite still green (no regression) | ☑ pass | `pytest .claude/hooks/tests tests` at `d7ed7e8f`: `96 failed, 8289 passed, 7 skipped, 445 subtests passed in 929.04s (0:15:29)`. At `c16d3751`: `97 failed, 8267 passed, 7 skipped, 382 subtests passed in 587.96s`. No failure only on the branch |
 | **Companion score (easy-verifier)** | ☑ N/A | Not run |
@@ -500,3 +500,17 @@ No code or guide change after `d7ed7e8f`: it would need a fourth reviewer. The u
 - Rule conflict, not resolved here: `docs/claude-md/pipeline-stages.md` says "Address all findings before moving to Stage 5"; `skills/code-review/SKILL.md` says P2/P3 fixes are suggestions only.
 - Round 3 reviewer note: one of its commands created and removed an empty file `.git/HEAD.probe` in the main checkout; the file is absent.
 
+
+## Auto verify on `99a54a03` (2026-11-26): FAIL
+
+Copied from the run log `.claude/verify-runs/T378-99a54a0330f4.log` (gitignored). The verdict row above is the hook's.
+
+| Command | merge base / `main` | branch |
+|---|---|---|
+| `rm -rf config; echo "${ ls /**/zz; }"` | ask, 0.15s | no answer after 30s |
+| `echo "${ ls /**/zz; }"; cat .env` | ask, 0.12s | no answer after 150s |
+| `cat "$ROOT"/**/package.json` | silent, 18s | walks from `/`, ask after 9.6s |
+
+- The first two rows are R3-P3-1. The reviewer rated it non-blocking from the walk request alone. The run shows that a command that asks on `main` gets no answer in time on the branch, so Requirement line 3 does not hold.
+- The third row is R3-P2-1 (AC 1 sentence).
+- No fix started: the Supervisor had told the user it would stop and ask if the same defect came back. Waiting for the user's decision.
