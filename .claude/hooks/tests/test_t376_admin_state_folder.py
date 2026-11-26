@@ -21,7 +21,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_t371_admin_approval import AdminApproval  # noqa: E402
 
 
-
 class StateFolder(AdminApproval):
     def setUp(self):
         super().setUp()
@@ -82,6 +81,29 @@ class UnderAdmin(StateFolder):
 
     def test_edge_an_approvals_backup_still_asks(self):
         self.assert_ask(self.pre("Write", ".claude/state/sensitive-approvals.json.bak"))
+
+    def test_fix_p1_a_link_in_the_state_folder_to_a_control_still_asks(self):
+        state = os.path.join(self.project, ".claude", "state")
+        os.symlink("sensitive-approvals.json", os.path.join(state, "lnk_appr.json"))
+        os.symlink(os.path.join(state, "foo.json"), os.path.join(state, "lnk_foo.json"))
+        for cmd in ("printf x > .claude/state/lnk_appr.json", "printf x > .claude/state/lnk_foo.json"):
+            with self.subTest(command=cmd):
+                self.assert_ask(self.pre("Bash", cmd))
+
+    def test_fix_p2_a_shell_built_part_of_a_state_path_still_asks(self):
+        for cmd in ("P=pending; printf x > .claude/state/$P/y.json",
+                    "printf x > .claude/state/${P:-pending}/y.json",
+                    "printf x > .claude/state/$(echo pending)/y.json",
+                    "printf x > .claude/state/pend$X/y.json",
+                    "cat .claude/state/$P/x.json"):
+            with self.subTest(command=cmd):
+                self.assert_ask(self.pre("Bash", cmd))
+
+    def test_fix_p3_pending_in_any_case_still_asks(self):
+        for tool, target in (("Write", ".claude/state/Pending/y.json"),
+                             ("Bash", "cat .claude/state/PENDING/x.json")):
+            with self.subTest(tool=tool, target=target):
+                self.assert_ask(self.pre(tool, target))
 
 
 if __name__ == "__main__":

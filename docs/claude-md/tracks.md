@@ -657,7 +657,8 @@ one: the deny rules that keep agents out of that folder are patterns. A call tha
 controls (the approval file, `.claude/state/pending/**`, `.claude/sensitive-paths.txt`) still asks, a
 read included, and so does a call whose log line cannot be written. The rest of `.claude/state/**`
 follows the rule above (T376), but a write passes only for a named file in it. A write on a folder,
-after a `cd` into `.claude`, or through a link that leaves the project asks. Outside `[admin]` every
+after a `cd` into `.claude`, or through a link asks. A state path with a part the shell builds
+(`$P`, `$(…)`, a glob) or a `pending` folder in any case asks too. Outside `[admin]` every
 sensitive call asks.
 
 **The remote (T321).** `origin` unless `EASY_KIT_ADMIN_REMOTE` in `.claude/settings.json` `"env"` names
