@@ -58,12 +58,12 @@ segment, wrapped or not, adds its target to the folders later segments are judge
 expansion is checked as a path; a token over `MAX_BRACE_EXPANSIONS` paths asks.
 
 Under `[admin]` (T371), and under `[ticket]` the same (T377; the log line's `tag` names which): when
-the session tag `[admin]` holds (`auto_mode.session_request`, which
+the session tag `[admin]` or `[ticket]` holds (`auto_mode.session_request`, which
 honours `[stop]`, another tag and a resume), the hook does not ask. A call that only reads
 (`READ_ONLY_COMMANDS`, words dequoted, no environment prefix, redirect, `tee` or word the shell still
 builds with `$`, a backtick or `{`) gets no output. Any
 other call gets no decision (the normal permission flow, never `allow`) after one JSON line (time,
-session, agent, task, tool, target, paths, patterns) is appended to
+session, agent, task, tool, target, paths, patterns, tag) is appended to
 `<anchors base>/<repo slug>/sensitive-admin-<session>.jsonl` (the folder must be ours, mode 0700 and
 not a link; the file is opened `O_APPEND|O_NOFOLLOW`, 0600), and an `additionalContext` note asks for a
 line in the task's final report. A call that touches the guard's controls (`ADMIN_ASK_PATTERNS`:

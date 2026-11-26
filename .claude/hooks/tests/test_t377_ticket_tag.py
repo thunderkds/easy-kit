@@ -62,6 +62,22 @@ class AutoAlone(StateFolder):
         self.assertEqual(self.log_lines(), [])
 
 
+class AdminAndTicketInOneRequest(StateFolder):
+    requests = ("work the board [admin] [ticket]",)
+
+    def test_ticket_wins_and_the_rule_holds(self):
+        self.assert_approved(self.pre("Write", ".env"))
+        self.assertEqual([line.get("tag") for line in self.log_lines()], ["ticket"])
+
+
+class AdminThenTicket(StateFolder):
+    requests = ("do it [admin]", "now the board [ticket]")
+
+    def test_the_later_tag_is_in_force(self):
+        self.assert_approved(self.pre("Write", ".env"))
+        self.assertEqual([line.get("tag") for line in self.log_lines()], ["ticket"])
+
+
 class UnderAdminTag(StateFolder):
     def test_ac4_the_admin_log_line_names_admin(self):
         self.assert_approved(self.pre("Write", ".env"))

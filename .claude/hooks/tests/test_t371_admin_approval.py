@@ -2,7 +2,7 @@
 """T371 — under `[admin]` the sensitive-path hook approves instead of asking, and logs every
 approved write (`tasks/TASK_GUIDE_T371.md`, AC 1-7).
 
-  * Outside `[admin]` nothing changes: every sensitive call asks.
+  * Outside `[admin]` and `[ticket]` (T377) nothing changes: every sensitive call asks.
   * Under `[admin]` (a session tag, or the latest typed request carrying it) a call that only reads
     passes with no log; a write, delete, move or run passes (no decision: the normal permission
     flow) after one JSON line is appended to `<anchors base>/<repo slug>/sensitive-admin-<session>.jsonl`.

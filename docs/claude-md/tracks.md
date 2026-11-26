@@ -650,7 +650,7 @@ When the hook left `Paused: done not moved`, the row is not in Done and the comm
 not ask you about a sensitive-path call. A call that only reads (`ls`, `cat`, `head`, `tail`, `grep`,
 `wc`, `stat`, `find` with no `-delete`/`-exec`/`-ok`/`-fprint`, with no redirect or environment
 prefix) passes with no log. Any other call goes on to the normal permission flow only after the hook
-appends one line (time, session, agent, task, tool, target, paths, patterns) to
+appends one line (time, session, agent, task, tool, target, paths, patterns, tag) to
 `<anchors base>/<repo slug>/sensitive-admin-<session>.jsonl`, the folder agents may not write to; the
 task's final report gets one line per call. The log is a record kept by convention, not a tamper-proof
 one: the deny rules that keep agents out of that folder are patterns. A call that touches the guard's
@@ -658,8 +658,8 @@ controls (the approval file, `.claude/state/pending/**`, `.claude/sensitive-path
 read included, and so does a call whose log line cannot be written. The rest of `.claude/state/**`
 follows the rule above (T376), but a write passes only for a named file in it. A write on a folder,
 after a `cd` into `.claude`, or through a link asks. A state path with a part the shell builds
-(`$P`, `$(…)`, a glob) or a `pending` folder in any case asks too. Outside `[admin]` every
-sensitive call asks.
+(`$P`, `$(…)`, a glob) or a `pending` folder in any case asks too. Outside `[admin]` and
+`[ticket]` every sensitive call asks.
 
 **The remote (T321).** `origin` unless `EASY_KIT_ADMIN_REMOTE` in `.claude/settings.json` `"env"` names
 another one (set it by hand, then start a new session); every `origin` in the list below then reads as that
