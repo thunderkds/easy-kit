@@ -153,3 +153,173 @@ the commit existed (see "Negative cases hold").
 **DELTA**: The listed AC spellings now ask, and the three adjacent-variable commands request no `**`.
 
 **WITNESS**: qa-expert reviewer session, 2026-11-26.
+
+---
+
+## Round 2
+
+> Independent review (qa-expert), 2026-11-26. Commit `4d648091dc213e248ab2d05d26f2994410253ba2`,
+> diff `main...4d648091` (merge base `c16d3751`; `main` is now `e8e2d709`).
+> The spawn prompt named `4d6480914f2ec14fa6edc2f23feea6baed58e0bd`. No such object exists here. Only
+> the first 8 characters match the branch head, so the head is what this round reviewed.
+
+### Verdict: FAIL
+
+P0 0, P1 2, P2 1, P3 3. AC 1-9 hold as written, and the round 1 findings are answered. The two P1
+findings break Requirement line 3 ("No call that asks today goes silent"): the round 1 fixes and the
+`${ …; }` change turn asks into silence in shapes that the one written exception does not cover.
+
+### Method and limits
+
+- The `Skill` tool is not available in this session. I followed `skills/code-review/SKILL.md` and
+  `skills/code-review/references/security-reviewer.md` by hand, as one reviewer. No persona was
+  spawned. The built-in `security-review` did not run. No second agent re-checked a security finding;
+  "confirmed" below means confirmed by execution.
+- Differential probes: merge-base hook against the new hook, `glob.iglob` replaced by a matcher over a
+  virtual file list, a time limit on each call. 2 x 150,000 random commands, no timeout.
+- The end-to-end probe (5 commands through hook `main()`) and the test runs used the real glob. The
+  probe's patterns were relative and ran in 3-file scratch projects; the old hook walked `certs/**`
+  there. This is outside the "always stub" probe rule; no walk left the scratch folder.
+- Shell behaviour was run with GNU bash 5.3.9 in a scratch folder with fake files, `env -i`, `timeout`.
+- Lane check: `lane: C2, 3 files, 373 lines, FITS; unpredicted: tasks/TASK_GUIDE_T378.md`.
+- Entry point `main()`: reachable.
+
+### Round 1 findings
+
+| Round 1 | State at `4d648091` |
+|---|---|
+| P1-1 typed `**` cut to `*` | Answered for `**` (`TypedWalk` passes). The same collapse still cuts a typed single `*`: R2-P1-1 |
+| P1-2 `"${ cat .env; }"` silent | Answered (`test_ac5_a_plain_brace_substitution_in_quotes_is_code`). The same change opened R2-P1-2 |
+| P2-1 removed variable makes `**` | Answered (`empty_run`, `walks_from_root`) |
+| P2-2 wide-pattern asks | URL case answered; the rest is accepted in AC 1 and the header: R2-P3-2 |
+| P2-3 second reading ignores the no-glob mask | Answered |
+| P3-1, P3-2, P3-3, P3-4 | Answered (`/$a/$b` is now a recorded limit) |
+
+### P0
+
+None.
+
+### P1
+
+**R2-P1-1. A typed `*` next to one variable is no longer searched in depth, so asks become silence,
+`rm -rf` included.** `.claude/hooks/pre_tool_sensitive_path.py:508-518` (`star_run`, `empty_run`),
+confidence 100, security: confirmed (Medium). Blocks the merge.
+
+The old hook read `*$x` and `$x*` as `**` and searched the tree. The new hook reads one level. The
+written exception covers only a `**` that **two** variables made.
+
+Hook `main()`, project holds `certs/a/b/server.pem` and `deploy/x/prod.yml`:
+
+| Command | `c16d3751` | `4d648091` |
+|---|---|---|
+| `rm -rf certs/*$x` | ask | silent |
+| `rm -rf certs/$x*` | ask | silent |
+| `grep -r KEY deploy/*${env}` | ask | silent |
+
+Also ask to silent (`sensitive_hits` probe): `rm -rf certs/*$x*`, `rm -rf "certs/$x"*`,
+`grep -r KEY certs/$x*`, `tar czf o.tgz certs/*$x`, `zip -r o.zip deploy/$x*`,
+`cp -r certs/$x* /tmp/o`, `cat certs/*$x`.
+
+bash 5.3.9, scratch folder: `rm -rf certs/*$x` and `rm -rf certs/$x*` removed
+`certs/a/b/server.pem`. `grep -r SECRET deploy/*${env}` printed the line from `deploy/x/prod.yml`.
+The folder rule does not read a built part, so the old recursive glob was the only thing that asked.
+
+Actor: the agent. Boundary: the human ask. Resource: listed files under a folder. Result: delete or
+read with no ask.
+
+Action: keep an ask for these shapes, and pin them in a test. Tried on a scratch copy: for a relative
+word, one more reading that keeps `**` where one typed `*` meets a variable makes `rm -rf certs/*$x`,
+`rm -rf certs/$x*` and `grep -r KEY deploy/*${env}` ask again, and the 18 tests of
+`test_t378_guard_gaps.py` pass. It does not restore `certs/*$x*`: there AC 1 ("Removing a variable
+creates no `**` either") conflicts with Requirement line 3. Either that shape asks, or the user
+accepts a wider exception.
+
+**R2-P1-2. Quoted `${|…;}` inside a name: asks become silence, the sensitive list included.**
+`.claude/hooks/pre_tool_sensitive_path.py:191` (`BUILT_PART_PATTERN`), confidence 100, security:
+confirmed (Medium: needs a deliberate bash 5.3 spelling). Blocks the merge.
+
+`${|:;}` expands to nothing. The old hook read it as a built part (`*`) and asked. The new hook
+excludes it from the built parts and reads only the literal text, which `TOKEN_PATTERN` cuts at `|`.
+
+| Command | `c16d3751` | `4d648091` | bash 5.3.9 |
+|---|---|---|---|
+| `echo K > ".claude/sensitive-paths${\|:;}.txt"` | ask | silent | list file now holds `K` |
+| `cat ".e${\|:;}nv"` | ask | silent | prints `.env` |
+
+The first and second rows ran through hook `main()`. Also silent in the `sensitive_hits` probe:
+`echo K > "sens${|:;}itive-paths.txt"`, `rm -f ".claude/sens${|:;}itive-paths.txt"`,
+`cat "sens${|REPLY=;}itive-paths.txt"`. The list is a guard control that asks even under `[admin]`.
+
+Actor: the agent. Boundary: the human ask. Resource: `.claude/sensitive-paths.txt`, `.env`. Result:
+overwrite or read with no ask.
+
+Action: read the word both ways (as code, and as before with the `${…}` as a built part), so the change
+only adds asks. Tried on a scratch copy: both table rows ask again. Add them to the AC 5 test.
+
+### P2
+
+**R2-P2-1. The second reading starts a recursive walk that the old hook did not make.**
+`.claude/hooks/pre_tool_sensitive_path.py:486-505` (`blank_lexed_messages`), confidence 100. Should
+not block by itself; fix it in the same round, because it is small.
+
+A `python -c` span is data for `command_tokens`, but the new reading takes it as a word and globs it.
+`glob.iglob` requests with `recursive=True` (recorded by the stub, not walked):
+
+| Command | old | new |
+|---|---|---|
+| `python3 -c "print('pattern: /**/*.md')"` | none | `/**/*.md` |
+| `python3 -c "print('see /**/README')"` | none | `/**/README` |
+| `python -c "p = a /**/x; print('y')"` | none | `/**/x` |
+
+Effect: a walk of the machine. For a rare name it can outlast the hook time limit, and the call then
+goes through unasked. It needs a `/**/name` word inside Python code, which is uncommon. It breaks
+Requirement line 3 ("only adds asks or removes a filesystem walk"). Action: replace the glob characters
+of a `python -c` span with `_` in the second reading, as for `sed`, and add a test.
+
+### P3
+
+- **R2-P3-1.** Lines 90-91 (header), confidence 100. "the code of `python -c` / `node -e` spans are not
+  resolved" is stale: `python3 -c "print('see .env file')"` was silent and now asks for `.env`. Should
+  not block: one extra prompt.
+- **R2-P3-2.** Lines 526-532 and 582-583, confidence 100. New asks on ordinary commands:
+  `ssh h "cd /srv/$a/$b && ls"`, `make DESTDIR="/tmp/$a/$b" install`,
+  `git commit -m "mount /data/$project/$run"`, `scp "host:/var/log/$app/$day.log" .` (the last
+  wildcard part is a file, although AC 1 says "folders"). `git commit -m "copy $SRC/**/x to dist"`
+  asks too. Should not block: AC 1 and the header accept the rule, and it fails toward the human. The
+  cost is that a `[ticket]` or `[admin]` run stops there, and the reason reads "check failed".
+- **R2-P3-3.** `tasks/TASK_GUIDE_T378.md:30`, confidence 75 (process). The restated intent gained an
+  exception after the user signed the Requirement Fidelity Gate. I found no record in the guide that
+  the user saw it. Should not block by itself: tell the user, together with the R2-P1-1 choice.
+
+### Leads rejected
+
+- "The new code is slow enough to outlast the hook": rejected. 16 long or adversarial commands of
+  30,000 to 400,000 characters took at most 7 s in the new hook, in line with the old one (no `**`
+  walk involved).
+- "The URL skip hides a local path": rejected. The literal token is still checked, and I found no
+  shell-valid local read through a `scheme://` word.
+- "The joined-line reading hides an old ask in the folder rule or the read test": rejected. The first
+  reading is the old text, and the second only adds hits or returns "not a read".
+- Random run: every ask-to-silent case it found matched a text filter for two adjacent variables (the
+  written exception) or a typed `*` next to a variable (R2-P1-1); I read a sample, not each case. It
+  did not produce R2-P1-2; a targeted probe did.
+
+### Merge note
+
+`main` moved (T377, T369). The hook and test diff applies to an export of `e8e2d709` with line offsets
+only (`patch -p1`). On that export the sensitive-path suites plus `test_t377_*` gave
+`2 failed, 231 passed, 441 subtests passed in 79.68s`. The 2 failures are
+`test_ac6_manifest_ships_hook_and_list` and `test_f6_recorder_row_is_tagged_inert`; the export left out
+files outside `.claude`, `scripts`, `lib` and `templates` (`FileNotFoundError` shown for the second
+file's test). Rebase and re-run after the fix.
+
+### Round 2 evidence
+
+- Verification Command in the worktree at `4d648091`:
+  `203 passed, 413 subtests passed in 31.22s`.
+- Full suite: run by the Supervisor on this commit (reported in the spawn prompt). Not rerun here.
+- New tests for AC 1-9: `.claude/hooks/tests/test_t378_guard_gaps.py`. Gaps: R2-P1-1, R2-P1-2 and
+  R2-P2-1 have no test.
+- Negative cases: fail (R2-P1-1, R2-P1-2).
+- `verify`: not filled.
+- WITNESS: qa-expert reviewer session, 2026-11-26.
