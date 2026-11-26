@@ -118,6 +118,13 @@ def test_ac4_a_linked_pin_is_ignored(base, repo, tmp_path):
     assert trace_chain.repo_slug(repo) == formula(repo, URL)
 
 
+def test_ac4_a_fifo_pin_does_not_hang_the_reader(base, repo):
+    path = pin_file(base, repo)
+    os.makedirs(os.path.dirname(path))
+    os.mkfifo(path)
+    assert trace_chain.repo_slug(repo) == formula(repo, URL)
+
+
 def test_ac4_a_valid_pin_is_not_overwritten(base, repo):
     trace_chain.pin_slug(repo)
     git(repo, "remote", "set-url", "origin", OTHER)
@@ -151,3 +158,34 @@ def test_ac6_a_relative_base_writes_no_pin_and_does_not_raise(repo, monkeypatch,
     trace_chain.pin_slug(repo)
     assert trace_chain.repo_slug(repo) == formula(repo, URL)
     assert not (tmp_path / "relative-anchors").exists()
+
+
+# --- Round 1 P2-1: each hook that writes a record pins the slug ----------------------------
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import test_t341_reviewer_done as t341  # noqa: E402
+import test_t371_admin_approval as t371  # noqa: E402
+import test_trace_chain as t148  # noqa: E402
+
+
+def test_p2_the_trace_hook_pins_the_slug():
+    sb = t148.Sandbox()
+    try:
+        sb.run_hook(t148.bash_event(0))
+        assert len(pins(sb.anchor_base)) == 1
+        with open(pin_file(sb.anchor_base, sb.root)) as f:
+            assert f.read().strip() == os.path.basename(sb.root) + "-noremote"
+    finally:
+        sb.cleanup()
+
+
+def test_p2_the_reviewer_done_hook_pins_the_slug(tmp_path):
+    project = t341.Project(tmp_path)
+    project.stop(t341.hv.reviewer_prompt(t341.TID, t341.SHA))
+    assert len(pins(str(project.anchors))) == 1
+
+
+class AdminLogPins(t371.AdminApproval):
+    def test_p2_the_admin_log_write_pins_the_slug(self):
+        self.pre("Write", ".env")
+        self.assertEqual(len(self.log_lines()), 1)
+        self.assertEqual(len(pins(self.anchors)), 1)

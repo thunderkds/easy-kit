@@ -95,7 +95,8 @@ def _read_pin(root, path):
     """The pinned slug, or None: missing, a link or not a regular file, unreadable, or not of the
     form `<safe basename of root>-(<8 hex>|noremote)`."""
     try:
-        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        # O_NONBLOCK: a FIFO at the pin path must not hang the reader (round 1, P3)
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
     except OSError:
         return None
     try:
