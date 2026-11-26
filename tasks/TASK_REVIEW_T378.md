@@ -3,6 +3,9 @@
 > Sibling of `tasks/TASK_GUIDE_T378.md`. Independent review (qa-expert), 2026-11-26.
 > Commit `f6fff0add5bbf35ee87551d1820ddf217b11a8b1`, diff `main...f6fff0ad` (merge base `c16d3751`).
 
+> **Final: Round 3 PASS at `d7ed7e8fba13cf3547edc87e425a33eb118e6483`** (`## Round 3`). The verdict and findings
+> directly below are round 1. The Evidence and Demonstration blocks describe the final commit.
+
 ## Verdict: FAIL
 
 The literal AC 1-8 commands hold. Two P1 findings block the merge. P1-1 breaks Requirement line 3
@@ -130,12 +133,12 @@ hook; I did not work around it.
 
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
-| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `.claude/hooks/tests/test_t378_guard_gaps.py` covers the literal AC 1-8 commands. Gaps: P1-1, P1-2 have no test |
-| Verification command run | ☑ pass | `195 passed, 385 subtests passed in 42.06s` |
-| Negative cases hold | ☑ fail | Red run, new test file on the `c16d3751` hook, `-k "not ac8"` (AC 8 would walk the disk there): `22 failed, 7 passed, 1 deselected, 1 subtests passed in 2.30s`. Fail: P1-1 turns asks into silence; P1-2 stays silent |
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | At `d7ed7e8f`: `.claude/hooks/tests/test_t378_guard_gaps.py` covers the listed AC 1-9 commands. Round 3 passes. One AC 1 sentence does not hold for a quoted variable (R3-P2-1, open) |
+| Verification command run | ☑ pass | Supervisor, `d7ed7e8f`: `206 passed, 419 subtests passed in 32.73s` |
+| Negative cases hold | ☑ pass | Each test set failed before its fix: `22 failed, 8 passed, 7 subtests passed in 2.10s` (before the first commit), `25 failed, 17 passed, 33 subtests passed in 5.74s` (round 1), `9 failed, 20 passed, 55 subtests passed in 3.08s` (round 2). Reviewer, merge-base hook: `38 failed, 18 passed, 28 subtests passed in 38.17s`. Round 3 random run: no unexplained ask-to-silent case |
 | verify | ☐ pass / ☐ fail / ☐ N/A | |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | The hook, the new test, the guide diff, `lib/shell_data.py`, `lib/project_root.py`, the sensitive-path test suites |
-| Full smoke suite still green (no regression) | ☑ pass | `.claude/hooks/tests` in the worktree: `6 failed, 5973 passed, 7 skipped`; the three files that hold the 6 failures give the same 6 on a `c16d3751` export (MEMORY.md budget, merge-gate allowlist). Root `tests/` on scratch clones: base `91 failed, 2304 passed`, commit `90 failed, 2305 passed`; each commit failure also fails on base (the one extra on base: `test_auto_verify.py::test_ac5_a_minimal_record_for_another_commit_blocks`). Shell suites not run |
+| Full smoke suite still green (no regression) | ☑ pass | `pytest .claude/hooks/tests tests` at `d7ed7e8f`: `96 failed, 8289 passed, 7 skipped, 445 subtests passed in 929.04s (0:15:29)`. At `c16d3751`: `97 failed, 8267 passed, 7 skipped, 382 subtests passed in 587.96s`. No failure only on the branch |
 | **Companion score (easy-verifier)** | ☑ N/A | Not run |
 | **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | No UI: a PreToolUse hook |
 | **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | No UI: a PreToolUse hook |
@@ -145,14 +148,13 @@ hook; I did not work around it.
 
 ## Demonstration
 
-**BEFORE**: not a pre-commit capture. The reviewer ran the new test file on the `c16d3751` hook after
-the commit existed (see "Negative cases hold").
+**BEFORE**: the new tests on the unfixed hook, run before the first implementation commit: `22 failed, 8 passed, 7 subtests passed in 2.10s`.
 
-**AFTER**: `195 passed, 385 subtests passed in 42.06s` (Verification Command, `f6fff0ad`).
+**AFTER**: `206 passed, 419 subtests passed in 32.73s` (Verification Command, `d7ed7e8f`).
 
-**DELTA**: The listed AC spellings now ask, and the three adjacent-variable commands request no `**`.
+**DELTA**: The listed spellings ask; adjacent variables make no recursive walk; a pattern under `/` too wide to search asks.
 
-**WITNESS**: qa-expert reviewer session, 2026-11-26.
+**WITNESS**: qa-expert reviewer sessions, rounds 1-3, 2026-11-26.
 
 ---
 
@@ -323,3 +325,178 @@ file's test). Rebase and re-run after the fix.
 - Negative cases: fail (R2-P1-1, R2-P1-2).
 - `verify`: not filled.
 - WITNESS: qa-expert reviewer session, 2026-11-26.
+
+---
+
+## Round 3
+
+> Independent review (qa-expert), 2026-11-26. Commit `d7ed7e8fba13cf3547edc87e425a33eb118e6483`,
+> diff `main...d7ed7e8f` (merge base `c16d3751`; `main` is `c2b2c111`). Whole diff reviewed.
+
+### Verdict: PASS
+
+P0 0, P1 0, P2 2, P3 4. No finding should block the merge, judged by effect. The only ask-to-silent
+changes found are inside the written exception. R3-P2-1 leaves one sentence of AC 1 untrue for a
+quoted variable; the merge-base hook is worse there, but the code or the wording needs a fix.
+
+### Method and limits
+
+- The `Skill` tool is not available in this session. I followed `skills/code-review/SKILL.md` and
+  `skills/code-review/references/security-reviewer.md` by hand, as one reviewer. No persona was
+  spawned, no second agent re-checked a finding, and the built-in `security-review` did not run.
+- Probes loaded both hooks (merge base and commit) with `glob.iglob` stubbed: a pattern was answered
+  only inside a fake project with no `..`; every other pattern was recorded and answered empty. Each
+  probe had a timeout of at most 5 minutes. No probed command was executed in a shell. Bash behaviour
+  below rests on the round 2 runs.
+- The test runs used the same kind of stub in each subprocess (`sitecustomize.py`): a wildcard
+  pattern outside the temp folder and the checkout was answered empty and logged.
+- Lane check: `lane: C2, 3 files, 368 lines, FITS; unpredicted: tasks/TASK_GUIDE_T378.md`.
+- Entry point `main()`: reachable.
+
+### Earlier findings
+
+| Finding | State at `d7ed7e8f` |
+|---|---|
+| R2-P1-1 typed `*` beside a variable went silent | Answered. `rm -rf certs/*$x`, `certs/$x*`, `certs/*$x*`, `"certs/$x"*`, `grep -r KEY deploy/*${env}`, `cat`, `tar` and `cp -r` shapes ask on both hooks |
+| R2-P1-2 quoted `${\|…;}` in a name went silent | Answered. The five reported commands ask on both hooks |
+| R2-P2-1 walk from a `python -c` span | Answered for the reported commands. A narrower walk remains: R3-P3-1 |
+| R2-P3-1 stale header on `python -c` | Answered |
+| R2-P3-2 new asks on ordinary commands | Unchanged; accepted in AC 1 and the header. See R3-P2-2 |
+| R2-P3-3 guide exception added after sign-off | Open: R3-P3-4 |
+| Round 1 P1-1 to P3-4 | Still answered: their tests pass |
+
+### Acceptance Criteria
+
+| AC | Result |
+|---|---|
+| 1 | Pass for each listed command. The sentence on an absolute pattern with a `**` does not hold when the variable is quoted: R3-P2-1 |
+| 2-7 | Pass (`test_t378_guard_gaps.py`) |
+| 8 | Pass: the listed commands are silent; the older suites pass |
+| 9 | Pass (`TypedWalk`, `test_a_brace_part_is_still_read_as_a_built_part`) |
+
+### Ask-to-silent check (Requirement line 3)
+
+- By reading: the old readings of a word stay, except that two or more adjacent built parts with no
+  typed `*` beside them give `*` instead of `**` (the written exception). The main token loop is
+  unchanged. The redirect pattern only adds an optional `$`. The first reading of `folder_hits` is the
+  old one. `only_reads` can only turn True into False.
+- Random run, 250,907 commands, both hooks, `sensitive_hits`: 11 ask-to-silent cases. All 11 ask
+  again, through real hits, when the new hook's `VARIABLE_RUN_PATTERN` (and `URL_SCHEME_PATTERN`) is
+  disabled, and each lost a `**` that adjacent variables had made. None was unexplained.
+
+### P0
+
+None.
+
+### P1
+
+None.
+
+### P2
+
+**R3-P2-1. A quoted variable before a typed `**` is still walked from the filesystem root.**
+`.claude/hooks/pre_tool_sensitive_path.py:436-444`, confidence 100.
+Should not block the merge. Merge-base hook: worse (same walk, requested twice, and no ask).
+
+| Command | `c16d3751` | `d7ed7e8f` |
+|---|---|---|
+| `cat "$ROOT"/**/package.json` | requests `/**/package.json` twice, silent | requests it once, then asks |
+| `cat ${ROOT}"/**/package.json"` | same | same |
+| `ls "$D"/**/*.py` | requests `/**/*.py` twice, silent | requests it once, then asks |
+| `ls "$D"/**` | requests `/**`, silent | same, silent (cheap: the hook takes 200 matches) |
+
+The main token loop splits at the quote and globs `/**/package.json` before `dequoted_tokens` raises.
+AC 1 ("is not walked either: the hook asks") and header lines 82-84 ("asks, unwalked") are untrue for
+this spelling. The cut list ("a `**` the user typed") covers the walk and conflicts with that AC
+sentence. Action: call `dequoted_tokens` before the main loop and pin a quoted case in `Walk`, or
+narrow AC 1 and the header. Tried on a scratch copy: with the call moved, the first three commands ask
+and request nothing outside the project. I did not run the tests on that copy.
+
+**R3-P2-2. `docs/claude-md/tracks.md` still says the hook does not ask under `[admin]` / `[ticket]`.**
+`docs/claude-md/tracks.md:649-662` and `:942-943` on `main`, confidence 100 (stale-reference sweep).
+Should not block the merge: it fails toward the human. Merge-base hook: behaves as the doc says.
+
+At `d7ed7e8f`, `mkdir -p /tmp/build/$ARCH/$MODE` or `ls $SRC/**/x` asks under both tags, with no log
+line and the reason "check failed", so an unattended run stops. Only the hook header records this.
+Action: add one sentence to both places in `tracks.md`.
+
+### P3
+
+**R3-P3-1. A new root walk from `"${ …; }"` behind a data command.**
+`.claude/hooks/pre_tool_sensitive_path.py:499-500` and `:561-568`, confidence 100.
+Should not block the merge. Merge-base hook: differs, it makes no walk.
+
+`echo "${ ls /**/zz; }"`, `printf "${| ls /**/zz; }"` and `grep "${ ls /**/zz; }" log.txt` request
+`/**/zz`; the old hook requests nothing outside the project. Both are silent. With `cat .env; ` in
+front, both ask, but the new hook walks first. The `too_wide` check applies only to built readings, and
+this is the literal reading. It misses Requirement line 3 ("only adds asks or removes a filesystem
+walk") for this shape. It needs the bash 5.3 form inside quotes plus a typed absolute `**`.
+Security lead `needs_validation`: that the walk outlasts the hook time limit and lets the call through.
+Missing fact: the walk time against that limit (`.claude/settings.json` sets none for this hook). Safe
+check: time the walk in a container. Action: ask, unwalked, on a too-wide pattern from such a word, or
+record it.
+
+**R3-P3-2. More new asks from `python -c` code.** `.claude/hooks/pre_tool_sensitive_path.py:529`,
+confidence 100. Should not block: an extra prompt (logged, not asked, under the tags). Merge-base hook:
+silent. `python3 -c "print([r.key for r in rows if r.k == 'a'])"` asks for `r.key`
+(pattern `**/*.key`). `python3 -c "print(d['a'], row.key)"` asks too.
+
+**R3-P3-3. Long made-up commands are slower.** Confidence 100. Should not block. Merge-base hook: also
+slow, less so on these (glob stubbed to answer nothing).
+
+| Shape (about 100,000 characters) | `c16d3751` | `d7ed7e8f` |
+|---|---|---|
+| many unclosed `${` | 4.40 s | 15.33 s |
+| a long word, then many quoted spans | 17.17 s | 23.64 s |
+| many `a/`, then many quoted spans | 37.42 s | 50.45 s |
+| a quoted run of `a:` | 8.77 s | 13.81 s |
+| a quoted long scheme before `://` | 0.13 s | 1.86 s |
+
+The cut list records the `${` shape. The other shapes that finished were within about 2.1 s of the old
+time, or faster. One shape (50,000 leading spaces) passed the 60 s probe limit on both hooks.
+
+**R3-P3-4. Records.** Confidence 100. Should not block. Not a hook behaviour, so no merge-base
+comparison applies.
+- The restated intent and AC 1, 5, 8 and 9 changed after the Requirement Fidelity Gate sign-off. The
+  guide's Questions Log is empty. Tell the user about the exception.
+- The `TypedWalk` docstring ("Relative patterns only, so the real walk stays inside the temp project")
+  is untrue: `cat "cert$x"/**` makes the hook request `/**` (cheap: 200 matches).
+
+### Leads rejected
+
+- "A new reading hides an old ask": rejected, see the ask-to-silent check.
+- "The random run shows new recursive walks from `rm -rf /\⏎**`": rejected, the folder rule calls
+  `glob.iglob` with `recursive=False`.
+- Silent on both hooks, so not new: `cat ${x:-a b}.env`, `cat ".e${x:-${y}}nv"`,
+  `echo "${ rm -rf config; }"` (the last two are recorded limits).
+
+### Round 3 evidence
+
+- Verification Command in the worktree at `d7ed7e8f`, with the stub:
+  `206 passed, 419 subtests passed in 79.22s (0:01:19)`. The stub refused two patterns: `/**`
+  (`TypedWalk::test_ac9_a_typed_double_star_beside_a_variable_still_asks`) and `/.???`
+  (`test_t375_dequote_tokens.py::Dequote::test_r5_p2_a_dot_led_glob_after_a_dot_slash_is_a_name`).
+- Red run, the new test file on the `c16d3751` hooks, with the stub:
+  `38 failed, 18 passed, 28 subtests passed in 38.17s`.
+- Merge check: export of `main` (`c2b2c111`) plus this branch's `.claude/hooks` diff (`patch -p1`,
+  `git init` in the scratch copy), the 12 sensitive-path test files with `test_t377_*`:
+  `214 passed, 421 subtests passed in 206.00s (0:03:25)`.
+- Full suite: run by the Supervisor on this commit. Not run here.
+- `verify`: not filled.
+- WITNESS: qa-expert reviewer session, 2026-11-26.
+
+## Supervisor decisions after round 3 (2026-11-26)
+
+No code or guide change after `d7ed7e8f`: it would need a fourth reviewer. The user decides before the merge.
+
+| Finding | Decision |
+|---|---|
+| R3-P2-1 quoted variable before a typed `**` | Open. The merge-base hook is worse. AC 1's last sentence is not true for this spelling. Follow-up proposed |
+| R3-P2-2 `docs/claude-md/tracks.md` text | Open. Follow-up proposed (the file is outside this task's list) |
+| R3-P3-1 to P3-3 | Open; effect judged non-blocking by the reviewer |
+| R3-P3-4 records | The two exceptions to Requirement line 3 and the AC changes go to the user in the report. The guide's Questions Log stays empty: the guide may not change after the reviewed commit |
+
+- `security-review`: the built-in skill did not run in any round (the reviewer session has no `Skill` tool). Each round followed `references/security-reviewer.md` by hand; no second agent re-checked a lead.
+- Rule conflict, not resolved here: `docs/claude-md/pipeline-stages.md` says "Address all findings before moving to Stage 5"; `skills/code-review/SKILL.md` says P2/P3 fixes are suggestions only.
+- Round 3 reviewer note: one of its commands created and removed an empty file `.git/HEAD.probe` in the main checkout; the file is absent.
+
