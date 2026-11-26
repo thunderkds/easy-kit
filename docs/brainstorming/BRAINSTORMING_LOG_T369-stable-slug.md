@@ -63,6 +63,10 @@ it) and no change in the six readers, because they all call `repo_slug`. No migr
 
 **Option A.** Smallest change, no migration, the pin is in the agent-denied folder.
 
+**After the Debate (A')**: key the pin by `realpath(root)`, not the git common dir — worktrees have separate slugs
+today (their basename differs), so a shared key would re-slug them (Advocates 2 and 3). The pin is write-once and
+never repaired (Advocate 1). Only record writers create it; a reader never does (Advocate 2).
+
 ## Surgical Scope
 
 - Should touch: `.claude/hooks/lib/trace_chain.py` (`repo_slug` + docstring), a new test file, the docstring
