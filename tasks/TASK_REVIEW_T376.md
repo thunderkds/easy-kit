@@ -1,0 +1,48 @@
+# TASK_REVIEW — T376: `[admin]` and `.claude/state` (sensitive-path hook)
+
+Reviewer: fresh-context, alone, from the repo only. Commit reviewed: `6e1fc7261e9a4bf53b992c295bc540e4371bad56` (diff `main...6e1fc726`).
+Skills run: `code-review`, `security-review` (Risk High). Scope: `.claude/hooks/pre_tool_sensitive_path.py` (`admin_state_write_ok`, `admin_must_ask`, the `[admin]` branch of `main()`), the two test files, `docs/claude-md/tracks.md`.
+
+**Verdict: FAIL — P0: 0, P1: 1, P2: 1, P3: 2.**
+
+## Findings
+
+### P1-1 — A link inside `.claude/state` that points at the approvals file lets an `[admin]` write pass (security)
+`admin_state_write_ok` resolves `realpath` only to test "is a folder". It never tests the resolved name against `ADMIN_ASK_PATTERNS` or `pending/`. A link in `.claude/state` that resolves to `.claude/state/sensitive-approvals.json` therefore passes (no decision, one log line) and the write lands in the approvals file. The T314 recorder turns that file into lasting approvals, so this breaks AC4 / Requirement point 3 by a route the tests do not cover.
+Asymmetry shows the gap: a link to `pending/x.json` asks (its resolved form is under `pending/`), a link to `.claude/sensitive-paths.txt` asks (resolved form not under `state/`), a link to `sensitive-approvals.json` in the same folder passes.
+Two Bash steps reach it under `[admin]`, with no ask on either:
+1. `ln -s sensitive-appr* .claude/state/a2.json` (the relative glob finds nothing at the project root, so no hit names the approvals file; observed: PASS, log+1). The literal `ln -s sensitive-approvals.json ...` asks, so the glob (or any non-Bash creation of the link) is the way in.
+2. `printf x > .claude/state/a2.json` (observed for an existing link `lnk_appr.json`: PASS, log+1).
+Fix: in `admin_state_write_ok`, reject when `real` (relative to the project) has a basename in `ADMIN_ASK_PATTERNS` or lies under `.claude/state/pending/`; simplest: ask when `real != normpath(path)` at all (any link). Add a test for a link to the approvals file.
+
+### P2-1 — A shell variable or substitution in a middle path component reaches `.claude/state/pending/` unseen
+`P=pending; printf x > .claude/state/$P/y.json`, `.../${P:-pending}/y.json`, `.../$(echo pending)/y.json` and `.../pend$X/y.json` all PASS under `[admin]` with one log line (observed). The hook does not resolve the variable, so the form is anchored under `.claude/state/` and its first part is not `pending`. The shell writes `pending/y.json`. Before T376 every `.claude/state` call asked under `[admin]`, so this is a new route to the folder the guide calls an approvals control. Exploit value is low (the pending file name must be a future `tool_use_id`), hence P2. Requirement point 4 says "a folder walk ... can reach the controls by a name the hook does not see" and wants those to ask; a `$`, backtick, `*`, `?`, `[` or `{` in the part after `.claude/state/` is the same class. Last-component variables already ask (`.claude/state/$X` ASK), so only the middle-component case is missed.
+Fix: in `admin_state_write_ok` (and the pending test), ask when the path part under `.claude/state/` contains a shell-special character, or when `pending` cannot be ruled out. Add a test.
+
+### P3-1 — Case-folding file systems
+`.claude/state/Pending/y.json` passes (observed, Linux). On a case-insensitive file system (macOS default) that is `pending/`. Compare the first part with `.lower()` (and the approvals names are already matched by the pattern engine; check its case handling).
+
+### P3-2 — Small points
+- The test file has a stray extra blank line before `class StateFolder`.
+- `admin_in_force(event)` is evaluated twice in `main()`; fold into one variable (it reads the transcript).
+- The guide's Edge Case Checklist and Completion Checklist boxes are all unticked; the Supervisor ticks them.
+
+## Checked and clean
+- Outside `[admin]` nothing changes: the new code runs only inside the `admin_in_force` branch (AC1 test passes).
+- AC2/AC3/AC4 and the three edge cases behave as the guide says; `rm -rf .claude/state`, `rm -rf .claude/state/`, `/.`, `/*`, `find .claude/state -delete`, `git clean`, `cd .claude && ...`, `.claude/state/../x`, `foo/../pending/y`, `./pending`, `//pending`, links to `pending`, to the list and out of the project, `mv` into or out of `pending`, absolute paths into `pending`, `sensitive-approvals.json.bak` all ask (probe, scratchpad `probe_t376.py`).
+- `.claude/state/../settings.json` passes with no log: the path is not sensitive after normalisation (correct, not a regression).
+- `PROTECTED_PATTERNS` unchanged, so `scripts/gen_sandbox_profile.py` and the sub-agent sandbox are untouched (test passes). `.claude/settings.json` and `.claude/sensitive-paths.txt` not in the diff.
+- The hook still never emits `allow`; the docs (`tracks.md` `### Admin tag`, hook header) match the code.
+- Pin test: T371 AC4 docstring change only; its asserts untouched.
+
+## Evidence
+
+| Check | Command | Real result |
+|-------|---------|-------------|
+| Guide Verification Command (11 files) | `python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t376_admin_state_folder.py .claude/hooks/tests/test_t371_admin_approval.py .claude/hooks/tests/test_t375_dequote_tokens.py .claude/hooks/tests/test_t374_folder_rule_followups.py .claude/hooks/tests/test_t363_folder_level.py .claude/hooks/tests/test_pre_tool_sensitive_path.py .claude/hooks/tests/test_t316_list_self_protect.py .claude/hooks/tests/test_t314_fix_round.py .claude/hooks/tests/test_t314_online_approval.py tests/test_subagent_sandbox_profile.py tests/test_tracks.py` | `280 passed, 308 subtests passed in 38.24s` |
+| New tests cover AC 1-4 | `.claude/hooks/tests/test_t376_admin_state_folder.py` (7 tests, in the run above) | pass; they do not cover P1-1 or P2-1 |
+| Adversarial probe, link to approvals | `printf x > .claude/state/lnk_appr.json` (link to `sensitive-approvals.json`), `[admin]` | `PASS log+1` (expected ASK) |
+| Adversarial probe, link creation | `ln -s sensitive-appr* .claude/state/a2.json`, `[admin]` | `PASS log+1` |
+| Adversarial probe, variable | `P=pending; printf x > .claude/state/$P/y.json`, `[admin]` | `PASS log+1` (expected ASK) |
+| Adversarial probe, case | `printf x > .claude/state/Pending/y.json`, `[admin]` | `PASS log+1` |
+| Wider hooks suite | `python3 -m pytest -q -p no:cacheprovider -x -q .claude/hooks/tests` | `-x` stopped at `test_memory_channel_and_budget.py::test_live_memory_md_is_within_budget_today` (AssertionError). Not from this diff (the diff does not touch `memory/`); `main` commit 8cd98c0f already says MEMORY.md is over its budget. The rest of the suite was not run past that stop. |
