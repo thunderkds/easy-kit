@@ -1,6 +1,8 @@
 # TASK_REVIEW — T348
 
-> Port of local T327 (`0cd9d7ba`). The reviewer's findings go above `## Reviewer findings (fresh-context, T348)
+> Port of local T327 (`0cd9d7ba`). The reviewer's findings come first; the Supervisor's section is last.
+
+## Reviewer findings (fresh-context, T348)
 
 **Verdict: PASS** — P0: 0, P1: 0, P2: 2, P3: 2. Reviewed `b56261e9`; confirmed again at tip `56232f5c`. At `b56261e9` alone the verdict would be FAIL on AC 9 (5 new suite failures vs `main`); the Supervisor's later commits `8d2eb8de` and `56232f5c` clear 4 of them (see Evidence).
 
@@ -25,7 +27,27 @@
 | new test(s) cover acceptance criteria | `test_t348_admin_parallel.py` + `test_t348_loop_main_push.py` (111 passed above) |
 | auto verify / verify | not run by the reviewer |
 
-## Auto decisions`; the Supervisor's section follows.
+## Round 2
+
+**Verdict: PASS** — P0: 0, P1: 0, P2: 1, P3: 1. Reviewed tip `c47504f2` (commits `8d2eb8de`, `56232f5c`, `c47504f2` since round 1's `b56261e9`).
+
+**Round 1 findings.**
+- AC 9 failures (4 of 5): closed. `AGENTS.md` is 22470 bytes (`test_agents_md_is_at_most_22470_bytes` passes); `T070_BASELINE_REF` points to `8d2eb8de`, the AGENTS.md commit, and `git diff 8d2eb8de c47504f2 -- AGENTS.md` is empty. T348 is on `AUTHORISED_TASKS`, so `test_t341_gate1_doctrine.py` AC 7 and the two gate-untouched pins pass.
+- P2 `test_t324_test_run_not_work.py::test_ac3_the_merge_gate_is_byte_identical_to_main`: still red (merge-base holds the old gate); same shape as every earlier gate task branch. Open, expected: it should pass after the merge. AC 9 is met except this one pin.
+- P2 allowlist sign-off: closed as worded. The entry now reads "Supervisor sign-off under session `[admin]`", the same form as T323/T326/T341 and the `merge_gate_guard.py:22-23` rule. The user may still note that it is the Supervisor's own sign-off.
+- P3 comment typo `# T348/T348:`: fixed (`c47504f2`, comment only; the gate diff `8d2eb8de..c47504f2` is that one line).
+- P3 `Paused: unsure` skip not scoped to `[admin]`: open, out of scope per the guide.
+
+**New commits.** The AGENTS.md sentence drops "whole" and "then" ("hold for the session until `[stop]` or another tag: the Supervisor works the board, up to 3 at once with `[admin]`"); meaning unchanged, "up to 3" and `### Session tags` kept, doctrine tests pass. No code behaviour changed since round 1: the only gate edit is a comment. Security review: no new input, path, env or shell surface; the fail-closed findings of round 1 stand. The allowlist edit is a test-side audit trail, not a gate bypass.
+
+### Round 2 Evidence
+
+| Check | Command / result |
+|-------|------------------|
+| Verification Command | `CLAUDE_TRACE_ANCHOR_DIR=<tmp> python3 -m pytest -q -p no:cacheprovider` on the guide's 6 files at `c47504f2`: `111 passed in 3.84s` |
+| Extra files | `CLAUDE_TRACE_ANCHOR_DIR=<tmp> python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_stop_auto_mode_check.py tests/test_auto_mode.py tests/test_t341_gate1_doctrine.py tests/test_claude_md_slim.py`: `229 passed in 11.11s` |
+| t324 pin | `python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t324_test_run_not_work.py`: `1 failed, 148 passed` (`test_ac3_the_merge_gate_is_byte_identical_to_main`, expected before the merge) |
+| Full suite | not re-run in round 2; the 4 round 1 new failures are covered by the files above |
 
 ## Auto decisions
 
