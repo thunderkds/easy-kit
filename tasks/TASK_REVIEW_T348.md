@@ -1,6 +1,31 @@
 # TASK_REVIEW — T348
 
-> Port of local T327 (`0cd9d7ba`). The reviewer's findings go above `## Auto decisions`; the Supervisor's section follows.
+> Port of local T327 (`0cd9d7ba`). The reviewer's findings go above `## Reviewer findings (fresh-context, T348)
+
+**Verdict: PASS** — P0: 0, P1: 0, P2: 2, P3: 2. Reviewed `b56261e9`; confirmed again at tip `56232f5c`. At `b56261e9` alone the verdict would be FAIL on AC 9 (5 new suite failures vs `main`); the Supervisor's later commits `8d2eb8de` and `56232f5c` clear 4 of them (see Evidence).
+
+**Port fidelity.** The gate and Stop-check diff equals `git diff 0cd9d7ba^1 0cd9d7ba` except two lines: `_session_holds(transcript_path, since, task_id)` counts over the T372 onset window (`since` is never later than `when`, so the count can only grow: fail closed), and the cap message sits after `since`/`started`. T354 `_closed_out_since(...)` in `bound` and T372 `_stamped_start_since` are kept. The ported tests differ from T327's only by the rename and the heading-line lookup (P1/P2/P3 port decisions hold). Doctrine, AGENTS.md sentence, site paragraph (T321 and T317 wording kept) and the template match T327.
+
+**Security review (by hand).** Fails closed: `LOOP_BOUND` is reset at the top of `main()` and set only by a successful `[admin]` loop binding; the narrowing drops only tasks in `loop_others` (this session's own), every other board task keeps every check; the `main` push judges against `_remote_main`, and `None` makes `branch_carries_task_work` return True (block); the cap check runs before the binding; a task this session touched that `worked_on` misses is not in `loop_others`, so it still blocks. No new input, path, env or shell surface. Tag-in-prompt (AC 8) pinned by the ported tests.
+
+**Findings.**
+- P2 `.claude/hooks/tests/test_t324_test_run_not_work.py::test_ac3_the_merge_gate_is_byte_identical_to_main` is red on this branch (merge-base with `main` holds the old gate). Same shape on every earlier gate task branch (T372, T346 merged after T324); it should pass after the merge. AC 9 is not literally met; the Supervisor should record it as expected. Not run after a merge.
+- P2 `merge_gate_guard.AUTHORISED_TASKS` gets T348 (`8d2eb8de`), authorised by the Supervisor citing the board row and "yes, register T347–T349". Other entries cite a user gate sign-off. The user should confirm this one.
+- P3 comment typo `# T348/T348:` in `admin_refusal` (`pre_bash_block_unsafe_merge.py`, near line 2819): one should be T327.
+- P3 the Stop-check `Paused: unsure` skip is not scoped to `[admin]` (the guide lists this as out of scope).
+
+### Evidence
+
+| Check | Command / result |
+|-------|------------------|
+| Verification Command | `CLAUDE_TRACE_ANCHOR_DIR=<tmp> python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t348_admin_parallel.py .claude/hooks/tests/test_t348_loop_main_push.py .claude/hooks/tests/test_t317_loop_binding.py .claude/hooks/tests/test_t310_admin_unsure_stop.py .claude/hooks/tests/test_agent_guide_dedup.py tests/test_t322_session_tags_docs.py` at `b56261e9`: `111 passed in 5.64s` |
+| Full suite, `main` (`c5a500c5`) | `python3 -m pytest -q -p no:cacheprovider tests .claude/hooks/tests`: `101 failed, 8290 passed, 7 skipped` (environment failures: memory budget, tilde, agent_ws, token meter and others) |
+| Full suite, `b56261e9` (clean detached worktree) | `106 failed, 8313 passed, 7 skipped`; 5 new vs `main`: `test_stop_auto_mode_check.py::test_merge_gate_is_untouched`, `test_t324_test_run_not_work.py::test_ac3_the_merge_gate_is_byte_identical_to_main`, `tests/test_auto_mode.py::test_ac4_merge_gate_file_is_unchanged`, `tests/test_claude_md_slim.py::test_agents_md_is_at_most_22470_bytes` (AGENTS.md 22489 bytes), `tests/test_t341_gate1_doctrine.py::test_ac7_every_gate_commit_since_the_base_names_an_authorised_task` |
+| At tip `56232f5c` | the same 6 test files plus the Verification Command files: `1 failed, 81 passed`; the one failure is the t324 pin above |
+| new test(s) cover acceptance criteria | `test_t348_admin_parallel.py` + `test_t348_loop_main_push.py` (111 passed above) |
+| auto verify / verify | not run by the reviewer |
+
+## Auto decisions`; the Supervisor's section follows.
 
 ## Auto decisions
 
