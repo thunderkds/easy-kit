@@ -49,6 +49,25 @@
 | t324 pin | `python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t324_test_run_not_work.py`: `1 failed, 148 passed` (`test_ac3_the_merge_gate_is_byte_identical_to_main`, expected before the merge) |
 | Full suite | not re-run in round 2; the 4 round 1 new failures are covered by the files above |
 
+## Evidence
+
+| Check | Result | Notes / output snippet |
+|-------|--------|------------------------|
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `.claude/hooks/tests/test_t348_admin_parallel.py` (AC 1-8), `.claude/hooks/tests/test_t348_loop_main_push.py` (AC 4, `main` push); repointed pins `test_t317_loop_binding.py` (AC 3), `tests/test_t322_session_tags_docs.py`, `test_agent_guide_dedup.py` (`8d2eb8de`). Verification Command at `c47504f2`: `111 passed` (round 2) |
+| Full smoke suite still green (no regression) | ☑ pass | `main` @ `c5a500c5`: `101 failed, 8290 passed, 7 skipped, 384 subtests passed in 508.01s`. Branch @ `b56261e9`: `106 failed, 8313 passed`; the 5 new failures were fixed in `8d2eb8de`/`56232f5c` except `test_t324_test_run_not_work.py::test_ac3_the_merge_gate_is_byte_identical_to_main`, which compares the gate with the branch's fork point and passes once merged (decision 7) |
+| verify | ☐ pass / ☐ fail / ☐ N/A | left for the auto verify hook |
+| **Companion score (easy-verifier)** | ☑ N/A | easy-verifier was not run for this task (optional tool) |
+| **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | no UI component: `site/docs.html` gets doc sentences only, pinned by `tests/test_t322_session_tags_docs.py` |
+| **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | text only, no markup, style or token change |
+| **UI: Responsiveness at target viewports** | ☑ N/A | text only, no layout change |
+
+## Demonstration
+
+- **BEFORE** (Supervisor, 2026-11-26T08:46:29Z, before commit `dba778c5` existed; the two new test files copied into a clean detached worktree of `main` @ `c5a500c5`): `python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t348_admin_parallel.py .claude/hooks/tests/test_t348_loop_main_push.py`: `18 failed, 10 passed in 3.34s`. Failing examples: `test_ac1_admin_loop_pushes_the_task_branch_while_the_session_holds_another_task`, `test_ac2_a_4th_held_task_refuses_the_loop_binding_and_names_the_cap[in-progress]`, `test_ac5_a_paused_unsure_ticket_is_reported_not_checked_and_not_rewritten`, `test_main_push_after_the_loop_merge_is_not_blocked_by_another_held_task`. 10 tests pass on `main` as well (not listed one by one).
+- **AFTER** (branch `c47504f2`): the same two files pass, inside the Verification Command's `111 passed`.
+- **DELTA**: under `[admin]` the merge gate binds a loop task while the session holds up to 3 tasks, refuses a 4th naming the cap, and the Stop check skips a `Paused: unsure` ticket while its row is In Progress.
+- **WITNESS**: the fresh-context reviewer, rounds 1 and 2 (PASS), which did not write the code.
+
 ## Auto decisions
 
 Mode: auto
@@ -58,6 +77,8 @@ Mode: auto
 4. `### Session tags` stays below `### Admin tag` (T327 had moved it); the doctrine test helper finds the heading line — RULE: `AGENTS.md § Karpathy Engineering Principles` "Surgical Changes … Touch only code required by the task".
 5. Ported tests and labels renamed T327 → T348 on added lines only — FACT: `PROJECT_KANBAN.md:98 "renumbered 2026-11-24 — upstream T327 is a different task"`; main's `(T327)` cleanup references stay.
 6. `test_agent_guide_dedup.py` `T070_BASELINE_REF` repointed `7863a113` → `53319367`, not deleted — RULE: `.claude/hooks/tests/test_agent_guide_dedup.py:152 "Repointed, NOT deleted."`
-Checks: (to fill) Verification Command `111 passed in 6.13s` at `60a7a770`; full suite vs `main` running (auto-checked, not /verify)
-Memory: (to fill after the merge)
-Not done: merge (admin: after the auto verify pass); auto verify: not started
+7. `test_t324_test_run_not_work.py::test_ac3_the_merge_gate_is_byte_identical_to_main` stays red on the branch and is not changed — FACT: `.claude/hooks/tests/test_t324_test_run_not_work.py:154 "merge-base", "HEAD", "main"` (the fork point): any branch that changes the gate fails it until the merge; on `main` after the merge the fork point is `HEAD` and the file is equal.
+8. T348 added to `AUTHORISED_TASKS` as a Supervisor sign-off under session `[admin]` — RULE: `.claude/hooks/tests/merge_gate_guard.py:22 "**Adding a task is the record.** A task that must touch the gate adds its ID to `AUTHORISED_TASKS`"`, line 23 "with the Supervisor's sign-off"; same form as T323, T326, T341.
+Checks: tests — Verification Command `111 passed` at `c47504f2`; full suite `main` 101 failed vs branch 106 failed at `b56261e9`, 4 of the 5 new fixed, 1 expected (decision 7); reviews — round 1 PASS (P0 0/P1 0/P2 2/P3 2), round 2 PASS (P0 0/P1 0/P2 1/P3 1), code-review and security-review applied by hand (auto-checked, not /verify)
+Memory: nothing new yet (the memory pass runs after the merge, on `main`)
+Not done: merge (admin: after the auto verify pass); auto verify: ☐ pending
