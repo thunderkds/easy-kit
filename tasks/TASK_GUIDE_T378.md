@@ -54,14 +54,14 @@ Project: root `.env`, `config/.env`, `my dir/.env`, `.claude/sensitive-paths.txt
 
 | # | Criterion (testable) | Traces to |
 |---|----------------------|-----------|
-| 1 | The hook requests no recursive (`**`) glob that a variable created, for `curl "http://${HOST}${PORT}/health"`, `ls /$a$b/x`, `ls "$a$b/x"`. An absolute pattern with two or more wildcard folders that variables created (`ls /$a/$b/x`) is not walked: the hook asks. | 1 |
+| 1 | The hook requests no recursive (`**`) glob that a variable created, for `curl "http://${HOST}${PORT}/health"`, `ls /$a$b/x`, `ls "$a$b/x"`. An absolute pattern with two wildcard folders in a row that variables created (`ls /$a/$b/x`) is not walked: the hook asks. Wildcard folders with a fixed name between them stay silent. | 1 |
 | 2 | These ask: `printf 'x\n';echo "A B">.e"n"v`, `echo "line one\nline two">.e"n"v`, `grep 'S\w' f; cat "my dir"/.e"n"v`, `echo "say \"hi\" now">.e"n"v`, `cat "a \" b" "my dir"/.e"n"v`, `cat "my dir"/.e"n"v`. | 2 |
 | 3 | `echo "$(date +%F)" 'a b';cat<.env$x;f='1'` asks. | 2 |
 | 4 | `echo x > $'.env'` and `echo x >> $".env"` ask. | 2 |
 | 5 | `echo "${ cat .e''nv; }"` and `echo "${\| cat .e''nv; }"` ask. | 2 |
 | 6 | With no `.env` file present, `echo K > .e"$x"nv`, `echo K > .e$x''nv` and `echo K > ."$E"env` ask. | 2 |
 | 7 | `find config -de\⏎lete`, `r\⏎m -rf config` and `rm -rf \⏎ config` ask. `echo a\\⏎rm -rf config` (an even number of backslashes: two commands) still asks. | 2, 3 |
-| 8 | Stay silent: `echo "see $x.env file"`, `grep -n ".env" .gitignore`, `echo "see .env file"`, `cat "$F"`, `ls $D/$E`, `curl "http://${HOST}${PORT}/health"`, `cat log.txt`. Every existing sensitive-path test passes unchanged. | 1, 3 |
+| 8 | Stay silent: `echo "see $x.env file"`, `grep -n ".env" .gitignore`, `echo "see .env file"`, `cat "$F"`, `ls $D/$E`, `curl "http://${HOST}${PORT}/health"`, `cat log.txt`, `curl "http://${HOST}/users/${ID}"`. Every existing sensitive-path test passes unchanged. | 1, 3 |
 
 ---
 
