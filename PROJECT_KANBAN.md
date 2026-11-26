@@ -1,5 +1,5 @@
 # PROJECT_KANBAN.md
-**Last updated**: 2026-11-25
+**Last updated**: 2026-11-26
 
 > Compact task board. Full context lives in `PROJECT_SPEC.md`. Update this file whenever a task status changes.
 
@@ -97,6 +97,7 @@
 
 
 ### In Progress
+- [ ] **T376** — Under `[admin]` the sensitive-path hook stops asking about `.claude/state`, except the guard's controls | common-infrastructure | C2 | Risk: High | P1 | Guide: `tasks/TASK_GUIDE_T376.md` | Registered 2026-11-26, user: "with the normal, it will ask but with teh admin tag, it will auto approve"; scope: "State folder only (Recommended)" | Track: extended | Started 2026-11-26: branch `fix/t376-admin-state-folder`, worktree `../wt-t376`
 
 
 
