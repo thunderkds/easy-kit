@@ -179,9 +179,9 @@ class RoundOneFixes(AdminApproval):
         self.mark_resume("garbage")
         self.assert_ask(self.pre("Write", ".env"))
 
-    def test_f3_ticket_and_auto_are_not_admin(self):
-        for texts in (("do it [ticket]",), ("do it [auto]",), ("do it [admin]", "next [ticket]"),
-                      ("do it [admin] [stop]",)):
+    def test_f3_auto_and_stop_are_not_admin(self):
+        # T377: `[ticket]` now gets the same rule (test_t377_ticket_tag.py); `[auto]` and `[stop]` do not
+        for texts in (("do it [auto]",), ("do it [admin] [stop]",), ("do it [ticket] [stop]",)):
             with self.subTest(texts=texts):
                 self.write_transcript(*texts)
                 self.assert_ask(self.pre("Write", ".env"))

@@ -646,7 +646,7 @@ While a process runs there it refuses and removes nothing: the Supervisor report
 It refuses unmerged or dirty work and then removes nothing; the Supervisor reports the refusal and goes on.
 When the hook left `Paused: done not moved`, the row is not in Done and the command refuses: that is expected.
 
-**Sensitive paths (T371).** While the session tag `[admin]` holds, `pre_tool_sensitive_path.py` does
+**Sensitive paths (T371, T377).** While the session tag `[admin]` or `[ticket]` holds, `pre_tool_sensitive_path.py` does
 not ask you about a sensitive-path call. A call that only reads (`ls`, `cat`, `head`, `tail`, `grep`,
 `wc`, `stat`, `find` with no `-delete`/`-exec`/`-ok`/`-fprint`, with no redirect or environment
 prefix) passes with no log. Any other call goes on to the normal permission flow only after the hook
@@ -939,6 +939,8 @@ Known limits:
 
 `[ticket]` and `[admin]` hold for the whole session (T317). `[auto]` does not: it still holds for one
 request only, and ends with the next request that has no tag.
+Both get the sensitive-path rule in `### Admin tag` (T377): the hook does not ask, and logs each
+write; the guard's controls still ask.
 
 **Start and end.** The latest request you type that holds `[admin]`, `[ticket]` or `[stop]` decides.
 The tag is read as `[admin]` is read: only text you typed, outside code spans and `>` quoted lines.
