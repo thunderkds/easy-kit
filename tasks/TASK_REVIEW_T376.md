@@ -5,6 +5,32 @@ Skills run: `code-review`, `security-review` (Risk High). Scope: `.claude/hooks/
 
 **Verdict: FAIL — P0: 0, P1: 1, P2: 1, P3: 2.**
 
+
+## Evidence
+
+| Check | Result | Notes / output snippet |
+|-------|--------|------------------------|
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `.claude/hooks/tests/test_t376_admin_state_folder.py` (10 tests, 21 subtests: AC 1-4, two edge cases, three round 1 fixes) |
+| Verification command run | ☑ pass | `283 passed, 317 subtests passed in 70.32s` (Supervisor, worktree at `acd3a538`); reviewer round 2: `283 passed, 317 subtests passed in 51.87s` |
+| Negative cases hold | ☑ pass | Red before the change: `3 failed, 4 passed, 10 subtests passed in 0.73s` (the 4 passing were the cases that must keep asking); round 1 fix tests red before the fix: `7 failed, 10 passed, 14 subtests passed in 3.01s` |
+| verify | ☐ pass / ☐ fail / ☐ N/A | |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | The hook's `[admin]` branch and its helpers, the two test files, `docs/claude-md/tracks.md`; `PROTECTED_PATTERNS` and `scripts/gen_sandbox_profile.py` unchanged |
+| Full smoke suite still green (no regression) | ☑ pass | Not green, no regression (Supervisor, at `6e1fc726`): branch `96 failed, 8265 passed, 7 skipped`; `main` checkout `109 failed, 8245 passed, 7 skipped`. Only totals compared, not the failing lists |
+| **Companion score (easy-verifier)** | ☑ N/A | Not run. |
+| **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | No UI. |
+| **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | No UI. |
+| **UI: Responsiveness at target viewports** | ☑ N/A | No UI. |
+
+## Demonstration
+
+**BEFORE**: 2026-11-26, before commit `6e1fc726` existed, `python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t376_admin_state_folder.py`: `3 failed, 4 passed, 10 subtests passed in 0.73s`; the hook answered `[admin]` + Write `.claude/state/foo.json` with `"permissionDecision": "ask"` ("This Write call touches a sensitive path: .claude/state/foo.json (pattern `.claude/state/**`)").
+
+**AFTER**: same command at `acd3a538`: `10 passed, 21 subtests passed in 3.17s`.
+
+**DELTA**: under `[admin]` a read of `.claude/state` passes and a write of a named file there passes with a log line; the approval file, `pending/`, the list, links and shell-built paths still ask.
+
+**WITNESS**: `Reviewer: T376` round 2 (fresh context) re-ran the Verification Command and the round 1 probes at `acd3a538`.
+
 ## Findings
 
 ### P1-1 — A link inside `.claude/state` that points at the approvals file lets an `[admin]` write pass (security)
@@ -35,7 +61,7 @@ Fix: in `admin_state_write_ok` (and the pending test), ask when the path part un
 - The hook still never emits `allow`; the docs (`tracks.md` `### Admin tag`, hook header) match the code.
 - Pin test: T371 AC4 docstring change only; its asserts untouched.
 
-## Evidence
+## Reviewer evidence (round 1)
 
 | Check | Command | Real result |
 |-------|---------|-------------|
@@ -84,7 +110,7 @@ Round 1 asked to "check [the pattern engine's] case handling". It is case-sensit
 - Residual, unchanged and outside the diff: `S=state; printf x > .claude/$S/pending/y.json` passes (the hook cannot see the `state` part; no sensitive hit). That is the T375 shell-built-part class, not a T376 regression; before T376 it was the same.
 - `PROTECTED_PATTERNS`, `.claude/settings.json`, `.claude/sensitive-paths.txt`, `scripts/gen_sandbox_profile.py` not in the diff. The hook never emits `allow`. Docs (`tracks.md` `### Admin tag`, hook header) match the code. Round 2 touched no pin test.
 
-## Evidence (round 2)
+## Reviewer evidence (round 2)
 
 | Check | Command | Real result |
 |-------|---------|-------------|
