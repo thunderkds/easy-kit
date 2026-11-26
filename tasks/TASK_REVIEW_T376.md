@@ -13,7 +13,7 @@ Skills run: `code-review`, `security-review` (Risk High). Scope: `.claude/hooks/
 | **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `.claude/hooks/tests/test_t376_admin_state_folder.py` (10 tests, 21 subtests: AC 1-4, two edge cases, three round 1 fixes) |
 | Verification command run | ☑ pass | `283 passed, 317 subtests passed in 70.32s` (Supervisor, worktree at `acd3a538`); reviewer round 2: `283 passed, 317 subtests passed in 51.87s` |
 | Negative cases hold | ☑ pass | Red before the change: `3 failed, 4 passed, 10 subtests passed in 0.73s` (the 4 passing were the cases that must keep asking); round 1 fix tests red before the fix: `7 failed, 10 passed, 14 subtests passed in 3.01s` |
-| verify | ☐ pass / ☐ fail / ☐ N/A | |
+| verify | ☑ pass | auto-run by hook, session e222e8e2-d43c-4b61-9dc2-9d5c996123be, commit 1da6b42b750b1af365b6879b8fd657cd2976e422, log .claude/verify-runs/T376-1da6b42b750b.log — pass |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | The hook's `[admin]` branch and its helpers, the two test files, `docs/claude-md/tracks.md`; `PROTECTED_PATTERNS` and `scripts/gen_sandbox_profile.py` unchanged |
 | Full smoke suite still green (no regression) | ☑ pass | Not green, no regression (Supervisor, at `6e1fc726`): branch `96 failed, 8265 passed, 7 skipped`; `main` checkout `109 failed, 8245 passed, 7 skipped`. Only totals compared, not the failing lists |
 | **Companion score (easy-verifier)** | ☑ N/A | Not run. |
