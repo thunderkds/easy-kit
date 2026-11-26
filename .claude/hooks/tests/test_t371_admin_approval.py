@@ -7,8 +7,8 @@ approved write (`tasks/TASK_GUIDE_T371.md`, AC 1-7).
     passes with no log; a write, delete, move or run passes (no decision: the normal permission
     flow) after one JSON line is appended to `<anchors base>/<repo slug>/sensitive-admin-<session>.jsonl`.
     The hook never emits `allow`.
-  * The guard's own files (`PROTECTED_PATTERNS`: `.claude/state/**`, the approval file, the list)
-    still ask for a write under `[admin]`.
+  * The guard's controls (the approval file, `.claude/state/pending/**`, the list) still ask under
+    `[admin]`; the rest of `.claude/state/**` is an ordinary sensitive path there (T376).
   * A log line that cannot be written asks.
 
 Same harness as `test_t316_list_self_protect.py` (`FixRoundTest`), plus a constructed transcript.

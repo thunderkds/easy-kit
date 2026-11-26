@@ -65,8 +65,11 @@ other call gets no decision (the normal permission flow, never `allow`) after on
 session, agent, task, tool, target, paths, patterns) is appended to
 `<anchors base>/<repo slug>/sensitive-admin-<session>.jsonl` (the folder must be ours, mode 0700 and
 not a link; the file is opened `O_APPEND|O_NOFOLLOW`, 0600), and an `additionalContext` note asks for a
-line in the task's final report. A call that touches the guard's own files (`PROTECTED_PATTERNS`)
-still asks, a read included, and so does any call whose log line cannot be written.
+line in the task's final report. A call that touches the guard's controls (`ADMIN_ASK_PATTERNS`:
+the approval file and the list; and `.claude/state/pending/**`) still asks, a read included, and so
+does any call whose log line cannot be written. The rest of `.claude/state` is an ordinary sensitive
+path under `[admin]` (T376), but a write passes only for a named file in it: a write on a folder,
+after a `cd` into `.claude`, or through a link that leaves the project asks.
 
 Words (T375): a word that holds a quote, a backslash or `$'…'` is also read as the shell reads it
 (`sens''itive-paths.txt`, `sensitive-pa\ths.txt`, `-d$'elete'`). A part the shell still builds
@@ -133,6 +136,10 @@ APPROVALS_NAME_PATTERNS = ("sensitive-approvals.json", "sensitive-approvals.json
 # under a relative path). Without it an edit of the list could drop every line, with no ask.
 LIST_NAME_PATTERN = os.path.basename(PATTERNS_RELPATH)
 PROTECTED_PATTERNS = (STATE_PATTERN,) + APPROVALS_NAME_PATTERNS + (LIST_NAME_PATTERN,)
+# T376: under `[admin]` these still ask, a read included: the approvals and the list are the
+# guard's controls. A `.claude/state` hit asks too when it is under `pending/` (the T314 recorder
+# turns a pending entry into a lasting approval), or, for a write, when `admin_state_write_ok` fails.
+ADMIN_ASK_PATTERNS = APPROVALS_NAME_PATTERNS + (LIST_NAME_PATTERN,)
 # S2: a Bash token naming `.claude` or `.claude/state` asks when the call changes
 # directory or uses `-C`, because then a relative path may land in the state folder.
 DIR_CHANGE_TOKENS = {"cd", "pushd", "-C", "--directory"}
@@ -771,6 +778,37 @@ def folder_hits(command, cwd, roots, patterns):
     return hits
 
 
+def _state_rel(anchored, form):
+    """The part of a root-relative form under `.claude/state/`, else None."""
+    prefix = STATE_RELDIR + "/"
+    return form[len(prefix):] if anchored and form.startswith(prefix) else None
+
+
+def admin_state_write_ok(path, forms, cwd):
+    """T376: True when an `[admin]` write of this `.claude/state` hit may pass: a named file (not a
+    folder, no `\\`), every form anchored under `.claude/state/` and none under `pending/`. A
+    folder, `.claude` named after a `cd`, or a symlink that leaves the project asks."""
+    real = os.path.realpath(os.path.join(cwd, path))
+    if os.path.isdir(real) or path.endswith("/") or "\\" in path:
+        return False
+    rels = [_state_rel(anchored, form) for anchored, form in forms]
+    return all(r and r.split("/", 1)[0] != "pending" for r in rels)
+
+
+def admin_must_ask(hits, cwd, reads):
+    """T376: True when an `[admin]` call still asks: a hit of the guard's controls, a
+    `.claude/state/pending` hit, or a write whose `.claude/state` hit `admin_state_write_ok` rejects."""
+    for path, forms, pat in hits:
+        if pat in ADMIN_ASK_PATTERNS:
+            return True
+        if pat == STATE_PATTERN:
+            if any((_state_rel(a, f) or "").split("/", 1)[0] == "pending" for a, f in forms):
+                return True
+            if not reads and not admin_state_write_ok(path, forms, cwd):
+                return True
+    return False
+
+
 def admin_in_force(event):
     """T371: True when `[admin]` holds for this call: the session tag, or the latest request the user
     typed (outside code spans and quotes, `[stop]` in it turns it off). Read only from the
@@ -963,7 +1001,7 @@ def main():
         approvable = tool_name in APPROVABLE_TOOLS
         approved = (set(read_approvals(root).get(task_id, []))
                     if online_task and approvable else set())
-        unpredicted, keys = [], []
+        unpredicted, unpredicted_hits, keys = [], [], []
         for p, forms, pat in hits:
             protected = pat in PROTECTED_PATTERNS
             key = None if protected else file_key(p, cwd, root)
@@ -973,13 +1011,16 @@ def main():
                 continue
             shown = p if not key or key == written_key(p, cwd, root) else f"{p} \u2192 {key}"
             unpredicted.append((shown, pat))
+            unpredicted_hits.append((p, forms, pat))
             if key and key not in keys:
                 keys.append(key)
         if not unpredicted:
             sys.exit(0)
-        if admin_in_force(event) and not any(pat in PROTECTED_PATTERNS for _, pat in unpredicted):
-            # T371: the guard's own files always ask, a read form included (round 1, V1)
-            if only_reads(tool_name, tool_input):
+        reads = admin_in_force(event) and only_reads(tool_name, tool_input)
+        if admin_in_force(event) and not admin_must_ask(unpredicted_hits, cwd, reads):
+            # T371: the guard's controls always ask, a read form included (round 1, V1); T376:
+            # the rest of `.claude/state` is an ordinary sensitive path here
+            if reads:
                 sys.exit(0)  # a read passes under [admin], with no log
             log = log_admin_approval(root, event, task_id, unpredicted)
             note = ("[admin]: the sensitive-path hook did not ask about this " + tool_name + " call (" +
