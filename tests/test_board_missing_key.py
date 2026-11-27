@@ -64,12 +64,15 @@ class PullNamesTheMissingKey(unittest.TestCase):
         self.project = make_project(Path(folder.name))
         (self.project / ".claude" / "board.json").write_text(json.dumps(
             {"board": "linear", "connection": "mcp", "id_pattern": r"ENG-\d+", "me": "alice",
-             "status_map": {}}))
+             "team": "t-1", "status_map": {}}))
+
+    def run_script(self, name, command, **env):
+        return subprocess.run(
+            [sys.executable, str(self.project / "scripts" / name), command],
+            capture_output=True, text=True, cwd=self.project, env=clean_env(**env), timeout=60)
 
     def wake(self, **env):
-        return subprocess.run(
-            [sys.executable, str(self.project / "scripts" / "pull_moment.py"), "wake"],
-            capture_output=True, text=True, cwd=self.project, env=clean_env(**env), timeout=60)
+        return self.run_script("pull_moment.py", "wake", **env)
 
     def test_ac2_no_key_and_an_empty_key_say_so(self):
         for env in ({}, {"LINEAR_API_KEY": ""}):
@@ -80,8 +83,12 @@ class PullNamesTheMissingKey(unittest.TestCase):
                 self.assertNotIn("board unreachable", done.stdout + done.stderr)
 
     def test_ac3_and_ac4_a_network_failure_with_a_key_stays_unreachable(self):
-        done = self.wake(LINEAR_API_KEY=KEY, https_proxy=DEAD_PROXY, HTTPS_PROXY=DEAD_PROXY,
-                         no_proxy="", NO_PROXY="")
+        env = {"LINEAR_API_KEY": KEY, "https_proxy": DEAD_PROXY, "HTTPS_PROXY": DEAD_PROXY,
+               "no_proxy": "", "NO_PROXY": ""}
+        pull = self.run_script("board_sync.py", "pull", **env)  # the failure is the network
+        self.assertIn("cannot reach Linear", pull.stderr)
+        self.assertNotIn(KEY, pull.stdout + pull.stderr)
+        done = self.wake(**env)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn(UNREACHABLE, done.stdout)
         self.assertNotIn(KEY, done.stdout + done.stderr)
