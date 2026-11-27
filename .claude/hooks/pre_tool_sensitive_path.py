@@ -104,6 +104,9 @@ Recorded limitations (cut list, TASK_GUIDE_T146; T363; T375):
   `sed 's/ - .*//'` names no file. Every other quoted span (`su -c`, `xargs`, `awk`,
   `git add '.c*'`, `find -name`) still expands: unknown resolves toward code. Its
   literal tokens are still checked in every case.
+* A predicted path stays silent for a Bash word that quotes a backslash inside a longer
+  word (`echo z > inf'ra/\\main'.tf` writes `infra\\main.tf`) and for `$'infra\\\\main.tf'`.
+  A write through `link/../name` is not seen: `normpath` runs before `realpath` (T319 review).
 * Globs are expanded against the project root (the hook's `cwd`), not against the
   directory a `cd` in the command moves to.
 """
@@ -564,10 +567,11 @@ def predicted_paths(task_id, tasks_dirs):
     return set()
 
 
-def is_predicted(forms, predicted):
-    # T319: a form that still holds a `\` is the OS reading of a file name with a `\` in it
-    # (the path, its folder or its link target): not the file a guide predicts with `/`.
-    if os.sep != "\\" and any("\\" in path_string for _, path_string in forms):
+def is_predicted(path, forms, predicted):
+    # T319: a `\` in the path as written, or in a form (its folder or its link target), names
+    # something other than the file a guide predicts with `/`. The path is checked too, because
+    # a `..` can drop the part that holds the `\`, and that part may be a link elsewhere.
+    if os.sep != "\\" and any("\\" in text for text in [path] + [form for _, form in forms]):
         return False
     return any(anchored and path_string in predicted for anchored, path_string in forms)
 
@@ -1034,7 +1038,7 @@ def main():
         for p, forms, pat in hits:
             protected = pat in PROTECTED_PATTERNS
             key = None if protected else file_key(p, cwd, root)
-            if is_predicted(forms, predicted) and not protected:
+            if is_predicted(p, forms, predicted) and not protected:
                 continue
             if key and key in approved:
                 continue

@@ -17,6 +17,10 @@ from test_t314_backslash_key import (  # noqa: E402
 
 # Literal file `a\..\..\notes.txt` inside `infra/`; its `\` to `/` reading is `notes.txt`.
 ESCAPING_REL = "infra/a" + BS + ".." + BS + ".." + BS + "notes.txt"
+# A `..` removes the folder that holds the `\`, so the literal reading is the predicted
+# file. The call still names a `\` folder, which may be a link elsewhere (Stage 4 P1).
+REMOVED_RELS = ("infra/x" + BS + "y/../main.tf",
+                "secrets/x" + BS + "y/../../infra/main.tf")
 
 
 @unittest.skipIf(os.sep == BS, "backslash is a path separator on this OS")
@@ -27,11 +31,25 @@ class PredictedBackslash(BackslashKeyTest):
         with open(os.path.join(self.project, "tasks", f"TASK_GUIDE_{TASK}.md"), "w") as f:
             f.write(LOCAL_GUIDE)
 
-    def test_ac4_a_protected_reading_wins_over_an_ordinary_one(self):
+    def test_ac6_a_protected_reading_wins_over_an_ordinary_one(self):
         # Literal: one file in `.claude/state/`. `\` as `/`: `infra/main.tf`. The ask must
         # carry the protected pattern, which `[admin]` and approvals treat more strictly.
         both = ".claude/state/x" + (BS + "..") * 3 + BS + "infra" + BS + "main.tf"
         self.assert_ask(self.pre("Write", both), "pattern `.claude/state/**`")
+
+    def test_ac6_a_guard_control_reading_wins_over_a_protected_one(self):
+        # Literal: one file in `.claude/state/`. `\` as `/`: the sensitive list itself.
+        both = ".claude/state/x" + (BS + "..") * 3 + BS + "sensitive-paths.txt"
+        self.assert_ask(self.pre("Write", both), "pattern `sensitive-paths.txt`")
+
+    def test_ac4_a_backslash_folder_removed_by_dotdot_asks(self):
+        self.predict()
+        for rel in REMOVED_RELS:
+            for path in (rel, self.abs_path(rel)):
+                for tool, target in (("Write", path), ("Edit", path),
+                                     ("Bash", f'echo z > "{path}"')):
+                    with self.subTest(tool=tool, path=path):
+                        self.assert_ask(self.pre(tool, target))
 
     def test_ac1_backslash_forms_of_a_predicted_file_ask(self):
         self.predict()

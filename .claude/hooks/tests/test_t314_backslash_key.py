@@ -15,7 +15,7 @@ Locked expectations:
 - Post never records a key containing `\\`, nor a key that differs from the realpath of
   the path as given (root-relative under the root, else absolute).
 - Control: the approved exact path stays silent (Write and Edit).
-- Local mode (no board.json) is unchanged: same results as on `main`.
+- Local mode (no board.json): backslash paths ask and nothing is recorded (T319).
 
 Same harness as `test_t314_security_round.py` (`FixRoundTest`: temp project, online board,
 Pre -> Post with one `tool_use_id`, `permission_mode` `default`).
