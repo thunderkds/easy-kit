@@ -353,16 +353,20 @@ def path_forms(path, cwd, roots):
     its resolved form are checked, so a symlink cannot route around a pattern.
     A path under no root is *floating*: a `/` pattern may match from any of its
     directories, which over-asks rather than guesses an anchor.
+
+    T319: a path with a `\\` is read two ways, with `\\` as a separator and as the OS
+    sees it (on Linux and macOS a file-name character, so `a\\..\\b` is one new file
+    where it stands). A second reading only adds forms, so it only adds asks.
     """
-    path = path.replace("\\", "/")
-    absolute = os.path.normpath(os.path.join(cwd, os.path.expanduser(path)))
     forms = []
-    for candidate in {absolute, os.path.realpath(absolute)}:
-        anchored = [rel for rel in (_within(candidate, r) for r in roots) if rel]
-        if anchored:
-            forms.extend((True, rel) for rel in anchored)
-        else:
-            forms.append((False, candidate.replace(os.sep, "/").lstrip("/")))
+    for reading in dict.fromkeys((path.replace("\\", "/"), path)):
+        absolute = os.path.normpath(os.path.join(cwd, os.path.expanduser(reading)))
+        for candidate in {absolute, os.path.realpath(absolute)}:
+            anchored = [rel for rel in (_within(candidate, r) for r in roots) if rel]
+            if anchored:
+                forms.extend((True, rel) for rel in anchored)
+            else:
+                forms.append((False, candidate.replace(os.sep, "/").lstrip("/")))
     return forms
 
 
@@ -556,6 +560,12 @@ def predicted_paths(task_id, tasks_dirs):
 
 def is_predicted(forms, predicted):
     return any(anchored and path_string in predicted for anchored, path_string in forms)
+
+
+def names_backslash_file(path, cwd):
+    """True when, as the OS sees it, `path` (or what it links to) has a `\\` in a file
+    name: a file other than the one a guide predicts with `/` (T319)."""
+    return os.sep != "\\" and ("\\" in path or "\\" in os.path.realpath(os.path.join(cwd, path)))
 
 
 # --- Online approvals (T314) -------------------------------------------------
@@ -1020,7 +1030,8 @@ def main():
         for p, forms, pat in hits:
             protected = pat in PROTECTED_PATTERNS
             key = None if protected else file_key(p, cwd, root)
-            if is_predicted(forms, predicted) and not protected:
+            if is_predicted(forms, predicted) and not protected \
+                    and not names_backslash_file(p, cwd):
                 continue
             if key and key in approved:
                 continue

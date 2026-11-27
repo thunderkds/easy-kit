@@ -202,14 +202,14 @@ class LocalModeUnchanged(BackslashKeyTest):
         self.assertFalse(os.path.exists(self.approvals),
                          "local mode: the recorder must not create the approval file")
 
-    def test_local_predicted_guide_unchanged(self):
-        # As on `main`: the predicted-path match normalises `\\` (path_forms), so the
-        # predicted file and its backslash forms are silent; an unpredicted secret asks.
+    def test_local_predicted_guide_silences_only_the_predicted_file(self):
+        # T319: the predicted file is silent; its backslash forms name other files and
+        # ask, as an unpredicted secret does.
         with open(os.path.join(self.project, "tasks", f"TASK_GUIDE_{TASK}.md"), "w") as f:
             f.write(LOCAL_GUIDE)
         self.assert_silent(self.pre("Write", INFRA))
-        self.assert_silent(self.pre("Edit", INFRA_BS_REL))
-        self.assert_silent(self.pre("Write", self.abs_path(INFRA_EVIL_REL)))
+        self.assert_ask(self.pre("Edit", INFRA_BS_REL))
+        self.assert_ask(self.pre("Write", self.abs_path(INFRA_EVIL_REL)))
         self.assert_ask(self.pre("Write", SECRETS_EVIL_REL))
         self.assertFalse(os.path.exists(self.approvals))
 
