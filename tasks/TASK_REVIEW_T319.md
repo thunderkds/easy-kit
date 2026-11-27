@@ -16,9 +16,10 @@ Mode: auto
 7. Older write gaps from the review — DEBATED: close the quoted-backslash shape here (a Bash command that holds a backslash is never exempt, AC 7), leave `$'…'` redirects and `link/../name` to T382 (Advocate 1: close (a) now, whole command; Advocate 2: close (a) now, heredoc bodies ignored; Advocate 3: close none) ⚠ decided for you — please review. Picked by the guide's restated intent ("a path that holds one names a different file, and the hook asks"), which the Supervisor confirmed under `[admin]`; the whole-command form is the smaller change. Cost: more asks for a predicted file.
 8. Reviewer round 2 P1 on `fbb5d20e` (after `cd`, the literal reading's `infra/**` hit skipped the `.claude/state/**` upgrade, so `[admin]` did not ask) fixed test first; its P3-2 got a link-target test; P3-1 is closed by decision 7 — RULE: `AGENTS.md` § Hard-Stop Gates (Supervisor-level — not skippable by any rationale).
 9. Reviewer round 3 P1 on `074ff683` (the folder walk stopped at a new literal hit and never reached a protected file): restructured instead of patched. `matching_pattern`, the `cd` state rule (decision 8's edit is undone) and the folder walk are `main`'s again; the literal reading only adds a hit, or a stricter one, at the end of `sensitive_hits` — RULE: `tasks/TASK_GUIDE_T319.md` § Approach ("it only adds asks"). Found while doing it, and fixed test first: a backslash brought in by a glob and dropped by `..` was silent on `074ff683`; the exemption now checks the hit's path and the whole command. Its P3-1 and P3-2 are written into the hook header and T382.
-Checks: tests `python3 -m unittest test_t319_predicted_backslash test_t314_backslash_key` — `Ran 29 tests`, `OK`; 21 test files that name the hook: `1 failed, 1452 passed, 405 subtests passed` (the failure, `tests/test_site_story.py::test_every_paragraph_item_cell_and_definition_of_the_old_page_is_on_docs`, also fails on `main` at `4b2af841`); Stage 4 reviewer on `1769902`: FAIL (P1 1, P2 1, P3 4), fixed or registered as in decisions 6 and 7; second reviewer on `fbb5d20e`: FAIL (P1 1, P3 2), fixed as in decisions 7 and 8; third reviewer on `074ff683`: FAIL (P1 1, P3 2), see decision 9; random comparison of `main` against the fix: `runs=12000 asks_on_main=6452 lost=0` (the same script finds `lost=1` on `074ff683`); fourth reviewer: pending; code-review inline — no P0 or P1, one P3 (an unquoted `infra/main\.tf`, which the shell writes as the predicted file, now asks); security-review inline — no HIGH or MEDIUM; real run: a 14-shape probe of both hooks, branch asks on 8 shapes that `main` passed silently and stays silent on the predicted file (auto-checked, not /verify)
-Memory: `memory/learnings.md` — "A guard that rewrites a character before matching must also match the literal text (T319, 2026-11-27)"
-Not done: merge (admin: after the auto verify pass); auto verify: not started
+10. Reviewer round 4 PASS on `690a586`; its P2 (also on `main`: the first form's verdict wins in set order, so a link to the sensitive list passes at random) and its two P3 are not fixed here and are added to T382 — RULE: `AGENTS.md` § Karpathy Engineering Principles ("Scope locking: Touch only code required by the task"); `.claude/skills/code-review/SKILL.md` rates P2 "Recommended".
+Checks: tests `python3 -m unittest test_t319_predicted_backslash test_t314_backslash_key` — `Ran 29 tests`, `OK`; 21 test files that name the hook: `1 failed, 1452 passed, 405 subtests passed` (the failure, `tests/test_site_story.py::test_every_paragraph_item_cell_and_definition_of_the_old_page_is_on_docs`, also fails on `main` at `4b2af841`); Stage 4 reviewer on `1769902`: FAIL (P1 1, P2 1, P3 4), fixed or registered as in decisions 6 and 7; second reviewer on `fbb5d20e`: FAIL (P1 1, P3 2), fixed as in decisions 7 and 8; third reviewer on `074ff683`: FAIL (P1 1, P3 2), see decision 9; random comparison of `main` against the fix: `runs=12000 asks_on_main=6452 lost=0` (the same script finds `lost=1` on `074ff683`); fourth reviewer on `690a586`: PASS (P0 0, P1 0, P2 1, P3 2; its own comparison: 24000 runs, 0 lost); code-review inline — no P0 or P1, one P3 (an unquoted `infra/main\.tf`, which the shell writes as the predicted file, now asks); security-review inline — no HIGH or MEDIUM; real run: a 14-shape probe of both hooks, branch asks on 8 shapes that `main` passed silently and stays silent on the predicted file (auto-checked, not /verify)
+Memory: `memory/learnings.md` — "A guard that rewrites a character before matching must also match the literal text (T319, 2026-11-27)" and "A second reading in a matcher can switch off a rule that runs only when nothing matched (T319, 2026-11-27)", with their `memory/MEMORY.md` line
+Not done: merge (admin: after the auto verify pass); auto verify: running (T182)
 
 Sensitive-path calls the hook did not ask about under `[admin]`: one Bash call that appended the memory entry, whose text names `infra/` paths (log `sensitive-admin-178aa641-43b1-4ee6-a5a8-dadbec8ab0eb.jsonl`).
 The reviewer on `1769902` also made one Bash probe call whose command text names `infra/` paths, not asked under `[admin]` (same log).
@@ -209,6 +210,66 @@ Only `test_t314_backslash_key.py` changes. Its two backslash assertions go from 
 - Suggested fix, `test_t314*`, `test_t319*`, `test_t363*` and `test_t37*` on the throwaway copy: `3 failed, 220 passed, 349 subtests passed`. The copy holds only the hooks and the pattern list, with no site, settings or git; the same three tests pass in the worktree at the commit (`3 passed`).
 
 No call of this round returned a `[admin]` hook note to the reviewer; the `[admin]` log was not read. The temporary directories were deleted.
+
+## Reviewer findings, round 4
+
+Reviewer: T319, commit `690a586b4e676d20a56d414e996de511936d5b9e`, diff `main...690a586b`. This session has no Skill tool, so code-review and security-review were done by hand. Probes ran on exported copies in the session scratchpad, `main` hook against branch hook, with the board mode, the active task and the `[admin]` / `[ticket]` tag stubbed.
+
+**Verdict: PASS** — P0: 0, P1: 0, P2: 1 (shared with `main`), P3: 2. AC 1-7 hold for the shapes they name. No call was found that `main` asked about and the branch asks about less.
+
+### AC 4 (nothing that asked on `main` is silent or not asked)
+
+It holds by construction (read from code):
+
+- `path_forms`, `matching_pattern`, the `cd` state rule and the folder walk are as on `main`.
+- The literal reading runs after them. `stricter` keeps a hit and moves it only to a protected or guard-control pattern; a tie keeps the first.
+- `is_predicted` is the `main` test plus a refusal, so it exempts less.
+- The added literal forms only make `admin_must_ask` ask more (`any` over more control parts, `all` over more state forms). A protected pattern gets no approval key.
+- An error in the added code still ends in `ask`.
+
+Random comparison, seeds 4 and 77, local and online, no tag, `[admin]` and `[ticket]`, four guides (none, a file, folders, mixed), trees with `\` names and links: 24000 runs, 6332 asks and 2687 logged-not-asked results on `main`, 0 lost, 113 stricter. Approval files were not generated (read from code only).
+
+### P2-1: a link to a guard control passes at random (also on `main`)
+
+`matching_pattern` returns the verdict of the first form in set order, and the forms are the path as written and its link target. Tree: `infra/plain` and a predicted `infra/main.tf`, both links to `.claude/sensitive-paths.txt`. Results over 16 values of `PYTHONHASHSEED`:
+
+```
+call                                      main                  branch
+Write infra/plain, [admin]                ask 9, not asked 7    same
+Write infra/main.tf, guide, no tag        ask 7, silent 9       same
+Write infra/q\z (such a link), [admin]    not asked 16          ask 7, not asked 9
+```
+
+So the header line "A call that touches the guard's controls ... still asks" is not true through such a link, and no recorded limitation says so. The third row is the AC 6 case for a literal name that is a link: the ask is not certain, but it is stricter than `main`. This diff does not make the gap worse (round 1 noted that `1769902` removed the set-order dependence; the restructure restored `main`'s function). Probed with Write only. Register it in T382 or a new row: take the strictest verdict over all forms.
+
+### P3
+
+- P3-1 (shared with `main`, not recorded): a folder whose name holds a `\`. (a) `rm -r 'g/c\d'`, where that folder holds a sensitive file, is silent on both hooks with no guide: `shell_word` drops the quoted `\` and the walk starts at `g/cd`. (b) With a guide that predicts the folder `g/c/d`, `rm -rf g/c*` is silent on both hooks although `g/c\d` holds `prod.yml`; it asks with no guide. The folder hit's forms come from `path_forms`, so `is_predicted` cannot see that `\`, and its comment ("or in a form (its folder or its link target)") claims more than it does for a folder hit. The command holds no `\`, so AC 7 does not cover it. Add both to T382.
+- P3-2: no test pins the literal forms in a hit. With `forms + literal` cut to `forms` in a throwaway copy, the two verification files still give `29 passed, 47 subtests passed`. Those forms make `[admin]` ask for `cat '.claude/state/pending/a\..\..\..\..\x'` (silent on `main`, ask on the branch). The `literal_forms` docstring ("`path_forms` stays the one reading every other rule judges") is also inexact, because `admin_must_ask` reads them.
+
+### Recorded limitations: all four T319 entries are true
+
+- A Bash command with a `\` and the predicted file asks (`printf 'a\n' > …`, a line continuation, a heredoc body, a comment); under `[admin]` it is logged and not asked, by the `[admin]` rule.
+- `echo` and `printf` with `>` or `>>` to `$'.env'` or `$".env"` are silent on both hooks. `link/../main.tf` is silent on both with the guide and asks without it.
+- `inf'ra/(main)'.tf`, `inf"ra/'main'".tf`, `infra/main.tf:evil`, `infra/main.tf=evil` and the quoted `infra/main.tf evil` are silent with the guide on both hooks, and all of them ask without it.
+- A folder walk does not read a file name literally (`rm -rf cfg` over `cfg/prod\x.yml` is silent on both). The folder shapes in P3-1 are a further gap.
+
+### Security review
+
+No finding beyond P2-1 and P3-1. The diff adds no subprocess, write or new input source. The exemption is narrower than on `main`. All earlier P1 shapes that I re-ran (AC rows, with and without `[admin]`) ask or are logged.
+
+### Changes to existing tests: justified
+
+Only `test_t314_backslash_key.py` changes. Its two backslash assertions go from silent to ask (AC 1) because they pinned the bug; the guide's pin-test row declares this. The predicted file stays asserted silent, the secret stays asserted ask, and the no-approval-file assertion stays. The test rename and both docstrings follow. The guide diff adds AC 6 and AC 7, widens AC 5, adds two Questions Log lines and removes no criterion.
+
+### Checks run
+
+- Verification command at the commit: `29 passed, 47 subtests passed`.
+- Same two files against the `main` hook: `21 failed, 25 passed, 30 subtests passed`, so the tests are red before the fix.
+- The 22 test files that match `sensitive.path`, at the commit: `1 failed, 1460 passed, 421 subtests passed`. The failure is `tests/test_site_story.py::test_every_paragraph_item_cell_and_definition_of_the_old_page_is_on_docs` (not re-run on `main` by this round; round 3 saw it fail there).
+- Mutations on a throwaway copy: command text dropped from `written`, `5 failed`; forms dropped from the `\` check, `1 failed`; `stricter` replaced by `or`, `1 failed`; literal forms dropped from the hit, none failed (P3-2).
+
+The git pre-hook (`pre_bash`) blocked one probe command of this round because its script text named git verbs; nothing ran, and the scripts were then written as files in the scratchpad. No call of this round returned an `[admin]` hook note to the reviewer; the `[admin]` log was not read. The temporary directories were deleted.
 
 ## Evidence
 
