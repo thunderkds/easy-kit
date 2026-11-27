@@ -185,7 +185,8 @@ class ApprovedExactPathControl(BackslashKeyTest):
 
 
 class LocalModeUnchanged(BackslashKeyTest):
-    """Local board mode: results equal `main` (checked against `main`'s hook when locked)."""
+    """Local board mode: backslash paths ask and nothing is recorded; since T319 a predicted
+    path silences only the file it names."""
 
     online = False
 
