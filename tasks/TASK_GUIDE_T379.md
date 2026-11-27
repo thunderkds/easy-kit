@@ -62,7 +62,7 @@ Scope from the row: (1) Supervisor and sub-agents use `agent_ws.py new` and `run
 
 | # | Criterion (testable) | Traces to requirement |
 |---|----------------------|-----------------------|
-| 1 | In a git repo, the `SessionStart` hook `hook-env` adds a short note to the session: make a task worktree with `agent_ws.py new <id> --branch <task branch>`, run builds and tests with `agent_ws.py run --`, never commit `.cargo/config.toml`. The note holds the script's real path. Outside a git repo it prints nothing | scope 1 |
+| 1 | In a git repo, the `SessionStart` hook `hook-env` adds a short note to the session: make a task worktree with `agent_ws.py new <id> --branch <task branch>`, run builds and tests with `agent_ws.py run --`, never commit `.cargo/config.toml`. The note holds the script's real path and the relative `scripts/agent_ws.py` form for builds and tests. Outside a git repo it prints nothing | scope 1 |
 | 2 | `docs/claude-md/pipeline-stages.md` Stage 3 and `templates/general-agent-template.md` say: when agent-ws is on, use `new` and `run --` | scope 1 |
 | 3 | A new `hook-bash` subcommand, wired as a `PreToolUse` `Bash` hook only by the opt-in overlay, warns the agent on `git worktree add` and on a `cargo` build command (`build`, `test`, `check`, `clippy`, `run`, `bench`, `doc`, `rustc`, `nextest`, and the short forms) that does not go through `agent_ws.py run` | scope 2 |
 | 4 | Negative: `hook-bash` never blocks (exit 0, no permission decision). It is silent for other commands, for a mention in quotes or a heredoc body, for `agent_ws.py run -- cargo …`, and for bad input | scope 2, "warns" |
@@ -70,8 +70,8 @@ Scope from the row: (1) Supervisor and sub-agents use `agent_ws.py new` and `run
 | 6 | A crate one folder down gets a tmpfs build folder and leaves no `target/` on disk; a crate folder with its own `.cargo` config keeps the on-disk build and says why | scope 3 |
 | 7 | `agent_ws.py new <id> --branch <task branch>` makes `../wt-<id>` on that branch, and `cleanup_task.py <ID>` on a Done, merged task removes the worktree, the branch, the tmpfs build folder and the lease | scope 4 |
 | 8 | Negative: `cleanup_task.py` still removes nothing for an unmerged, dirty or untracked worktree with a lease, or while a process runs inside. A worktree with no lease behaves as before | scope 4 |
-| 9 | The merge gate counts `python3 <path>/agent_ws.py run -- <test command>` as a test run, and does not count `agent_ws.py run -- echo pytest`, a quoted mention, or another `agent_ws.py` subcommand | scope 1: using `run --` must not cost the task its test evidence |
-| 10 | `docs/agent-ws.md`, `site/docs.html`, the installer's own messages, `RUNBOOK.md` smoke text and the PRD say 4 hooks and describe the note, the warning, the subfolder crate, the branch option, clean-up and the limits below | scope 5 |
+| 9 | The merge gate counts `python3 [<path>/]scripts/agent_ws.py run -- <test command>` as a test run (Debate, `## Questions Log`; T379 added to `AUTHORISED_TASKS`), and does not count `run -- echo pytest`, a quoted mention, another script or subcommand, or `run` without `--` | scope 1: using `run --` must not cost the task its test evidence |
+| 10 | `docs/agent-ws.md`, `site/docs.html`, the installer's own messages and the PRD say 4 hooks (`RUNBOOK.md` keeps the v2.3.0 release record as written) and describe the note, the warning, the subfolder crate, the branch option, clean-up and the limits below | scope 5 |
 | 11 | One real run shows a lease, a build folder on tmpfs and no `target/` on disk, from `new` to `cleanup_task.py` | "Done when" |
 
 ---
@@ -116,9 +116,9 @@ python3 -m pytest .claude/hooks/tests/test_agent_ws_t345.py .claude/hooks/tests/
 - No mention in `AGENTS.md` or `docs/claude-md/tracks.md`: the session note reaches every track, and T380 holds `tracks.md`
 - Codex and Cursor get nothing: agent-ws is wired by Claude Code hooks only
 - `hook-bash` reads plain command words only: a command built by a variable, `bash -c`, or a script is not seen
-- A project that keeps an old edited `agent_ws.py` on Update gets a non-blocking hook error until it takes the new file
+- A project that keeps an old edited `agent_ws.py` on Update gets no warning until it takes the new file (the entry ends in `|| true`)
 - No workspace layout deeper than one folder; two or more crate folders share one target folder
-- A test command written as `"$AGENT_WS_BIN" run --` is not counted as a test run
+- A test command written as `"$AGENT_WS_BIN" run --`, or with the script path quoted as a whole, is not counted as a test run
 
 Reuse what exists: `new --branch` already takes the task branch name. `cleanup_task.py` calls the agent-ws removal rules for a leased worktree instead of copying them. The warning lives in `agent_ws.py` and is wired only by the overlay (`docs/prd/PRD_agent-ws.md` `## Out of scope`). The prototype `tasks/T379-agent-ws-subdir.patch` (by the ticket's author) is the start for AC 6.
 
@@ -146,7 +146,8 @@ Reuse what exists: `new --branch` already takes the task branch name. `cleanup_t
 | `scripts/cleanup_task.py` | leased worktree removed through agent-ws |
 | `.claude/hooks/pre_bash_block_unsafe_merge.py` | `agent_ws.py run --` is a benign wrapper for test evidence |
 | `docs/claude-md/pipeline-stages.md`, `templates/general-agent-template.md` | use `new` / `run --` when on |
-| `docs/agent-ws.md`, `site/docs.html`, `RUNBOOK.md`, `docs/prd/PRD_agent-ws.md`, `PROJECT_SPEC.md` | docs and change log line |
+| `docs/agent-ws.md`, `site/docs.html`, `docs/prd/PRD_agent-ws.md`, `PROJECT_SPEC.md` | docs and change log line |
+| `.claude/hooks/tests/merge_gate_guard.py` | T379 may change the gate (AC 9) |
 | `.claude/hooks/tests/test_agent_ws_t379.py` | new tests |
 | Pre-existing pin tests | `test_agent_ws_t345.py` (hook-env stdout empty: repoint); `tests/test_merge_settings_agent_ws_t353.py` and `tests/test_agent_ws_installer_t353.sh` (3 entries: repoint to 4); `tests/test_site_changelog.py` (needs the new line); `test_agent_guide_dedup.py` and the memory budget tests (template edit) |
 
@@ -171,3 +172,12 @@ Fixture repos in temp folders (as `test_agent_ws_t345.py`), subprocess calls to 
 - [ ] Self-review: `Skill({ skill: "code-review" })` run
 - [ ] Security review: `Skill({ skill: "security-review" })` run (Risk High)
 - [ ] Full test suite passes
+
+---
+
+## Questions Log
+
+- 2026-11-27 DEBATE should the merge gate count `python3 …agent_ws.py run -- <test command>` as a test run? → yes, as a benign wrapper, only `python3 [path/]scripts/agent_ws.py run -- <command>` (Advocate 1: yes, any path to agent_ws.py; Advocate 2: yes, only the relative scripts/agent_ws.py; Advocate 3: yes, a path ending scripts/agent_ws.py) ⚠ decided for you — please review
+- 2026-11-27 DEBATE which run proves "Done when"? → the whole task life on a throwaway Rust fixture with the crate in rust/, the real-project run reported as not done (Advocate 1: fixture; Advocate 2: fixture; Advocate 3: fixture) ⚠ decided for you — please review
+
+Report: `reports/question_T379_20261127T102005.html`

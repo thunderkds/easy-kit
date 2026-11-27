@@ -154,9 +154,13 @@ GATE_REL = ".claude/hooks/pre_bash_block_unsafe_merge.py"
 #          count a parked In Progress ticket toward its cap (`_parked_in_progress`) and its row does
 #          not block the allowed command (`PARKED_FREE`) (`tasks/TASK_GUIDE_T380.md`, AC 3, 5, 6).
 #          Supervisor sign-off under session `[admin]`, 2026-11-27 (the user's "continue" on T380).
+#   T379 — `python3 [path/]scripts/agent_ws.py run --` is a benign wrapper, so the command behind
+#          it counts as a test run, or is read as a GitHub merge, as if bare
+#          (`tasks/TASK_GUIDE_T379.md`, AC 9). Supervisor sign-off under `[admin]`, 2026-11-27, after
+#          a 3-Advocate Debate.
 AUTHORISED_TASKS = ("T182", "T188", "T190", "T197", "T196", "T210", "T211", "T232", "T250", "T284",
                     "T289", "T291", "T296", "T295", "T308", "T309", "T317", "T323", "T326", "T341",
-                    "T320", "T354", "T321", "T372", "T370", "T365", "T346", "T348", "T380")
+                    "T320", "T354", "T321", "T372", "T370", "T365", "T346", "T348", "T380", "T379")
 
 
 def _git(root, *args):
