@@ -10,7 +10,7 @@ Mode: auto
 1. T385 picked after T379 was parked: first ready ticket by priority and board order; one live session claims T319, T163 and T378 only, another claims none — RULE: `docs/claude-md/tracks.md` § Session tags
 2. The guard fails the offending test (and puts the directory back) instead of restoring in silence — RULE: `tasks/TASK_GUIDE_T385.md` § Acceptance Criteria (AC 2, "a new test fails if it does not")
 3. Round 1's P2 findings (a wider-scope fixture or `setup_module` can still leave the directory changed; `.claude/hooks/tests` has no guard) and P3 findings 5 and 6 are not fixed: the offender and AC 1-4 do not need them — RULE: `skills/code-review/SKILL.md` § Phase 4 — Apply Safe Fixes ("Present P2/P3 fixes as suggestions only.")
-Checks: tests — see Evidence; reviews — `Reviewer: T385` round 1 FAIL on `c3e1fee2` (2 P1: AC 3 and AC 4 not recorded; code clean), recorded below; security-review — built-in skill took the wrong range, and its exclusion 11 covers this test-only diff: no finding; real run — the full suite itself (auto-checked, not /verify)
+Checks: tests — see Evidence; round 2 on `70a8e83c` FAIL (1 P1: one recorded cause was wrong), corrected; reviews — `Reviewer: T385` round 1 FAIL on `c3e1fee2` (2 P1: AC 3 and AC 4 not recorded; code clean), recorded below; security-review — built-in skill took the wrong range, and its exclusion 11 covers this test-only diff: no finding; real run — the full suite itself (auto-checked, not /verify)
 Memory: `memory/learnings.md` — "A hook that changes directory, run inside a test, breaks the tests after it"
 Not done: merge (admin: after the auto verify pass); auto verify: not started; push (`origin` is far behind and `EASY_KIT_ADMIN_REMOTE` is not set); guard gaps of round 1 (suggestions); 13 tests that also fail alone (below)
 
@@ -29,9 +29,9 @@ AC 4 — each test that still fails, also alone:
 | `test_merge_gate_guard.py::test_the_allowlist_names_the_tasks_that_own_rules_in_the_gate` | its pinned tuple lacks newer gate tasks (first extra item `T346`) | an update of the pin by a task that holds the gate files |
 | `test_site_story.py::test_every_paragraph_item_cell_and_definition_of_the_old_page_is_on_docs` | 2 texts of the old page are no longer on `docs.html` | a `site/` edit (the unmerged T379 branch edits `docs.html`) |
 | `test_site_visual_first.py::test_every_section_shows_at_most_150_words_on_first_load` | section `repository-layout` shows 157 words | the same |
-| `test_bugfix_evidence_parity.py`: `test_sc1_properly_filled_bugfix_verify_row_is_not_blocked`, `test_sc2_blank_verify_notes_is_blocked`, `test_sc3_pass_in_result_column_only_is_blocked`, `test_sc4_old_three_row_bugfix_guide_is_still_blocked`, `test_ac7_gate_finds_verify_row_in_real_skeleton_shaped_guide` | the gate answers with its "Auto-mode gate — cannot push/merge" block. Not confirmed: it reads this live `[admin]` session or the parked T379. None of them failed on `0e231a32` | a diagnosis outside an `[admin]` session |
+| `test_bugfix_evidence_parity.py`: `test_sc1_properly_filled_bugfix_verify_row_is_not_blocked`, `test_sc2_blank_verify_notes_is_blocked`, `test_sc3_pass_in_result_column_only_is_blocked`, `test_sc4_old_three_row_bugfix_guide_is_still_blocked`, `test_ac7_gate_finds_verify_row_in_real_skeleton_shaped_guide` | the gate answers `Parked-ticket gate — cannot push/merge ... while T379 is parked (T380)`: the test sandbox does not replace `worktree_tasks_dirs()`, so the gate reads the real parked report in `../wt-t379`. Reviewer round 2: with it patched to return `[]`, `5 passed`; without, `5 failed`. They pass on `0e231a32`, which predates the parked gate | T379 no longer parked, or the test isolating that function (T386) |
 
-Also seen by the reviewer: `test_auto_verify_skip_pass.py::test_ac3_one_path_outside_the_list_and_a_skip_answer_stays_blocked` fails now and then, on `main` too (2 of 6 runs).
+Also seen by the reviewer: `test_auto_verify_skip_pass.py::test_ac3_one_path_outside_the_list_and_a_skip_answer_stays_blocked` fails now and then: 2 of 6 reviewer invocations had failures, one at `c3e1fee2` and one on a clone of `main` (T386).
 
 ---
 
@@ -81,16 +81,51 @@ No `confirmed` and no `needs_validation` lead. The diff is test code only. The n
 - `--co -q .claude/hooks/tests tests`: `8508 tests collected`. Collection only; the full suite was not run.
 - Not from this diff, but it bears on AC 3 and AC 4: `test_ac3_one_path_outside_the_list_and_a_skip_answer_stays_blocked` (`.claude/hooks/tests/test_auto_verify_skip_pass.py:112`) is intermittent. It failed in 2 of 6 invocations, with different parameters: 1 failure at this commit (run after `test_agent_ws_t345.py`), 2 on a clone of `main`. Four runs of the file alone at this commit passed (`222 passed`). Error seen: `assert 0 == 1` / `len([])` at `tests/test_auto_verify.py:217`.
 
+### Round 2
+
+Reviewer: qa-expert, fresh context, 2026-11-27. Commit `70a8e83c83af9dd5f8e8a7c82a281da46cfb0fe1`, diff `main...70a8e83c` (`main` = `99251646`). Records checked against AC 1-4; code unchanged since round 1.
+
+**Verdict: FAIL.** One P1: the recorded cause for 5 of the 13 failing tests is wrong, so AC 4 is not met. The fix is text only. No P0, no code defect found beyond round 1.
+
+Round 1 findings: 1 (AC 3 record) closed, with the limit that the full run was not repeated here. 2 (AC 4 list) partly closed, see finding 8. 7 (stale lines) closed. 3-6 are open by Auto decision 3; the quoted rule is at `skills/code-review/SKILL.md:148`.
+
+#### P1
+
+8. `tasks/TASK_REVIEW_T385.md`, AC 4 table, `test_bugfix_evidence_parity.py` row (conf. 100). The record says the gate answers with its "Auto-mode gate — cannot push/merge" block, that the cause is not confirmed, and that it waits for "a diagnosis outside an `[admin]` session". All three are wrong.
+   - Actual answer (captured from `merge_gate.main()` with the test's own tables): `[hook:pre_bash] Parked-ticket gate — cannot push/merge:` / `• cannot tell what this command brings in while T379 is parked (T380) — run `git merge <branch>` or `git push` on its own, or resume the ticket`. The "Auto-mode gate" text only appears in the source listing that pytest prints in the traceback.
+   - Cause: `GateSandbox` replaces `KANBAN`, `TASKS_DIR` and `TRACE_DIR`, but not `worktree_tasks_dirs()`. So `parked_blockers` reads the real `../wt-t379/tasks/TASK_REVIEW_T379.md`, which holds the T379 parked line.
+   - Proof: with a throwaway plugin that sets `merge_gate.worktree_tasks_dirs` to return `[]`, the file gives `5 passed in 0.11s`; without it, `5 failed`.
+   - Waits for: T379 to stop being parked, or a test change that isolates `worktree_tasks_dirs` (not in this diff; the `[admin]` session is not the cause shown by this proof).
+   - Failure case: a reader waits for the end of the `[admin]` session, and the 5 tests still fail for any session while a ticket is parked in a worktree. Action: correct the row.
+
+#### P2
+None new.
+
+#### P3
+
+9. AC 4 note on the intermittent test (conf. 100): "on `main` too (2 of 6 runs)" misreads round 1. The 2 of 6 invocations were the total: one at `c3e1fee2` and one on a clone of `main` (2 failures in it).
+10. Evidence, "Negative cases hold" (conf. 100): "New test before the guard: `1 failed`" fails only because `tests/conftest.py` did not exist (`FileNotFoundError` at `shutil.copy`; the trace shows the run came before the file was written). The behaviour proof is the run beside an empty `conftest.py`: `1 failed` on `'left the working directory changed' in ...`, with `test_next - FileNotFoundError`. Reproduced here; record that one.
+11. Evidence, "Full smoke suite still green" (conf. 75): ticked pass while the note says the suite is not green, and the full run is on `c3e1fee2`, with `main` `0e231a32` as the base, not `99251646`. The head commit adds only `memory/learnings.md` and this file (checked below).
+
+#### What was run (`TMPDIR=/var/tmp/t385-review`, removed afterwards)
+- The six files that hold the 13 failures, at `70a8e83c`: `13 failed, 115 passed in 2.84s`; the 13 names match the AC 4 table.
+- Causes in rows 1-5 of that table match the output: `46,057 / 42,000 chars`; `first extra item: 'T346'`; `2 text(s) lost from docs.html`; `{'repository-layout': 157}`. `git diff --stat main...fix/t379-agent-ws-wiring -- site` shows `site/docs.html`.
+- `0e231a32` has no `parked_blockers` in `.claude/hooks`, which fits "None of them failed on `0e231a32`" (that run was not repeated).
+- `tests/test_agent_ws_no_proc_t353.py tests/test_cwd_guard_t385.py`: `2 passed in 0.34s`.
+- 12 test files that cover docs, memory, guides and repo layout: `287 passed in 18.51s`.
+- `--co -q .claude/hooks/tests tests`: `8508 tests collected`, equal to 13 + 8490 + 5 in the AFTER line.
+- Not run: the full suite. The probe run (`12 failed, 6143 passed`) was not checked.
+
 ## Evidence
 
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
 | **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_cwd_guard_t385.py` (new), with the guard in `tests/conftest.py`. After the fix: `2 passed in 0.32s` with the former offender |
 | Verification command run | ☑ pass | Full run on `c3e1fee2`: `13 failed, 8490 passed, 5 skipped` — the 13 also fail alone (AC 3, AC 4 above) |
-| Negative cases hold | ☑ pass | New test before the guard: `1 failed` (12:31:14Z). Guard in place, offender unfixed: `2 passed, 1 error` on the offender. Reviewer: the old offender with no guard makes the next test fail with `FileNotFoundError` |
+| Negative cases hold | ☑ pass | New test beside an empty `conftest.py` (no guard): `1 failed`, run again after round 2. Guard in place, offender unfixed: `2 passed, 1 error` on the offender. Reviewer: the old offender with no guard makes the next test fail with `FileNotFoundError` |
 | verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | The 3 test files and both test folders that the guard or the offender can touch |
-| Full smoke suite still green (no regression) | ☑ pass | No regression: failures fell from 99 to 13, and each of the 13 fails alone too. The suite is not fully green |
+| Full smoke suite still green (no regression) | ☑ pass | No regression, which is what this row asks; the suite is not fully green. Full run on `c3e1fee2` (no test code changed since) against base `0e231a32`: 99 failures fell to 13, and each of the 13 fails alone too. Not compared with a full run of current `main` |
 | **Companion score (easy-verifier)** | ☑ N/A | not run yet |
 | **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | test code only |
 | **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | test code only |
