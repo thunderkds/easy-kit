@@ -482,7 +482,63 @@ def evidence_search_dirs(tasks_dir=None):
         return [TASKS_DIR]
 
 
-def has_filled_verify_row(task_id, tasks_dir=None):
+# --- A working-tree pass counts only for the task's own code (T205) ----------
+#
+# The reads below confirm a row against the head of the checkout that holds it. That proves the
+# commit was verified, not that it is this task's code: a genuine pass in an unrelated worktree
+# cleared a merge by another name, by hash, by `pull .`, and the later `main` push. So on the live
+# read the verified commit must also be the code of the task's own branches: its local branches
+# that name it, and the one its main-checkout board row names.
+#   * the row's branch exists: it is that code; every other one is that code or an older commit;
+#   * the row names no branch: every branch that names the task is that code;
+#   * no branch is known, or the row's branch is gone: only the main checkout's own row counts,
+#     and every branch left that names the task is that code or an older commit.
+# Any doubt refuses. This only adds a condition to the checks that were there.
+
+
+def _task_code_doubt(task_id, checkout, sha, report_rel):
+    """Why a pass for commit `sha`, read in `checkout`, does not cover `task_id`'s own code, or
+    None when it does."""
+    try:
+        main_dir = os.path.dirname(os.path.abspath(TASKS_DIR))
+        listed = _git(main_dir, "for-each-ref", "--format=%(objectname) %(refname)", "refs/heads")
+        if listed is None or listed.returncode != 0:
+            return "the local branches cannot be read"
+        tips = {ref[len("refs/heads/"):]: tip for tip, ref in
+                (line.split(" ", 1) for line in listed.stdout.splitlines())}
+        named = auto_mode.row_branch(_board_row(task_id.upper()))
+        known = {branch for branch in tips if auto_mode.names_task(branch, task_id)}
+        if named in tips:
+            known.add(named)
+        exact = {named} if named in tips else (set() if named else known)
+        for branch in sorted(known):
+            if same_code(main_dir, task_id, sha, tips[branch], report_rel):
+                continue
+            if branch not in exact and _is_older(main_dir, tips[branch], sha):
+                continue
+            return (f"the pass is for commit {sha[:12]}, but branch {branch} is at "
+                    f"{tips[branch][:12]}")
+        if (named not in tips and (named or not known)
+                and os.path.realpath(checkout) != os.path.realpath(main_dir)):
+            return (f"the pass is for commit {sha[:12]} in {checkout}, and "
+                    + (f"the board row's branch {named} does not exist" if named
+                       else "no branch of the task is known")
+                    + ": only the main checkout's row counts, or name the branch on the board row")
+        return None
+    except Exception as exc:
+        return f"the task's branches cannot be checked ({type(exc).__name__})"
+
+
+def _is_older(directory, tip, sha):
+    """True only when `tip` is an ancestor of `sha`, with `git replace` refs off."""
+    done = subprocess.run(["git", "-C", directory, "merge-base", "--is-ancestor", tip, sha],
+                          capture_output=True, timeout=GIT_WORKTREE_TIMEOUT_S,
+                          env={**os.environ, **(OFFLINE_ENV if OFFLINE else {}),
+                               "GIT_NO_REPLACE_OBJECTS": "1"})
+    return done.returncode == 0
+
+
+def has_filled_verify_row(task_id, tasks_dir=None, refused=None):
     """True only when the task's Evidence table — wherever it resolves: the main
     checkout first, then each live worktree, and within each of those the guide
     first then `TASK_REVIEW_Txxx.md` — carries a filled `verify` row. The first
@@ -515,24 +571,41 @@ def has_filled_verify_row(task_id, tasks_dir=None):
     file it was read from (the guide or the review file), and only that file may
     differ from `<sha>`.
     """
+    def covers(checkout, notes, rel):
+        """T205: only the live read (no `tasks_dir`) binds the pass to the task's own code."""
+        if tasks_dir is not None:
+            return True
+        user = USER_LINE.match((notes or "").strip())
+        commit = ROW_COMMIT.search(notes or "")
+        sha = user.group(2) if user else commit.group(1) if commit else None
+        doubt = (_task_code_doubt(task_id, checkout, sha, rel) if sha
+                 else "the row names no commit")
+        if doubt and refused is not None and doubt not in refused:
+            refused.append(doubt)
+        return doubt is None
+
     for directory in evidence_search_dirs(tasks_dir):
         checkout = os.path.dirname(os.path.abspath(directory))
         section = read_guide_section(task_id, "Evidence", directory)
+        user_rel = _evidence_rel(task_id, directory, section)
         if verify_row_passes(
                 section,
-                lambda notes, rel: auto_row_confirmed(ROOT, checkout, task_id, notes, rel),
-                confirm_user=lambda notes: user_line_confirmed(
-                    checkout, task_id, notes, head_commit(checkout),
-                    report_rel=_evidence_rel(task_id, directory, section))):
+                lambda notes, rel: (auto_row_confirmed(ROOT, checkout, task_id, notes, rel)
+                                    and covers(checkout, notes, rel)),
+                confirm_user=lambda notes: (user_line_confirmed(
+                    checkout, task_id, notes, head_commit(checkout), report_rel=user_rel)
+                    and covers(checkout, notes, user_rel))):
             return True
     for directory in evidence_search_dirs(tasks_dir):
         checkout = os.path.dirname(os.path.abspath(directory))
         lines = minimal_verify_lines(task_id, directory)
         if any(minimal_line_passes(
                 line,
-                lambda notes, rel: auto_row_confirmed(ROOT, checkout, task_id, notes, rel),
-                lambda notes: user_line_confirmed(checkout, task_id, notes,
-                                                  head_commit(checkout)))
+                lambda notes, rel: (auto_row_confirmed(ROOT, checkout, task_id, notes, rel)
+                                    and covers(checkout, notes, rel)),
+                lambda notes: (user_line_confirmed(checkout, task_id, notes,
+                                                   head_commit(checkout))
+                               and covers(checkout, notes, MINIMAL_LOG_REL)))
                for line in lines):
             return True
     return False
@@ -3654,12 +3727,16 @@ def main():
             missing_on = next((branch for found, branch in verdicts if found is False), None)
             committed = (False if missing_on is not None
                          else True if verdicts and all(found for found, _ in verdicts) else None)
-            has_evidence_row = has_filled_verify_row(tid) if committed is None else committed
+            doubts_here = []
+            has_evidence_row = (has_filled_verify_row(tid, refused=doubts_here)
+                                if committed is None else committed)
             has_trace = trace_shows_verification(tid)
             if committed is False and has_filled_verify_row(tid):
                 uncommitted.append(UNCOMMITTED_ROW_MESSAGE.format(tid=tid, branch=missing_on))
             elif not has_evidence_row or not has_trace:
                 unverified.append(tid if has_evidence_row else f"{tid} (no evidence row)")
+                if not has_evidence_row and doubts_here:  # T205: say which code the pass is for
+                    unverified[-1] = f"{tid} ({'; '.join(doubts_here)})"
                 if has_evidence_row and not has_trace:
                     unverified[-1] = f"{tid} (evidence row present but no verified tool call in memory/event-trace/{tid}.jsonl)"
 

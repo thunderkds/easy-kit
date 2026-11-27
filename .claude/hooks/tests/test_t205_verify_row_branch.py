@@ -102,3 +102,99 @@ def test_ac3_one_code_commit_past_the_pass_is_refused_and_named(gate, monkeypatc
     text = t210.reason(command_for(fx, how), fx.main)
     assert refused_for_t900(text)
     assert "feat/t900-x" in text and verified[:8] in text
+
+
+# --- The branch rules (Debate, `## Questions Log`) ---------------------------
+
+def descendant(fx, branch):
+    """A worktree on a new `branch` one commit past `feat/t900-x`, with a genuine pass there."""
+    path = os.path.join(fx.root, "wt-next")
+    git(fx.main, "worktree", "add", "-q", "-b", branch, path, "feat/t900-x")
+    commit_code(path, "fix.txt")
+    pass_row(fx, path)
+    merge_gate_dirs = [os.path.join(path, "tasks")]
+    return path, merge_gate_dirs
+
+
+def board(fx, row_note):
+    text = open(fx.kanban, encoding="utf-8").read()
+    write(fx.kanban, text.replace("| C1 | Risk: Low | P1\n", f"| C1 | Risk: Low | P1 | {row_note}\n"))
+
+
+@pytest.mark.parametrize("row_note", ["Started 2026-11-27: branch `feat/t900-x`", "no start note"])
+def test_a_pass_on_a_newer_branch_does_not_cover_the_older_task_branch(gate, monkeypatch, row_note):
+    fx = gate(t210.kanban(ready=("T900",)))
+    board(fx, row_note)
+    commit_code(fx.wt, "work.txt")
+    _, dirs = descendant(fx, "feat/t900-next")
+    monkeypatch.setattr(merge_gate, "worktree_tasks_dirs", lambda: dirs)
+    text = t210.reason(command_for(fx, "hash"), fx.main)
+    assert refused_for_t900(text) and "feat/t900-x is at" in text
+
+
+def test_the_row_branch_covers_itself_with_an_older_stale_branch_left(gate):
+    fx = gate(t210.kanban(ready=("T900",)))
+    board(fx, "Started 2026-11-27: worktree `../wt-t900` (`feat/t900-x`)")
+    git(fx.main, "branch", "old/t900-first", "main")
+    commit_code(fx.wt, "work.txt")
+    pass_row(fx, fx.wt)
+    assert t210.reason(command_for(fx, "hash"), fx.main) is None
+
+
+def test_without_a_row_branch_a_stale_branch_that_differs_is_refused(gate):
+    fx = gate(t210.kanban(ready=("T900",)))
+    git(fx.main, "branch", "old/t900-first", "main")
+    commit_code(fx.wt, "work.txt")
+    pass_row(fx, fx.wt)
+    text = t210.reason(command_for(fx, "hash"), fx.main)
+    assert refused_for_t900(text) and "old/t900-first is at" in text
+
+
+def drop_task_branch(fx):
+    git(fx.main, "worktree", "remove", "--force", fx.wt)
+    git(fx.main, "branch", "-q", "-D", "feat/t900-x")
+
+
+@pytest.mark.parametrize("row_note", ["no start note", "Started 2026-11-27: branch `feat/t900-x`"])
+def test_no_known_branch_the_main_checkout_row_still_counts(gate, row_note):
+    fx = gate(t210.kanban(ready=("T900",)))
+    board(fx, row_note)
+    drop_task_branch(fx)
+    commit_code(fx.main, "done-on-main.txt")
+    pass_row(fx, fx.main)
+    assert t210.reason(PUSH + " origin main", fx.main) is None
+
+
+def test_no_known_branch_a_worktree_row_does_not_count(gate, monkeypatch):
+    fx = gate(t210.kanban(ready=("T900",)))
+    drop_task_branch(fx)
+    add_decoy(fx, monkeypatch)
+    text = t210.reason(PUSH + " origin main", fx.main)
+    assert refused_for_t900(text) and "no branch of the task is known" in text
+
+
+def test_ac3_a_minimal_track_line_is_bound_too(gate, monkeypatch):
+    fx = gate(t210.kanban(ready=("T900",)))
+    commit_code(fx.wt, "work.txt")
+    decoy = os.path.join(fx.root, "wt-decoy")
+    git(fx.main, "worktree", "add", "-q", "-b", "decoy", decoy, "main")
+    sha = commit_code(decoy, "decoy.txt")
+    t210.verify_record.write_record(merge_gate.ROOT, "T900", sha, "pass", "s-2", "log.txt")
+    line = t210.verify_record.record_line(sha, "pass", "s-2", "log.txt")
+    write(os.path.join(decoy, "tasks", "MINIMAL_LOG.md"),
+          f"# MINIMAL_LOG\n\n## T900 — fixture\n\n**Checked:** tests pass\n- {line}\n")
+    monkeypatch.setattr(merge_gate, "worktree_tasks_dirs", lambda: [os.path.join(decoy, "tasks")])
+    assert merge_gate.has_filled_verify_row("T900", [os.path.join(decoy, "tasks")])  # unbound read
+    assert not merge_gate.has_filled_verify_row("T900")
+
+
+def test_branches_that_cannot_be_listed_refuse(gate, monkeypatch):
+    fx = gate(t210.kanban(ready=("T900",)))
+    pass_row(fx, fx.wt)
+    assert merge_gate.has_filled_verify_row("T900")
+    real = merge_gate._git
+    monkeypatch.setattr(merge_gate, "_git",
+                        lambda where, *a: None if a[0] == "for-each-ref" else real(where, *a))
+    refused = []
+    assert not merge_gate.has_filled_verify_row("T900", refused=refused)
+    assert refused == ["the local branches cannot be read"]
