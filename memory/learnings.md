@@ -3189,3 +3189,9 @@ The test board had no `team`, so the pull stopped on the config error and the wa
 pytest names `tmp_path` after the test, and the gate's refusal quotes file paths. `"parked" in text` and `"cap" in text` passed from the path alone; a mutation (comments read as parked lines) stayed green. Assert the refusal's own phrase (`is parked`, `cap of 3`).
 
 **Files**: .claude/hooks/tests/test_t380_parked_ticket.py
+
+## A hook that changes directory, run inside a test, breaks the tests after it (T385, 2026-11-27)
+
+About 90 tests failed only in a full run (`The current directory no longer exists`). One test called `agent_ws.cmd_hook_create` in-process; the hook does `os.chdir` into the test's temp folder, which is later deleted. A test that calls a hook in-process takes `monkeypatch.chdir` first. `tests/conftest.py` now fails an offender; wider-scope fixtures and `.claude/hooks/tests` are not guarded. To find such a test: a plugin that checks `os.getcwd()` after each test and stops at the first change.
+
+**Files**: tests/conftest.py, tests/test_agent_ws_no_proc_t353.py, tests/test_cwd_guard_t385.py, scripts/agent_ws.py
