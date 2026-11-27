@@ -475,7 +475,7 @@
 <p>
   <strong>Session tags</strong>: <code>[ticket]</code> and <code>[admin]</code> hold for the whole session. <code>[auto]</code> holds for one request only.
   <code>[stop]</code>, or a request with another tag, ends a session tag. A resume, continue or fork ends it too. <code>/compact</code> does not.
-  While a session tag holds, the Supervisor works the board, highest Priority first. <code>[ticket]</code> runs one ready ticket at a time. <code>[admin]</code> runs up to 3 ready tickets at once; a stop pauses only its ticket, and the others go on. It runs each ticket in auto mode, starts its auto verify and waits.
+  While a session tag holds, the Supervisor works the board, highest Priority first. <code>[ticket]</code> runs one ready ticket at a time. <code>[admin]</code> runs up to 3 ready tickets at once; a stop parks only its ticket, the others go on, and the merge gate keeps the parked work out of <code>main</code>. It runs each ticket in auto mode, starts its auto verify and waits.
   After a pass, <code>[ticket]</code> pushes only the task branch to its push remote (<code>origin</code> unless <code>EASY_KIT_ADMIN_REMOTE</code> names another). <code>[admin]</code> merges the task branch into <code>main</code> and pushes <code>main</code>, one merge at a time. At the end, the Supervisor writes one session report: each ticket against its Acceptance Criteria.
   After <code>blocked</code> (once more after one retry), or a <code>fail</code> its 2 fix rounds did not clear, it pushes and merges nothing. It opens no pull request.
   No tag approves a tool call. To run Bash without prompts, apply the <code>settings-setup</code> profile <code>autonomous</code> (<code>permissions.defaultMode: "auto"</code>). The kit never sets <code>bypassPermissions</code>.
@@ -3995,7 +3995,7 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
 <h2>Change log</h2>
 <p>Every release, newest first. Each entry gives a short summary, then every change it shipped, one line each, in the order the work was planned. A change sits in the release whose tag first contains the commit that marked it done; the release log in <code>RUNBOOK.md</code> decides for the changes it names.</p>
 <details open>
-<summary>Unreleased · 106 tasks</summary>
+<summary>Unreleased · 107 tasks</summary>
 <p>Merged after v2.2.0 and not yet tagged. The largest changes: the <code>[admin]</code>, <code>[ticket]</code> and <code>[stop]</code> session tags; the merge gate that counts only hook-written verify rows; and the Supervisor now writes extended-track code itself while the merge gate requires a finished fresh reviewer (<code>Reviewer: &lt;ID&gt;</code>, DDR-0011).</p>
 <ul>
 <li>An aborted install says what it actually did, not "nothing was replaced"</li>
@@ -4104,6 +4104,7 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
 <li>Extended track: the Supervisor writes the code, a fresh reviewer spawn is required at merge</li>
 <li>a glob inside a quoted span is not a path (sensitive-path hook false positive)</li>
 <li><code>site/<wbr>docs.html</code> gets a Change log section listing every release</li>
+<li>The <code>[admin]</code> run never stalls: a blocked ticket is parked and the run goes on</li>
 </ul>
 </details>
 <details>

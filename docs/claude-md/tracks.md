@@ -562,6 +562,7 @@ Even in auto mode, the Supervisor pauses the task, with one message that says wh
   Decide rules 2 and 3 of `resolve-question` (the tie-breakers) do not count as a written rule for this test.
 
 The pause also goes in the final report, on its `Paused:` line.
+Under the `[admin]` session loop a stop does not end the run: the ticket is parked (`### Session tags`).
 
 The `[admin]` stop for an unsettled Debate (T310) works like this. The `Paused:` line reads
 `Paused: unsure — <question>; options: <A> / <B> [/ <C>]`. It holds one question: with two unsettled
@@ -632,6 +633,8 @@ Stops: the Supervisor stops only for the `### Stops that stay` list, which under
 unsettled Debate, and it says so in one line after the track line: `[admin]: I stop only for the stops that stay`.
 The only hand-backs left under `[admin]` are the `### Stops that stay` list, `Approved by` on a new
 project, the settings changes of row 5, a `git pull`, and the second `blocked` verify (T306).
+In the session loop, a hand-back that concerns one ticket parks only that ticket, and the run goes on
+(`### Session tags`, T380).
 
 `release-plan`: after the merge and the push of `main`, the Supervisor runs `Skill({ skill: "release-plan" })` and
 writes its plan, as a plan only. It never runs a deploy command, and never tags or publishes a release:
@@ -757,7 +760,7 @@ its own session. Only on a pass does it go on to merge and push, without asking.
 `fail` it merges nothing. A `fail` starts a **fix round** (T368): the Supervisor fixes the cause on the
 task branch, gets a fresh `Reviewer: <ID>` pass on the new commit (the merge gate checks the reviewer
 ran on the code it merges), and starts the run again on that commit. It does at most 2 fix rounds;
-after the second failed one it merges nothing, says why in one line and stops. A task that
+after the second failed one it merges nothing, says why in one line and stops (in the session loop: parks the ticket). A task that
 changes only files with no runtime surface (docs, task files, memory, tests: `### Auto verify (Stop hook)`)
 gets a pass when the run answers `skip`, so it needs no typed `/verify`. A `skip` for any other task is
 `blocked`: its `/verify` then falls back to you after the one retry below.
@@ -982,24 +985,54 @@ Merges into `main` stay one at a time: one task branch, after its own auto verif
 conflict, or a branch that no longer holds the commit of its pass, pauses that ticket, not the
 session. The gate never rebases.
 
-A stop pauses only its ticket. The loop pauses a ticket only for `### Stops that stay`: the ticket's
-report gets its `Paused:` line, and the Supervisor sends one `PushNotification`: one line, under 200
-characters, task ID first. A paused ticket is not ready for the rest of the session. Its row stays
-In Progress, so it still counts toward the 3. The other tickets go on, and the loop picks the next
-ready ticket. The Stop check (`stop_auto_mode_check.py`) skips a ticket whose row is In Progress and
-whose report holds a `Paused: unsure — …` line, with one stderr line. At Ready for Review it checks
-the ticket again.
+A stop pauses only its ticket. Under `[ticket]`, only a `### Stops that stay` item pauses it: its
+report gets its `Paused:` line, its row stays In Progress, and the Supervisor sends one
+`PushNotification`.
+
+**Parking (T380).** Under `[admin]` the run never stalls. The Supervisor parks a ticket whenever it
+cannot take it further without the user: a `### Stops that stay` item, a `fail` verify after the last
+fix round, the second `blocked` verify, a merge conflict, a merge gate refusal, a needed `git pull`, a
+needed settings change, or a review that the fix rounds cannot pass. To park a ticket:
+
+1. Write this line in its report (`## Auto decisions`, or its minimal-track record), at line start and
+   outside comments: `Paused: parked — <reason> — needs: <question or action>`. For an unsettled
+   Debate, keep the `Paused: unsure — …` line too.
+2. Keep its row in `### In Progress`, or move it back there from any other section. Add
+   `| Parked <date>: needs <question or action>` to the row, for people; no hook reads it. Never move a
+   parked row to `## Blocked`.
+3. Keep its branch and worktree (give it a branch first if it has none), and commit the report there.
+4. Send one `PushNotification`: one line, under 200 characters, task ID first.
+5. Go on with the next ready ticket.
+
+A parked ticket does not count toward the cap of 3, and its In Progress row does not block this
+session's `[admin]` merge or `main` push. It is not ready for the rest of the session unless the user
+answers. The Stop check (`stop_auto_mode_check.py`) skips a ticket whose row is In Progress and whose
+report holds a `Paused: parked — …` or `Paused: unsure — …` line, with one stderr line. At Ready for
+Review it checks the ticket again.
+
+**A parked ticket does not ship.** While any copy of its report parks it, the merge gate refuses every
+merge and every push to the default branch that brings in its work, with a tag or without, whatever
+section its row is in. It refuses `git rebase` and `git pull` that name it. While anything is parked,
+it also refuses a `gh` merge and a merge or push whose refs it cannot read. Known limits: a
+cherry-pick and the user's own terminal are not seen, and a ticket that another session parked still
+blocks this session's `main` push, as any In Progress row of another session does.
+
+**Resume.** When the user answers, replace the line with `Resumed: <date> — <answer>` in every copy,
+commit it, remove the row note, log the answer (`### Stops that stay`) and run the ticket again. Every
+check applies again.
 
 The session ends when no ticket is ready and none runs. After `[stop]` the running tickets finish
 their current step, no new ticket starts, and nothing is merged. The loop opens no pull request. With
 `[ticket]` it runs no two tickets at once.
 
-**Session report.** When the loop ends, the Supervisor writes one file,
+**Session report.** The Supervisor writes one file,
 `tasks/SESSION_REPORT_<YYYY-MM-DD>_<session id short>.md` (the first 8 characters of the session
-id), from `templates/SESSION_REPORT_template.md`. For each ticket the loop touched, it lists each
-Acceptance Criterion as met or not met, with an evidence pointer, and the outcome: merged at `<sha>`,
-paused: `<reason>`, or verify `<verdict>`. The same text is the Supervisor's last chat message. No
-hook writes or reads this file. Each ticket keeps its own final report.
+id), from `templates/SESSION_REPORT_template.md`, after the first ticket ends and updates it after each
+ticket. Parked tickets come first, each with its reason and what it needs from the user. For each
+ticket the loop touched, it lists each Acceptance Criterion as met or not met, with an evidence
+pointer, and the outcome: merged at `<sha>`, paused: `<reason>`, or verify `<verdict>`. When the user
+asks, the Supervisor shows it. When the loop ends, the same text is the Supervisor's last chat message.
+No hook writes or reads this file. Each ticket keeps its own final report.
 
 **The merge gate under a session tag.**
 

@@ -513,6 +513,38 @@ def record_block(text, task_id, skip_comments=False):
     return section(text, rf"## {re.escape(task_id)} — ", skip_comments)
 
 
+# T380: a parked ticket (one the `[admin]` loop cannot take further without the user) holds this
+# line, at line start and outside comments, inside its `## Auto decisions` section or its
+# minimal-track record. `Resumed: …` replaces it when the user answers.
+PARKED_LINE = re.compile(r"^[ \t]*Paused: parked\b", re.M)
+
+
+def parked_in(text, task_id, minimal):
+    """True when the report text `text` parks `task_id`."""
+    if not text or "Paused: parked" not in text:
+        return False
+    clean = COMMENT.sub("", text)
+    block = record_block(clean, task_id) if minimal else section(clean, AUTO_SECTION)
+    return bool(block and PARKED_LINE.search(block[2]))
+
+
+def parked_reports(dirs):
+    """{task ID, upper-cased: the first report copy under `dirs` that parks it}. Every copy counts:
+    this is the side that refuses. Raises `Unreadable` on a report that cannot be read."""
+    found = {}
+    for d in dirs:
+        for path in sorted(glob.glob(os.path.join(glob.escape(d), f"{REVIEW_PREFIX}*.md"))):
+            task_id = os.path.basename(path)[len(REVIEW_PREFIX):-len(".md")]
+            if TASK_ID.fullmatch(task_id) and parked_in(read(path), task_id, False):
+                found.setdefault(task_id.upper(), path)
+        path = os.path.join(d, MINIMAL_LOG)
+        text = read(path)
+        for task_id in {m.group(1) for m in NEWEST_RECORD.finditer(text or "")}:
+            if parked_in(text, task_id, True):
+                found.setdefault(task_id.upper(), path)
+    return found
+
+
 def first_line(body):
     lines = [l for l in body.splitlines() if l.strip()]
     return lines[0] if lines else ""

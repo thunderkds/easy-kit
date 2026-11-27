@@ -28,8 +28,8 @@ or a `Mode: auto` line, and the newest `tasks/MINIMAL_LOG.md` record carrying `M
 `lib/auto_mode.py` (T188 D1) — the one reader, shared with `stop_auto_verify.py`, so the two hooks
 can never disagree about which tasks are in auto mode. Skipped as finished: a task whose row is in
 Done, and a review file whose `verify` row has `☑ pass` in its Result cell. Skipped as paused (T348):
-a task whose row is In Progress and whose report holds a `Paused: unsure — …` line (T310), with one
-stderr line; at Ready for Review it is checked again. A board row counts as
+a task whose row is In Progress and whose report holds a `Paused: unsure — …` line (T310) or a
+`Paused: parked — …` line (T380), with one stderr line; at Ready for Review it is checked again. A board row counts as
 auto mode when its report is marked as above, or the task's files changed while a request carrying
 `[auto]` or `[admin]` (T284; outside code spans) was the latest user request — up to the next request
 without it (T229). T317: under a session tag (`[admin]` or `[ticket]`, `docs/claude-md/tracks.md`
@@ -561,6 +561,11 @@ def check_task(task, windows, owned=None, debates=None, window=None, in_progress
     if task_id.upper() in in_progress and UNSURE_LINE.search(mask_comments(body)):
         warn(f"{task_id}: paused (`{UNSURE.strip()}` line) while its row is In Progress — "
              "reported, not checked (T348)")
+        return []
+
+    if task_id.upper() in in_progress and am.PARKED_LINE.search(mask_comments(body)):
+        warn(f"{task_id}: parked (`Paused: parked` line) while its row is In Progress — "
+             "reported, not checked (T380)")
         return []
 
     hit = RISK.search(risk_text)
