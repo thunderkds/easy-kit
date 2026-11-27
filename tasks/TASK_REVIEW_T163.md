@@ -12,7 +12,7 @@ Mode: auto
 3. The new line shows only for a `linear` board; another adapter keeps "board unreachable" — FACT: tasks/TASK_GUIDE_T163.md:31 "When a pull moment's pull fails because the key is missing"
 4. The pull still runs; the key is checked only to word the warning after it fails — SAFER OPTION: the gate decision and pull behaviour stay as they are, and no message is parsed.
 5. `RUNBOOK.md:156` still names the old limit: it is the record of what an earlier release shipped — SAFER OPTION: a release record is not rewritten.
-Checks: tests `cd tests && python3 -m unittest test_board_missing_key` — `Ran 4 tests`, `OK`; verification command — `39 passed, 6 subtests passed`; tests that name the board pull: `704 passed, 6 subtests passed`; reviews: code-review inline and the Stage 4 reviewer — pending; real run `pull_moment.py wake` on a `linear` board with no key — printed `LINEAR_API_KEY is not set — using cache (0 unsynced)` (auto-checked, not /verify)
+Checks: tests `cd tests && python3 -m unittest test_board_missing_key` — `Ran 4 tests`, `OK`; verification command — `39 passed, 6 subtests passed`; tests that name the board pull: `704 passed, 6 subtests passed`; reviews: code-review inline — no P0 or P1, one P2 (`scripts/pull_moment.py:11`, `docs/claude-md/pipeline-stages.md:227` and `skills/craft-spawn-prompt/SKILL.md:18` quote only the `board unreachable` line; not fixed, `pipeline-stages.md` is on a live branch), lane check `lane: C1, 3 files, 104 lines, FITS`; Stage 4 reviewer: pending; real run `pull_moment.py wake` on a `linear` board with no key — printed `LINEAR_API_KEY is not set — using cache (0 unsynced)` (auto-checked, not /verify)
 Memory: nothing new
 Not done: merge (admin: after the auto verify pass); auto verify: not started
 
