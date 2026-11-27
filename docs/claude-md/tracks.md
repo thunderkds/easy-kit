@@ -1004,8 +1004,8 @@ park a ticket:
    `| Parked <date>: needs <question or action>` to the row, for people; no hook reads it. Never move a
    parked row to `## Blocked`.
 3. Keep its branch and worktree (create both first if it has none), name them on the row
-   (`Started <date>: worktree …`), and commit the report there. A parked ticket whose branch the gate
-   cannot find refuses every merge.
+   (``Started <date>: worktree `<path>` (`<branch>`)``), and commit the report there. A parked ticket
+   whose branch the gate cannot find refuses every merge.
 4. Send one `PushNotification`: one line, under 200 characters, task ID first.
 5. Go on with the next ready ticket.
 
@@ -1029,13 +1029,17 @@ command. Known limits:
   (another remote name, a repository the `[admin]` rule refuses), or when a parked branch and the
   pushed branch share commits that the remote's `main` does not hold yet.
 - A parked ticket whose branch is gone refuses every merge until its line is replaced.
-- Other `git pull` forms (a strategy option, `./`, a path or a remote name) and a `cd <dir> ;` before a
-  `rebase` are not judged for a carrier branch; the later `main` push is. `[admin]` and `[ticket]`
-  refuse every pull.
-- A report that parks a ticket only in a commit already on the local default branch, only as bytes that
-  are not UTF-8, or only on the tip of a `--force-with-lease=…` push is not seen.
+- Other `git pull` forms (a strategy option, `./`, a path or a remote name), a bare or abbreviated
+  `rebase` form (`--ont=…`), and a `cd <dir> ;` before a `pull` or `rebase` are not judged for a carrier
+  branch; the later `main` push is. `[admin]` and `[ticket]` refuse every pull.
+- A report that parks a ticket only in a commit already on the local default branch, or only in a
+  committed copy that is not UTF-8, is not seen. A copy that is only on a tip is also not seen by a
+  `--force-with-lease=…` push, a `gh` merge, or a push chained after `cd … ;` or a non-`git` command.
+- A working-tree report with one byte that is not UTF-8 still refuses the merge of its ticket, but that
+  ticket counts toward the cap again.
 - A ticket parked after its local merge but before the `main` push, a ticket that another session
-  parked, and a ticket parked before `[stop]` and a new `[admin]` still block later `main` pushes.
+  parked, and a ticket parked before `[stop]`, a tag change or a resume still block later `main` pushes,
+  and the later loop merge too.
 - In board mode `online` the row follows the board, and a pull overwrites a local row note. Set the
   ticket to In Progress on the board and post the question with
   `board_sync.py push comment <ID> blocked "<question>"`. The report line parks the ticket; the cap and

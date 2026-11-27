@@ -3174,8 +3174,8 @@ def review_blockers(command, cwd, scannable, narrowed_push):
 # The `[admin]` loop parks a ticket it cannot take further and goes on (`docs/claude-md/tracks.md`
 # `### Session tags`). While a report parks it (a working-tree copy, or one that a merged, pulled,
 # rebased or default-pushed ref changes), no merge and no push to the default branch may bring in its
-# work: with a tag or without one, whatever lane its row is in. `git pull .` and `git rebase` are
-# judged the same way. A command whose refs cannot be read, a `gh` merge, and a merge or push that
+# work: with a tag or without one, whatever lane its row is in. `git pull . <ref>` and
+# `git rebase <ref>` are judged the same way. A command whose refs cannot be read, a `gh` merge, and a merge or push that
 # follows another git write are refused while a working-tree copy parks anything. Like the rest of
 # this gate it reads only agent `Bash` commands; a cherry-pick or the user's own terminal is not seen.
 PARKED_UNCLEAR = ("cannot tell what this command brings in while {ids} is parked (T380) — run "
@@ -3211,7 +3211,7 @@ def _push_default_sources(args, where):
         if not source or not target or not SAFE_REF_PATTERN.fullmatch(target):
             return None
         # The source reaches git as an argument: a word git could read as an option is no ref.
-        if source.startswith("-") or not SAFE_REF_PATTERN.fullmatch(source):
+        if source.startswith("-"):
             return None
         if target in (default, f"refs/heads/{default}", f"heads/{default}"):
             found.append((where, source))
@@ -3290,6 +3290,7 @@ def parked_blockers(command, cwd):
             verb, rest = args[0], args[1:]
             words = [a.split("=", 1)[1] if a.startswith("--onto=") else a for a in rest
                      if a.startswith("--onto=") or not a.startswith("-")]
+            words = [w for w in words if not w.startswith("-")]  # never a git option
             if verb in ("merge", "push") and moved:
                 found.extend(unclear)  # an earlier write may change what a ref or `HEAD` means
             if verb == "merge":

@@ -357,6 +357,19 @@ def test_a_refspec_source_is_never_read_by_git_as_an_option(gate, spec):
     assert os.listdir(os.path.join(fx.main, "T901:tasks")) == [], "the gate wrote a file"
 
 
+@pytest.mark.parametrize("source", ["feat/t901-y~0", "feat/t901-y^0", "chore/carrier~0"])
+def test_s1_a_revision_suffix_on_a_push_source_is_still_judged(gate, source):
+    fx = tip_only(gate)
+    carrier(fx)
+    refused(f"{PUSH} origin {source}:main", fx.main)
+
+
+def test_s1_a_backup_push_of_a_revision_still_runs_while_parked(gate):
+    fx = parked_fixture(gate, "Done")
+    text = untagged(f"{PUSH} origin HEAD~0:refs/heads/backup", fx.main)
+    assert text is None or "is parked" not in text, text
+
+
 def test_r3_a_task_branch_push_that_carries_parked_work_still_blocks(gate, tmp_path):
     from test_admin_tag import transcript, wrote
     fx = gate(board(in_progress=("T901",), done=("T900",)))
