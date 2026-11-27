@@ -3144,7 +3144,13 @@ After `/clear`, a new session resumed T365 (paused for the `AUTHORISED_TASKS` si
 
 ## A second `Evidence` heading hides the real table from the gate (T348, 2026-11-27)
 
-`guide_sections.slice_section` takes the first `##` or `###` heading that starts with `Evidence`. The T348 review file has the reviewer's `### Evidence` above the real `## Evidence`, so the merge gate said `T348 (no evidence row)` and the close-out said the tests and UI rows were blank, although the `verify` row held a pass. A reviewer section must not use a heading that is just `Evidence`.
+`guide_sections.slice_section` takes the first `##` or `###` heading that starts with `Evidence`. The T348 review file has the reviewer's `### Evidence` above the real `## Evidence`, so the merge gate said `T348 (no evidence row)` and the close-out said the tests and UI rows were blank, although the `verify` row held a pass. A reviewer section must not use a heading that is just `Evidence`. Renaming that heading cleared it (`70b98dc4`).
+
+## `[admin]` cannot merge a task whose verify run it did not start (T348, 2026-11-27)
+
+A later session found the task verified and waiting. It could not bind it as its loop's task: `--start` answered `its result is already filled for commit` (a commit that changes only the review file is the same code), and `git merge main` inside the task branch was refused (`main names no single task`). The working route: end the reply with a question that names exactly one task; the user's short `yes` binds the merge. Naming the task in a longer, untagged request is not enough.
+
+**Files**: .claude/hooks/pre_bash_block_unsafe_merge.py, docs/claude-md/tracks.md
 
 **Files**: tasks/TASK_REVIEW_T348.md, .claude/hooks/lib/guide_sections.py
 

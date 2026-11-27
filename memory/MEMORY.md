@@ -169,8 +169,10 @@
 - [T144/T145/T148/T149 merged: lane check, decisions.md slice, anchored trace, prod approval](decisions.md) — lane_check needs `base...HEAD`; trace anchors
 - [T150: spawns are background `Agent()` by default; `wake` flags dirty In Progress worktrees](decisions.md) — CLI pane only on request / non-Claude CLI
 - [T215: Done rows are one-line; full text in docs/archive/KANBAN_DONE_DETAIL.md](decisions.md) — logs moved to docs/brainstorming, docs/prd; write new Done rows short
+- [T348 merged: `[admin]` runs up to 3 tickets](decisions.md) — skips a paused one; ends with a session report
 
 ### Patterns & Gotchas
+- [`[admin]` can't self-merge a task it did not `--start`](learnings.md) — T348: ask about exactly one task; a short `yes` binds
 - [A second `Evidence` heading hides the real table](learnings.md) — T348: the gate reads the first `##`/`###` Evidence heading
 - [A per-reading width check did not close the guard's disk walk](learnings.md) — T378: 5 rounds; test data commands too; check at the `iglob` call (proposed)
 - [T344: Gate 5 ignores `uv run` pytest; `<tag>` in Evidence reads as placeholder; verifier with no verdict](learnings.md) — scratchpad venv + `python -m pytest`; T306 retry steps; T247/T316: `<tag>` also breaks `New test`/`Checks:`; trace keeps ~300 chars of a command; `[admin]` merge needs the hook's pass + reviewer on head
