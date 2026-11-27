@@ -49,6 +49,19 @@ class PredictedBackslash(BackslashKeyTest):
         command = 'cd x && rm "infra/..' + BS + '.claude"'
         self.assert_ask(self.pre("Bash", command), "pattern `.claude/state/**`")
 
+    def test_ac4_a_backslash_file_does_not_hide_a_protected_one_from_a_folder_walk(self):
+        # `cfg/prod\\x.yml` matches only literally. A walk that stops there never reaches the
+        # list copy below it, which `main` found (Stage 4 round 3 P1).
+        self.write_file("cfg/prod" + BS + "x.yml")
+        self.write_file("cfg/sub/sensitive-paths.txt")
+        self.assert_ask(self.pre("Bash", "rm -rf cfg"), "pattern `sensitive-paths.txt`")
+
+    def test_ac4_a_globbed_backslash_folder_removed_by_dotdot_asks(self):
+        # The command holds no `\\`: the glob brings it in, and a `..` drops it again.
+        self.predict()
+        os.makedirs(self.abs_path("infra/x" + BS + "y"))
+        self.assert_ask(self.pre("Bash", "cat infra/x*/../main.tf"))
+
     def test_ac1_a_predicted_link_to_a_backslash_name_asks(self):
         self.predict()
         os.remove(self.abs_path(INFRA))
@@ -112,6 +125,14 @@ class PredictedBackslash(BackslashKeyTest):
 class UnderAdmin(AdminApproval):
     def test_ac4_the_cd_state_rule_still_asks_under_admin(self):
         self.assert_ask(self.pre("Bash", 'cd x && rm "infra/..' + BS + '.claude"'))
+
+    def test_ac4_a_folder_walk_still_reaches_the_list_under_admin(self):
+        for rel in ("cfg/prod" + BS + "x.yml", "cfg/sub/sensitive-paths.txt"):
+            path = os.path.join(self.project, *rel.split("/"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w") as f:
+                f.write("x")
+        self.assert_ask(self.pre("Bash", "rm -rf cfg"))
 
 
 if __name__ == "__main__":

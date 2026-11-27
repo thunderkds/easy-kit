@@ -106,10 +106,13 @@ Recorded limitations (cut list, TASK_GUIDE_T146; T363; T375):
   literal tokens are still checked in every case.
 * A Bash command that holds a backslash anywhere gets no predicted exemption, so it asks
   even for the predicted file (a line continuation, `printf 'a\\n' > infra/main.tf`) (T319).
-* A `> $'…'` or `>> $"…"` redirect target is not read at all, `.env` included, with or without
-  a guide. A write through `link/../name` is not seen: `normpath` runs before `realpath`
-  (T319 review; T382). A quoted paren or quote inside a word is dropped too, so
-  `inf'ra/(main)'.tf` counts as the predicted file (T319; T382).
+* A `> $'…'` or `>> $"…"` redirect target behind a data command (`echo`, `printf`) is not read,
+  `.env` included, with or without a guide. A write through `link/../name` is not seen:
+  `normpath` runs before `realpath` (T319 review; T382).
+* With a predicted file, a word that only shares its first piece or its dequoted form stays
+  silent: `inf'ra/(main)'.tf`, `infra/main.tf:evil`, `infra/main.tf=evil` (T319; T382).
+* The literal reading of a path with a `\\` is checked for the call's own paths only, not for
+  the files a folder walk meets (T319).
 * Globs are expanded against the project root (the hook's `cwd`), not against the
   directory a `cd` in the command moves to.
 """
@@ -359,21 +362,27 @@ def path_forms(path, cwd, roots):
     its resolved form are checked, so a symlink cannot route around a pattern.
     A path under no root is *floating*: a `/` pattern may match from any of its
     directories, which over-asks rather than guesses an anchor.
-
-    T319: a path with a `\\` is read two ways, with `\\` as a separator and as the OS
-    sees it (on Linux and macOS a file-name character, so `a\\..\\b` is one new file
-    where it stands). A second reading only adds forms. A caller that upgrades a pattern
-    must not skip the upgrade because the second reading matched (`sensitive_hits`).
     """
+    return _reading_forms(path.replace("\\", "/"), cwd, roots)
+
+
+def literal_forms(path, cwd, roots):
+    """T319: the forms of a path read as the OS sees it, where a `\\` is part of a file name
+    (`a\\..\\b` is one new file where it stands). Empty for a path with no `\\`. Only
+    `sensitive_hits` uses them, to add a hit or a stricter one: `path_forms` stays the one
+    reading every other rule judges, so no rule loses an ask to the second reading."""
+    return _reading_forms(path, cwd, roots) if "\\" in path else []
+
+
+def _reading_forms(reading, cwd, roots):
+    absolute = os.path.normpath(os.path.join(cwd, os.path.expanduser(reading)))
     forms = []
-    for reading in dict.fromkeys((path.replace("\\", "/"), path)):
-        absolute = os.path.normpath(os.path.join(cwd, os.path.expanduser(reading)))
-        for candidate in {absolute, os.path.realpath(absolute)}:
-            anchored = [rel for rel in (_within(candidate, r) for r in roots) if rel]
-            if anchored:
-                forms.extend((True, rel) for rel in anchored)
-            else:
-                forms.append((False, candidate.replace(os.sep, "/").lstrip("/")))
+    for candidate in {absolute, os.path.realpath(absolute)}:
+        anchored = [rel for rel in (_within(candidate, r) for r in roots) if rel]
+        if anchored:
+            forms.extend((True, rel) for rel in anchored)
+        else:
+            forms.append((False, candidate.replace(os.sep, "/").lstrip("/")))
     return forms
 
 
@@ -392,19 +401,21 @@ def _pattern_matches(has_slash, regexes, anchored, path_string):
 
 
 def matching_pattern(forms, patterns):
-    """The pattern line that marks this path sensitive, or None. Last match wins.
-
-    When forms disagree, a guard control beats a protected pattern, which beats an
-    ordinary one: two readings of one path must not hide the stricter hit (T319).
-    """
-    found = []
+    """The pattern line that marks this path sensitive, or None. Last match wins."""
     for anchored, path_string in forms:
         verdict = None
         for raw, negated, has_slash, regexes in patterns:
             if _pattern_matches(has_slash, regexes, anchored, path_string):
                 verdict = None if negated else raw
         if verdict:
-            found.append(verdict)
+            return verdict
+    return None
+
+
+def stricter(first, second):
+    """Of two verdicts for one path, the one that asks more: a guard control beats a protected
+    pattern, which beats an ordinary one, which beats None. A tie keeps `first` (T319)."""
+    found = [verdict for verdict in (first, second) if verdict]
     return max(found, default=None,
                key=lambda raw: (raw in ADMIN_ASK_PATTERNS, raw in PROTECTED_PATTERNS))
 
@@ -573,10 +584,11 @@ def predicted_paths(task_id, tasks_dirs):
 
 def is_predicted(written, forms, predicted):
     # T319: a `\` in what the call wrote, or in a form (its folder or its link target), names
-    # something other than the file a guide predicts with `/`. `written` is the path of an Edit
-    # or Write, or the whole Bash command: a token can lose its `\` (a `..` drops that part,
-    # `shell_word` drops a quoted one), and the exemption must not trust such a token.
-    if os.sep != "\\" and any("\\" in text for text in [written] + [form for _, form in forms]):
+    # something other than the file a guide predicts with `/`. `written` is the texts the call
+    # wrote: the hit's path (an Edit or Write path, a Bash token, a glob match) and the whole
+    # Bash command. A token can lose its `\` (`shell_word` drops a quoted one) and a `..` can
+    # drop the part that holds it, so the exemption trusts neither a form nor one text alone.
+    if os.sep != "\\" and any("\\" in text for text in [*written, *(form for _, form in forms)]):
         return False
     return any(anchored and path_string in predicted for anchored, path_string in forms)
 
@@ -935,11 +947,13 @@ def sensitive_hits(tool_name, tool_input, cwd, roots, patterns):
     for path in paths:
         forms = path_forms(path, cwd, roots)
         pattern = matching_pattern(forms, patterns)
-        if pattern not in PROTECTED_PATTERNS and changes_dir and any(
+        if not pattern and changes_dir and any(
                 anchored and f in STATE_PARENTS for anchored, f in forms):
             pattern = STATE_PATTERN
+        literal = literal_forms(path, cwd, roots)  # T319: after every rule above, never inside one
+        pattern = stricter(pattern, matching_pattern(literal, patterns))
         if pattern:
-            hits.append((path, forms, pattern))
+            hits.append((path, forms + literal, pattern))
     if tool_name == "Bash":
         hits.extend(folder_hits(tool_input["command"], cwd, roots, patterns))
     return hits
@@ -1043,7 +1057,7 @@ def main():
         for p, forms, pat in hits:
             protected = pat in PROTECTED_PATTERNS
             key = None if protected else file_key(p, cwd, root)
-            written = tool_input["command"] if tool_name == "Bash" else p
+            written = (p, tool_input["command"]) if tool_name == "Bash" else (p,)
             if is_predicted(written, forms, predicted) and not protected:
                 continue
             if key and key in approved:
