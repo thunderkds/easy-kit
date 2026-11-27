@@ -112,7 +112,7 @@
 
 
 ### Ready for Review
-- [ ] **T163** — MCP-only board setup warns that hook sync needs `LINEAR_API_KEY`, and a pull that fails for a missing key says so (not "board unreachable") | common-infrastructure | C1 | Risk: Low | P2 | Guide: `tasks/TASK_GUIDE_T163.md` | Depends on: T155 | Registered 2026-10-19 from T155 Stage 4 P2: probed `connection: mcp` config → `pull failed: LINEAR_API_KEY is not set` rc=2, while `pull_moment.py wake` printed `board unreachable — using cache (0 unsynced)`. | Started 2026-11-27 [admin]: worktree `../wt-t163` (`fix/t163-missing-key`) | Ready for Review 2026-11-27 [admin]: Reviewer PASS at `7c00c0e`; auto verify pending
+- [ ] **T163** — MCP-only board setup warns that hook sync needs `LINEAR_API_KEY`, and a pull that fails for a missing key says so (not "board unreachable") | common-infrastructure | C1 | Risk: Low | P2 | Guide: `tasks/TASK_GUIDE_T163.md` | Depends on: T155 | Registered 2026-10-19 from T155 Stage 4 P2: probed `connection: mcp` config → `pull failed: LINEAR_API_KEY is not set` rc=2, while `pull_moment.py wake` printed `board unreachable — using cache (0 unsynced)`. | Started 2026-11-27 [admin]: worktree `../wt-t163` (`fix/t163-missing-key`) | Ready for Review 2026-11-27 [admin]: Reviewer PASS at `7c00c0e`; auto verify pending | Merged 2026-11-27 [admin] (`2cee4b99`), auto verify pass; the close-out did not move the row (report wording), so moving it to Done is yours
 
 
 
