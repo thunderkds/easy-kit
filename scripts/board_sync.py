@@ -587,6 +587,8 @@ def init(root, ask, make_adapter, env, out, err):
             out("To add Linear's official MCP server, run this yourself (Easy Kit installs nothing):")
             out(f"  {MCP_COMMAND}")
         if connection == "mcp":
+            out("The hooks sync the board cache through Linear's API, not the MCP server, so "
+                "set the key in your shell profile: `export LINEAR_API_KEY=...`")
             team_key = guarded("Your Linear team key (for example ENG): ")
             name = guarded("Your Linear display name: ")
             if team_key is None or name is None:
