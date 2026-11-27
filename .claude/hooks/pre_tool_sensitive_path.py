@@ -82,9 +82,13 @@ judge lines both as written and as a backslash-newline joins them. Adjacent buil
 never `**`; a typed `*` beside a variable keeps its meaning (`certs/*$x` is `certs/**`). An
 absolute pattern, in a word with a variable, with a `**` or two wildcard folders in a row asks,
 unwalked, also under `[admin]` and `[ticket]` (no log line): `mkdir /tmp/b/$A/$B`, `ls $SRC/**/x`.
+The same holds for a fragment the quotes cut out of such a word (`"$ROOT"/**/x`, `"$D"/**`), and,
+when the command holds `${ …; }` code, for a path read from a quoted word (`echo "${ ls /**/zz; }"`).
 A `scheme://` URL is not walked. A relative `**` is still walked, and a relative pattern with many
-variable folders can be slow. Code in `"${ …; }"` is read for paths, not by the folder rule
-(`echo "${ rm -rf config; }"` is silent).
+variable folders can be slow. Still walked: a typed `**` with no variable, one after `$(…)`, a
+relative climb in `${ …; }` code, and unquoted `$D/**` is silent (a word of variables only).
+Code in `"${ …; }"` is read for paths, not by the folder rule (`echo "${ rm -rf config; }"` is
+silent).
 
 Recorded limitations (cut list, TASK_GUIDE_T146; T363; T375):
 * A word that is only a variable (`cat "$F"`), `eval` and `$'\x65'` escapes are not resolved, and
@@ -433,6 +437,7 @@ def command_tokens(command, cwd):
               if double or single]
     text = strip_quoted_spans(unheredoc)
     masked = unexpanded_globs(text)
+    refuse_wide_fragments(masked)
     for match in TOKEN_PATTERN.finditer(text):
         start, end = match.span()
         tokens.append(match.group())
@@ -515,6 +520,23 @@ def too_wide(token):
     return "**" in parts or any("*" in first and "*" in second for first, second in zip(parts, parts[1:]))
 
 
+def refuse_wide_fragments(masked):
+    """Raise, before the main loop globs anything, for a too-wide pattern it would cut out of a word
+    that holds a variable or `${ …; }` code: `"$ROOT"/**/x` is globbed as `/**/x` (T378)."""
+    for word in LEXED_WORD_PATTERN.findall(masked):
+        if not BUILT_PART_PATTERN.search(re.sub(r"'[^']*'", "", word)):
+            continue
+        for token in TOKEN_PATTERN.finditer(word):
+            url = token.group().startswith("//") and URL_SCHEME_PATTERN.search(word[:token.start()])
+            if not url and GLOB_CHARS.search(token.group()):
+                refuse_too_wide(token.group())
+
+
+def refuse_too_wide(token):
+    if too_wide(token):
+        raise ValueError(f"a variable or `${{ …; }}` code beside `{token}` makes it too wide a pattern to search")
+
+
 def dequoted_tokens(text, cwd):
     """T375: path-like tokens of each word of `text` that mixes a quote, a backslash or a `$` part
     with plain text, read as the shell reads it (`sens''itive-paths.txt`, `sensitive-pa\\ths.txt`). `text`
@@ -524,6 +546,7 @@ def dequoted_tokens(text, cwd):
     and as empty (`$E.env` is `.env`; a `*` never matches a leading dot). A word with no literal
     text (`"$F"`) is a recorded limit."""
     found = []
+    brace_code = re.search(r"\$\{[\s|]", text)  # `${ …; }` may split into words: judge the whole text
     words = [m.group() for m in SHELL_WORD_PATTERN.finditer(blank_spaced_spans(text))]
     # T378: a second reading pairs quotes as the shell does. It only adds words.
     words += [m.group() for m in LEXED_WORD_PATTERN.finditer(blank_lexed_messages(text))]
@@ -558,12 +581,11 @@ def dequoted_tokens(text, cwd):
                 if BRACE_PATTERN.search(token.group()):
                     found.extend(capped_brace_expansion(token.group()))
                 if GLOB_CHARS.search(token.group()):
-                    if reading in built:
+                    if reading in built or brace_code:
                         before = shown[max(0, token.start() - 20):token.start()]
                         if token.group().startswith("//") and URL_SCHEME_PATTERN.search(before):
                             continue
-                        if too_wide(token.group()):
-                            raise ValueError(f"variables make `{token.group()}`, too wide a pattern to search")
+                        refuse_too_wide(token.group())
                     matches = glob.iglob(os.path.join(cwd, token.group()), recursive=True)
                     found.extend(itertools.islice(matches, MAX_GLOB_MATCHES))
     return found

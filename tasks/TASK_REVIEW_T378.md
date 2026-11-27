@@ -129,6 +129,21 @@ hook; I did not work around it.
 
 ---
 
+## Auto decisions
+
+Mode: auto
+1. Fix round 1 after the auto verify `fail` on `99a54a03` — RULE: `docs/claude-md/tracks.md § Admin tag` (a `fail` starts a fix round); reviewer and Advocates at effort `high` — RULE: `docs/claude-md/tracks.md § Switching track`
+2. Both shapes: ask without searching the disk, checked before any glob — DEBATED: ask without walking (Advocate 1: ask without walking, brace code checked for `**` only; Advocate 2: ask without walking, `too_wide` on any command with `${ …; }`; Advocate 3: ask without walking, `too_wide` on the `${ …; }` word) ⚠ decided for you — please review
+3. `ls "$D"/**` asks too, although Advocates 1 and 3 proposed leaving it out and narrowing AC 1 — RULE: `AGENTS.md § Karpathy Engineering Principles` ("never an Acceptance Criterion"); `tasks/TASK_GUIDE_T378.md:57`
+4. The `${ …; }` check uses `too_wide` (`**` or two wildcard folders) on the whole command — RULE: `tasks/TASK_GUIDE_T378.md § Requirement` (the change only adds asks or removes a filesystem walk)
+5. Unquoted `$D/**` stays silent and unwalked — RULE: `tasks/TASK_GUIDE_T378.md § Approach` (words built from a variable alone are a recorded limit)
+Checks: fix round 1 in progress (auto-checked, not /verify)
+Memory: nothing new yet (the memory pass runs after the merge, on `main`)
+Not done: merge (admin: after the auto verify pass); auto verify: running (T182)
+
+---
+Paused: auto-mode check failed — Risk High, but no decision was DEBATED with 3 Advocates; extended track, but the trace has no `code-review` Skill call (Stage 4 runs in auto mode); Risk High, but the trace has no `security-review` Skill call [report 8c3be9bcbdc1]
+
 ## Evidence
 
 | Check | Result | Notes / output snippet |

@@ -163,3 +163,5 @@ Test first: the new file fails on `main`. Then the change, the Verification Comm
 ---
 
 ## Questions Log
+
+- 2026-11-27 DEBATE how to fix the two shapes that still walk from `/` → ask without walking, `ls "$D"/**` included (Advocate 1: ask without walking, leave `ls "$D"/**` out and narrow AC 1; Advocate 2: ask without walking, include it; Advocate 3: ask without walking, leave it out) ⚠ decided for you — please review (reports/question_T378_20261127T122638.html)

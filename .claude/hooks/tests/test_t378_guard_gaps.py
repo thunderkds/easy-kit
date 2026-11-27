@@ -125,7 +125,51 @@ class Walk(unittest.TestCase):
         self.assertIn("ValueError", self.requested("cat file:///$a/$b/x"))
 
 
+class VerifyFindings(unittest.TestCase):
+    """Fix round 1 (auto verify FAIL on `99a54a03`): two shapes still walked the machine."""
+
+    QUOTED_VARIABLE = ('cat "$ROOT"/**/package.json', 'cat ${ROOT}"/**/package.json"',
+                       'ls "$D"/**/*.py', 'cat .env; cat "$ROOT"/**/package.json', 'ls "$D"/**',
+                       'cat "$D"/**/_', 'cat "cert$x"/**/zz', 'cat "$HOME/My Dir"/**/x')
+    BRACE_CODE = ('echo "${ ls /**/zz; }"', 'echo "${| ls /**/zz; }"', 'printf "${| ls /**/zz; }"',
+                  'grep "${ ls /**/zz; }" log.txt', 'rm -rf config; echo "${ ls /**/zz; }"',
+                  'echo "${ ls /**/zz; }"; cat .env', 'echo "${ ls /*/*/zz; }"',
+                  'cat "${ ls /**/zz; }"')
+
+    def outside(self, command):
+        seen = Walk.requested(self, command)
+        return seen, [p for p in seen if p.startswith("/") and "**" in p
+                      and not p.startswith("/nonexistent-t378")]
+
+    def test_a_quoted_variable_before_a_typed_walk_asks_unwalked(self):
+        for command in self.QUOTED_VARIABLE:
+            with self.subTest(command=command):
+                seen, walked = self.outside(command)
+                self.assertEqual(walked, [])
+                self.assertIn("ValueError", seen)
+
+    def test_a_walk_in_quoted_brace_code_asks_unwalked(self):
+        for command in self.BRACE_CODE:
+            with self.subTest(command=command):
+                seen, walked = self.outside(command)
+                self.assertEqual(walked, [])
+                self.assertIn("ValueError", seen)
+
+
+    def test_a_quoted_glob_that_nothing_expands_is_not_refused(self):
+        for command in ('echo "see $x /**/ here"', "cat '$x'/**/zz"):
+            with self.subTest(command=command):
+                self.assertNotIn("ValueError", Walk.requested(self, command))
+
+
 class Gaps(Project):
+    def test_the_real_hook_answers_the_verify_commands_in_time(self):
+        for command in VerifyFindings.QUOTED_VARIABLE + VerifyFindings.BRACE_CODE:
+            with self.subTest(command=command):
+                started = time.monotonic()
+                self.assert_ask(self.pre("Bash", command))
+                self.assertLess(time.monotonic() - started, 10)
+
     def test_ac1_the_hook_answers_in_time(self):
         # Runs after the stubbed tests pass: on a fixed hook nothing here walks the machine.
         hook = load_hook()
