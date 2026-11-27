@@ -10,9 +10,9 @@ Mode: auto
 1. T385 picked after T379 was parked: first ready ticket by priority and board order; one live session claims T319, T163 and T378 only, another claims none — RULE: `docs/claude-md/tracks.md` § Session tags
 2. The guard fails the offending test (and puts the directory back) instead of restoring in silence — RULE: `tasks/TASK_GUIDE_T385.md` § Acceptance Criteria (AC 2, "a new test fails if it does not")
 3. Round 1's P2 findings (a wider-scope fixture or `setup_module` can still leave the directory changed; `.claude/hooks/tests` has no guard) and P3 findings 5 and 6 are not fixed: the offender and AC 1-4 do not need them — RULE: `skills/code-review/SKILL.md` § Phase 4 — Apply Safe Fixes ("Present P2/P3 fixes as suggestions only.")
-Checks: tests — see Evidence; round 2 on `70a8e83c` FAIL (1 P1: one recorded cause was wrong), corrected; reviews — `Reviewer: T385` round 1 FAIL on `c3e1fee2` (2 P1: AC 3 and AC 4 not recorded; code clean), recorded below; security-review — built-in skill took the wrong range, and its exclusion 11 covers this test-only diff: no finding; real run — the full suite itself (auto-checked, not /verify)
+Checks: tests — see Evidence; reviews — `Reviewer: T385` round 1 FAIL on `c3e1fee2` (2 P1: AC 3 and AC 4 not recorded; code clean), recorded below; round 2 on `70a8e83c` FAIL (1 P1: one recorded cause was wrong), corrected; round 3 on `b72c8eda` PASS (P2 and P3 on the records, both fixed); security-review — built-in skill took the wrong range, and its exclusion 11 covers this test-only diff: no finding; real run — the full suite itself (auto-checked, not /verify)
 Memory: `memory/learnings.md` — "A hook that changes directory, run inside a test, breaks the tests after it"
-Not done: merge (admin: after the auto verify pass); auto verify: not started; push (`origin` is far behind and `EASY_KIT_ADMIN_REMOTE` is not set); guard gaps of round 1 (suggestions); 13 tests that also fail alone (below)
+Not done: merge (admin: after the auto verify pass); auto verify: running (T182); push (`origin` is far behind and `EASY_KIT_ADMIN_REMOTE` is not set); guard gaps of round 1 (suggestions); 13 tests that also fail alone (below)
 
 ## Result against the Acceptance Criteria
 
@@ -115,6 +115,21 @@ None new.
 - 12 test files that cover docs, memory, guides and repo layout: `287 passed in 18.51s`.
 - `--co -q .claude/hooks/tests tests`: `8508 tests collected`, equal to 13 + 8490 + 5 in the AFTER line.
 - Not run: the full suite. The probe run (`12 failed, 6143 passed`) was not checked.
+
+### Round 3
+
+Reviewer: qa-expert, fresh context, 2026-11-27. Commit `b72c8edaa21f7c02ed6c64274d860783a71fca3e`, diff `main...b72c8eda`; corrections `70a8e83c..b72c8eda` (this file only). `git diff c3e1fee2..b72c8eda -- tests` is empty.
+
+**Verdict: PASS.** No P0 or P1. Findings 8, 9, 10 and 11 are answered.
+
+- P2 (conf. 100), AC 4 table row `test_bugfix_evidence_parity.py` and the note under the table: both cite `T386`, but no such ticket was found on the boards of the main checkout, `wt-t385` or `wt-t379`, in their `tasks/`, or in a commit message. Register it (the sandbox isolation and the intermittent test) before the close-out, or drop the ID.
+- P3 (conf. 100), `Checks:` line: the round 2 FAIL sits in the `tests` clause; it belongs under `reviews`.
+
+Run here (`TMPDIR=/var/tmp/t385-review`, removed afterwards):
+- New test beside an empty `conftest.py`: `1 failed` on `'left the working directory changed'`, with `test_next - FileNotFoundError`.
+- `test_bugfix_evidence_parity.py`: as is `5 failed` (Parked-ticket gate); with `worktree_tasks_dirs` patched to `[]`, `5 passed`; in a temp clone at `0e231a32`, `5 passed`. `git grep parked_blockers 0e231a32 -- .claude/hooks` finds nothing.
+- `tests/test_agent_ws_no_proc_t353.py tests/test_cwd_guard_t385.py`: `2 passed in 0.30s`.
+- Not run: the full suite, the six-file by-file run, the intermittent test.
 
 ## Evidence
 
