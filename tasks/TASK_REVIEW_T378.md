@@ -3,7 +3,7 @@
 > Sibling of `tasks/TASK_GUIDE_T378.md`. Independent review (qa-expert), 2026-11-26.
 > Commit `f6fff0add5bbf35ee87551d1820ddf217b11a8b1`, diff `main...f6fff0ad` (merge base `c16d3751`).
 
-> **Final: Round 3 PASS at `d7ed7e8fba13cf3547edc87e425a33eb118e6483`** (`## Round 3`). The verdict and findings
+> **Latest: Round 4 FAIL at `30bd5af6d73623e4190403668f692964abe1622f`** (`## Round 4`); the task is paused. Round 3 passed at `d7ed7e8f`;
 > directly below are round 1. The Evidence and Demonstration blocks describe the final commit.
 
 ## Verdict: FAIL
@@ -294,9 +294,11 @@ Mode: auto
 3. `ls "$D"/**` asks too, although Advocates 1 and 3 proposed leaving it out and narrowing AC 1 — RULE: `AGENTS.md § Karpathy Engineering Principles` ("never an Acceptance Criterion"); `tasks/TASK_GUIDE_T378.md:57`
 4. The `${ …; }` check uses `too_wide` (`**` or two wildcard folders) on the whole command — RULE: `tasks/TASK_GUIDE_T378.md § Requirement` (the change only adds asks or removes a filesystem walk)
 5. Unquoted `$D/**` stays silent and unwalked — RULE: `tasks/TASK_GUIDE_T378.md § Approach` (words built from a variable alone are a recorded limit)
-Checks: fix round 1 in progress (auto-checked, not /verify)
-Memory: nothing new yet (the memory pass runs after the merge, on `main`)
-Not done: merge (admin: after the auto verify pass); auto verify: running (T182)
+Paused: unsure — round 4 found the same disk walk behind other commands; how should the guard stop it?; options: check every disk search in one place / patch the reviewer's cases and review again / merge nothing and keep `main`
+Checks: tests — Verification Command `210 passed, 453 subtests passed` at `30bd5af6`; on a copy of `main` plus the branch change `218 passed, 455 subtests passed`; full suite same 96 failures as `main`; reviews — Supervisor code-review of `c3a33bae..30bd5af6`: no P0/P1, 1 P2 (R3-P2-2, `tracks.md` text), and it missed R4-P1-1; Supervisor security review, inline: no HIGH or MEDIUM finding; Reviewer round 4 FAIL (P1 1, P2 2, P3 2) (auto-checked, not /verify)
+Sensitive paths: 1 call not asked under `[admin]` and logged (reviewer; `.env`, `server.pem`, `.pem`, `prod.yml`) in `~/.claude/harness-anchors/personal-agentic-claude-843e0f45/sensitive-admin-178aa641-43b1-4ee6-a5a8-dadbec8ab0eb.jsonl`
+Memory: `memory/learnings.md` — a second `Evidence` heading hides the real table from the gate; a width check placed before each reading did not close the disk walk
+Not done: merge (admin: after the auto verify pass); auto verify: not started for `30bd5af6` (reviewer FAIL); the `verify` row still holds the fail for `99a54a03`; `html-report` pages for the Supervisor reviews
 
 ---
 Paused: auto-mode check failed — Risk High, but no decision was DEBATED with 3 Advocates; extended track, but the trace has no `code-review` Skill call (Stage 4 runs in auto mode); Risk High, but the trace has no `security-review` Skill call [report 8c3be9bcbdc1]
@@ -310,7 +312,7 @@ Paused: auto-mode check failed — Risk High, but no decision was DEBATED with 3
 | Negative cases hold | ☑ fail | At `30bd5af6`: `grep -rn TODO "$PWD"/**/*.ts` still walks `/**/*.ts`; `rg foo "$D"/**` walks `/**` and is silent (R4-P1-1); `cat "a /"**/zz` walks `/**/zz`, the merge base does not (R4-P2-1). The new test file fails on older hooks: `67 failed, 22 passed, 33 subtests passed in 5.55s` (`c16d3751`), `26 failed, 25 passed, 71 subtests passed in 6.00s` (`99a54a03`). Random run, 371,053 commands: no unexplained ask-to-silent case |
 | verify | ☑ fail | auto-run by hook, session 4a32d91a-5d65-434b-92b2-12d77cfaa2fc, commit 99a54a0330f4b907149a8fbfcc0b68ff3543ba75, log .claude/verify-runs/T378-99a54a0330f4.log — fail |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | Round 4, `30bd5af6`: the hook, the new test, the guide diff, `lib/shell_data.py`, the sensitive-path test suites, the failed verification log |
-| Full smoke suite still green (no regression) | ☑ pass | `pytest .claude/hooks/tests tests` at `d7ed7e8f`: `96 failed, 8289 passed, 7 skipped, 445 subtests passed in 929.04s (0:15:29)`. At `c16d3751`: `97 failed, 8267 passed, 7 skipped, 382 subtests passed in 587.96s`. No failure only on the branch |
+| Full smoke suite still green (no regression) | ☑ pass | Supervisor, `pytest .claude/hooks/tests tests` at `30bd5af6`: `96 failed, 8293 passed, 7 skipped, 479 subtests passed in 587.94s`. At `main` `9e0675f5`: `96 failed, 8295 passed, 7 skipped, 384 subtests passed in 474.56s`. The two sets of failing test names are identical |
 | **Companion score (easy-verifier)** | ☑ N/A | Not run |
 | **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | No UI: a PreToolUse hook |
 | **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | No UI: a PreToolUse hook |
