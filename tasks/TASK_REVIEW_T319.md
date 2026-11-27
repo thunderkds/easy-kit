@@ -13,14 +13,18 @@ Mode: auto
 4. How far the fix reaches — DEBATED: match both readings, exempt only a form with no backslash, a protected pattern wins (Advocate 1: both readings, protected verdict wins; Advocate 2: both readings, protected verdict wins; Advocate 3: both readings, exempt on the literal one) ⚠ decided for you — please review. Advocate 1 saw the first commit's title and Advocate 2 read the guide, so the agreement is not fully independent.
 5. Repointed the pinned test in `test_t314_backslash_key.py`, whose docstring says "The implementer may not edit it" — FACT: templates/TASK_GUIDE_template.md:82 "the lock ends when the row leaves In Progress"
 6. Reviewer P1-1 on `1769902` (a `..` drops the `\` folder, so a predicted file went silent) fixed test first: `is_predicted` now checks the path as written too. P3-3 (docstring) and P3-4 (test name, guard-control order test) fixed in the task's own test files — RULE: `AGENTS.md` § Hard-Stop Gates (Supervisor-level — not skippable by any rationale).
-7. P2-1, P3-1 and P3-2 (all also on `main`) not fixed here: limits written in the hook header, registered as T382 — RULE: `AGENTS.md` § Karpathy Engineering Principles ("Scope locking: Touch only code required by the task"); `.claude/skills/code-review/SKILL.md` rates P2 "Recommended" ⚠ decided for you — please review
-Checks: tests `python3 -m unittest test_t319_predicted_backslash test_t314_backslash_key` — `Ran 21 tests`, `OK`; 21 test files that name the hook: `1 failed, 1444 passed, 398 subtests passed` (the failure, `tests/test_site_story.py::test_every_paragraph_item_cell_and_definition_of_the_old_page_is_on_docs`, also fails on `main` at `4b2af841`); Stage 4 reviewer on `1769902`: FAIL (P1 1, P2 1, P3 4), fixed or registered as in decisions 6 and 7; second reviewer on the fix commit: pending; code-review inline — no P0 or P1, one P3 (an unquoted `infra/main\.tf`, which the shell writes as the predicted file, now asks); security-review inline — no HIGH or MEDIUM; real run: a 14-shape probe of both hooks, branch asks on 8 shapes that `main` passed silently and stays silent on the predicted file (auto-checked, not /verify)
+7. Older write gaps from the review — DEBATED: close the quoted-backslash shape here (a Bash command that holds a backslash is never exempt, AC 7), leave `$'…'` redirects and `link/../name` to T382 (Advocate 1: close (a) now, whole command; Advocate 2: close (a) now, heredoc bodies ignored; Advocate 3: close none) ⚠ decided for you — please review. Picked by the guide's restated intent ("a path that holds one names a different file, and the hook asks"), which the Supervisor confirmed under `[admin]`; the whole-command form is the smaller change. Cost: more asks for a predicted file.
+8. Reviewer round 2 P1 on `fbb5d20e` (after `cd`, the literal reading's `infra/**` hit skipped the `.claude/state/**` upgrade, so `[admin]` did not ask) fixed test first; its P3-2 got a link-target test; P3-1 is closed by decision 7 — RULE: `AGENTS.md` § Hard-Stop Gates (Supervisor-level — not skippable by any rationale).
+Checks: tests `python3 -m unittest test_t319_predicted_backslash test_t314_backslash_key` — `Ran 26 tests`, `OK`; 21 test files that name the hook: `1 failed, 1449 passed, 405 subtests passed` (the failure, `tests/test_site_story.py::test_every_paragraph_item_cell_and_definition_of_the_old_page_is_on_docs`, also fails on `main` at `4b2af841`); Stage 4 reviewer on `1769902`: FAIL (P1 1, P2 1, P3 4), fixed or registered as in decisions 6 and 7; second reviewer on `fbb5d20e`: FAIL (P1 1, P3 2), fixed as in decisions 7 and 8; third reviewer on the last fix commit: pending; code-review inline — no P0 or P1, one P3 (an unquoted `infra/main\.tf`, which the shell writes as the predicted file, now asks); security-review inline — no HIGH or MEDIUM; real run: a 14-shape probe of both hooks, branch asks on 8 shapes that `main` passed silently and stays silent on the predicted file (auto-checked, not /verify)
 Memory: `memory/learnings.md` — "A guard that rewrites a character before matching must also match the literal text (T319, 2026-11-27)"
 Not done: merge (admin: after the auto verify pass); auto verify: not started
 
 Sensitive-path calls the hook did not ask about under `[admin]`: one Bash call that appended the memory entry, whose text names `infra/` paths (log `sensitive-admin-178aa641-43b1-4ee6-a5a8-dadbec8ab0eb.jsonl`).
 The reviewer on `1769902` also made one Bash probe call whose command text names `infra/` paths, not asked under `[admin]` (same log).
+Three Advocates and the second reviewer also made Bash calls the hook did not ask about under `[admin]` (same log).
+The two `Paused:` lines below were written by the stop hook while work was still open; the tests are recorded and decision 7 is now debated.
 Paused: auto-mode check failed — no test run in memory/event-trace/T319.jsonl — write /home/hungnguyenhuu/workspace/pets/personal-agentic-claude/.claude/hooks/.state/active_task.d/$CLAUDE_CODE_SESSION_ID with the task ID (minimal-track step 1): `mkdir -p /home/hungnguyenhuu/workspace/pets/personal-agentic-claude/.claude/hooks/.state/active_task.d && printf '%s\n%s\n' "T319" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > /home/hungnguyenhuu/workspace/pets/personal-agentic-claude/.claude/hooks/.state/active_task.d/$CLAUDE_CODE_SESSION_ID`, then rerun the task's tests so the trace records them under the task, then stop; Risk High, but no decision was DEBATED with 3 Advocates [report f090c41dfcb4]
+Paused: auto-mode check failed — Risk High: decision 7 (`RULE`) is a choice — it is flagged ⚠ — so it must be `DEBATED` with exactly 3 Advocates named [report 1cba1829c454]
 
 ## Reviewer findings
 
@@ -84,12 +88,64 @@ Agreed over-asks, not counted: unquoted `infra/main\.tf` (already recorded above
 
 Sensitive-path calls the hook did not ask about under `[admin]`: one Bash probe call of this review, whose command text names `infra/` paths (log `sensitive-admin-178aa641-43b1-4ee6-a5a8-dadbec8ab0eb.jsonl`).
 
+## Reviewer findings, round 2
+
+Reviewer: T319, commit `fbb5d20e6333bbb6360575783bd85996a9fb0e57`, diff `main...fbb5d20e`. No Skill tool in this session, so code-review and security-review were done by hand. Probes ran on exported copies in the session scratchpad, `main` hook against branch hook.
+
+**Verdict: FAIL** — P0: 0, P1: 1, P2: 0, P3: 2. The round 1 P1 is closed. One other shape asked on `main` and is now silent, so AC 4 does not hold as written. No protected file loses its guard, and the fix is one line.
+
+### P1-1: under `[admin]`, a call that asked on `main` is now silent (breaks AC 4)
+
+```
+mode            main  branch  Bash command
+local  + admin  ask   silent  cd x && rm "infra/..\.claude"
+online + admin  ask   silent  cd x && rm "infra/..\.claude"
+local  + admin  ask   silent  cd x && touch "infra/q\..\..\.claude"
+local  + admin  ask   silent  cd x && rm -r "secrets/..\.claude"
+local, online (no tag): ask on both
+```
+
+Cause: `sensitive_hits` upgrades a hit to `.claude/state/**` only `if not pattern and changes_dir`. On `main`, the `\` to `/` reading is `.claude`, which matches no pattern, so the upgrade applies and `[admin]` asks. The new literal reading matches `infra/**` or `**/secrets/**`, so `pattern` is set, the upgrade is skipped, and `[admin]` logs the call and does not ask. So the new docstring line "A second reading only adds forms, so it only adds asks" is false. `[ticket]` takes the same code path (read, not probed). The probe stubbed `admin_in_force` to return `"admin"`; it used no real transcript.
+
+Security severity: Low. By shell quoting rules the quoted word names a file inside the sensitive folder, not `.claude`, and `[admin]` approves and logs such a file. An unquoted `\.claude`, which the shell does read as `.claude`, gets its own dequoted token, which this skip does not touch (read from code). It is P1 only because AC 4 is absolute.
+
+Fix, one line: `if pattern not in PROTECTED_PATTERNS and changes_dir and any(`. In a throwaway copy all rows above asked again, the random differential below lost no ask, and `test_t319_predicted_backslash.py`, `test_t314_backslash_key.py` and `test_t37*.py` gave `141 passed, 242 subtests passed`. Add a test for one row. The other way out is for the Supervisor to record this shape as an accepted exception to AC 4; the reviewer does not recommend it.
+
+### P3
+
+- P3-1: the new recorded limitation says "quotes a backslash inside a longer word". It does not name the unquoted shape `echo z > i\nfra/\\main.tf` (round 1, P2-1, fourth row), which is still silent on both hooks.
+- P3-2: no test covers the form half of `is_predicted` (a link target that holds a `\`). With `[path] + [form for _, form in forms]` cut to `[path]` in a throwaway copy, the `test_t31*.py` files that name the hook gave `92 passed`; the 2 failures there need `site/` and git, which that copy lacks.
+
+### Round 1 P1: closed
+
+`is_predicted` now returns True only when neither the path nor a form holds a `\`. In that case the forms equal the forms on `main`, so the branch exempts nothing that `main` did not. All the round 1 rows ask, relative and absolute, also with `infra/x\y` as a real symlink. 177 named shapes (Write, Edit, 19 Bash verbs and redirects): the only silent ones on the branch were the predicted file and `inf'ra/x\y/../main'.tf`, both silent on `main` too (the second is in the recorded limitation).
+
+### Other calls that asked on `main`
+
+Random differential, seed 319: 19928 runs over local, online and `[admin]` modes, 5200 asks on `main`, 0 of them silent on the branch. It did not generate P1-1; a directed probe found that. `matching_pattern` returns a hit whenever the old one did, and moves only to a stricter one. `file_key` is unchanged. 12 everyday `grep`, `sed`, `find`, `printf` and `python3 -c` commands gave the same answer on both hooks.
+
+### Security review
+
+No other finding. The diff adds no subprocess, write or new input source. An exception in the added reading still ends in `ask`. The extra work applies only to paths that hold a `\`.
+
+### Changes to existing tests: justified
+
+Only `test_t314_backslash_key.py` changes. Two assertions go from silent to ask (AC 1); the predicted file stays asserted silent, the secret stays asserted ask, and the no-approval-file assertion stays. The test rename and both docstrings follow, and the round 1 stale docstring is fixed. The guide's pin-test row declares the change. The guide diff adds AC 6 and one Questions Log line, and weakens no criterion.
+
+### Checks run
+
+- Verification command at the commit: `21 passed, 40 subtests passed`.
+- Same two files against the `main` hook: `15 failed, 18 passed, 28 subtests passed`.
+- 22 test files that match `sensitive.path`, in two runs: `2 failed, 1374 passed, 238 subtests passed` (15 files) and `77 passed, 176 subtests passed` (7 files). `test_sc5_approval_file_is_gitignored_and_untracked` failed only because the export is not a git repo; it passed in the worktree (`1 passed`). The other failure is `tests/test_site_story.py::test_every_paragraph_item_cell_and_definition_of_the_old_page_is_on_docs` (not re-run on `main`; the diff touches no site file).
+
+Sensitive-path calls the hook did not ask about under `[admin]`: one Bash probe call of this round, whose command text names `infra/` paths (log `sensitive-admin-178aa641-43b1-4ee6-a5a8-dadbec8ab0eb.jsonl`).
+
 ## Evidence
 
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
-| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `.claude/hooks/tests/test_t319_predicted_backslash.py` (new, AC 1, 2, 3, 5, 6; AC 6 red before its fix: `FAILED (failures=1)`, the ask named `infra/**`); red before the fix at 2026-11-27T08:38:14Z: `13 failed, 3 passed, 6 subtests passed in 1.66s`; P1-1 red before its fix: 12 sub-cases of `test_ac4_a_backslash_folder_removed_by_dotdot_asks` silent (that run also had 2 failures from a full temp-disk quota) |
-| Verification command run | ☑ pass | `python3 -m unittest test_t319_predicted_backslash test_t314_backslash_key` — `Ran 21 tests`, `OK` |
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `.claude/hooks/tests/test_t319_predicted_backslash.py` (new, AC 1, 2, 3, 5, 6; AC 6 red before its fix: `FAILED (failures=1)`, the ask named `infra/**`); red before the fix at 2026-11-27T08:38:14Z: `13 failed, 3 passed, 6 subtests passed in 1.66s`; P1-1 red before its fix: 12 sub-cases of `test_ac4_a_backslash_folder_removed_by_dotdot_asks` silent (that run also had 2 failures from a full temp-disk quota); round 2 P1 red before its fix: `Ran 24 tests`, `FAILED (failures=1, errors=1)`; AC 7 red before its fix: `Ran 12 tests`, `FAILED (failures=5)` |
+| Verification command run | ☑ pass | `python3 -m unittest test_t319_predicted_backslash test_t314_backslash_key` — `Ran 26 tests`, `OK` |
 | Negative cases hold | ☑ pass | AC 4: the earlier backslash and sensitive-path tests pass; AC 5: predicted `infra/main.tf` silent. Red run above is the negative control |
 | verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | `path_forms`, `is_predicted`, their callers (`held_sensitive_path`, `sensitive_hits`, `main`, `admin_must_ask`, `admin_state_write_ok`), the tests that name the hook |

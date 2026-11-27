@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_t314_backslash_key import (  # noqa: E402
     BS, INFRA, INFRA_BS_REL, INFRA_EVIL_REL, LOCAL_GUIDE, BackslashKeyTest, TASK,
 )
+from test_t371_admin_approval import AdminApproval  # noqa: E402
 
 # Literal file `a\..\..\notes.txt` inside `infra/`; its `\` to `/` reading is `notes.txt`.
 ESCAPING_REL = "infra/a" + BS + ".." + BS + ".." + BS + "notes.txt"
@@ -41,6 +42,18 @@ class PredictedBackslash(BackslashKeyTest):
         # Literal: one file in `.claude/state/`. `\` as `/`: the sensitive list itself.
         both = ".claude/state/x" + (BS + "..") * 3 + BS + "sensitive-paths.txt"
         self.assert_ask(self.pre("Write", both), "pattern `sensitive-paths.txt`")
+
+    def test_ac4_a_second_reading_does_not_skip_the_cd_state_rule(self):
+        # `\\` as `/` reads `.claude`, which a `cd` makes the state rule's business; the
+        # literal reading's `infra/**` hit must not replace it (Stage 4 round 2 P1).
+        command = 'cd x && rm "infra/..' + BS + '.claude"'
+        self.assert_ask(self.pre("Bash", command), "pattern `.claude/state/**`")
+
+    def test_ac1_a_predicted_link_to_a_backslash_name_asks(self):
+        self.predict()
+        os.remove(self.abs_path(INFRA))
+        os.symlink("real" + BS + "name", self.abs_path(INFRA))
+        self.assert_ask(self.pre("Write", INFRA))
 
     def test_ac4_a_backslash_folder_removed_by_dotdot_asks(self):
         self.predict()
@@ -71,12 +84,34 @@ class PredictedBackslash(BackslashKeyTest):
                 self.assert_ask(self.pre("Write", path))
         self.assert_ask(self.pre("Bash", "echo z > " + shlex.quote(ESCAPING_REL)))
 
+    def test_ac7_a_bash_command_that_holds_a_backslash_is_never_exempt(self):
+        # The hook's dequoted reading drops a quoted `\\`, which turns the literal file
+        # `infra/\\main.tf` into the predicted name (Debate, `## Questions Log`).
+        self.predict()
+        for command in ("echo z > inf'ra/\\main'.tf", 'echo z > inf"ra/\\main".tf',
+                        "echo z > inf''ra/\\\\main.tf", "echo z > i\\nfra/\\\\main.tf",
+                        "cp a inf'ra/\\main'.tf"):
+            with self.subTest(command=command):
+                self.assert_ask(self.pre("Bash", command))
+
+    def test_ac5_a_bash_write_of_the_predicted_file_without_a_backslash_stays_silent(self):
+        self.predict()
+        for command in ("echo z > " + INFRA, "cp a '" + INFRA + "'"):
+            with self.subTest(command=command):
+                self.assert_silent(self.pre("Bash", command))
+
     def test_ac5_the_predicted_file_itself_stays_silent(self):
         self.predict()
         for tool in ("Write", "Edit"):
             for path in (INFRA, self.abs_path(INFRA), "./" + INFRA):
                 with self.subTest(tool=tool, path=path):
                     self.assert_silent(self.pre(tool, path))
+
+
+@unittest.skipIf(os.sep == BS, "backslash is a path separator on this OS")
+class UnderAdmin(AdminApproval):
+    def test_ac4_the_cd_state_rule_still_asks_under_admin(self):
+        self.assert_ask(self.pre("Bash", 'cd x && rm "infra/..' + BS + '.claude"'))
 
 
 if __name__ == "__main__":

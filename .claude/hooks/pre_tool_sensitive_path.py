@@ -104,9 +104,12 @@ Recorded limitations (cut list, TASK_GUIDE_T146; T363; T375):
   `sed 's/ - .*//'` names no file. Every other quoted span (`su -c`, `xargs`, `awk`,
   `git add '.c*'`, `find -name`) still expands: unknown resolves toward code. Its
   literal tokens are still checked in every case.
-* A predicted path stays silent for a Bash word that quotes a backslash inside a longer
-  word (`echo z > inf'ra/\\main'.tf` writes `infra\\main.tf`) and for `$'infra\\\\main.tf'`.
-  A write through `link/../name` is not seen: `normpath` runs before `realpath` (T319 review).
+* A Bash command that holds a backslash anywhere gets no predicted exemption, so it asks
+  even for the predicted file (a line continuation, `printf 'a\\n' > infra/main.tf`) (T319).
+* A `> $'…'` or `>> $"…"` redirect target is not read at all, `.env` included, with or without
+  a guide. A write through `link/../name` is not seen: `normpath` runs before `realpath`
+  (T319 review; T382). A quoted paren or quote inside a word is dropped too, so
+  `inf'ra/(main)'.tf` counts as the predicted file (T319; T382).
 * Globs are expanded against the project root (the hook's `cwd`), not against the
   directory a `cd` in the command moves to.
 """
@@ -359,7 +362,8 @@ def path_forms(path, cwd, roots):
 
     T319: a path with a `\\` is read two ways, with `\\` as a separator and as the OS
     sees it (on Linux and macOS a file-name character, so `a\\..\\b` is one new file
-    where it stands). A second reading only adds forms, so it only adds asks.
+    where it stands). A second reading only adds forms. A caller that upgrades a pattern
+    must not skip the upgrade because the second reading matched (`sensitive_hits`).
     """
     forms = []
     for reading in dict.fromkeys((path.replace("\\", "/"), path)):
@@ -567,11 +571,12 @@ def predicted_paths(task_id, tasks_dirs):
     return set()
 
 
-def is_predicted(path, forms, predicted):
-    # T319: a `\` in the path as written, or in a form (its folder or its link target), names
-    # something other than the file a guide predicts with `/`. The path is checked too, because
-    # a `..` can drop the part that holds the `\`, and that part may be a link elsewhere.
-    if os.sep != "\\" and any("\\" in text for text in [path] + [form for _, form in forms]):
+def is_predicted(written, forms, predicted):
+    # T319: a `\` in what the call wrote, or in a form (its folder or its link target), names
+    # something other than the file a guide predicts with `/`. `written` is the path of an Edit
+    # or Write, or the whole Bash command: a token can lose its `\` (a `..` drops that part,
+    # `shell_word` drops a quoted one), and the exemption must not trust such a token.
+    if os.sep != "\\" and any("\\" in text for text in [written] + [form for _, form in forms]):
         return False
     return any(anchored and path_string in predicted for anchored, path_string in forms)
 
@@ -930,7 +935,7 @@ def sensitive_hits(tool_name, tool_input, cwd, roots, patterns):
     for path in paths:
         forms = path_forms(path, cwd, roots)
         pattern = matching_pattern(forms, patterns)
-        if not pattern and changes_dir and any(
+        if pattern not in PROTECTED_PATTERNS and changes_dir and any(
                 anchored and f in STATE_PARENTS for anchored, f in forms):
             pattern = STATE_PATTERN
         if pattern:
@@ -1038,7 +1043,8 @@ def main():
         for p, forms, pat in hits:
             protected = pat in PROTECTED_PATTERNS
             key = None if protected else file_key(p, cwd, root)
-            if is_predicted(p, forms, predicted) and not protected:
+            written = tool_input["command"] if tool_name == "Bash" else p
+            if is_predicted(written, forms, predicted) and not protected:
                 continue
             if key and key in approved:
                 continue

@@ -61,7 +61,8 @@ Local board mode, a guide that predicts `infra/main.tf`, `infra/**` sensitive.
 | 3 | A path whose literal name sits in a sensitive folder asks even when its `\` to `/` reading leaves that folder (`infra/a\..\..\notes.txt`) | "build the ... match from the path as the OS sees it" |
 | 4 | Negative: every path that asked on `main` still asks | no weakening of the guard |
 | 6 | When the two readings hit different patterns, the ask names the guard control or protected one | Debate (`## Questions Log`) |
-| 5 | Negative: a Write or Edit of the predicted `infra/main.tf`, relative or absolute, stays silent | the exemption keeps working |
+| 7 | A Bash command that holds a backslash gets no predicted exemption (`inf'ra/\main'.tf` and four more spellings ask) | restated intent; Debate (`## Questions Log`) |
+| 5 | Negative: a Write or Edit of the predicted `infra/main.tf`, relative or absolute, stays silent, and so does a Bash write of it with no backslash | the exemption keeps working |
 
 ---
 
@@ -141,3 +142,4 @@ Write the new tests first and see them fail on `main`. Then fix, then run every 
 ## Questions Log
 
 - 2026-11-27 DEBATE How far must the backslash fix reach? → match both readings, exempt only a form with no backslash, protected pattern wins (Advocate 1: both readings, protected verdict wins; Advocate 2: both readings, protected verdict wins; Advocate 3: both readings, exempt on the literal one) ⚠ decided for you — please review (reports/question_T319_20261127T155807.html)
+- 2026-11-27 DEBATE Should T319 also close the three writes that stay silent (quoted backslash, `$'…'` redirect, `link/../name`)? → close the quoted backslash here, the other two go to T382 (Advocate 1: close (a) now, whole command; Advocate 2: close (a) now, heredoc bodies ignored; Advocate 3: close none) ⚠ decided for you — please review (reports/question_T319_20261127T175444.html)
