@@ -95,6 +95,7 @@
 
 
 ### In Progress
+- [ ] **T380** — The `[admin]` run never stalls; a blocked ticket is parked and noted | common-infrastructure | C2 | Risk: High | P1 | Guide: `tasks/TASK_GUIDE_T380.md` | Registered 2026-11-27, user: "should be, and remember with admin tag we got no block, the jobs continous and note the break to the ticket" | Reverses T348 D3 (a paused ticket counts toward the cap of 3) | Same-reason guard dropped | Track: extended | Started 2026-11-27 [admin]: worktree `../wt-t380` (`fix/t380-parked-ticket`)
 - [ ] **T319** — Local-mode `path_forms` turns `\` into `/` before `is_predicted`, so with a guide predicting `infra/main.tf`, a Write of `infra/evil\..\main.tf` or `infra\main.tf` is silent and creates a new literal file in a sensitive folder (on `main` today; pinned by `test_t314_backslash_key.py::test_local_predicted_guide_unchanged`); build the predicted-path match from the path as the OS sees it | common-infrastructure | C1 | Risk: High | P1 | Registered 2026-11-15 [admin] from the T314 security review (out of T314 scope: local mode) | Started 2026-11-27 [admin]: worktree `../wt-t319` (`fix/t319-predicted-backslash`)
 
 
