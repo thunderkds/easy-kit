@@ -3159,3 +3159,9 @@ A later session found the task verified and waiting. It could not bind it as its
 The sensitive-path hook calls `glob.iglob` from several readings of one command. Each fix round put the "too wide" check before one more reading, and the next review found another route (round 4: `grep`/`rg`/`echo` with a quoted variable before a typed `**`). New tests that use only `cat` and `ls` miss the data-command readings. Proposed, not built: one check at the `iglob` call itself.
 
 **Files**: .claude/hooks/pre_tool_sensitive_path.py, .claude/hooks/tests/test_t378_guard_gaps.py
+
+## A gate test must not look for a word the temp path holds (T380, 2026-11-27)
+
+pytest names `tmp_path` after the test, and the gate's refusal quotes file paths. `"parked" in text` and `"cap" in text` passed from the path alone; a mutation (comments read as parked lines) stayed green. Assert the refusal's own phrase (`is parked`, `cap of 3`).
+
+**Files**: .claude/hooks/tests/test_t380_parked_ticket.py

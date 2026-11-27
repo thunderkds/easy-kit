@@ -8,11 +8,12 @@ Mode: auto
 3. A parked ticket's row stays in or moves back to In Progress and a `Paused: parked` report line is what both hooks read, not a move to `## Blocked`; a ticket parked by an earlier session keeps blocking a later `main` push — DEBATED: report line, row In Progress (Advocate 1: report line, row unmoved; Advocate 2: report line, row In Progress; Advocate 3: row field `| Parked:`, row In Progress); picked by `docs/claude-md/tracks.md` `### Session tags` and AGENTS.md § Karpathy Engineering Principles (Simplicity First) ⚠ decided for you — please review
 4. Added T380 to the merge gate's authorised-task list, because the task changes the gate — RULE: `.claude/hooks/tests/merge_gate_guard.py:23` "A task that must touch the gate adds its ID to `AUTHORISED_TASKS`"
 5. Reviewer round 1 FAIL at `20d34de1` (1 P0, 4 P1, 6 P2, 2 P3): reproduced F1-F8 and F12 as failing tests (19 red) and fixed them in `9b12f18a`; F9-F11 and F13 are written down as limits or doctrine text, not code changes — RULE: skills/code-review/SKILL.md § Workflow
-Checks: tests `python3 -m pytest -q .claude/hooks/tests/test_t380_parked_ticket.py` — 58 passed at the fix commit; full suite and reviewer round 2 open; lane check warns C2 exceeds 500 lines (auto-checked, not /verify)
-Memory: nothing new
-Not done: merge (admin: after the auto verify pass); auto verify: not started; open: reviewer round 2, security-review, full suite on the fix commit
+Checks: `test_t380_parked_ticket.py` — 66 passed at `5f93dab0` (reviewer round 4 run); full suite at `aef5a117` — 97 failed, 8386 passed: 87 in four files that pass on their own, 8 fail without the change, 1 expects the merge gate to match `main`; full suite at `5f93dab0` — result lost to a full `/tmp`; reviews: round 1 FAIL, round 2 PASS, round 3 PASS, round 4 FAIL (Q1 P2, D1-D3 P3); security scan — 1 Medium, fixed; lane check warns C2 over 500 lines (auto-checked, not /verify)
+Memory: memory/learnings.md — a gate test that looks for a word the pytest temp path holds cannot fail (T380), committed on the task branch
+Not done: merge (admin: after the auto verify pass); auto verify: not started; open: Q1, D1-D3, a reviewer pass on the fixed commit, full suite on it
 Paused: auto-mode check failed — Risk High, but no decision was DEBATED with 3 Advocates; extended track, but the trace has no `code-review` Skill call (Stage 4 runs in auto mode); Risk High, but the trace has no `security-review` Skill call [report 44c103395bb0]
 Paused: auto-mode check failed — Risk High, but the trace has no `security-review` Skill call [report e00279a65e12]
+Paused: parked — reviewer round 4 FAIL at 5f93dab0 (Q1: in a partial clone the parked check can make git fetch and run a program set in repository config) — needs: your choice, one more fix round (recommended) or accept Q1 as a written limit
 
 ## Evidence
 
@@ -242,6 +243,65 @@ The security fix holds: the `show` and `merge-base` routes are closed. See H1 fo
 - Mutations of a scratch copy: without the lane condition 1 red; without the `--onto=` split 1 red; without both the source guard and `cat-file` 2 red. Without only one of those two the tests stay green, because each layer alone stops the write. No test covers S1.
 - Entry point `LOOP_CAP`: present. Lane check (warn-only): `lane: C2, 9 files, 901 lines, EXCEEDS (lines 901 > 500); unpredicted: .claude/hooks/tests/merge_gate_guard.py, .claude/hooks/tests/test_t380_parked_ticket.py, tasks/TASK_GUIDE_T380.md`.
 - Security: no new way to run a program or write a file was found at `head`. `cat-file blob` replaces `show` for the three tip reads. The parked rule stays a guard on the agent's own `Bash` commands, not a boundary.
+
+---
+
+## Reviewer findings — round 4
+
+**Verdict: FAIL** — commit `5f93dab0dfccc12331060c7e4f8ef677bf048a8c`, `git diff aef5a117..5f93dab0 -- .claude docs` (`main` is `0e231a32`). 0 P0, 0 P1, 1 P2, 3 P3. The FAIL is for one of the three checks: in a partial clone, a push source that is not a plain ref name can now make the hook write files and run a program (Q1). A plain ref name already did both at `aef5a117`, so the diff widens an older route of this branch. `main` has neither. In a full clone the three checks on code hold.
+
+**How reproduced.** Temporary repositories only, with the hooks of `5f93dab0` (`head`), `aef5a117` (`r3`) and `main`, each from `git archive`, driven through the hook's `main()` with the test fixtures of `head`. "ALLOW" means no block; "lands" means the allowed command was then run for real and the parked commit was found on the target. `gate` = `.claude/hooks/pre_bash_block_unsafe_merge.py`; line numbers are those of `5f93dab0`. The probe files were temporary and are removed. All findings come from this one reviewer; no second checker has re-read them.
+
+### The three checks
+
+| Check | Result |
+|---|---|
+| A command word that starts with a dash reaches a `git` call through the changed lines | holds |
+| A push source that is not a plain ref name makes the hook write a file or run a program | holds in a full clone; **fails in a partial clone** (Q1) |
+| The changed sentences match the code | mostly; one is wrong (D1), two lists are incomplete (D2, D3) |
+
+- **Dash words.** Every subprocess argv was recorded over 2880 hook runs on each of 3 fixtures (working-tree copy, tip-only copy, `[admin]` loop). At `head` no `git` call received a dash argument beyond those that benign words also produce. `r3` showed the `--onto=-…` words reaching `rev-parse`, so H1 is closed. The push-scope route that round 3 named on `main` is outside the changed lines and did not show in these fixtures.
+- **Sources, full clone.** In those runs no file under the fixture changed and only `git` started. With 13 program-naming config keys set and 20 odd sources, no program ran (`head`, `r3`, `main`). The source reaches `git` only inside `refs/heads/main...<src>`, `<src>:<path>` and `<src>^{commit}`.
+
+### P2
+
+**Q1 — In a partial clone, an odd push source now makes the hook fetch, which writes into `.git` and runs the repository's configured program.** `gate:3214` (the removed pattern check), `gate:3224` and `:3240` (`cat-file blob <ref>:<path>`). Confidence 100.
+- Cause: the report blob is missing in a `--filter=blob:none` clone, so `cat-file blob` starts a lazy fetch from the promisor remote. `r3` stopped `~0` at the pattern check; `head` judges it.
+- `git push origin origin/feat/t901-y~0:main`, normal partial clone: `head` adds 4 files in `.git/objects/pack`; `r3` 0; `main` 0.
+- The same command with `remote.origin.uploadpack=<script>`, or with `core.sshCommand=<script>` and an `ssh://` URL, nothing parked in a working tree: the script ran on `head`, not on `r3` or `main`.
+- `origin/feat/t901-y` (plain): the fetch and the script run on both `head` and `r3`, not on `main`. This reopens F2 (round 1, P1: the hook runs a program that the repository config names) for partial clones. The round 2 re-check of F2 and the round 3 security line did not cover a partial clone.
+- By code, not run: `parked_blockers` (`gate:3460`) runs before the `[admin]` repository rule (`gate:3469`).
+- P2, not P1: it needs a partial clone, and the program comes from repository config, never from the command's words.
+- Fix direction: run the parked check's `git` calls with no lazy fetch, and treat a report that the tree lists but `git` cannot read as "cannot tell". Setting `GIT_NO_LAZY_FETCH=1` alone is not enough: on git 2.53.0 it stopped the fetch (0 new files) but turned the BLOCK into ALLOW for a tip-only parked report. Add a partial-clone test.
+
+### P3
+
+**D1 — The non-UTF-8 sentence is wrong.** `docs/claude-md/tracks.md:1038-1039`: "that ticket counts toward the cap again". Confidence 100.
+- With 3 parked tickets and one odd byte in T902's report only, the loop merge is BLOCK `this session holds 4 tasks In Progress or Ready for Review (T900, T901, T902, T903), above the loop's cap of 3`, and `_parked_in_progress()` returns `set()`. Every parked ticket counts again, not that one. Round 3 L2 reported this effect.
+- Cause: one `try` wraps the whole loop (`gate:2530`), and `auto_mode.resolve` reads strictly. By code, an odd byte in the report of any In Progress row does the same.
+- The first half holds: the merge of that ticket is still BLOCK.
+
+**D2 — The tip-only list is incomplete.** `docs/claude-md/tracks.md:1035-1037`. Confidence 100.
+- Also not seen with a tip-only copy (`head`, `r3`, `main`): sources `<branch>^{commit}`, `^{}`, `@{0}`, `^{/<text>}` and `:/<text>` (each lands on the remote's `main`); and, ALLOW only, `--atomic`, `--follow-tags`, `--porcelain`, a wildcard refspec, and a push followed by `; echo ok` (the sentence says "chained after").
+- So S1 is closed for `~0` and `^0`; a suffix with braces is still not judged.
+
+**D3 — `git rebase -` is not judged and not clearly listed.** `docs/claude-md/tracks.md:1032-1034`. Confidence 100. With the carrier as the previous branch, `git rebase -` is ALLOW and lands on local `main` (`head`, `r3`, `main`). `-` means `@{-1}`, which the gate does judge when written out. The following `main` push is BLOCK, as the sentence says.
+
+### Round 3 findings
+
+| # | State at `5f93dab0` |
+|---|---|
+| S1 | closed: tip-only `~0:main` and `^0:main` on the parked branch and a carrier are BLOCK (`r3` ALLOW and lands); branch names with `+ , = # @ % !` or a non-ASCII letter are judged too. With a working-tree copy, `chore/carrier^` and `^^0` go from BLOCK to ALLOW, correctly: no parked commit lands. See D2 |
+| H1 | closed for `--onto=-…` |
+| L1 | the listed forms behave as written (each lands, the later `main` push is BLOCK); comment fixed; see D3 |
+| L2 | `--force-with-lease=…`, `gh`, `cd … ;`, non-`git` chain and the tip-only non-UTF-8 copy are as written; `[stop]` and a tag change block the later loop merge (run), a resume by code; see D1, D2 |
+| L3 | closed: the full row shape lets the loop merge through, the path alone is BLOCK |
+
+### Other checks
+
+- `python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t380_parked_ticket.py` in the worktree: `66 passed in 9.50s`. The full suite was not run by this reviewer (running elsewhere).
+- The 4 new test cases are red on the `r3` hooks (`-k "s1 or refspec_source"`): `4 failed, 2 passed, 60 deselected`. No test covers Q1.
+- Environment: `/tmp` hit its disk quota during this review; only this reviewer's own temporary files were removed.
 
 ---
 
