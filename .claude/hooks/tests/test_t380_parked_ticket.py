@@ -195,6 +195,35 @@ def test_an_aborted_merge_is_never_a_parked_refusal(gate):
     assert text is None or "parked" not in text, text
 
 
+def test_a_parked_minimal_track_record_parks_the_ticket(gate):
+    fx = gate(lane("Done"))
+    siblings(fx, ("T901",))
+    work_on(fx, "T901")
+    write(os.path.join(fx.main, "tasks", "MINIMAL_LOG.md"),
+          f"# Minimal log\n\n## T901 — fixture\n\nMode: auto\n{PARKED}\n")
+    text = untagged(MERGE + " --no-ff feat/t901-y", fx.main)
+    assert text is not None and "T901" in text and "parked" in text, text
+
+
+def test_a_parked_ticket_this_session_did_not_hold_still_blocks_the_main_push(gate, tmp_path):
+    fx = gate(board(in_progress=("T901",), done=("T900",)))
+    auto_verified(fx)
+    pass_written_at(fx, TAG_AT + 60)
+    siblings(fx, ("T901",))
+    park(fx, "T901")
+    work_on(fx, "T901")
+    text = reason(PUSH + " origin main", fx.main, merged_loop(fx, tmp_path, held=()))
+    assert text is not None and "T901" in text, text
+
+
+def test_ticket_tag_still_counts_a_parked_ticket(gate, tmp_path):
+    fx = ready_admin(gate, in_progress=("T901",))
+    park(fx, "T901")
+    path = admin_loop(fx, tmp_path, ["T901"], tag="ticket")
+    text = reason(PUSH + " origin " + BRANCH, fx.wt, path)
+    assert text is not None and "[ticket]" in text and "not the task" in text, text
+
+
 # ── AC 4 / SC 3 — the Stop check ─────────────────────────────────────────────────────────────
 def loop_project(tmp_path, line, section="In Progress"):
     """T951 (High): an unfinished report (no `Memory:` line) holding `line`."""
@@ -260,4 +289,4 @@ def test_the_session_report_template_lists_parked_tickets_first():
 
 
 def test_the_site_change_log_names_the_parked_ticket():
-    assert "a blocked ticket is parked and the run goes on" in flat(ROOT / "site" / "docs.html")
+    assert "a blocked ticket is parked and noted" in flat(ROOT / "site" / "docs.html")

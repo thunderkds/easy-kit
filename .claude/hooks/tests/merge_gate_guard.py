@@ -149,9 +149,14 @@ GATE_REL = ".claude/hooks/pre_bash_block_unsafe_merge.py"
 #          names a `gh` merge command is data and not a hit; a real merge stays a hit
 #          (`tasks/TASK_GUIDE_T346.md`, AC 1-4). Authorised by the user, 2026-11-25 (gate sign-off
 #          question under session `[admin]`).
+#   T380 — a parked ticket does not ship: `parked_blockers` refuses any merge or default-branch push
+#          that brings in a parked ticket's work, with a tag or without; an `[admin]` loop does not
+#          count a parked In Progress ticket toward its cap (`_parked_in_progress`) and its row does
+#          not block the allowed command (`PARKED_FREE`) (`tasks/TASK_GUIDE_T380.md`, AC 3, 5, 6).
+#          Supervisor sign-off under session `[admin]`, 2026-11-27 (the user's "continue" on T380).
 AUTHORISED_TASKS = ("T182", "T188", "T190", "T197", "T196", "T210", "T211", "T232", "T250", "T284",
                     "T289", "T291", "T296", "T295", "T308", "T309", "T317", "T323", "T326", "T341",
-                    "T320", "T354", "T321", "T372", "T370", "T365", "T346", "T348")
+                    "T320", "T354", "T321", "T372", "T370", "T365", "T346", "T348", "T380")
 
 
 def _git(root, *args):

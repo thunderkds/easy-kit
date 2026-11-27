@@ -562,7 +562,6 @@ Even in auto mode, the Supervisor pauses the task, with one message that says wh
   Decide rules 2 and 3 of `resolve-question` (the tie-breakers) do not count as a written rule for this test.
 
 The pause also goes in the final report, on its `Paused:` line.
-Under the `[admin]` session loop a stop does not end the run: the ticket is parked (`### Session tags`).
 
 The `[admin]` stop for an unsettled Debate (T310) works like this. The `Paused:` line reads
 `Paused: unsure — <question>; options: <A> / <B> [/ <C>]`. It holds one question: with two unsettled
@@ -982,7 +981,7 @@ worktree:
 
 Merges into `main` stay one at a time: one task branch, after its own auto verify pass, then the
 `main` push, before the next merge starts. Each merge is checked against `main` as it is then. A merge
-conflict, or a branch that no longer holds the commit of its pass, pauses that ticket, not the
+conflict, or a branch that no longer holds the commit of its pass, parks that ticket, not the
 session. The gate never rebases.
 
 A stop pauses only its ticket. Under `[ticket]`, only a `### Stops that stay` item pauses it: its
@@ -1014,8 +1013,10 @@ Review it checks the ticket again.
 merge and every push to the default branch that brings in its work, with a tag or without, whatever
 section its row is in. It refuses `git rebase` and `git pull` that name it. While anything is parked,
 it also refuses a `gh` merge and a merge or push whose refs it cannot read. Known limits: a
-cherry-pick and the user's own terminal are not seen, and a ticket that another session parked still
-blocks this session's `main` push, as any In Progress row of another session does.
+cherry-pick and the user's own terminal are not seen, and an agent that removes the line removes the
+refusal. A ticket that another session parked still blocks this session's `main` push, as any In
+Progress row of another session does. A `main` push is also refused when a parked branch and the pushed
+branch share commits that the remote's `main` does not hold yet.
 
 **Resume.** When the user answers, replace the line with `Resumed: <date> — <answer>` in every copy,
 commit it, remove the row note, log the answer (`### Stops that stay`) and run the ticket again. Every
