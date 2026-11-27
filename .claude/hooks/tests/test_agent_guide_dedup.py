@@ -153,7 +153,11 @@ T069_BASELINE_REF = "8d6d56b"
 # REPOINTED AGAIN by T352 (`5f54ee3c` -> `7863a113`, T352's rename commit; the Stage 5 skill `ship` is
 # renamed `release-plan` in the Stage index, the Stage 5 line, the Permanent Rule, Gates 5 and 6, the
 # Tracks paragraph and the Non-Claude CLIs list, because Claude Code's built-in `/ship` shadows it).
-T070_BASELINE_REF = "7863a113"  # T352 (was 5f54ee3c)
+# REPOINTED AGAIN by T348 (`7863a113` -> `8d2eb8de`, T348's AGENTS.md commit; the `## Tracks` session-tag
+# sentence's "works the board one ticket at a time" becomes "works the board, up to 3 at once
+# with `[admin]`" ("whole" and "then" dropped to keep 22470 bytes): TASK_GUIDE_T348 AC 6, port of local T327, user request of 2026-11-16). Same line,
+# still 196 lines; nothing collapsed. Repointed, NOT deleted.
+T070_BASELINE_REF = "8d2eb8de"  # T348 (was 7863a113)
 
 # T082's own edit commit (same commit as the repoint above). T082 adds a mandatory Base Rule bullet
 # to `general-agent-template.md` too (the same untrusted-content pointer) — a legitimate, required

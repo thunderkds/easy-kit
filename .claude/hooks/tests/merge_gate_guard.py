@@ -126,6 +126,14 @@ GATE_REL = ".claude/hooks/pre_bash_block_unsafe_merge.py"
 #          (`auto_mode.session_onset`: a repeated same tag keeps it) (`tasks/TASK_GUIDE_T372.md`,
 #          AC 1-3). Authorised by the user, 2026-11-25 (gate sign-off question under session
 #          `[admin]`).
+#   T348 — port of local T327: the `[admin]` loop binds its task while the session holds up to 3
+#          tasks In Progress or Ready for Review (`LOOP_CAP`, `_session_holds` returns the held set,
+#          counted over the T372 onset window), and the other held tasks do not block a loop-bound
+#          merge or push unless it brings in their commits (`LOOP_BOUND`, `branch_carries_task_work`
+#          `refs`/`head`) (`tasks/TASK_GUIDE_T348.md`, AC 1-4). Supervisor sign-off under session
+#          `[admin]`, 2026-11-26 (the user's "continue the next tasks [admin]"); the T348 board row,
+#          registered on "yes, register T347–T349" (2026-11-24), names this file as the port's
+#          conflict, and the T327 design was settled by the user on 2026-11-16.
 #   T370 — the default branch is the setting `EASY_KIT_DEFAULT_BRANCH` (`.claude/settings.json`
 #          `"env"`, default `main`; `_main_branch`, `_default_branch_refusal`): the branch pushed
 #          after the merge, the remote ref `_remote_main` reads, and the review span base; a bad
@@ -143,7 +151,7 @@ GATE_REL = ".claude/hooks/pre_bash_block_unsafe_merge.py"
 #          question under session `[admin]`).
 AUTHORISED_TASKS = ("T182", "T188", "T190", "T197", "T196", "T210", "T211", "T232", "T250", "T284",
                     "T289", "T291", "T296", "T295", "T308", "T309", "T317", "T323", "T326", "T341",
-                    "T320", "T354", "T321", "T372", "T370", "T365", "T346")
+                    "T320", "T354", "T321", "T372", "T370", "T365", "T346", "T348")
 
 
 def _git(root, *args):

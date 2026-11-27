@@ -475,8 +475,8 @@
 <p>
   <strong>Session tags</strong>: <code>[ticket]</code> and <code>[admin]</code> hold for the whole session. <code>[auto]</code> holds for one request only.
   <code>[stop]</code>, or a request with another tag, ends a session tag. A resume, continue or fork ends it too. <code>/compact</code> does not.
-  While a session tag holds, the Supervisor works the board one ready ticket at a time, highest Priority first. It runs each ticket in auto mode, starts its auto verify and waits.
-  After a pass, <code>[ticket]</code> pushes only the task branch to its push remote (<code>origin</code> unless <code>EASY_KIT_ADMIN_REMOTE</code> names another). <code>[admin]</code> merges the task branch into <code>main</code> and pushes <code>main</code>.
+  While a session tag holds, the Supervisor works the board, highest Priority first. <code>[ticket]</code> runs one ready ticket at a time. <code>[admin]</code> runs up to 3 ready tickets at once; a stop pauses only its ticket, and the others go on. It runs each ticket in auto mode, starts its auto verify and waits.
+  After a pass, <code>[ticket]</code> pushes only the task branch to its push remote (<code>origin</code> unless <code>EASY_KIT_ADMIN_REMOTE</code> names another). <code>[admin]</code> merges the task branch into <code>main</code> and pushes <code>main</code>, one merge at a time. At the end, the Supervisor writes one session report: each ticket against its Acceptance Criteria.
   After <code>blocked</code> (once more after one retry), or a <code>fail</code> its 2 fix rounds did not clear, it pushes and merges nothing. It opens no pull request.
   No tag approves a tool call. To run Bash without prompts, apply the <code>settings-setup</code> profile <code>autonomous</code> (<code>permissions.defaultMode: "auto"</code>). The kit never sets <code>bypassPermissions</code>.
 </p></details>
