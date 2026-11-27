@@ -1034,9 +1034,11 @@ command. Known limits:
   `rebase` form (`--ont=…`, `git rebase -`), and a `cd <dir> ;` before a `pull` or `rebase` are not
   judged for a carrier branch; the later `main` push is. `[admin]` and `[ticket]` refuse every pull.
 - A report that parks a ticket only in a commit already on the local default branch is not seen. A copy
-  that is only on a tip is also not seen by a `gh` merge, by a push with `--force-with-lease=…`,
-  `--atomic`, `--follow-tags`, `--porcelain` or a wildcard refspec, by a source written with braces
-  (`^{commit}`, `@{0}`) or as `:/<text>`, or by a push chained with `cd … ;` or a non-`git` command.
+  that is only on a tip is also not seen by a `gh` merge; by a push with any option the gate does not
+  read (for example `--force-with-lease=…`, `--atomic`, `--follow-tags`, `--porcelain`,
+  `--no-progress`, `-fu`, `-o`, `--tags`) or a wildcard refspec; by a source written with braces
+  (`^{commit}`, `@{0}`) or as `:/<text>`; or by a push with a prefix such as `X=1`, or one chained
+  with `cd … ;` or a non-`git` command.
 - A working-tree report with one byte that is not UTF-8 still refuses the merge of its ticket, but every
   parked ticket then counts toward the cap again.
 - A ticket parked after its local merge but before the `main` push, a ticket that another session

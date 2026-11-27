@@ -423,6 +423,33 @@ def test_q1_a_report_that_is_not_utf8_on_the_merged_tip_still_parks(gate):
     refused(f"{MERGE} --no-ff feat/t901-y", fx.main)
 
 
+# ── review round 5: a treeless clone and a SHA-256 repository ────────────────────────────────
+@pytest.mark.parametrize("command", [
+    f"{MERGE} origin/chore/carrier", f"{PUSH} origin origin/chore/carrier:main",
+    "git rebase origin/chore/carrier", "git pull . origin/chore/carrier"])
+def test_e1_a_treeless_clone_refuses_what_it_cannot_compare(gate, tmp_path, command):
+    fx = tip_only(gate)
+    carrier(fx)
+    git(fx.main, "config", "uploadpack.allowFilter", "true")
+    clone = str(tmp_path / "clone")
+    git(tmp_path, "clone", "-q", "--filter=tree:0", f"file://{fx.main}", clone)
+    text = untagged(command, clone)
+    assert text is not None and "cannot read" in text, (command, text)
+
+
+def test_e2_a_tip_only_parked_report_is_found_in_a_sha256_repository(gate, tmp_path):
+    gate(lane("no row"))
+    repo = str(tmp_path / "sha256")
+    git(tmp_path, "init", "-q", "--object-format=sha256", "-b", "main", repo)
+    git(repo, "commit", "-q", "--allow-empty", "-m", "base")
+    git(repo, "checkout", "-q", "-b", "chore/carrier")
+    write(os.path.join(repo, "tasks", "TASK_REVIEW_T901.md"), report("T901"))
+    git(repo, "add", "tasks")
+    git(repo, "commit", "-q", "-m", "T901: parked")
+    git(repo, "checkout", "-q", "main")
+    refused(f"{MERGE} --no-ff chore/carrier", repo)
+
+
 # ── AC 4 / SC 3 — the Stop check ─────────────────────────────────────────────────────────────
 def loop_project(tmp_path, line, section="In Progress", tag="admin"):
     """T951 (High): an unfinished report (no `Memory:` line) holding `line`."""

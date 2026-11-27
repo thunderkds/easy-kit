@@ -3249,9 +3249,17 @@ def _committed_report(where, sha, path):
     return done.stdout.decode("utf-8", errors="replace")
 
 
+def _commit_of(where, ref):
+    """The full commit hash `ref` names, of either hash length (`_rev` reads only SHA-1), or None."""
+    done = _git(where, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+    if done is None or done.returncode != 0:
+        return None
+    return done.stdout.strip() or None
+
+
 def _parked_at_tip(task_id, ref, where):
     """True when the report committed on `ref` parks `task_id`."""
-    sha = _rev(where, f"{ref}^{{commit}}")
+    sha = _commit_of(where, ref)
     if sha is None:
         return False  # no commit: the command itself fails
     for path, minimal in ((f"tasks/TASK_REVIEW_{task_id}.md", False),
@@ -3263,15 +3271,22 @@ def _parked_at_tip(task_id, ref, where):
 
 
 def _reports_changed(base, ref, where):
-    """The task IDs whose report `ref` changes since it left `base`; empty when git cannot say."""
+    """The task IDs whose report `ref` changes since it left `base`; empty when the two share no
+    history. Raises `ParkedUnread` when they do and git still cannot compare them (a treeless
+    clone)."""
     done = _git(where, "diff", "--name-only", "--no-renames", f"{base}...{ref}", "--", ":/tasks")
+    if done is None or done.returncode != 0:
+        shared = _git(where, "merge-base", base, ref)
+        if shared is not None and shared.returncode == 0:
+            raise ParkedUnread("tasks/")
+        return set()
     ids = set()
-    for path in done.stdout.splitlines() if done is not None and done.returncode == 0 else []:
+    for path in done.stdout.splitlines():
         name = os.path.basename(path)
         if name.startswith(auto_mode.REVIEW_PREFIX) and name.endswith(".md"):
             ids.add(name[len(auto_mode.REVIEW_PREFIX):-len(".md")].upper())
         elif path == "tasks/MINIMAL_LOG.md":
-            sha = _rev(where, f"{ref}^{{commit}}")
+            sha = _commit_of(where, ref)
             text = _committed_report(where, sha, path) if sha else None
             ids.update(m.group(1).upper() for m in auto_mode.NEWEST_RECORD.finditer(text or ""))
     return ids
