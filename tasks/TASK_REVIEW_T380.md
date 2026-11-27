@@ -173,6 +173,78 @@ Paused: auto-mode check failed — Risk High, but the trace has no `security-rev
 
 ---
 
+## Reviewer findings — round 3
+
+**Verdict: PASS** — commit `aef5a1172851907760b72b4be9390d758bcead13`, diff since `ae4a6a6c` (code, test and `tracks.md`; `main` is `cec6a804`). 0 P0, 0 P1, 1 P2, 4 P3. The P2 is new in this diff and has a two-line fix that was tried on a scratch copy.
+
+**How reproduced.** Temporary repositories only, with the hooks of `aef5a117` (`head`), `ae4a6a6c` (`r2`) and `main`, each extracted with `git archive`. "ALLOW" means the hook printed no block; "lands" means the allowed command was then run for real and the parked file was found there. "Tip-only" means T901's parked report is committed on its branch, with no working-tree copy and no T901 board row. "Working copy" means the report is in `tasks/` of the main checkout, T901's branch has one commit of its own, and `chore/carrier` is cut from it. The probe scripts were temporary and are removed. Line numbers are those of `aef5a117`. `gate` = `.claude/hooks/pre_bash_block_unsafe_merge.py`. All findings, the security-relevant ones included, come from this one reviewer; no second checker has re-read them.
+
+### The two code questions
+
+**Can a word of an agent's command still reach a `git` call of this hook as an option?** Yes, into `git rev-parse --verify --quiet <word>^{commit}` only, with no effect shown. Every `git` argv of the hook was recorded over 6240 hook runs (16 command shapes, 195 hostile words, untagged and under the `[admin]` loop).
+
+| Version | `git` calls that received a hostile word starting with `-` | Files written |
+|---|---|---|
+| `r2` | `show`, `merge-base`, `rev-parse` | 4, in a prepared `T901:tasks/` directory |
+| `head` | `rev-parse` only | none |
+| `main` | `rev-parse` only | none |
+
+The security fix holds: the `show` and `merge-base` routes are closed. See H1 for what remains.
+
+**Do the documented limits match the code?** Not fully. See L1 and L2.
+
+### P2
+
+**S1 — The new source filter lets a tip-only parked ticket reach `main` through `<branch>~0` or `<branch>^0`; `ae4a6a6c` refused it.** `gate:3213-3215`. Confidence 100.
+- Cause: `not SAFE_REF_PATTERN.fullmatch(source)` rejects `~` and `^`, so `_push_default_sources` returns None. With no working-tree copy the "cannot tell" list is empty, so the push is allowed. Before this diff the source was judged at its tip.
+- Tip-only, untagged: `git push origin feat/t901-y~0:main`, `feat/t901-y^0:main` and `chore/carrier~0:main` are `r2` BLOCK `T901 is parked`, `head` ALLOW, and each lands on the remote's `main`. `main` allows them too.
+- Second effect: with a working copy, a push to another branch is now refused: `git push origin HEAD~0:refs/heads/backup` is `r2` ALLOW, `head` BLOCK `cannot tell what this command brings in` (`main` ALLOW).
+- Reach: it needs the tip-only state (against parking step 3), no In Progress row for the ticket and an unusual refspec. `[admin]` refuses such a refspec by its own push rule (read).
+- Fix: only a leading `-` can be read as an option, so use `if source.startswith("-"): return None`. On a scratch copy with that change the three pushes are BLOCK, both `HEAD~0` and `chore/notes~0` backup pushes are ALLOW, the argv recording is unchanged from `head`, and the 21 selected code tests pass. Add a tip-only `~0:main` test.
+
+### P3
+
+**H1 — `--onto=-…` reaches `git rev-parse` as an option (new in this diff).** `gate:3291-3292`, `:3328`. Confidence 100.
+- `git rebase --onto=--output=T901` and `--onto=--git-dir` give `rev-parse --verify --quiet --output=T901^{commit}` and `--git-dir^{commit}`. `main` and `r2` do not have this route.
+- A second route exists on `main` too: `git push origin +--ZZ/T900` reaches `rev-parse` through the push-scope reader.
+- No effect: 261 dash words with the `^{commit}` suffix printed no single SHA and changed no file, and the recording shows none of them reaching a later `git` call. A hardening note, not a vulnerability.
+- Fix: drop words that start with `-` after the `--onto=` split.
+
+**L1 — Pull and rebase: the limits miss two forms that land.** `docs/claude-md/tracks.md:1020-1021` and `:1032-1034`; `gate:3177-3178`. Confidence 100.
+- `git rebase --ont=chore/carrier main` and `--ont=feat/t901-y main` (git accepts the abbreviation of `--onto`) are ALLOW and land on local `main`. A bare `git rebase` whose upstream is the carrier does the same. Neither is judged or listed. `main` allows all three. The following `git push origin main` is BLOCK on `head`.
+- The listed pull forms behave as written (`git pull . +chore/carrier` and a bare `git pull` land, both run with `--no-rebase --no-edit` added; the later push is BLOCK).
+- By code, not run: a `cd <dir> ;` before a `pull` is skipped too; the limit names `rebase` only.
+- The code comment still says "`git pull .` and `git rebase` are judged the same way" without the `<ref>` that the doctrine now has.
+
+**L2 — Three limit sentences are narrower or wider than the code.** `docs/claude-md/tracks.md:1035-1038`. Confidence 100.
+- "only on the tip of a `--force-with-lease=…` push": tip-only, `echo ok && git push origin feat/t901-y:main`, `cd . ; git push origin feat/t901-y:main` and `gh pr merge 7` are ALLOW too (`main` as well), besides S1.
+- "only as bytes that are not UTF-8 … is not seen": a working copy with such bytes is seen (`git merge feat/t901-y` is BLOCK). Only the tip copy is missed. The real working-copy effect is not written: with 3 parked tickets, one odd byte in one report makes all of them count again, and the loop merge is refused over the cap of 3.
+- "parked before `[stop]` and a new `[admin]` still block later `main` pushes": they block the later loop merge too (`Tasks still In Progress: T901`), and so does a change to `[ticket]` and back (both run). A resume has the same effect (read). `main` blocks these merges too. "Parked by another session" is right: that loop merge is ALLOW.
+
+**L3 — The row shape in parking step 3 is elided.** `docs/claude-md/tracks.md:1007`. ``Started <date>: worktree `../wt-t901` (`work/odd`)`` lets the loop merge through. The same row with the worktree path only, for a branch whose name holds no task ID, is BLOCK `or that cannot be ruled out`. Write the full shape, ``worktree `../<dir>` (`<branch>`)``. Confidence 100.
+
+### Round 2 findings
+
+| # | State at `aef5a117` |
+|---|---|
+| R1 | `--onto=<ref>` closed (test red without the fix); other forms written as limits, with the gaps in L1 |
+| R2 | written as a limit |
+| R3 | closed for the request binding (test red without the fix). The loop's task-branch push run from the task worktree still carries a parked ticket's commits; `main` allows it too, and the merge of that branch is BLOCK. The loop binding with a clean branch still pushes while a ticket is parked, from Ready for Review and from a closed-out Done row |
+| R4 | doctrine fixed; see L3 |
+| R5, R6 | written as limits; wording in L2 |
+| R7 | written; wording in L2 |
+| R8 | online board text added (the `push comment <ID> blocked` form matches `scripts/board_sync.py`, read); the `PushNotification` shape is back |
+
+### Other checks
+
+- `python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t380_parked_ticket.py` in the worktree: `62 passed in 4.16s`. The full suite was not run by this reviewer (running elsewhere).
+- The 4 new test cases are red on the `ae4a6a6c` hooks: `4 failed, 3 passed, 55 deselected`.
+- Mutations of a scratch copy: without the lane condition 1 red; without the `--onto=` split 1 red; without both the source guard and `cat-file` 2 red. Without only one of those two the tests stay green, because each layer alone stops the write. No test covers S1.
+- Entry point `LOOP_CAP`: present. Lane check (warn-only): `lane: C2, 9 files, 901 lines, EXCEEDS (lines 901 > 500); unpredicted: .claude/hooks/tests/merge_gate_guard.py, .claude/hooks/tests/test_t380_parked_ticket.py, tasks/TASK_GUIDE_T380.md`.
+- Security: no new way to run a program or write a file was found at `head`. `cat-file blob` replaces `show` for the three tip reads. The parked rule stays a guard on the agent's own `Bash` commands, not a boundary.
+
+---
+
 ## Demonstration
 
 **BEFORE**: run at 2026-11-27 16:01:07, before the first implementation commit, on the unchanged hooks:
