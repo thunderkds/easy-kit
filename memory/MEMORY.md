@@ -379,3 +379,6 @@
 - [Merge-gate traps (T309)](learnings.md) — stale untracked guides, truncated trace summaries, suite deletes worktree files
 - [Two live `[admin]` sessions on one board](learnings.md) — T365: check the worktree's last commit and `active_task.d/` before resuming a paused task; claim another ticket instead
 - [T370: the default branch is `EASY_KIT_DEFAULT_BRANCH` (default `main`), never a git ref](decisions.md) — one reader `auto_mode.default_branch()`; a bad value refuses every `[admin]` merge and push; set it for a `master` repo
+- [A second reading in a matcher can drop asks (T319)](learnings.md) — leave shared matching as it was; add the reading at one point that only adds or tightens; compare old and new on random calls
+- [Full suite: ~100 order failures on `main`](learnings.md) — compare failure IDs from the same kind of run, never counts
+- [A failure test asserts the reason (T163)](learnings.md) — a shared warning line passes for the wrong cause

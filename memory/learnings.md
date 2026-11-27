@@ -3159,3 +3159,27 @@ A later session found the task verified and waiting. It could not bind it as its
 The sensitive-path hook calls `glob.iglob` from several readings of one command. Each fix round put the "too wide" check before one more reading, and the next review found another route (round 4: `grep`/`rg`/`echo` with a quoted variable before a typed `**`). New tests that use only `cat` and `ls` miss the data-command readings. Proposed, not built: one check at the `iglob` call itself.
 
 **Files**: .claude/hooks/pre_tool_sensitive_path.py, .claude/hooks/tests/test_t378_guard_gaps.py
+
+## A guard that rewrites a character before matching must also match the literal text (T319, 2026-11-27)
+
+`path_forms` turned `\` into `/` before every match. On Linux `\` is a file-name character, so a Write of a literal `a\..\..\notes.txt` inside `infra/` matched nothing, and `infra\main.tf` counted as the predicted `infra/main.tf`. Matching both readings only adds asks. An exemption (a predicted path) needs the opposite rule: it applies only when the literal text names the same file.
+
+**Files**: .claude/hooks/pre_tool_sensitive_path.py, .claude/hooks/tests/test_t319_predicted_backslash.py
+
+## A second reading in a matcher can switch off a rule that runs only when nothing matched (T319, 2026-11-27)
+
+Three review rounds on one small hook change. Round 1: a `..` removed the part that held the `\`, so a token looked like the predicted file. Round 2: after a `cd`, the new reading's ordinary hit skipped the `.claude/state/**` upgrade, which ran only `if not pattern`, so `[admin]` stopped asking. A Debate then found that the dequoted token loses a quoted `\`. "It only adds asks" is false until every `if not <hit>` fallback and every exemption is checked against the new reading. An exemption must look at the whole call, not at one derived token. Round 3 broke a third consumer (the folder walk stops at the first hit). What ended it: leave the shared matching functions as they were, add the new reading at one point where it can only add a hit or a stricter one, and compare old and new hooks on random calls.
+
+**Files**: .claude/hooks/pre_tool_sensitive_path.py, .claude/hooks/tests/test_t319_predicted_backslash.py
+
+## The full test suite fails about 100 tests on `main` that pass when run by file (2026-11-27)
+
+`uv run -q --with pytest python3 -m pytest tests .claude/hooks/tests` on unchanged `main` (`e5946c1b` code): 101 failed, 8319 passed. The same files run alone: 8 failed. Compare a branch with `main` by failure IDs from the same kind of run, never by the count. `test_agent_ws_t345.py::test_daemon_left_by_a_build_does_not_keep_the_slot` also failed once under load only.
+
+**Files**: tests/test_token_meter.py, tests/test_plugin_double_install.py
+
+## A "network failure" test can pass without reaching the network (T163, 2026-11-27)
+
+The test board had no `team`, so the pull stopped on the config error and the warning still read `board unreachable`. The assertion passed for the wrong reason; the reviewer found it. A test of one failure kind asserts the reason too (`cannot reach Linear` from `board_sync.py pull`), not only the shared warning line. Also open: `init` with `mcp` writes no `team` (T383).
+
+**Files**: tests/test_board_missing_key.py, .claude/hooks/lib/board/moments.py, scripts/board_sync.py
