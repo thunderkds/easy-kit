@@ -10,11 +10,12 @@ Mode: auto
 5. Reviewer round 1 FAIL at `20d34de1` (1 P0, 4 P1, 6 P2, 2 P3): reproduced F1-F8 and F12 as failing tests (19 red) and fixed them in `9b12f18a`; F9-F11 and F13 are written down as limits or doctrine text, not code changes — RULE: skills/code-review/SKILL.md § Workflow
 Checks: `test_t380_parked_ticket.py` — 70 passed at `115db69b` (reviewer round 5 run); full suite at `115db69b` — 97 failed, 8394 passed: 87 in four files that pass on their own, 8 fail without the change, 1 expects the merge gate to match `main`; reviews: round 1 FAIL, round 2 PASS, round 3 PASS, round 4 FAIL, round 5 FAIL (E1 P2; E2, E3, D4 P3); security scan — 1 Medium, fixed; lane check warns C2 over 500 lines (auto-checked, not /verify)
 Memory: memory/learnings.md — a gate test that looks for a word the pytest temp path holds cannot fail (T380), committed on the task branch
-Not done: merge (admin: after the auto verify pass); auto verify: not started; open: E1-E3, D4, a passing reviewer on the commit to merge
+Not done: merge (admin: after the auto verify pass); auto verify: not started; open: apply E1, E2, D4; a passing reviewer on the commit to merge; full suite on it
 Paused: auto-mode check failed — Risk High, but no decision was DEBATED with 3 Advocates; extended track, but the trace has no `code-review` Skill call (Stage 4 runs in auto mode); Risk High, but the trace has no `security-review` Skill call [report 44c103395bb0]
 Paused: auto-mode check failed — Risk High, but the trace has no `security-review` Skill call [report e00279a65e12]
 Resumed: 2026-11-27 — one more fix round (the user replied "as your recommend")
-Paused: parked — reviewer round 5 FAIL at 115db69b (E1: in a treeless partial clone a parked report on an incoming branch is missed) — needs: your choice, drop the reading of incoming branches and treat the check as a guard against accidents (recommended) or fix E1 and review again
+Resumed: 2026-11-27 — fix, not narrow: AGENTS.md § Karpathy Engineering Principles lets no cut narrow an Acceptance Criterion
+Paused: parked — the step-limit hook stopped T380 at over 90 tool calls without Ready for Review, before the E1, E2 and D4 fix was applied — needs: start a fresh session to apply it (5 new tests are written, red and uncommitted), then one more review
 
 ## Evidence
 
