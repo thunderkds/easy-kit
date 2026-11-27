@@ -3024,3 +3024,10 @@ Second half of the "add this one to the detail docs" request (T311 made the data
 ### 2026-11-27 — T348 merged: `[admin]` runs up to 3 tickets and skips a paused one
 **Decision**: ported from local T327. Under `[admin]` the merge gate binds a loop task while the session holds at most 2 other tasks In Progress or Ready for Review; merges stay one at a time; a stop pauses only its ticket; the loop ends with `tasks/SESSION_REPORT_<date>_<id>.md`. `[ticket]` still runs one ticket. Merged `f6393082` on the user's `yes`.
 **Files**: .claude/hooks/pre_bash_block_unsafe_merge.py, .claude/hooks/stop_auto_mode_check.py, docs/claude-md/tracks.md, templates/SESSION_REPORT_template.md
+
+### 2026-11-27 — T380 merged: under `[admin]` a blocked ticket is parked and never ships
+
+**Decision** (user: "with admin tag we got no block, the jobs continous and note the break to the ticket"; this replaces T348 D3, a paused ticket counting toward the cap): the report line `Paused: parked — <reason> — needs: <action>` parks a ticket. Its row stays In Progress (3 Advocates; not `## Blocked`, which the board readers see as Done or Closed). It does not count toward the cap, the Stop check skips it under `[admin]`, and no merge or default-branch publish may bring its work in. The check is a guard against accidents: unseen command forms are listed in `docs/claude-md/tracks.md` `### Session tags`. Six review rounds; the open P3 follow-ups are G1-G3 in `tasks/TASK_REVIEW_T380.md`.
+
+**Files**: .claude/hooks/pre_bash_block_unsafe_merge.py, .claude/hooks/lib/auto_mode.py, .claude/hooks/stop_auto_mode_check.py, docs/claude-md/tracks.md
+

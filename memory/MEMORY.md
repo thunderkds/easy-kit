@@ -169,7 +169,7 @@
 - [T144/T145/T148/T149 merged: lane check, decisions.md slice, anchored trace, prod approval](decisions.md) — lane_check needs `base...HEAD`; trace anchors
 - [T150: spawns are background `Agent()` by default; `wake` flags dirty In Progress worktrees](decisions.md) — CLI pane only on request / non-Claude CLI
 - [T215: Done rows are one-line; full text in docs/archive/KANBAN_DONE_DETAIL.md](decisions.md) — logs moved to docs/brainstorming, docs/prd; write new Done rows short
-- [T348 merged: `[admin]` runs up to 3 tickets](decisions.md) — skips a paused one; ends with a session report
+- [T348/T380: `[admin]` runs up to 3 tickets](decisions.md) — a blocked one is parked, noted, never ships
 
 ### Patterns & Gotchas
 - [`[admin]` can't self-merge a task it did not `--start`](learnings.md) — T348: ask about exactly one task; a short `yes` binds
