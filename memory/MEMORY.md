@@ -382,3 +382,4 @@
 - [A second reading in a matcher can drop asks (T319)](learnings.md) — leave shared matching as it was; add the reading at one point that only adds or tightens; compare old and new on random calls
 - [Full suite: ~100 order failures on `main`](learnings.md) — compare failure IDs from the same kind of run, never counts
 - [A failure test asserts the reason (T163)](learnings.md) — a shared warning line passes for the wrong cause
+- [T319: the literal `\` reading only adds or tightens](decisions.md) — shared matching unchanged; a `\` command gets no predicted exemption; gaps in T382

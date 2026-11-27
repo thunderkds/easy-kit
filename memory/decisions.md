@@ -3031,3 +3031,8 @@ Second half of the "add this one to the detail docs" request (T311 made the data
 
 **Files**: .claude/hooks/pre_bash_block_unsafe_merge.py, .claude/hooks/lib/auto_mode.py, .claude/hooks/stop_auto_mode_check.py, docs/claude-md/tracks.md
 
+
+### 2026-11-27 — T319: the second reading of a backslash path sits beside the matching, and a backslash command is never exempt
+**Decision** (`[admin]`, extended track, merged `1376662b`, two Debates, four reviewer rounds): `path_forms`, `matching_pattern`, the `cd` state rule and the folder walk stay as they were. `literal_forms` (the path as the OS reads it) is used only at the end of `sensitive_hits`, where `stricter` lets it add a hit or a stricter pattern. `is_predicted` refuses the exemption when the hit's path, the whole Bash command or a form holds a `\`.
+**Why**: changing the shared functions dropped asks three times (a `..` removed the `\`; the `cd` rule was skipped; the folder walk stopped early). Cost accepted: more asks for a predicted file when a command holds any `\`. Open gaps: T382.
+**Files**: .claude/hooks/pre_tool_sensitive_path.py, .claude/hooks/tests/test_t319_predicted_backslash.py
