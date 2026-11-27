@@ -1,12 +1,19 @@
 # Session report — <YYYY-MM-DD> · session <session id short>
 
 > One file per session loop run under a session tag (`docs/claude-md/tracks.md` `### Session tags`,
-> **Session report**). When the loop ends, the Supervisor copies this template to
-> `tasks/SESSION_REPORT_<YYYY-MM-DD>_<session id short>.md` (the first 8 characters of the session id)
-> and replaces every <...>. The same text is the Supervisor's last chat message. No hook writes or reads
-> this file. Each ticket keeps its own final report.
+> **Session report**). After the first ticket ends, the Supervisor copies this template to
+> `tasks/SESSION_REPORT_<YYYY-MM-DD>_<session id short>.md` (the first 8 characters of the session id),
+> replaces every <...>, and updates it after each ticket. It shows the file when the user asks; when the
+> loop ends, the same text is its last chat message. No hook writes or reads this file. Each ticket keeps
+> its own final report.
 
-**Tag:** `<[admin] | [ticket]>` · **Ended:** <no ticket ready and none runs | `[stop]`>
+**Tag:** `<[admin] | [ticket]>` · **Ended:** <still running | no ticket ready and none runs | `[stop]`>
+
+## Parked
+
+| Ticket | Reason | Needs from you |
+|--------|--------|----------------|
+| <ID, or `None`> | <why it is parked> | <the question to answer, or the action to take> |
 
 ## <ID> — <title>
 

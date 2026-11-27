@@ -632,6 +632,8 @@ Stops: the Supervisor stops only for the `### Stops that stay` list, which under
 unsettled Debate, and it says so in one line after the track line: `[admin]: I stop only for the stops that stay`.
 The only hand-backs left under `[admin]` are the `### Stops that stay` list, `Approved by` on a new
 project, the settings changes of row 5, a `git pull`, and the second `blocked` verify (T306).
+In the session loop, a hand-back that concerns one ticket parks only that ticket, and the run goes on
+(`### Session tags`, T380).
 
 `release-plan`: after the merge and the push of `main`, the Supervisor runs `Skill({ skill: "release-plan" })` and
 writes its plan, as a plan only. It never runs a deploy command, and never tags or publishes a release:
@@ -757,7 +759,7 @@ its own session. Only on a pass does it go on to merge and push, without asking.
 `fail` it merges nothing. A `fail` starts a **fix round** (T368): the Supervisor fixes the cause on the
 task branch, gets a fresh `Reviewer: <ID>` pass on the new commit (the merge gate checks the reviewer
 ran on the code it merges), and starts the run again on that commit. It does at most 2 fix rounds;
-after the second failed one it merges nothing, says why in one line and stops. A task that
+after the second failed one it merges nothing, says why in one line and stops (in the session loop: parks the ticket). A task that
 changes only files with no runtime surface (docs, task files, memory, tests: `### Auto verify (Stop hook)`)
 gets a pass when the run answers `skip`, so it needs no typed `/verify`. A `skip` for any other task is
 `blocked`: its `/verify` then falls back to you after the one retry below.
@@ -979,27 +981,90 @@ worktree:
 
 Merges into `main` stay one at a time: one task branch, after its own auto verify pass, then the
 `main` push, before the next merge starts. Each merge is checked against `main` as it is then. A merge
-conflict, or a branch that no longer holds the commit of its pass, pauses that ticket, not the
+conflict, or a branch that no longer holds the commit of its pass, parks that ticket, not the
 session. The gate never rebases.
 
-A stop pauses only its ticket. The loop pauses a ticket only for `### Stops that stay`: the ticket's
-report gets its `Paused:` line, and the Supervisor sends one `PushNotification`: one line, under 200
-characters, task ID first. A paused ticket is not ready for the rest of the session. Its row stays
-In Progress, so it still counts toward the 3. The other tickets go on, and the loop picks the next
-ready ticket. The Stop check (`stop_auto_mode_check.py`) skips a ticket whose row is In Progress and
-whose report holds a `Paused: unsure — …` line, with one stderr line. At Ready for Review it checks
-the ticket again.
+A stop pauses only its ticket. Under `[ticket]`, only a `### Stops that stay` item pauses it: its
+report gets its `Paused:` line, its row stays In Progress, and the Supervisor sends one
+`PushNotification`: one line, under 200 characters, task ID first. A paused ticket is not ready for the rest of the session, and the loop picks the
+next ready ticket.
+
+**Parking (T380).** Under `[admin]` the run never stalls. The Supervisor parks a ticket whenever it
+cannot take it further without the user: a `### Stops that stay` item, a `fail` verify after the last
+fix round, the second `blocked` verify, a merge conflict, a merge gate refusal, a needed `git pull`, a
+needed settings change, or a review that the fix rounds cannot pass. Where another section says that a
+stop ends the run or that you are asked to run something, the loop parks the ticket instead and the
+question goes in its line. A conflicted merge is undone with `git reset --merge` before you park. To
+park a ticket:
+
+1. Write this line in its report (`## Auto decisions`, or its minimal-track record), at line start and
+   outside comments: `Paused: parked — <reason> — needs: <question or action>`. For an unsettled
+   Debate, keep the `Paused: unsure — …` line too.
+2. Keep its row in `### In Progress`, or move it back there from any other section. Add
+   `| Parked <date>: needs <question or action>` to the row, for people; no hook reads it. Never move a
+   parked row to `## Blocked`.
+3. Keep its branch and worktree (create both first if it has none), name them on the row
+   (``Started <date>: worktree `<path>` (`<branch>`)``), and commit the report there. A parked ticket
+   whose branch the gate cannot find refuses every merge.
+4. Send one `PushNotification`: one line, under 200 characters, task ID first.
+5. Go on with the next ready ticket.
+
+A parked ticket does not count toward the cap of 3, and its In Progress row does not block this
+session's `[admin]` merge or `main` push. It is not ready for the rest of the session unless the user
+answers. The Stop check (`stop_auto_mode_check.py`) skips a ticket whose row is In Progress and whose
+report holds a `Paused: unsure — …` line, or, under the `[admin]` session tag, a
+`Paused: parked — …` line, with one stderr line. At Ready for Review it checks the ticket again.
+
+**A parked ticket does not ship.** While a report parks it (a working-tree copy, or one that the
+incoming ref changes), the merge gate refuses every merge and every push to the default branch that
+brings in its work, with a tag or without, whatever section its row is in. It judges `git pull . <ref>`
+and `git rebase <ref>` the same way. While a working-tree copy parks anything, it also refuses a `gh` merge, a
+merge or push whose refs it cannot read, and a merge or push that follows another git write in one
+command. The check fetches nothing: in a partial clone, a report it cannot read locally refuses the
+command. Known limits:
+
+- It reads agent `Bash` merges, pushes, pulls and rebases only: a cherry-pick, a commit that ends a
+  merge, a `reset` or `branch -f` on its own, and the user's own terminal are not seen. An agent that
+  removes the line removes the refusal.
+- A `main` push is refused while anything is parked when the gate cannot read the remote's `main`
+  (another remote name, a repository the `[admin]` rule refuses), or when a parked branch and the
+  pushed branch share commits that the remote's `main` does not hold yet.
+- A parked ticket whose branch is gone refuses every merge until its line is replaced.
+- Other `git pull` forms (a strategy option, `./`, a path or a remote name), a bare or abbreviated
+  `rebase` form (`--ont=…`, `git rebase -`), and a `cd <dir> ;` before a `pull` or `rebase` are not
+  judged for a carrier branch; the later `main` push is. `[admin]` and `[ticket]` refuse every pull.
+- A report that parks a ticket only in a commit already on the local default branch is not seen. A copy
+  that is only on a tip is also not seen by a `gh` merge; by a push with any option the gate does not
+  read (for example `--force-with-lease=…`, `--atomic`, `--follow-tags`, `--porcelain`,
+  `--no-progress`, `-fu`, `-o`, `--tags`) or a wildcard refspec; by a source written with braces
+  (`^{commit}`, `@{0}`) or as `:/<text>`; or by a push with a prefix such as `X=1`, or one chained
+  with `cd … ;` or a non-`git` command.
+- A working-tree report with one byte that is not UTF-8 still refuses the merge of its ticket, but every
+  parked ticket then counts toward the cap again.
+- A ticket parked after its local merge but before the `main` push, a ticket that another session
+  parked, and a ticket parked before `[stop]`, a tag change or a resume still block later `main` pushes,
+  and the later loop merge too.
+- In board mode `online` the row follows the board, and a pull overwrites a local row note. Set the
+  ticket to In Progress on the board and post the question with
+  `board_sync.py push comment <ID> blocked "<question>"`. The report line parks the ticket; the cap and
+  Stop-check relief apply only while the pulled row is In Progress.
+
+**Resume.** When the user answers, replace the line with `Resumed: <date> — <answer>` in every copy,
+commit it, remove the row note, log the answer (`### Stops that stay`) and run the ticket again. Every
+check applies again.
 
 The session ends when no ticket is ready and none runs. After `[stop]` the running tickets finish
 their current step, no new ticket starts, and nothing is merged. The loop opens no pull request. With
 `[ticket]` it runs no two tickets at once.
 
-**Session report.** When the loop ends, the Supervisor writes one file,
+**Session report.** The Supervisor writes one file,
 `tasks/SESSION_REPORT_<YYYY-MM-DD>_<session id short>.md` (the first 8 characters of the session
-id), from `templates/SESSION_REPORT_template.md`. For each ticket the loop touched, it lists each
-Acceptance Criterion as met or not met, with an evidence pointer, and the outcome: merged at `<sha>`,
-paused: `<reason>`, or verify `<verdict>`. The same text is the Supervisor's last chat message. No
-hook writes or reads this file. Each ticket keeps its own final report.
+id), from `templates/SESSION_REPORT_template.md`, after the first ticket ends and updates it after each
+ticket. Parked tickets come first, each with its reason and what it needs from the user. For each
+ticket the loop touched, it lists each Acceptance Criterion as met or not met, with an evidence
+pointer, and the outcome: merged at `<sha>`, paused: `<reason>`, or verify `<verdict>`. When the user
+asks, the Supervisor shows it. When the loop ends, the same text is the Supervisor's last chat message.
+No hook writes or reads this file. Each ticket keeps its own final report.
 
 **The merge gate under a session tag.**
 
