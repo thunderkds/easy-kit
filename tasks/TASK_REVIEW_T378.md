@@ -129,6 +129,163 @@ hook; I did not work around it.
 
 ---
 
+## Round 4
+
+> Independent review (qa-expert), 2026-11-27. Commit `30bd5af6d73623e4190403668f692964abe1622f`,
+> diff `main...30bd5af6` (merge base `c16d3751`; `main` is `9e0675f5`). Whole diff reviewed.
+> The banner at the top of this file and the "full smoke suite" Evidence row still describe `d7ed7e8f`.
+
+### Verdict: FAIL
+
+P0 0, P1 1, P2 2 (one open from round 3), P3 2. The commands of the failed verification run are fixed. The same walk remains
+when the command is `grep`, `rg`, `echo`, `printf` or `python -c`, so AC 1 does not hold (R4-P1-1).
+
+### Method and limits
+
+- The `Skill` tool is not available in this session. I followed `skills/code-review/SKILL.md` and
+  `skills/code-review/references/security-reviewer.md` by hand, as one reviewer. No persona was spawned,
+  no second agent re-checked a finding, and the built-in `security-review` did not run. I applied no fix:
+  this round may edit only this file.
+- No probed command ran in a shell. `glob.iglob` was stubbed in every probe and test run: a wildcard
+  pattern outside the fake project or the scratch folders was recorded and answered empty. Each probe
+  and test run had a timeout. "Walk" below means "the hook requested this recursive pattern".
+- `memory_search` was not called: the review was limited to the repo.
+- Lane check: `lane: C2, 3 files, 436 lines, FITS; unpredicted: tasks/TASK_GUIDE_T378.md`.
+- Entry point `main()`: reachable (run end to end below).
+
+### The failed verification run, re-checked
+
+| Command | `c16d3751` | `99a54a03` | `30bd5af6` |
+|---|---|---|---|
+| `rm -rf config; echo "${ ls /**/zz; }"` | ask, no walk | ask, walks `/**/zz` | asks, no walk |
+| `echo "${ ls /**/zz; }"; cat .env` | ask, no walk | ask, walks | asks, no walk |
+| `echo "${ ls /**/zz; }"` | silent | silent, walks | asks, no walk |
+| `cat "$ROOT"/**/package.json` | silent, walks | ask, walks | asks, no walk |
+| `cat ${ROOT}"/**/package.json"` | silent, walks | ask, walks | asks, no walk |
+| `ls "$D"/**/*.py` | silent, walks | ask, walks | asks, no walk |
+| `ls "$D"/**` | silent, walks | silent, walks | asks, no walk |
+| `curl "http://${HOST}${PORT}/health"`, `ls /$a$b/x` | walks | silent, no walk | silent, no walk |
+| `ls /$a/$b/x`, `mkdir -p /tmp/b/$A/$B`, `rm -f /tmp/$USER/*/*.tmp`, `test -f "/opt/$APP/$VER/bin"` | silent | asks | asks |
+
+### P0
+
+None.
+
+### P1
+
+**R4-P1-1. Behind a data command, a quoted variable before a typed `**` is still walked from the
+filesystem root.** `.claude/hooks/pre_tool_sensitive_path.py:438-448` and `:523-532`, confidence 100.
+Blocks the merge.
+
+`refuse_wide_fragments` reads `masked`, which comes from `strip_quoted_spans(unheredoc)` (line 438).
+Behind `grep`, `rg`, `echo`, `printf` or `python -c` that call removes the quoted variable, so the
+check sees `/**/x` with no variable. The main loop (lines 446-448) then globs it.
+
+| Command | `c16d3751` | `30bd5af6` |
+|---|---|---|
+| `grep -rn TODO "$PWD"/**/*.ts` | silent, walks `/**/*.ts` twice | walks it once, then asks |
+| `printf '%s\n' "$DIR"/**/*.js` | silent, walks twice | walks once, then asks |
+| `echo "$D"/**/*.py` | silent, walks twice | walks once, then asks |
+| `python3 -c "import sys" "$D"/**/x` | silent, walks twice | walks once, then asks |
+| `grep k $ROOT"/x"/**/y` | silent, walks `/**/y`, `/x/**/y` | walks `/**/y`, then asks |
+| `rg foo "$D"/**` | silent, walks `/**` | **walks `/**`, silent** |
+| `echo "$D"/**` | silent, walks `/**` | **walks `/**`, silent** |
+| `cat .env; echo "$D"/**/zz` | asks after two walks | asks after one walk |
+
+- AC 1 says such a pattern "is not walked either: the hook asks" (`tasks/TASK_GUIDE_T378.md:57`).
+- Header lines 85-86 say the same of a fragment the quotes cut out (`"$ROOT"/**/x`, `"$D"/**`).
+- The Debate of 2026-11-27 chose "ask without walking, `ls "$D"/**` included".
+- The verification run failed this sentence of AC 1 on `cat` and `ls` (its step 2). The new tests
+  (`VerifyFindings.QUOTED_VARIABLE`) use only `cat` and `ls`, so they pass.
+- Merge base: it walks too, so this is not a regression. A bare `/**` is cheap (the hook takes 200
+  matches, as round 3 noted); `/**/name` is the costly shape.
+- Security lead `needs_validation`: the walk outlasts the hook time limit, so a listed path in the same
+  command is read with no ask. Missing fact: the walk time against that limit
+  (`.claude/settings.json:77-84` sets none for this hook). Safe check: time the walk in a container.
+
+Action: also judge the fragments of the unstripped text, with quoted globs masked. Tried on a scratch
+export: after the existing call, `refuse_wide_fragments(QUOTE_PATTERN.sub(<mask globs of a span with no
+substitution>, unheredoc))`. All six walking shapes probed then ask with no walk (`grep -r`, `rg`, `echo` x 2,
+`printf`, `python3 -c`); `echo "see $x /**/ here"`, `echo "see $x.env file"` and
+`sed "s/$OLD/ .* /" log.txt` stay silent. `test_t378_guard_gaps.py`, `test_t375_*`, `test_t342_*` and
+`test_pre_tool_sensitive_path.py` on that export: 90 passed, 2 failed
+(`test_ac6_manifest_ships_hook_and_list`, `test_ac6_settings_merge_wires_the_hook_into_existing_settings`;
+the export holds `.claude` only, and I did not read the two failure messages). Pin `grep`, `rg` and
+`echo` cases in `VerifyFindings`.
+
+### P2
+
+**R4-P2-1. The second word reading makes a root walk that the merge-base hook does not make.**
+`.claude/hooks/pre_tool_sensitive_path.py:552` and `:583-590`, confidence 100.
+Fix in the same round: it is the failure class of the verification run's step 1. Present since
+`f6fff0ad` (first implementation commit); no earlier round reported it.
+
+| Command | `c16d3751` | `30bd5af6` |
+|---|---|---|
+| `cat "a /"**/zz` | silent, no walk | silent, walks `/**/zz` |
+| `ls "x y /"**/zz` | silent, no walk | silent, walks `/**/zz` |
+| `cat .env; cat "a /"**/zz` | asks, no walk | walks `/**/zz`, then asks |
+| `cat .env; cat "notes: /"**/zz` | asks, no walk | walks, then asks |
+| `rm -rf config; ls "x y /"**/zz` | asks, no walk | walks, then asks |
+
+The lexed reading joins the quoted span to `**`, drops the quotes and splits at the space, which leaves
+`/**/zz`. A literal reading is judged for width only when the text holds `${ …; }`. In the shell the
+path is relative. It breaks Requirement line 3 ("only adds asks or removes a filesystem walk"). It needs
+a quoted span with a space and then ` /` right before a `**`, which is an unusual spelling. Same
+`needs_validation` lead as R4-P1-1, but here the merge base is better. Action: refuse, unwalked, a
+too-wide pattern from a reading that only the second word list adds. Not tried.
+
+**R3-P2-2 (open from round 3).** `docs/claude-md/tracks.md:649-662` on `main` says the hook does not
+ask while `[admin]` or `[ticket]` holds, and does not name the new ask under them (stale-reference
+sweep). It fails toward the human.
+
+### P3
+
+- **R4-P3-1.** Lines 195 and 527, confidence 100. Two more kinds of word with a variable are still
+  walked and silent, as on the merge base: `cat "$#"/**/zz`, `cat "$-"/**/zz` and `cat "$$"/**/zz` (these special
+  parameters are not in `BUILT_PART_PATTERN`), and `cat "it's $ROOT's"/**/package.json`
+  (`re.sub(r"'[^']*'", …)` pairs the apostrophes inside `"…"` and removes the variable).
+- **R4-P3-2.** Line 530, confidence 100. New in this fix round: `URL_SCHEME_PATTERN.search` gets the
+  whole prefix of the word for each `//` token, so the time grows with the square of the length.
+  `cat "$x"` + `://*` x 12000 (48,008 characters): `c16d3751` 0.64 s, `99a54a03` 0.60 s,
+  `30bd5af6` 11.51 s. Made-up input. Action: pass a short slice, as line 585 does.
+- R3-P3-2 to R3-P3-4 stay open from round 3; not re-measured.
+
+### Ask-to-silent check (Requirement line 3)
+
+- By reading `99a54a03..30bd5af6`: the fix round adds one raise before the main loop and widens the
+  condition of an existing raise. It adds no glob and removes no token. A raise becomes an ask.
+- Random run, 371,053 commands, three hooks, `sensitive_hits`: no ask-to-silent case from `99a54a03`.
+  86 cases from `c16d3751`; all 86 ask again, through real hits, when the new hook's
+  `VARIABLE_RUN_PATTERN` and `URL_SCHEME_PATTERN` are disabled (the written exception). No walk request
+  that `99a54a03` does not make. One request that `c16d3751` does not make: a further root walk in a
+  command where the merge base already walks the same URL pattern.
+- The random run did not produce R4-P1-1 or R4-P2-1; targeted probes did.
+
+### Leads rejected
+
+- "The fix round makes a new ask fail open": rejected, `main()` turns the `ValueError` into an ask.
+- "A single-quoted `${ …` now turns a quoted glob into an ask": rejected for
+  `echo '${ x }'; ls "/tmp/*/*"` (silent).
+
+### Runs
+
+- Verification Command in the worktree at `30bd5af6`, with the stub:
+  `210 passed, 453 subtests passed in 38.84s`. The stub refused one pattern: `/.???`
+  (`test_t375_dequote_tokens.py::Dequote::test_r5_p2_a_dot_led_glob_after_a_dot_slash_is_a_name`).
+- The new test file on the `c16d3751` hooks: `67 failed, 22 passed, 33 subtests passed in 5.55s`.
+- The new test file on the `99a54a03` hooks: `26 failed, 25 passed, 71 subtests passed in 6.00s`.
+- Real hook `main()` in a subprocess at `30bd5af6`: `grep -rn TODO "$PWD"/**/*.ts` answers `ask` and
+  the stub logs `'/**/*.ts'`; `rg foo "$D"/**` answers nothing and the stub logs `'/**'`.
+- Merge check: export of `main` (`9e0675f5`) plus this branch's `.claude/hooks` diff (`patch -p1`,
+  `git init` in the scratch copy), the 11 Verification Command files and `test_t377_ticket_tag.py`:
+  `218 passed, 455 subtests passed in 51.17s`.
+- Full suite: run by another process. Not run here.
+- `verify`: not filled.
+- WITNESS: qa-expert reviewer session, 2026-11-27.
+
+---
+
 ## Auto decisions
 
 Mode: auto
@@ -148,11 +305,11 @@ Paused: auto-mode check failed — Risk High, but no decision was DEBATED with 3
 
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
-| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | At `d7ed7e8f`: `.claude/hooks/tests/test_t378_guard_gaps.py` covers the listed AC 1-9 commands. Round 3 passes. One AC 1 sentence does not hold for a quoted variable (R3-P2-1, open) |
-| Verification command run | ☑ pass | Supervisor, `d7ed7e8f`: `206 passed, 419 subtests passed in 32.73s` |
-| Negative cases hold | ☑ pass | Each test set failed before its fix: `22 failed, 8 passed, 7 subtests passed in 2.10s` (before the first commit), `25 failed, 17 passed, 33 subtests passed in 5.74s` (round 1), `9 failed, 20 passed, 55 subtests passed in 3.08s` (round 2). Reviewer, merge-base hook: `38 failed, 18 passed, 28 subtests passed in 38.17s`. Round 3 random run: no unexplained ask-to-silent case |
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ fail | At `30bd5af6`: `.claude/hooks/tests/test_t378_guard_gaps.py` covers the listed AC 1-9 commands and passes. One AC 1 sentence does not hold behind `grep`, `rg`, `echo`, `printf` or `python -c`, and no test has such a case (R4-P1-1) |
+| Verification command run | ☑ pass | Reviewer round 4, `30bd5af6`, `glob.iglob` stubbed: `210 passed, 453 subtests passed in 38.84s` |
+| Negative cases hold | ☑ fail | At `30bd5af6`: `grep -rn TODO "$PWD"/**/*.ts` still walks `/**/*.ts`; `rg foo "$D"/**` walks `/**` and is silent (R4-P1-1); `cat "a /"**/zz` walks `/**/zz`, the merge base does not (R4-P2-1). The new test file fails on older hooks: `67 failed, 22 passed, 33 subtests passed in 5.55s` (`c16d3751`), `26 failed, 25 passed, 71 subtests passed in 6.00s` (`99a54a03`). Random run, 371,053 commands: no unexplained ask-to-silent case |
 | verify | ☑ fail | auto-run by hook, session 4a32d91a-5d65-434b-92b2-12d77cfaa2fc, commit 99a54a0330f4b907149a8fbfcc0b68ff3543ba75, log .claude/verify-runs/T378-99a54a0330f4.log — fail |
-| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | The hook, the new test, the guide diff, `lib/shell_data.py`, `lib/project_root.py`, the sensitive-path test suites |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | Round 4, `30bd5af6`: the hook, the new test, the guide diff, `lib/shell_data.py`, the sensitive-path test suites, the failed verification log |
 | Full smoke suite still green (no regression) | ☑ pass | `pytest .claude/hooks/tests tests` at `d7ed7e8f`: `96 failed, 8289 passed, 7 skipped, 445 subtests passed in 929.04s (0:15:29)`. At `c16d3751`: `97 failed, 8267 passed, 7 skipped, 382 subtests passed in 587.96s`. No failure only on the branch |
 | **Companion score (easy-verifier)** | ☑ N/A | Not run |
 | **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | No UI: a PreToolUse hook |
@@ -165,11 +322,11 @@ Paused: auto-mode check failed — Risk High, but no decision was DEBATED with 3
 
 **BEFORE**: the new tests on the unfixed hook, run before the first implementation commit: `22 failed, 8 passed, 7 subtests passed in 2.10s`.
 
-**AFTER**: `206 passed, 419 subtests passed in 32.73s` (Verification Command, `d7ed7e8f`).
+**AFTER**: `210 passed, 453 subtests passed in 38.84s` (Verification Command, `30bd5af6`).
 
-**DELTA**: The listed spellings ask; adjacent variables make no recursive walk; a pattern under `/` too wide to search asks.
+**DELTA**: The listed spellings ask and adjacent variables make no recursive walk. A pattern under `/` too wide to search asks without a walk for `cat` and `ls`, but not yet behind `grep`, `rg`, `echo`, `printf` or `python -c` (R4-P1-1).
 
-**WITNESS**: qa-expert reviewer sessions, rounds 1-3, 2026-11-26.
+**WITNESS**: qa-expert reviewer sessions, rounds 1-3 (2026-11-26) and round 4 (2026-11-27).
 
 ---
 
