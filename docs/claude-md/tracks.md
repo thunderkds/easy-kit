@@ -986,7 +986,7 @@ session. The gate never rebases.
 
 A stop pauses only its ticket. Under `[ticket]`, only a `### Stops that stay` item pauses it: its
 report gets its `Paused:` line, its row stays In Progress, and the Supervisor sends one
-`PushNotification`. A paused ticket is not ready for the rest of the session, and the loop picks the
+`PushNotification`: one line, under 200 characters, task ID first. A paused ticket is not ready for the rest of the session, and the loop picks the
 next ready ticket.
 
 **Parking (T380).** Under `[admin]` the run never stalls. The Supervisor parks a ticket whenever it
@@ -1003,7 +1003,9 @@ park a ticket:
 2. Keep its row in `### In Progress`, or move it back there from any other section. Add
    `| Parked <date>: needs <question or action>` to the row, for people; no hook reads it. Never move a
    parked row to `## Blocked`.
-3. Keep its branch and worktree (give it a branch first if it has none), and commit the report there.
+3. Keep its branch and worktree (create both first if it has none), name them on the row
+   (`Started <date>: worktree …`), and commit the report there. A parked ticket whose branch the gate
+   cannot find refuses every merge.
 4. Send one `PushNotification`: one line, under 200 characters, task ID first.
 5. Go on with the next ready ticket.
 
@@ -1015,8 +1017,8 @@ report holds a `Paused: unsure — …` line, or, under the `[admin]` session ta
 
 **A parked ticket does not ship.** While a report parks it (a working-tree copy, or one that the
 incoming ref changes), the merge gate refuses every merge and every push to the default branch that
-brings in its work, with a tag or without, whatever section its row is in. It judges `git pull .` and
-`git rebase` the same way. While a working-tree copy parks anything, it also refuses a `gh` merge, a
+brings in its work, with a tag or without, whatever section its row is in. It judges `git pull . <ref>`
+and `git rebase <ref>` the same way. While a working-tree copy parks anything, it also refuses a `gh` merge, a
 merge or push whose refs it cannot read, and a merge or push that follows another git write in one
 command. Known limits:
 
@@ -1027,8 +1029,17 @@ command. Known limits:
   (another remote name, a repository the `[admin]` rule refuses), or when a parked branch and the
   pushed branch share commits that the remote's `main` does not hold yet.
 - A parked ticket whose branch is gone refuses every merge until its line is replaced.
-- A ticket parked after its local merge but before the `main` push, and a ticket that another session
-  parked, still block this session's later `main` pushes.
+- Other `git pull` forms (a strategy option, `./`, a path or a remote name) and a `cd <dir> ;` before a
+  `rebase` are not judged for a carrier branch; the later `main` push is. `[admin]` and `[ticket]`
+  refuse every pull.
+- A report that parks a ticket only in a commit already on the local default branch, only as bytes that
+  are not UTF-8, or only on the tip of a `--force-with-lease=…` push is not seen.
+- A ticket parked after its local merge but before the `main` push, a ticket that another session
+  parked, and a ticket parked before `[stop]` and a new `[admin]` still block later `main` pushes.
+- In board mode `online` the row follows the board, and a pull overwrites a local row note. Set the
+  ticket to In Progress on the board and post the question with
+  `board_sync.py push comment <ID> blocked "<question>"`. The report line parks the ticket; the cap and
+  Stop-check relief apply only while the pulled row is In Progress.
 
 **Resume.** When the user answers, replace the line with `Resumed: <date> — <answer>` in every copy,
 commit it, remove the row note, log the answer (`### Stops that stay`) and run the ticket again. Every

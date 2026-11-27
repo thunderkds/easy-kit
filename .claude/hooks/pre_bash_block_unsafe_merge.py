@@ -2905,7 +2905,8 @@ def admin_refusal(command, cwd, transcript_path, admin, tag=None):
                         "`auto-run by hook` row with its run record for that commit)")
         global LOOP_BOUND, PARKED_FREE
         LOOP_BOUND = loop_bound
-        if tag == "admin":
+        # Only the commands the parked check judges: a task-branch push keeps every lane check.
+        if tag == "admin" and (main_push or actions[0][0][0] == "merge"):
             onset = auto_mode.session_onset(transcript_path)
             since = onset[1] if onset is not None and onset[0] == tag and onset[1] <= when else when
             PARKED_FREE = _session_parked(transcript_path, since)
@@ -3209,6 +3210,9 @@ def _push_default_sources(args, where):
         target = target if colon else source
         if not source or not target or not SAFE_REF_PATTERN.fullmatch(target):
             return None
+        # The source reaches git as an argument: a word git could read as an option is no ref.
+        if source.startswith("-") or not SAFE_REF_PATTERN.fullmatch(source):
+            return None
         if target in (default, f"refs/heads/{default}", f"heads/{default}"):
             found.append((where, source))
     return found
@@ -3217,7 +3221,7 @@ def _push_default_sources(args, where):
 def _parked_at_tip(task_id, ref, where):
     """True when the report committed on `ref` parks `task_id`."""
     for path, minimal in ((f"tasks/TASK_REVIEW_{task_id}.md", False), (MINIMAL_LOG_REL, True)):
-        done = _git(where, "show", f"{ref}:{path}")
+        done = _git(where, "cat-file", "blob", f"{ref}:{path}")
         if (done is not None and done.returncode == 0
                 and auto_mode.parked_in(done.stdout, task_id, minimal)):
             return True
@@ -3233,7 +3237,7 @@ def _reports_changed(base, ref, where):
         if name.startswith(auto_mode.REVIEW_PREFIX) and name.endswith(".md"):
             ids.add(name[len(auto_mode.REVIEW_PREFIX):-len(".md")].upper())
         elif path == MINIMAL_LOG_REL.replace(os.sep, "/"):
-            shown = _git(where, "show", f"{ref}:{path}")
+            shown = _git(where, "cat-file", "blob", f"{ref}:{path}")
             if shown is not None and shown.returncode == 0:
                 ids.update(m.group(1).upper()
                            for m in auto_mode.NEWEST_RECORD.finditer(shown.stdout))
@@ -3284,7 +3288,8 @@ def parked_blockers(command, cwd):
         found, moved = [], False
         for args, where in actions:
             verb, rest = args[0], args[1:]
-            words = [a for a in rest if not a.startswith("-")]
+            words = [a.split("=", 1)[1] if a.startswith("--onto=") else a for a in rest
+                     if a.startswith("--onto=") or not a.startswith("-")]
             if verb in ("merge", "push") and moved:
                 found.extend(unclear)  # an earlier write may change what a ref or `HEAD` means
             if verb == "merge":

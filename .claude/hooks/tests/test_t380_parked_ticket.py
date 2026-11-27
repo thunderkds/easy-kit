@@ -309,7 +309,8 @@ def test_f5_push_config_cannot_send_a_named_branch_to_main(gate, key, value):
     refused(PUSH + " origin feat/t901-y", fx.main)
 
 
-@pytest.mark.parametrize("command", ["git pull . chore/carrier", "git rebase chore/carrier"])
+@pytest.mark.parametrize("command", ["git pull . chore/carrier", "git rebase chore/carrier",
+                                     "git rebase --onto=chore/carrier main"])
 def test_f6_pull_and_rebase_cannot_bring_parked_work_through_a_carrier(gate, command):
     fx = parked_fixture(gate, "Done")
     carrier(fx)
@@ -344,6 +345,31 @@ def test_f12_only_an_admin_session_skips_a_parked_ticket(tmp_path, tag):
     project = loop_project(tmp_path, PARKED, tag=tag)
     _, out = _run(project)
     assert _blocked(out) and "T951" in out["reason"], out
+
+
+# ── security scan and review round 2 ────────────────────────────────────────────────────────
+@pytest.mark.parametrize("spec", ["+--output=T901:main", "+--output=T901:refs/heads/main"])
+def test_a_refspec_source_is_never_read_by_git_as_an_option(gate, spec):
+    fx = gate(lane("no row"))
+    siblings(fx, ("T901",))
+    os.makedirs(os.path.join(fx.main, "T901:tasks"))
+    untagged(f"{PUSH} origin {spec}", fx.main)
+    assert os.listdir(os.path.join(fx.main, "T901:tasks")) == [], "the gate wrote a file"
+
+
+def test_r3_a_task_branch_push_that_carries_parked_work_still_blocks(gate, tmp_path):
+    from test_admin_tag import transcript, wrote
+    fx = gate(board(in_progress=("T901",), done=("T900",)))
+    auto_verified(fx)
+    siblings(fx, ("T901",))
+    park(fx, "T901")
+    work_on(fx, "T901")
+    git(fx.wt, "merge", "-q", "--no-edit", "feat/t901-y")
+    path = transcript(tmp_path, [
+        human("push T900 [admin]", TAG_AT),
+        wrote(os.path.join(fx.main, "tasks", "TASK_REVIEW_T901.md"), TAG_AT + 30)])
+    text = reason(PUSH + " origin " + BRANCH, fx.wt, path)
+    assert text is not None and "T901" in text, text
 
 
 # ── AC 4 / SC 3 — the Stop check ─────────────────────────────────────────────────────────────
