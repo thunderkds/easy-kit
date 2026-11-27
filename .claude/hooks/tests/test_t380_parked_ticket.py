@@ -385,6 +385,44 @@ def test_r3_a_task_branch_push_that_carries_parked_work_still_blocks(gate, tmp_p
     assert text is not None and "T901" in text, text
 
 
+# ── review round 4: a partial clone ──────────────────────────────────────────────────────────
+def partial_clone(gate_fixture, tmp_path):
+    """A `--filter=blob:none` clone whose upload-pack is a program set in its own config: T901's
+    report, committed on `origin/feat/t901-y`, is not on disk. `(clone, marker, packs)`."""
+    fx = tip_only(gate_fixture)
+    git(fx.main, "config", "uploadpack.allowFilter", "true")
+    clone, marker = str(tmp_path / "clone"), tmp_path / "ran"
+    git(tmp_path, "clone", "-q", "--filter=blob:none", f"file://{fx.main}", clone)
+    script = tmp_path / "upload-pack"
+    script.write_text(f'#!/bin/sh\ntouch {marker}\nexec git-upload-pack "$@"\n')
+    script.chmod(0o755)
+    git(clone, "config", "remote.origin.uploadpack", str(script))
+    return clone, marker, lambda: sorted(os.listdir(os.path.join(clone, ".git", "objects", "pack")))
+
+
+@pytest.mark.parametrize("command", [
+    f"{PUSH} origin origin/feat/t901-y:main", f"{PUSH} origin origin/feat/t901-y~0:main",
+    f"{MERGE} origin/feat/t901-y"])
+def test_q1_the_parked_check_fetches_nothing_and_refuses_what_it_cannot_read(
+        gate, tmp_path, command):
+    clone, marker, packs = partial_clone(gate, tmp_path)
+    before = packs()
+    text = untagged(command, clone)
+    assert not marker.exists(), "the gate ran a program set in repository config"
+    assert packs() == before, "the gate fetched"
+    assert text is not None and "cannot read" in text, text
+
+
+def test_q1_a_report_that_is_not_utf8_on_the_merged_tip_still_parks(gate):
+    fx = tip_only(gate)
+    git(fx.main, "checkout", "-q", "feat/t901-y")
+    with open(os.path.join(fx.main, "tasks", "TASK_REVIEW_T901.md"), "ab") as f:
+        f.write(b"\xff\n")
+    git(fx.main, "commit", "-qam", "T901: odd byte")
+    git(fx.main, "checkout", "-q", "main")
+    refused(f"{MERGE} --no-ff feat/t901-y", fx.main)
+
+
 # ── AC 4 / SC 3 — the Stop check ─────────────────────────────────────────────────────────────
 def loop_project(tmp_path, line, section="In Progress", tag="admin"):
     """T951 (High): an unfinished report (no `Memory:` line) holding `line`."""

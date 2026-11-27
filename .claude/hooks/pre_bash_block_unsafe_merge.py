@@ -1044,11 +1044,19 @@ SAFE_PUSH_DEFAULTS = frozenset({"simple", "current"})
 PUSH_CONFIG_KEYS = r"^(push\.default|remote\..*\.(push|mirror))$"
 
 
+# T380: while `OFFLINE` holds (the parked-ticket check), git fetches nothing: in a partial clone a
+# missing object would otherwise be fetched, which runs what the repository config names. The second
+# variable also stops a git too old to know the first one.
+OFFLINE_ENV = {"GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": "none"}
+OFFLINE = False
+
+
 def _git(directory, *args):
     """`git -C <directory> <args>` with the 5-second timeout, or None on any failure."""
     try:
         return subprocess.run(["git", "-C", directory, *args], capture_output=True,
-                              text=True, timeout=GIT_WORKTREE_TIMEOUT_S)
+                              text=True, timeout=GIT_WORKTREE_TIMEOUT_S,
+                              env={**os.environ, **OFFLINE_ENV} if OFFLINE else None)
     except Exception:
         return None
 
@@ -3218,12 +3226,38 @@ def _push_default_sources(args, where):
     return found
 
 
+class ParkedUnread(Exception):
+    """A report a commit lists that git cannot read without fetching."""
+
+
+def _committed_report(where, sha, path):
+    """The text of `path` in commit `sha`, or None when the commit has no such file. Raises
+    `ParkedUnread` when that cannot be read here."""
+    listed = _git(where, "ls-tree", "--full-tree", "--name-only", sha, "--", path)
+    if listed is None or listed.returncode != 0:
+        raise ParkedUnread(path)
+    if not listed.stdout.strip():
+        return None
+    try:  # bytes: one that is not UTF-8 must not make the report read as absent
+        done = subprocess.run(["git", "-C", where, "cat-file", "blob", f"{sha}:{path}"],
+                              capture_output=True, timeout=GIT_WORKTREE_TIMEOUT_S,
+                              env={**os.environ, **OFFLINE_ENV})
+    except Exception:
+        raise ParkedUnread(path)
+    if done.returncode != 0:
+        raise ParkedUnread(path)
+    return done.stdout.decode("utf-8", errors="replace")
+
+
 def _parked_at_tip(task_id, ref, where):
     """True when the report committed on `ref` parks `task_id`."""
-    for path, minimal in ((f"tasks/TASK_REVIEW_{task_id}.md", False), (MINIMAL_LOG_REL, True)):
-        done = _git(where, "cat-file", "blob", f"{ref}:{path}")
-        if (done is not None and done.returncode == 0
-                and auto_mode.parked_in(done.stdout, task_id, minimal)):
+    sha = _rev(where, f"{ref}^{{commit}}")
+    if sha is None:
+        return False  # no commit: the command itself fails
+    for path, minimal in ((f"tasks/TASK_REVIEW_{task_id}.md", False),
+                          ("tasks/MINIMAL_LOG.md", True)):
+        text = _committed_report(where, sha, path)
+        if text is not None and auto_mode.parked_in(text, task_id, minimal):
             return True
     return False
 
@@ -3236,11 +3270,10 @@ def _reports_changed(base, ref, where):
         name = os.path.basename(path)
         if name.startswith(auto_mode.REVIEW_PREFIX) and name.endswith(".md"):
             ids.add(name[len(auto_mode.REVIEW_PREFIX):-len(".md")].upper())
-        elif path == MINIMAL_LOG_REL.replace(os.sep, "/"):
-            shown = _git(where, "cat-file", "blob", f"{ref}:{path}")
-            if shown is not None and shown.returncode == 0:
-                ids.update(m.group(1).upper()
-                           for m in auto_mode.NEWEST_RECORD.finditer(shown.stdout))
+        elif path == "tasks/MINIMAL_LOG.md":
+            sha = _rev(where, f"{ref}^{{commit}}")
+            text = _committed_report(where, sha, path) if sha else None
+            ids.update(m.group(1).upper() for m in auto_mode.NEWEST_RECORD.finditer(text or ""))
     return ids
 
 
@@ -3277,7 +3310,9 @@ def _parked_ref_blockers(command, cwd, parked, id_regex, directory, ref, head, b
 
 def parked_blockers(command, cwd):
     """The block lines for a command that brings a parked ticket's work in. Never raises."""
+    global OFFLINE
     try:
+        OFFLINE = True
         parked = auto_mode.parked_reports([TASKS_DIR, *worktree_tasks_dirs()])
         id_regex = re.compile(task_id_pattern(ROOT, bounded=True), re.IGNORECASE)
         unclear = [PARKED_UNCLEAR.format(ids=", ".join(sorted(parked)))] if parked else []
@@ -3331,8 +3366,14 @@ def parked_blockers(command, cwd):
                 found.extend(_parked_ref_blockers(command, cwd, parked, id_regex, directory, ref,
                                                   head, base))
         return list(dict.fromkeys(found))
+    except ParkedUnread as exc:
+        return [f"cannot read {exc} on an incoming ref without fetching, so a parked ticket cannot "
+                "be ruled out — read the file once with `git show <ref>:<path>`, then run the "
+                "command again (T380)"]
     except Exception as exc:
         return [f"the parked-ticket check failed ({type(exc).__name__}: {exc}) (T380)"]
+    finally:
+        OFFLINE = False
 
 
 # --- What to actually do about an unattributed Bash call (T095 defect B) ----
