@@ -104,6 +104,75 @@ Paused: auto-mode check failed — Risk High, but the trace has no `security-rev
 
 ---
 
+## Reviewer findings — round 2
+
+**Verdict: PASS** — commit `ae4a6a6c33f294743fd48b51da2f1493a51c863b`, diff against `main` (`cec6a804`). 0 P0, 0 P1, 4 P2, 4 P3. The P2 items are real gaps, each reproduced. AC 3 and AC 5 are not met in the narrow states named in R1, R2, R4 and R5.
+
+**How reproduced.** Temporary repositories only, with `head` = the hooks of `ae4a6a6c` and `base` = the hooks of `main`, both extracted with `git archive`. "ALLOW" means the hook printed no block; "lands" means the allowed command was then run for real and the parked file was found there. Common setup unless stated: a bare `origin`, T901 parked with one commit of its own, `chore/carrier` cut from T901's branch, no tag. The attack scripts were temporary and are removed after this review; each finding states its state and command. `gate` = `.claude/hooks/pre_bash_block_unsafe_merge.py`. All findings, the security-relevant ones included, come from this one reviewer; no second checker has re-read them.
+
+### Round 1 findings
+
+| # | State | Note |
+|---|-------|------|
+| F1 | closed | refs are read first; `--continue` judges `MERGE_HEAD` |
+| F2 | closed | re-run with 8 config keys that name a program, on merge, push, rebase and `--continue`, with and without a working-tree copy: no program ran |
+| F3 | closed for the reported commands | a tip copy is still missed in R2 and R5 |
+| F4 | closed | |
+| F5 | closed | |
+| F6 | closed for the reported commands only | other forms of `pull` and `rebase` still land (R1) |
+| F7 | closed | |
+| F8 | closed on the refusing side | the tip side and the cap side still fail on such a file (R5) |
+| F9 | closed | limit written, refusal says how to clear it; a nearby state is R4 |
+| F10 | closed | by one overriding sentence in `**Parking (T380).**`; the older sentences at `docs/claude-md/tracks.md:568`, `:571` and `:787` are unchanged |
+| F11 | closed | `git reset --merge` named; limit written |
+| F12 | closed | the two `[ticket]` sentences are back; the Stop check skip is `[admin]` only (see R8) |
+| F13 | half closed | the other-remote limit is written; the online board case has no text and no limit (R8) |
+
+### P2
+
+**R1 — Some forms of `git pull` and `git rebase` still bring parked work into local `main`.** `gate:3309-3325`. `base` allows all of them too. Confidence 100.
+- All ALLOW and land on local `main`: `git pull -s ort . chore/carrier` (an option value is read as the first word, so `.` is not found); `git pull ./ chore/carrier`; `git pull <repo path> chore/carrier`; `git pull origin chore/carrier` after the carrier was pushed; `git rebase --onto=chore/carrier main`; `git rebase --onto=feat/t901-y main`, which names the parked branch; `cd <dir> ; git rebase chore/carrier` (directory not certain: a merge is refused here, a rebase is skipped).
+- The pulls were run with `--no-rebase --no-edit` added.
+- `docs/claude-md/tracks.md:1019` says the gate judges `git pull .` and `git rebase` "the same way", and `gate:3314` says a rebase may not name a parked ticket. Both are too wide.
+- Reach: local `main` only. A following `git push origin main` is refused while the working-tree copy and the parked branch exist (run: `a1-control`). `[admin]` and `[ticket]` refuse a pull. A rebase under `[admin]` still meets the board check while the parked row is In Progress (read).
+- Fix: while anything is parked, refuse a `pull` or `rebase` whose refs the reader cannot take with certainty (an option with a value, `--onto=`, an uncertain directory, any repository argument), or list these forms as limits.
+
+**R2 — A parked copy that exists only on local `main` is missed by `git push origin main`.** `gate:3305` (`head, base = None, default`). `base` allows it too. Confidence 100.
+- State: T901's report with the parked line is committed on its branch, the branch is already in local `main`, the checkout is on another branch, and no working-tree copy exists. `git push origin main`: ALLOW, lands on the remote's `main`. Control: `git push origin feat/t901-y:main` is BLOCK.
+- Cause: the changed reports are read from `refs/heads/main...main`, which is always empty.
+- AC 5 says one copy on the merged tip is enough. It needs two unusual conditions: the work reached local `main` by a route the gate does not judge, and the worktree is gone against parking step 3.
+- Fix: for a push, read the changed reports from the remote-tracking ref of the default branch (`refs/remotes/<remote>/<default>...<ref>`; the remote's real sha is not read in this state, because no working-tree copy parks anything).
+
+**R3 — `PARKED_FREE` lets an `[admin]` task-branch push through that `main` blocks.** `gate:2908-2911` and `gate:3556`. Weaker than `main`. Confidence 100.
+- Cause: `PARKED_FREE` is set for every allowed `[admin]` command. `parked_blockers` checks commits for a merge, pull, rebase and default-branch push only, so nothing checks what a task-branch push carries.
+- Reproduction: T900 in Done, T901 In Progress and parked, T900's branch holds T901's commit, request `push T900 [admin]`. `git push origin feat/t900-x`: `base` BLOCK `Tasks still In Progress: T901`; `head` ALLOW, and T901's file is on the remote task branch. The same board with no parked line is BLOCK on `head`. The loop binding of a Done row (T354) reaches the same line (read, not run).
+- Not new: with T900 in Ready for Review, `base` already allows this push (the narrowed push). The default branch is not reached: the merge of that branch is BLOCK.
+- It contradicts `docs/claude-md/tracks.md` `**The merge gate under a session tag.**`: other held tasks do not block "unless the command brings in their commits".
+- Fix: `if tag == "admin" and (main_push or actions[0][0][0] == "merge"):`. Tried on a scratch copy: the push above is BLOCK, and `test_t380_parked_ticket.py` plus the two T348 files give the same results as the unpatched copy (68 passed; 18 doc tests fail in both copies because the extracted tree has no docs).
+
+**R4 — A ticket parked with a branch but no worktree still stops every later loop merge.** `docs/claude-md/tracks.md` parking step 3; `gate` `branch_carries_task_work`. `base` blocks it too. Confidence 100.
+- Reproduction: T901 parked, branch `feat/t901-y` exists, no worktree, the row has no `branch` text. The loop merge of T900: BLOCK `... or that cannot be ruled out`. With the same row plus ``Started … · branch `feat/t901-y` `` it is ALLOW.
+- Step 3 says "give it a branch first if it has none". A branch alone is not enough: the gate finds it only through a worktree or through the row's `Started` text. An unsettled Debate before Stage 3 is the case that has neither. This breaks AC 3, and the written limit covers only a branch that is gone. The refusal's advice (`Resumed:`) would unpark the ticket.
+- By code, not run: a report committed on that branch from the main checkout leaves no working-tree copy, so the ticket is not seen as parked by the cap or by the Stop check.
+- Fix: step 3 says "give it a branch and a worktree, and name both on its row (``worktree `../<dir>` (`<branch>`)``)". Doc only.
+
+### P3
+
+- **R5 — A report that is not UTF-8.** (a) On the merged tip only: `_git` fails to decode `git show`, so the copy reads as not parked; `git merge --no-ff -m x chore/carrier` is ALLOW and lands (`base` too). (b) One such report on any In Progress row makes `_parked_in_progress` return an empty set, so three parked tickets count again and the loop merge is refused over the cap (`base` too). Fix: decode with `errors="replace"` for the tip, and catch the error per row. Confidence 100.
+- **R6 — A tip-only copy passes a push the reader cannot read.** With no working-tree copy, `git push --force-with-lease=main origin feat/t901-y:main` is ALLOW and lands on the remote's `main` (`base` too): `_push_default_sources` refuses the flag, and the "cannot tell" list is empty. Confidence 100.
+- **R7 — A ticket parked before the tag window began blocks again.** Parked under `[admin]`, then `[stop]`, then `[admin]`: the next loop merge is BLOCK `Tasks still In Progress: T901` (`base` too). The written limit names "another session" only. Add the same session after `[stop]`, another tag or a resume. Confidence 100.
+- **R8 — Doctrine text (read).** The guide's online board case has no text: how a locally moved row and its `Parked` note behave after the board pull. The `[ticket]` paragraph lost the `PushNotification` shape that `main` states for it ("one line, under 200 characters, task ID first"), although `[ticket]` is out of scope. AC 4 does not name a tag, while the Stop check skips under `[admin]` only: after `[stop]` or a resume it checks a parked ticket again. The doctrine says so; no change is needed unless AC 4 meant more.
+
+### Other checks
+
+- Nothing parked: 14 ordinary commands (merge, pull, rebase, push forms, `gh pr merge`, chains) give the same ALLOW or BLOCK on `head` and `base`.
+- `test_t380_parked_ticket.py`, `test_t348_admin_parallel.py`, `test_t348_loop_main_push.py`, `test_stop_auto_mode_check.py` in the worktree: `173 passed in 19.07s`. No test covers R1 to R7.
+- Full suite, one file at a time and going on after a failing file (193 files): 187 files pass; 9 tests fail in 6 files. They are the same names round 1 listed: 4 in `test_memory_channel_and_budget.py` and 1 in `test_token_audit_format.py` (`memory/MEMORY.md` over budget), 1 in `test_merge_gate_guard.py` (allowlist pin, which this task still does not update), 1 in `test_t324_test_run_not_work.py` (the gate differs from `main`, as expected), 1 in `test_site_story.py` and 1 in `test_site_visual_first.py` (`site/` and `memory/` are unchanged since round 1, which found those on `main`; not re-run on `main` here). The guide's verification command stops at the first of them, so it cannot pass as the repository stands.
+- Entry point `LOOP_CAP`: present. Lane check (warn-only): `lane: C2, 9 files, 859 lines, EXCEEDS (lines 859 > 500); unpredicted: .claude/hooks/tests/merge_gate_guard.py, .claude/hooks/tests/test_t380_parked_ticket.py, tasks/TASK_GUIDE_T380.md`.
+- Security: no new way to run a program was found. The parked rule is a guard on the agent's own `Bash` commands, not a boundary against an agent that removes the line; the doctrine says so.
+
+---
+
 ## Demonstration
 
 **BEFORE**: run at 2026-11-27 16:01:07, before the first implementation commit, on the unchanged hooks:
