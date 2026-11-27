@@ -10,10 +10,10 @@ Mode: auto
 5. Reviewer round 1 FAIL at `20d34de1` (1 P0, 4 P1, 6 P2, 2 P3): reproduced F1-F8 and F12 as failing tests (19 red) and fixed them in `9b12f18a`; F9-F11 and F13 are written down as limits or doctrine text, not code changes — RULE: skills/code-review/SKILL.md § Workflow
 Checks: `test_t380_parked_ticket.py` — 66 passed at `5f93dab0` (reviewer round 4 run); full suite at `aef5a117` — 97 failed, 8386 passed: 87 in four files that pass on their own, 8 fail without the change, 1 expects the merge gate to match `main`; full suite at `5f93dab0` — result lost to a full `/tmp`; reviews: round 1 FAIL, round 2 PASS, round 3 PASS, round 4 FAIL (Q1 P2, D1-D3 P3); security scan — 1 Medium, fixed; lane check warns C2 over 500 lines (auto-checked, not /verify)
 Memory: memory/learnings.md — a gate test that looks for a word the pytest temp path holds cannot fail (T380), committed on the task branch
-Not done: merge (admin: after the auto verify pass); auto verify: not started; open: Q1, D1-D3, a reviewer pass on the fixed commit, full suite on it
+Not done: merge (admin: after the auto verify pass); auto verify: not started; open: reviewer round 5, full suite on the fixed commit
 Paused: auto-mode check failed — Risk High, but no decision was DEBATED with 3 Advocates; extended track, but the trace has no `code-review` Skill call (Stage 4 runs in auto mode); Risk High, but the trace has no `security-review` Skill call [report 44c103395bb0]
 Paused: auto-mode check failed — Risk High, but the trace has no `security-review` Skill call [report e00279a65e12]
-Paused: parked — reviewer round 4 FAIL at 5f93dab0 (Q1: in a partial clone the parked check can make git fetch and run a program set in repository config) — needs: your choice, one more fix round (recommended) or accept Q1 as a written limit
+Resumed: 2026-11-27 — one more fix round (the user replied "as your recommend")
 
 ## Evidence
 
