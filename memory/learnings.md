@@ -3183,3 +3183,9 @@ Three review rounds on one small hook change. Round 1: a `..` removed the part t
 The test board had no `team`, so the pull stopped on the config error and the warning still read `board unreachable`. The assertion passed for the wrong reason; the reviewer found it. A test of one failure kind asserts the reason too (`cannot reach Linear` from `board_sync.py pull`), not only the shared warning line. Also open: `init` with `mcp` writes no `team` (T383).
 
 **Files**: tests/test_board_missing_key.py, .claude/hooks/lib/board/moments.py, scripts/board_sync.py
+
+## A gate test must not look for a word the temp path holds (T380, 2026-11-27)
+
+pytest names `tmp_path` after the test, and the gate's refusal quotes file paths. `"parked" in text` and `"cap" in text` passed from the path alone; a mutation (comments read as parked lines) stayed green. Assert the refusal's own phrase (`is parked`, `cap of 3`).
+
+**Files**: .claude/hooks/tests/test_t380_parked_ticket.py
