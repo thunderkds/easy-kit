@@ -3141,3 +3141,15 @@ Under a session `[admin]` tag the merge gate binds the loop task only when the t
 ### 2026-11-25 — Two live `[admin]` sessions on one board: check before resuming a paused task
 After `/clear`, a new session resumed T365 (paused for the `AUTHORISED_TASKS` sign-off) and edited `../wt-t365`, while the earlier session (acceb8c1) was still live on the same task: it committed the new session's uncommitted edits under its own commits (`8b89cf3c`, `18a8fce2`) and ran the reviewer. Before touching a paused task's worktree, check `git -C <worktree> log -1 --format=%cr` and `.claude/hooks/.state/active_task.d/` (one file per live session: task ID + time). If another session holds the task, leave it and claim a different ticket on the board first (a row moved to In Progress with the session id), so the other loop skips it.
 **Files**: PROJECT_KANBAN.md, .claude/hooks/.state/active_task.d/ → memory/learnings.md
+
+## A second `Evidence` heading hides the real table from the gate (T348, 2026-11-27)
+
+`guide_sections.slice_section` takes the first `##` or `###` heading that starts with `Evidence`. The T348 review file has the reviewer's `### Evidence` above the real `## Evidence`, so the merge gate said `T348 (no evidence row)` and the close-out said the tests and UI rows were blank, although the `verify` row held a pass. A reviewer section must not use a heading that is just `Evidence`.
+
+**Files**: tasks/TASK_REVIEW_T348.md, .claude/hooks/lib/guide_sections.py
+
+## A width check placed before each reading did not close the guard's disk walk (T378, 2026-11-27)
+
+The sensitive-path hook calls `glob.iglob` from several readings of one command. Each fix round put the "too wide" check before one more reading, and the next review found another route (round 4: `grep`/`rg`/`echo` with a quoted variable before a typed `**`). New tests that use only `cat` and `ls` miss the data-command readings. Proposed, not built: one check at the `iglob` call itself.
+
+**Files**: .claude/hooks/pre_tool_sensitive_path.py, .claude/hooks/tests/test_t378_guard_gaps.py

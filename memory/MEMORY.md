@@ -171,6 +171,8 @@
 - [T215: Done rows are one-line; full text in docs/archive/KANBAN_DONE_DETAIL.md](decisions.md) — logs moved to docs/brainstorming, docs/prd; write new Done rows short
 
 ### Patterns & Gotchas
+- [A second `Evidence` heading hides the real table](learnings.md) — T348: the gate reads the first `##`/`###` Evidence heading
+- [A per-reading width check did not close the guard's disk walk](learnings.md) — T378: 5 rounds; test data commands too; check at the `iglob` call (proposed)
 - [T344: Gate 5 ignores `uv run` pytest; `<tag>` in Evidence reads as placeholder; verifier with no verdict](learnings.md) — scratchpad venv + `python -m pytest`; T306 retry steps; T247/T316: `<tag>` also breaks `New test`/`Checks:`; trace keeps ~300 chars of a command; `[admin]` merge needs the hook's pass + reviewer on head
 - [T341: spawns record `async_launched`; `security-review` needs `origin/HEAD`](learnings.md) — prove a sub-agent ended with `SubagentStop`; fix shared gate fixtures, not 400 tests
 - [`[admin]` binds by ID, new guide, `--start`, or a yes](learnings.md) — T322/T323; 2 new guides bind neither; no `origin`, no push
