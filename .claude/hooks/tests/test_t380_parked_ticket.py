@@ -105,7 +105,7 @@ def test_a_ticket_that_is_not_parked_still_counts_toward_the_cap(gate, tmp_path,
         park(fx, tid, report(tid, ""))
     park(fx, "T901", NOT_PARKED[name])
     text = reason(MERGE + " " + BRANCH, fx.main, admin_loop(fx, tmp_path, HELD))
-    assert text is not None and "cap" in text, text
+    assert text is not None and "cap of 3" in text, text
 
 
 def test_a_parked_line_on_a_ready_for_review_row_still_counts(gate, tmp_path):
@@ -140,14 +140,14 @@ def parked_fixture(gate_fixture, section):
 def test_a_merge_of_a_parked_branch_is_refused_in_every_lane(gate, section):
     fx = parked_fixture(gate, section)
     text = untagged(MERGE + " --no-ff feat/t901-y", fx.main)
-    assert text is not None and "T901" in text and "parked" in text, text
+    assert text is not None and "T901" in text and "is parked" in text, text
 
 
 def test_a_branch_that_carries_a_parked_tickets_commits_is_refused(gate):
     fx = parked_fixture(gate, "Done")
     git(fx.wt, "merge", "-q", "--no-edit", "feat/t901-y")
     text = untagged(MERGE + " " + BRANCH, fx.main)
-    assert text is not None and "T901" in text and "parked" in text, text
+    assert text is not None and "T901" in text and "is parked" in text, text
 
 
 def test_a_parked_line_committed_only_on_the_merged_tip_is_enough(gate):
@@ -159,7 +159,7 @@ def test_a_parked_line_committed_only_on_the_merged_tip_is_enough(gate):
     git(fx.main, "commit", "-q", "-m", "T901: parked")
     git(fx.main, "checkout", "-q", "main")
     text = untagged(MERGE + " feat/t901-y", fx.main)
-    assert text is not None and "parked" in text, text
+    assert text is not None and "is parked" in text, text
 
 
 def test_a_main_push_that_carries_a_parked_branch_is_refused(gate):
@@ -170,7 +170,7 @@ def test_a_main_push_that_carries_a_parked_branch_is_refused(gate):
     for command in (PUSH + " origin main", PUSH, PUSH + " origin HEAD:main",
                     PUSH + " origin feat/t901-y:main"):
         text = untagged(command, fx.main)
-        assert text is not None and "T901" in text and "parked" in text, (command, text)
+        assert text is not None and "T901" in text and "is parked" in text, (command, text)
 
 
 @pytest.mark.parametrize("command", [
@@ -180,7 +180,7 @@ def test_a_main_push_that_carries_a_parked_branch_is_refused(gate):
 def test_a_command_the_gate_cannot_clear_is_refused_while_a_ticket_is_parked(gate, command):
     fx = parked_fixture(gate, "Blocked")
     text = untagged(command, fx.main)
-    assert text is not None and "parked" in text, text
+    assert text is not None and "is parked" in text, text
 
 
 def test_a_merge_that_brings_none_of_the_parked_work_goes_through(gate):
@@ -192,7 +192,13 @@ def test_a_merge_that_brings_none_of_the_parked_work_goes_through(gate):
 def test_an_aborted_merge_is_never_a_parked_refusal(gate):
     fx = parked_fixture(gate, "Done")
     text = untagged(MERGE + " --abort", fx.main)
-    assert text is None or "parked" not in text, text
+    assert text is None or "is parked" not in text, text
+
+
+def test_a_line_inside_a_comment_never_refuses_a_merge(gate):
+    fx = parked_fixture(gate, "Done")
+    park(fx, "T901", NOT_PARKED["in-comment"])
+    assert untagged(MERGE + " --no-ff feat/t901-y", fx.main) is None
 
 
 def test_a_parked_minimal_track_record_parks_the_ticket(gate):
@@ -202,7 +208,7 @@ def test_a_parked_minimal_track_record_parks_the_ticket(gate):
     write(os.path.join(fx.main, "tasks", "MINIMAL_LOG.md"),
           f"# Minimal log\n\n## T901 — fixture\n\nMode: auto\n{PARKED}\n")
     text = untagged(MERGE + " --no-ff feat/t901-y", fx.main)
-    assert text is not None and "T901" in text and "parked" in text, text
+    assert text is not None and "T901" in text and "is parked" in text, text
 
 
 def test_a_parked_ticket_this_session_did_not_hold_still_blocks_the_main_push(gate, tmp_path):
