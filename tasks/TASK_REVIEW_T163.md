@@ -13,8 +13,8 @@ Mode: auto
 4. The pull still runs; the key is checked only to word the warning after it fails — SAFER OPTION: the gate decision and pull behaviour stay as they are, and no message is parsed.
 6. Reviewer P2-1 (the network test never reached the network) fixed: the test board names a `team`, and the test now requires `cannot reach Linear` from the pull — RULE: `AGENTS.md` § Hard-Stop Gates (Supervisor-level — not skippable by any rationale). P2-2 (`init` with `mcp` writes no `team`, also on `main`) registered as T383; P3 left.
 5. `RUNBOOK.md:156` still names the old limit: it is the record of what an earlier release shipped — SAFER OPTION: a release record is not rewritten.
-Checks: tests `cd tests && python3 -m unittest test_board_missing_key` — `Ran 4 tests`, `OK`; verification command — `39 passed, 6 subtests passed`; tests that name the board pull: `704 passed, 6 subtests passed`; reviews: code-review inline — no P0 or P1, one P2 (`scripts/pull_moment.py:11`, `docs/claude-md/pipeline-stages.md:227` and `skills/craft-spawn-prompt/SKILL.md:18` quote only the `board unreachable` line; not fixed, `pipeline-stages.md` is on a live branch), lane check `lane: C1, 3 files, 104 lines, FITS`; Stage 4 reviewer on `f697e13`: PASS (no P0 or P1; P2 2, P3 1), P2-1 fixed after it; second reviewer on the fix commit: pending; real run `pull_moment.py wake` on a `linear` board with no key — printed `LINEAR_API_KEY is not set — using cache (0 unsynced)` (auto-checked, not /verify)
-Memory: nothing new
+Checks: tests `cd tests && python3 -m unittest test_board_missing_key` — `Ran 4 tests`, `OK`; verification command — `39 passed, 6 subtests passed`; tests that name the board pull: `704 passed, 6 subtests passed`; reviews: code-review inline — no P0 or P1, one P2 (`scripts/pull_moment.py:11`, `docs/claude-md/pipeline-stages.md:227` and `skills/craft-spawn-prompt/SKILL.md:18` quote only the `board unreachable` line; not fixed, `pipeline-stages.md` is on a live branch), lane check `lane: C1, 3 files, 104 lines, FITS`; Stage 4 reviewer on `f697e13`: PASS (no P0 or P1; P2 2, P3 1), P2-1 fixed after it; second reviewer on `7c00c0e`: PASS (one new P3: the test proxy is the fixed port 9); real run `pull_moment.py wake` on a `linear` board with no key — printed `LINEAR_API_KEY is not set — using cache (0 unsynced)` (auto-checked, not /verify)
+Memory: `memory/learnings.md` — "The full test suite fails about 100 tests on `main` that pass when run by file (2026-11-27)"
 Not done: merge (admin: after the auto verify pass); auto verify: not started
 
 ## Reviewer findings
@@ -48,6 +48,37 @@ Method: code review by hand (this reviewer had no Skill tool). Tests and probes 
 2. P2 for this task (pre-existing on `main`, not caused by this diff; worth its own task, possibly P1 there): `init` with `mcp` writes `board`, `connection`, `me`, `status_map`, `id_pattern`, `git_auto_status` and no `team`. `make_board` requires `team`. Probe with the exact config `init` wrote and a key set: wake printed `board unreachable — using cache (0 unsynced)`, and `board_sync.py pull` printed ``[board] pull failed: `team` is missing from .claude/board.json.`` So the new init line is necessary but not sufficient: a user who sets the key still cannot sync, and the pull moment blames the board. No Acceptance Criterion covers `team`.
 3. P3, docs: `scripts/pull_moment.py:11`, `docs/claude-md/pipeline-stages.md:227` and `skills/craft-spawn-prompt/SKILL.md:18` still name only the `board unreachable` line (also noted in the inline review).
 
+## Reviewer findings, round 2
+
+Reviewer: T163, fresh context, commit `7c00c0e5bd97bc953f17763ffcb812c04cedb14a`, diff against `main`.
+Method: code review by hand (this reviewer had no Skill tool). Tests and probes ran on `git archive` exports in the session scratchpad, deleted afterwards. Risk Low, so no security review.
+
+**Verdict: PASS.** No P0, P1 or P2 in the change since round 1. One P3 follows.
+
+**Change since `f697e13`:** the only code change is `tests/test_board_missing_key.py`. The test board now names a `team`, and the network case first runs `board_sync.py pull`, then requires `cannot reach Linear` and no key in its output. `moments.py` and `board_sync.py` are as reviewed in round 1.
+
+**The network case reaches the network (round 1 finding 1 is closed)**
+
+- Recorder probe: with the dead proxy port replaced by a local listener, the listener received `CONNECT api.linear.app:443 HTTP/1.1` twice (the direct pull and `wake`), and the test passed.
+- Remove `team`: red (``pull failed: `team` is missing``).
+- Make `_failure_reason` blame the key although it is set: red (`board unreachable` line not found).
+- Change the transport's network error text: red (`cannot reach Linear` not found).
+- Add the key to that error text: still green, as expected, because `board_sync.py` replaces the key with `[redacted]` before printing. No key reaches the output.
+
+**Runs**
+
+- Verification command: `39 passed, 6 subtests passed`.
+- New test file, 5 repeats: `Ran 4 tests`, `OK` each time. With an outer `ALL_PROXY`, `NO_PROXY=*` and `LINEAR_API_KEY` set: exit 0.
+- The 17 test files that name `board_sync`, `pull_moment` or `moments`: `699 passed, 2 failed, 3 errors, 6 subtests passed`. The 5 are in `test_auto_mode.py`, `test_tracks.py` and `test_plugin_names.py`. Those three files give the same names and counts on a `main` export (`2 failed, 232 passed, 3 errors`); the output shows `fatal: not a git repository`, because an export has no git data.
+- `git diff main...7c00c0e5 --check`: clean.
+- Full smoke suite: no result. This reviewer started it and stopped it before the end (about a third done after 6 minutes). Its row below is still open.
+
+**Findings**
+
+1. P3, test: `DEAD_PROXY` is the fixed port 9. On a host where something listens there, the pull can fail with another message and the new assertion goes red. Nothing listened on this host. No change needed now.
+
+Still open from round 1: finding 2 (`init` with `mcp` writes no `team`; the notes above say it is registered as T383) and finding 3 (three files quote only the `board unreachable` line).
+
 ## Evidence
 
 | Check | Result | Notes / output snippet |
@@ -57,7 +88,7 @@ Method: code review by hand (this reviewer had no Skill tool). Tests and probes 
 | Negative cases hold | ☑ pass | red run above; `api` and `both` print no new line; a network failure with a key set still reads `board unreachable`; the key is in no output |
 | verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | `moments.pull_cache` and its callers (`pull_moment.py`, the merge gate), `board_sync.init`, the tests that name them |
-| Full smoke suite still green (no regression) | ☐ pass / ☐ fail | running; the 704 tests that name the board pull passed |
+| Full smoke suite still green (no regression) | ☑ pass | no regression, but the suite is not green on `main` either: full run on the branch `102 failed, 8322 passed`, on unchanged `main` `101 failed, 8319 passed`; the one extra failure, `test_agent_ws_t345.py::test_daemon_left_by_a_build_does_not_keep_the_slot`, is a timing test that passed when its file ran alone (the failing files run alone: 8 failures, the same IDs on both) |
 | **Companion score (easy-verifier)** | ☑ N/A | not run |
 | **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | no UI: message text only |
 | **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | no UI: message text only |
