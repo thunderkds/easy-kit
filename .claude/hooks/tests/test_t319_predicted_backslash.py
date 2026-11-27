@@ -27,6 +27,12 @@ class PredictedBackslash(BackslashKeyTest):
         with open(os.path.join(self.project, "tasks", f"TASK_GUIDE_{TASK}.md"), "w") as f:
             f.write(LOCAL_GUIDE)
 
+    def test_ac4_a_protected_reading_wins_over_an_ordinary_one(self):
+        # Literal: one file in `.claude/state/`. `\` as `/`: `infra/main.tf`. The ask must
+        # carry the protected pattern, which `[admin]` and approvals treat more strictly.
+        both = ".claude/state/x" + (BS + "..") * 3 + BS + "infra" + BS + "main.tf"
+        self.assert_ask(self.pre("Write", both), "pattern `.claude/state/**`")
+
     def test_ac1_backslash_forms_of_a_predicted_file_ask(self):
         self.predict()
         for rel in (INFRA_BS_REL, INFRA_EVIL_REL):

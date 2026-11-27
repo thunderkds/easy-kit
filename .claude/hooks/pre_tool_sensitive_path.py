@@ -385,15 +385,21 @@ def _pattern_matches(has_slash, regexes, anchored, path_string):
 
 
 def matching_pattern(forms, patterns):
-    """The pattern line that marks this path sensitive, or None. Last match wins."""
+    """The pattern line that marks this path sensitive, or None. Last match wins.
+
+    When forms disagree, a guard control beats a protected pattern, which beats an
+    ordinary one: two readings of one path must not hide the stricter hit (T319).
+    """
+    found = []
     for anchored, path_string in forms:
         verdict = None
         for raw, negated, has_slash, regexes in patterns:
             if _pattern_matches(has_slash, regexes, anchored, path_string):
                 verdict = None if negated else raw
         if verdict:
-            return verdict
-    return None
+            found.append(verdict)
+    return max(found, default=None,
+               key=lambda raw: (raw in ADMIN_ASK_PATTERNS, raw in PROTECTED_PATTERNS))
 
 
 # --- Bash tokens -------------------------------------------------------------
@@ -559,13 +565,11 @@ def predicted_paths(task_id, tasks_dirs):
 
 
 def is_predicted(forms, predicted):
+    # T319: a form that still holds a `\` is the OS reading of a file name with a `\` in it
+    # (the path, its folder or its link target): not the file a guide predicts with `/`.
+    if os.sep != "\\" and any("\\" in path_string for _, path_string in forms):
+        return False
     return any(anchored and path_string in predicted for anchored, path_string in forms)
-
-
-def names_backslash_file(path, cwd):
-    """True when, as the OS sees it, `path` (or what it links to) has a `\\` in a file
-    name: a file other than the one a guide predicts with `/` (T319)."""
-    return os.sep != "\\" and ("\\" in path or "\\" in os.path.realpath(os.path.join(cwd, path)))
 
 
 # --- Online approvals (T314) -------------------------------------------------
@@ -1030,8 +1034,7 @@ def main():
         for p, forms, pat in hits:
             protected = pat in PROTECTED_PATTERNS
             key = None if protected else file_key(p, cwd, root)
-            if is_predicted(forms, predicted) and not protected \
-                    and not names_backslash_file(p, cwd):
+            if is_predicted(forms, predicted) and not protected:
                 continue
             if key and key in approved:
                 continue
