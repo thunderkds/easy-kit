@@ -18,9 +18,9 @@ Mode: auto
 9. The round 3 findings (P2: a crate's relative `target-dir` is overridden, so its build output can show as untracked; P3: a tracked `.cargo` file crashes `new`) are not fixed here: waived and registered as follow-up T384 — RULE: `skills/code-review/SKILL.md` § Phase 4 — Apply Safe Fixes ("Present P2/P3 fixes as suggestions only.")
 10. After a step-limit block the task was paused, and resumed on the user's "let continuous to finish all tasks [admin]" — RULE: `docs/claude-md/tracks.md` § Stops that stay
 11. The branch is rebuilt from today's `main` by re-applying its diff (4 conflicts, both sides kept); the user answered "Yes, rebuild it (Recommended)" to that question, 2026-11-27 — RULE: `tasks/TASK_REVIEW_T379.md` § Auto decisions (the user's answer)
-Checks: tests — Verification Command plus `test_agent_guide_dedup.py` on `d8f7826a`: `252 passed in 36.40s`, installer `34 passed, 0 failed`; full suite: see the Evidence table; reviews — `Reviewer: T379` round 1 PASS (1 P2, 4 P3, fixed), round 2 FAIL (1 P1, fixed), round 3 PASS (1 P2, 2 P3); security-review — the built-in skill took the wrong range (`main` against `github/main`), so its search ran as one sub-agent on this diff: no finding at confidence 8 or more; real run — whole task life on a throwaway Rust project on `78837837` (auto-checked, not /verify)
+Checks: tests — the rows below are from the rebuilt branch `4e1dd25e`; reviews also `Reviewer: T379` round 4 PASS on it (identical code, 1 P3: stale evidence, fixed here). Earlier: Verification Command plus `test_agent_guide_dedup.py` on `d8f7826a`: `252 passed in 36.40s`, installer `34 passed, 0 failed`; full suite: see the Evidence table; reviews — `Reviewer: T379` round 1 PASS (1 P2, 4 P3, fixed), round 2 FAIL (1 P1, fixed), round 3 PASS (1 P2, 2 P3); security-review — the built-in skill took the wrong range (`main` against `github/main`), so its search ran as one sub-agent on this diff: no finding at confidence 8 or more; real run — whole task life on a throwaway Rust project on `78837837` (before the rebuild; the code it ran differs only by the later review fixes) (auto-checked, not /verify)
 Memory: `memory/decisions.md` — "2026-11-27 — T379" (decision and the traps); `memory/MEMORY.md` — one index line
-Not done: merge (admin: after the auto verify pass); auto verify: not started; a real task in a real Rust project (rollout: kit update per project, turn on for easy-note-mcp); follow-up T384 (round 3 findings); follow-up T385 (tests red on unchanged `main`)
+Not done: merge (admin: after the auto verify pass); auto verify: running (T182); a real task in a real Rust project (rollout: kit update per project, turn on for easy-note-mcp); follow-up T384 (round 3 findings); follow-up T385 (tests red on unchanged `main`)
 
 ---
 
@@ -86,18 +86,50 @@ Findings:
 
 Security review (Risk High), what the fixes touch: `disk_target` builds the path only from the lease's `path` and a `cargo_dirs` name (a direct, non-symlink, non-dot child holding `Cargo.toml`), so `CARGO_TARGET_DIR` always points inside the worktree; no command text reaches it. The `.cargo` symlink check closes the write-through and delete-through of round-2 finding 2 at the root; the crate-level link is never written to. No new hook output, no new subprocess input. The template and docs edits change no behaviour.
 
+### Round 4
+
+Reviewer: fresh-context `Reviewer: T379`, rebuild check + code review + security review (`skills/code-review/references/security-reviewer.md`), commit `4e1dd25e936792ab3b35249191bcd809f7d0a697`, diff `main...4e1dd25e` (merge base `5c231b8b`), compared with the round-3 diff `0e231a32...d8f7826a`. 2026-11-27.
+
+**Verdict: PASS** — 0 P0, 0 P1, 0 P2, 1 P3 (new). The rebuild lost nothing from either side, and the code is byte-for-byte the reviewed code. The round-3 P2 and P3 stay open as follow-up T384 (Auto decision 9); this round does not re-judge that waiver.
+
+Rebuild check (changed `+`/`-` lines per file, old diff against new diff):
+- 17 of 21 files identical, among them all code: `scripts/agent_ws.py`, `scripts/cleanup_task.py`, `.claude/hooks/pre_bash_block_unsafe_merge.py`, `lib/agent-ws-hooks.json`, `lib/harness-update.sh`, `setup.sh`, every test file, `memory/MEMORY.md`, the guide and the template.
+- `.claude/hooks/tests/merge_gate_guard.py`: main's T380 comment block and `"T380"` kept; the T379 comment and `"T379"` added after it. Only the tuple order differs from round 3. That is correct.
+- `memory/decisions.md`: the T379 entry is the same text, appended after main's T319 entry; only the trailing blank line is gone. Nothing of main removed.
+- `site/docs.html`: the agent-ws section is identical. The count goes `107 → 108`; a count of the `<li>` items in the Unreleased block gives `108`. The T379 line sits before main's T380 line ("The `[admin]` run never stalls…"), in task order.
+- `tasks/TASK_REVIEW_T379.md`: the difference is the round-3 block, Auto decisions 6-11, the Evidence rows and the Demonstration, all written after `d8f7826a`. Nothing from rounds 1-3 changed.
+- `main` moved 2 commits past the merge base (`3fa56b9f`, `f8531bed`), and both change only `PROJECT_KANBAN.md`. The diff deletes 47 lines, all inside the T379 hunks, the same as in round 3.
+
+Beside the newer merge gate (T380 parked tickets, test-run counting):
+- The T379 gate change is only the `BENIGN_COMMAND_PREFIX` alternation. On `main`, T380 did not change `invokes_test_runner`, `strip_command_prefixes` or `TEST_INVOCATION_PATTERN`.
+- Probe on `4e1dd25e`, bare and then behind `python3 scripts/agent_ws.py run -- `: `invokes_test_runner` gives `python3 -m pytest -q` True/True, `cargo test` True/True, `bash tests/x_test.sh` True/True, `echo pytest` False/False. `gh_merge_hit` gives `gh pr merge 5` True/True and `gh api …/git/refs/heads/main -X PATCH` True/True.
+- `_git_actions` (the T380 parser) gives `None` for `git merge feat/x`, `git push origin main` and `git merge --no-ff fix/t379-x` behind the wrapper, so `parked_blockers` refuses them as unclear. The real hook was fed `python3 scripts/agent_ws.py run -- git merge feat/x` in this worktree. It returned `{"decision": "block", "reason": "[hook:pre_bash] Parked-ticket gate — cannot push/merge:\n  • cannot tell what this command brings in while T385 is parked (T380) — …"}`. The wrapper fails closed beside T380, and the same holds on `main`.
+- Parked-ticket counting (`_parked_in_progress`, `PARKED_FREE`) reads board rows and reports, not the command prefix, so T379 does not reach it.
+
+Reviewer's own runs (TMPDIR=/var/tmp/t379-review, `PYTHONDONTWRITEBYTECODE=1`, scratch removed after):
+- The guide's verification command: `192 passed in 20.05s`; `sh tests/test_agent_ws_installer_t353.sh` → `--- 34 passed, 0 failed ---`.
+- `.claude/hooks/tests/test_merge_gate_t211.py` + `test_invokes_test_runner_flags.py`: `240 passed in 5.35s`.
+- `.claude/hooks/tests/test_merge_gate_guard.py` + `test_t380_parked_ticket.py`: `1 failed, 112 passed`. The failure is `test_the_allowlist_names_the_tasks_that_own_rules_in_the_gate` (`Left contains 4 more items, first extra item: 'T346'`). It is pre-existing: `main`'s test pins the tuple at `… "T372", "T370", "T365")` (line 131), and `main`'s guard already holds `"T346", "T348", "T380"` (line 159). T379 adds a fourth item to a test that already fails. `tasks/TASK_GUIDE_T385.md` does not name this test.
+- `memory/MEMORY.md` is 47,144 characters (`main`: 47,024), under the 50,000 ratchet.
+
+Findings:
+
+1. **P3** `tasks/TASK_REVIEW_T379.md` Evidence rows "New test(s)", "Verification command run" and "Full smoke suite" name `d8f7826a` and the fork point `0e231a32`. They do not name the rebuilt commit `4e1dd25e`. The smoke row says "Not run against the `main` that has T380 and T163". Failure case: the merge reads an Evidence table whose pasted output is for a commit that will not be merged. The code is identical, so the risk is low. Fix: run the verification command on `4e1dd25e` again and paste it (this round's `192 passed` is one such run). Then run the full suite once on the rebuilt branch, or state that the code diff equals `d8f7826a`. Separately, add `test_the_allowlist_names_the_tasks_that_own_rules_in_the_gate` to T385 or fix it there.
+
+Security review (Risk High), what differs: only text and ordering in the four resolved files; no code, hook output or subprocess input differs from round 3. The gate's acceptance widening is unchanged (round 1 finding 3), and a merge or push behind the wrapper is still refused, now also by the T380 parked check (fail-closed `None` from `_git_actions`). No new finding.
+
 ---
 
 ## Evidence
 
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
-| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `.claude/hooks/tests/test_agent_ws_t379.py` (new) and two subfolder-crate tests in `.claude/hooks/tests/test_agent_ws_t345.py`. On `d8f7826a`, 2026-11-27T12:02Z: `252 passed in 36.40s` |
-| Verification command run | ☑ pass | The guide's command, plus the size-budget file and one T189 test, on `d8f7826a`: `252 passed in 36.40s`; `sh tests/test_agent_ws_installer_t353.sh`: `--- 34 passed, 0 failed ---` |
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `.claude/hooks/tests/test_agent_ws_t379.py` (new) and two subfolder-crate tests in `.claude/hooks/tests/test_agent_ws_t345.py`. On the rebuilt branch, 2026-11-27T15:30Z: the task tests plus the size, change log, parked-ticket and test-runner files `476 passed, 1 failed` (the change log order, fixed in `4e1dd25e`, then `13 passed`) |
+| Verification command run | ☑ pass | The guide's command on `4e1dd25e` (reviewer round 4): `192 passed in 20.05s`; `sh tests/test_agent_ws_installer_t353.sh`: `--- 34 passed, 0 failed ---` |
 | Negative cases hold | ☑ pass | Red before the code: `74 failed, 62 passed, 2 skipped` (10:18:32Z); gate tests `8 failed, 87 passed` (10:20:33Z). Red before each later fix: bytecode cache `1 failed`, hook exit code `3 failed`, round 1 `5 failed, 99 passed`, round 2 `6 failed, 102 passed`; each green after its fix |
 | verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | The diff, its callers (`lib/merge-settings.py`, the installer, the merge gate's evidence reader), the pin tests and the docs; the rest of the repo only through the full suite |
-| Full smoke suite still green (no regression) | ☑ pass | No regression against the fork point; the suite is not green there either. Branch `d8f7826a`: `97 failed, 8436 passed, 5 skipped` (664.31s); unchanged `main` `0e231a32`: `99 failed, 8323 passed`. Only branch-only failure: `test_ac3_the_merge_gate_is_byte_identical_to_main`, which compares the gate with the merge base and clears once merged. All shell suites, `scripts/smoke-install.sh` and `validate.sh`: `shell fail=0`. The 97 others: T385. Not run against the `main` that has T380 and T163 |
+| Full smoke suite still green (no regression) | ☑ pass | No regression; the suite is not fully green, and not on `main` either. Full run on `4e1dd25e`: `104 failed, 8524 passed, 5 skipped` (599.04s); all shell suites, smoke and validate: `shell fail=0`. 96 of the 104 also fail in the earlier full run of `main` `0e231a32` (T385). The other 8: 5 `test_bugfix_evidence_parity.py` fail while any ticket is parked (T386); `test_ac3_the_merge_gate_is_byte_identical_to_main` clears once merged; `test_ac5_fail_record_blocks_even_if_the_row_is_edited_to_pass` and one `test_ac4_start_with_no_usable_session_id_writes_no_stamp` case are intermittent: they passed by file, and the same group failed once in 6 runs on `main` itself. Not compared with a full run of today's `main` |
 | **Companion score (easy-verifier)** | ☑ N/A | companion score tool not run in this task |
 | **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | no UI component; one text edit in `site/docs.html` |
 | **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | no style change |
