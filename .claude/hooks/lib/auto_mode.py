@@ -521,11 +521,20 @@ PARKED_LINE = re.compile(r"^[ \t]*Paused: parked\b", re.M)
 
 def parked_in(text, task_id, minimal):
     """True when the report text `text` parks `task_id`."""
-    if not text or "Paused: parked" not in text:
-        return False
-    clean = COMMENT.sub("", text)
+    clean = COMMENT.sub("", text or "")
     block = record_block(clean, task_id) if minimal else section(clean, AUTO_SECTION)
     return bool(block and PARKED_LINE.search(block[2]))
+
+
+def _report_text(path):
+    """`read`, but bytes that are not UTF-8 are replaced: one odd report must not stop every merge."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read()
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        raise Unreadable(f"cannot read {path} ({type(exc).__name__})")
 
 
 def parked_reports(dirs):
@@ -535,10 +544,10 @@ def parked_reports(dirs):
     for d in dirs:
         for path in sorted(glob.glob(os.path.join(glob.escape(d), f"{REVIEW_PREFIX}*.md"))):
             task_id = os.path.basename(path)[len(REVIEW_PREFIX):-len(".md")]
-            if TASK_ID.fullmatch(task_id) and parked_in(read(path), task_id, False):
+            if TASK_ID.fullmatch(task_id) and parked_in(_report_text(path), task_id, False):
                 found.setdefault(task_id.upper(), path)
         path = os.path.join(d, MINIMAL_LOG)
-        text = read(path)
+        text = _report_text(path)
         for task_id in {m.group(1) for m in NEWEST_RECORD.finditer(text or "")}:
             if parked_in(text, task_id, True):
                 found.setdefault(task_id.upper(), path)

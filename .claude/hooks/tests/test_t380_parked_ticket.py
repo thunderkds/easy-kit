@@ -24,12 +24,13 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_merge_gate_t210 import MERGE, PUSH, gate, git, write  # noqa: E402
 from test_merge_gate_t210 import reason as untagged  # noqa: E402
-from test_admin_tag import auto_verified, reason  # noqa: E402
+from test_admin_tag import auto_verified, human, publish, reason  # noqa: E402
 from test_t317_loop_binding import BRANCH, TAG_AT, pass_written_at  # noqa: E402
 from test_t348_admin_parallel import admin_loop, board, ready_admin, siblings  # noqa: E402
 from test_t348_loop_main_push import merged_loop  # noqa: E402
 from test_stop_auto_mode_check import (  # noqa: E402
-    EXT_ROW, PLAIN_ROW, _blocked, _good_decisions, _project, _report, _run, _trace)
+    EXT_ROW, PLAIN_ROW, _blocked, _good_decisions, _project, _report, _run, _trace,
+    _wrote_report)
 
 assert gate  # the fixture, imported for pytest
 
@@ -78,7 +79,7 @@ def test_three_parked_tickets_do_not_stop_the_main_push(gate, tmp_path):
 
 def test_a_merge_the_request_names_is_not_blocked_by_a_parked_ticket(gate, tmp_path):
     """The request binding (not the loop binding) allows the merge; the parked row stays quiet."""
-    from test_admin_tag import human, transcript, wrote
+    from test_admin_tag import transcript, wrote
     fx = ready_admin(gate, in_progress=("T901",))
     park(fx, "T901")
     work_on(fx, "T901")
@@ -230,13 +231,131 @@ def test_ticket_tag_still_counts_a_parked_ticket(gate, tmp_path):
     assert text is not None and "[ticket]" in text and "not the task" in text, text
 
 
+# ── review round 1: ways a parked ticket's work still reached `main` ─────────────────────────
+def carrier(fx, tid="T901", name="chore/carrier"):
+    """A branch whose name holds no task ID, cut from the parked ticket's branch."""
+    git(fx.main, "branch", name, f"feat/{tid.lower()}-y")
+    return name
+
+
+def refused(command, cwd):
+    text = untagged(command, cwd)
+    assert text is not None and "is parked" in text, (command, text)
+
+
+@pytest.mark.parametrize("flag", ["--continue", "--abort", "--quit"])
+def test_f1_a_control_flag_used_as_a_message_does_not_skip_the_check(gate, flag):
+    fx = parked_fixture(gate, "Done")
+    refused(f"{MERGE} --no-ff -m {flag} feat/t901-y", fx.main)
+
+
+def test_f1_continuing_a_merge_of_parked_work_is_refused(gate):
+    fx = parked_fixture(gate, "Done")
+    git(fx.main, "merge", "-q", "--no-ff", "--no-commit", "feat/t901-y")
+    refused(MERGE + " --continue", fx.main)
+
+
+def test_f2_the_gate_never_runs_a_repo_configured_ssh_command(gate, tmp_path):
+    fx = parked_fixture(gate, "Done")
+    marker = tmp_path / "ran"
+    git(fx.main, "remote", "add", "origin", "ssh://nowhere.invalid/repo.git")
+    git(fx.main, "config", "core.sshCommand", f"touch {marker}; false")
+    refused(PUSH + " origin main", fx.main)
+    assert not marker.exists(), "the gate ran core.sshCommand"
+
+
+def tip_only(gate_fixture):
+    """T901 is parked only in the report committed on its branch: no working-tree copy."""
+    fx = gate_fixture(lane("no row"))
+    siblings(fx, ("T901",))
+    git(fx.main, "checkout", "-q", "feat/t901-y")
+    park(fx, "T901")
+    git(fx.main, "add", "tasks/TASK_REVIEW_T901.md")
+    git(fx.main, "commit", "-q", "-m", "T901: parked")
+    git(fx.main, "checkout", "-q", "main")
+    return fx
+
+
+@pytest.mark.parametrize("by", ["sha", "carrier"])
+def test_f3_a_tip_only_parked_line_is_found_without_the_id_in_the_ref(gate, by):
+    fx = tip_only(gate)
+    ref = git(fx.main, "rev-parse", "feat/t901-y") if by == "sha" else carrier(fx)
+    refused(f"{MERGE} --no-ff {ref}", fx.main)
+
+
+@pytest.mark.parametrize("first", [
+    "git reset --hard feat/t901-y", "git branch -f main feat/t901-y",
+    "git checkout -B main feat/t901-y"])
+def test_f4_a_git_write_before_a_main_push_is_refused_while_parked(gate, first):
+    fx = parked_fixture(gate, "Done")
+    publish(fx)
+    refused(f"{first} && {PUSH} origin main", fx.main)
+
+
+def test_f4_a_checkout_before_a_merge_is_refused_while_parked(gate):
+    fx = parked_fixture(gate, "Done")
+    name = carrier(fx)
+    git(fx.main, "checkout", "-q", name)
+    refused(f"git checkout main && {MERGE} {name}", fx.main)
+
+
+@pytest.mark.parametrize("key,value", [
+    ("push.default", "upstream"),
+    ("remote.origin.push", "refs/heads/feat/t901-y:refs/heads/main")])
+def test_f5_push_config_cannot_send_a_named_branch_to_main(gate, key, value):
+    fx = parked_fixture(gate, "Done")
+    publish(fx)
+    git(fx.main, "config", key, value)
+    refused(PUSH + " origin feat/t901-y", fx.main)
+
+
+@pytest.mark.parametrize("command", ["git pull . chore/carrier", "git rebase chore/carrier"])
+def test_f6_pull_and_rebase_cannot_bring_parked_work_through_a_carrier(gate, command):
+    fx = parked_fixture(gate, "Done")
+    carrier(fx)
+    refused(command, fx.main)
+
+
+def test_f6_a_rebase_on_the_default_branch_still_runs(gate):
+    fx = parked_fixture(gate, "Done")
+    git(fx.main, "commit", "-q", "--allow-empty", "-m", "main moves on")
+    text = untagged("git rebase main", fx.wt)
+    assert text is None or "is parked" not in text, text
+
+
+def test_f7_a_line_split_by_a_comment_is_read_the_same_on_both_sides(gate):
+    fx = parked_fixture(gate, "Done")
+    park(fx, "T901", report("T901", "Paused: <!-- x -->parked — r — needs: a"))
+    refused(MERGE + " --no-ff feat/t901-y", fx.main)
+
+
+def test_f8_a_report_that_is_not_utf8_blocks_nothing(gate):
+    fx = gate(lane("no row"))
+    siblings(fx, ("T901",))
+    path = os.path.join(fx.main, "tasks", "TASK_REVIEW_T902.md")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(b"# TASK_REVIEW \xff\xfe\n")
+    assert untagged(MERGE + " feat/t901-y", fx.main) is None
+
+
+@pytest.mark.parametrize("tag", ["auto", "ticket"])
+def test_f12_only_an_admin_session_skips_a_parked_ticket(tmp_path, tag):
+    project = loop_project(tmp_path, PARKED, tag=tag)
+    _, out = _run(project)
+    assert _blocked(out) and "T951" in out["reason"], out
+
+
 # ── AC 4 / SC 3 — the Stop check ─────────────────────────────────────────────────────────────
-def loop_project(tmp_path, line, section="In Progress"):
+def loop_project(tmp_path, line, section="In Progress", tag="admin"):
     """T951 (High): an unfinished report (no `Memory:` line) holding `line`."""
     unfinished = _report(_good_decisions(3)).replace("Memory: nothing new\n", "")
     unfinished = unfinished.replace("Checks:", f"{line}\nChecks:", 1)
+    here = tmp_path / "proj"
     project = _project(tmp_path, [EXT_ROW, PLAIN_ROW], risk="High", review=unfinished,
-                       untagged=_trace(3))
+                       untagged=_trace(3),
+                       transcript=[human(f"run the board [{tag}]", -60)] + [
+                           _wrote_report(here, tid) for tid in ("T951", "T953")])
     (project / "tasks" / "TASK_REVIEW_T953.md").write_text(
         _report(_good_decisions(2)), encoding="utf-8")
     kanban = project / "PROJECT_KANBAN.md"

@@ -986,12 +986,16 @@ session. The gate never rebases.
 
 A stop pauses only its ticket. Under `[ticket]`, only a `### Stops that stay` item pauses it: its
 report gets its `Paused:` line, its row stays In Progress, and the Supervisor sends one
-`PushNotification`.
+`PushNotification`. A paused ticket is not ready for the rest of the session, and the loop picks the
+next ready ticket.
 
 **Parking (T380).** Under `[admin]` the run never stalls. The Supervisor parks a ticket whenever it
 cannot take it further without the user: a `### Stops that stay` item, a `fail` verify after the last
 fix round, the second `blocked` verify, a merge conflict, a merge gate refusal, a needed `git pull`, a
-needed settings change, or a review that the fix rounds cannot pass. To park a ticket:
+needed settings change, or a review that the fix rounds cannot pass. Where another section says that a
+stop ends the run or that you are asked to run something, the loop parks the ticket instead and the
+question goes in its line. A conflicted merge is undone with `git reset --merge` before you park. To
+park a ticket:
 
 1. Write this line in its report (`## Auto decisions`, or its minimal-track record), at line start and
    outside comments: `Paused: parked — <reason> — needs: <question or action>`. For an unsettled
@@ -1006,17 +1010,25 @@ needed settings change, or a review that the fix rounds cannot pass. To park a t
 A parked ticket does not count toward the cap of 3, and its In Progress row does not block this
 session's `[admin]` merge or `main` push. It is not ready for the rest of the session unless the user
 answers. The Stop check (`stop_auto_mode_check.py`) skips a ticket whose row is In Progress and whose
-report holds a `Paused: parked — …` or `Paused: unsure — …` line, with one stderr line. At Ready for
-Review it checks the ticket again.
+report holds a `Paused: unsure — …` line, or, under the `[admin]` session tag, a
+`Paused: parked — …` line, with one stderr line. At Ready for Review it checks the ticket again.
 
-**A parked ticket does not ship.** While any copy of its report parks it, the merge gate refuses every
-merge and every push to the default branch that brings in its work, with a tag or without, whatever
-section its row is in. It refuses `git rebase` and `git pull` that name it. While anything is parked,
-it also refuses a `gh` merge and a merge or push whose refs it cannot read. Known limits: a
-cherry-pick and the user's own terminal are not seen, and an agent that removes the line removes the
-refusal. A ticket that another session parked still blocks this session's `main` push, as any In
-Progress row of another session does. A `main` push is also refused when a parked branch and the pushed
-branch share commits that the remote's `main` does not hold yet.
+**A parked ticket does not ship.** While a report parks it (a working-tree copy, or one that the
+incoming ref changes), the merge gate refuses every merge and every push to the default branch that
+brings in its work, with a tag or without, whatever section its row is in. It judges `git pull .` and
+`git rebase` the same way. While a working-tree copy parks anything, it also refuses a `gh` merge, a
+merge or push whose refs it cannot read, and a merge or push that follows another git write in one
+command. Known limits:
+
+- It reads agent `Bash` merges, pushes, pulls and rebases only: a cherry-pick, a commit that ends a
+  merge, a `reset` or `branch -f` on its own, and the user's own terminal are not seen. An agent that
+  removes the line removes the refusal.
+- A `main` push is refused while anything is parked when the gate cannot read the remote's `main`
+  (another remote name, a repository the `[admin]` rule refuses), or when a parked branch and the
+  pushed branch share commits that the remote's `main` does not hold yet.
+- A parked ticket whose branch is gone refuses every merge until its line is replaced.
+- A ticket parked after its local merge but before the `main` push, and a ticket that another session
+  parked, still block this session's later `main` pushes.
 
 **Resume.** When the user answers, replace the line with `Resumed: <date> — <answer>` in every copy,
 commit it, remove the row note, log the answer (`### Stops that stay`) and run the ticket again. Every

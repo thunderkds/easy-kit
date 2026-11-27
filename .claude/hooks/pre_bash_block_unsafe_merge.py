@@ -3171,13 +3171,14 @@ def review_blockers(command, cwd, scannable, narrowed_push):
 # --- A parked ticket does not ship (T380) ------------------------------------
 #
 # The `[admin]` loop parks a ticket it cannot take further and goes on (`docs/claude-md/tracks.md`
-# `### Session tags`). While any copy of its report parks it, no merge and no push to the default
-# branch may bring in its work: with a tag or without one, whatever lane its row is in. `git rebase`
-# and `git pull` are refused when they name it. A command whose refs cannot be read, and a `gh`
-# merge, are refused while anything is parked. Like the rest of this gate it reads only agent
-# `Bash` commands; a cherry-pick or the user's own terminal is not seen.
+# `### Session tags`). While a report parks it (a working-tree copy, or one that a merged, pulled,
+# rebased or default-pushed ref changes), no merge and no push to the default branch may bring in its
+# work: with a tag or without one, whatever lane its row is in. `git pull .` and `git rebase` are
+# judged the same way. A command whose refs cannot be read, a `gh` merge, and a merge or push that
+# follows another git write are refused while a working-tree copy parks anything. Like the rest of
+# this gate it reads only agent `Bash` commands; a cherry-pick or the user's own terminal is not seen.
 PARKED_UNCLEAR = ("cannot tell what this command brings in while {ids} is parked (T380) — run "
-                  "`git merge <branch>` on its own, or resume the ticket")
+                  "`git merge <branch>` or `git push` on its own, or resume the ticket")
 
 
 def _push_default_sources(args, where):
@@ -3194,9 +3195,13 @@ def _push_default_sources(args, where):
         return None
     current, refspecs = _current_branch(where), positionals[1:]
     if not refspecs:
-        if current is None or not _push_config_is_plain(where, PUSH_CONFIG_KEYS):
+        refspecs = [current] if current else []
+        if not refspecs:
             return None
-        refspecs = [current]
+    # A refspec with no destination goes where the push config says.
+    if (len(positionals) < 2 or any(":" not in s for s in refspecs)) \
+            and not _push_config_is_plain(where, PUSH_CONFIG_KEYS):
+        return None
     found = []
     for spec in refspecs:
         source, colon, target = spec.lstrip("+").partition(":")
@@ -3219,6 +3224,22 @@ def _parked_at_tip(task_id, ref, where):
     return False
 
 
+def _reports_changed(base, ref, where):
+    """The task IDs whose report `ref` changes since it left `base`; empty when git cannot say."""
+    done = _git(where, "diff", "--name-only", "--no-renames", f"{base}...{ref}", "--", ":/tasks")
+    ids = set()
+    for path in done.stdout.splitlines() if done is not None and done.returncode == 0 else []:
+        name = os.path.basename(path)
+        if name.startswith(auto_mode.REVIEW_PREFIX) and name.endswith(".md"):
+            ids.add(name[len(auto_mode.REVIEW_PREFIX):-len(".md")].upper())
+        elif path == MINIMAL_LOG_REL.replace(os.sep, "/"):
+            shown = _git(where, "show", f"{ref}:{path}")
+            if shown is not None and shown.returncode == 0:
+                ids.update(m.group(1).upper()
+                           for m in auto_mode.NEWEST_RECORD.finditer(shown.stdout))
+    return ids
+
+
 def _board_row(task_id):
     """`task_id`'s own board row, in any section, or ""."""
     try:
@@ -3232,6 +3253,24 @@ def _board_row(task_id):
     return ""
 
 
+def _parked_ref_blockers(command, cwd, parked, id_regex, directory, ref, head, base):
+    """The block lines for one ref a command brings in. `head` is what already holds the target's
+    work (None: unknown, so nothing is ruled out); `base` is where a changed report is judged from."""
+    named = {m.group().upper() for m in id_regex.finditer(ref)}
+    hit = {tid for tid in named if tid in parked}
+    hit.update(tid for tid in named | _reports_changed(base, ref, directory)
+               if _parked_at_tip(tid, ref, directory))
+    found = [f"{tid} is parked: {ref} may not be merged or pushed to the default branch until the "
+             "user answers (T380)" for tid in sorted(hit)]
+    found.extend(
+        f"{tid} is parked ({parked[tid]}) and {ref} brings in commits of its branch, or that cannot "
+        "be ruled out; if the ticket is no longer parked, replace its line with `Resumed: …` (T380)"
+        for tid in sorted(set(parked) - hit)
+        if branch_carries_task_work(command, cwd, tid, _board_row(tid),
+                                    refs=[(directory, ref)], head=head))
+    return found
+
+
 def parked_blockers(command, cwd):
     """The block lines for a command that brings a parked ticket's work in. Never raises."""
     try:
@@ -3241,14 +3280,20 @@ def parked_blockers(command, cwd):
         actions = _git_actions(command, cwd)
         if gh_merge_hit(command) or actions is None:
             return unclear
-        found = []
+        default = f"refs/heads/{_main_branch()}"
+        found, moved = [], False
         for args, where in actions:
             verb, rest = args[0], args[1:]
             words = [a for a in rest if not a.startswith("-")]
+            if verb in ("merge", "push") and moved:
+                found.extend(unclear)  # an earlier write may change what a ref or `HEAD` means
             if verb == "merge":
-                if set(rest) & MERGE_CONTROL_FLAGS:
-                    continue
-                refs, head = _merge_sources(rest, where), "HEAD"
+                refs, head, base = _merge_sources(rest, where), "HEAD", "HEAD"
+                if not refs and set(rest) & MERGE_CONTROL_FLAGS:
+                    # Only with no branch named: `-m --abort <branch>` is a merge.
+                    if "--continue" not in rest or where is None or not _rev(where, "MERGE_HEAD"):
+                        continue
+                    refs = [(where, "MERGE_HEAD")]
                 if not refs or where is None:
                     found.extend(unclear)
                     continue
@@ -3257,28 +3302,31 @@ def parked_blockers(command, cwd):
                 if refs is None:
                     found.extend(unclear)
                     continue
-                head = _remote_main(where) if refs and parked else None
-            elif verb in ("rebase", "pull"):
+                head, base = None, default
+                # The remote is contacted only for a repository the `[admin]` rule accepts: its
+                # config could otherwise make this hook run a command (`core.sshCommand`).
+                if refs and parked and _admin_repo_refusal(where) is None:
+                    head = _remote_main(where)
+            else:
+                moved = True
+                if verb not in ("rebase", "pull"):
+                    continue
                 found.extend(f"{tid} is parked ({parked[tid]}) — `git {verb}` may not name it (T380)"
                              for tid in sorted({m.group().upper() for w in words
                                                 for m in id_regex.finditer(w)}) if tid in parked)
-                continue
-            else:
-                continue
+                if where is None:
+                    continue
+                if verb == "pull":
+                    words, head, base = (words[1:] if words[:1] == ["."] else []), "HEAD", "HEAD"
+                else:
+                    head = base = default
+                refs = [(where, w) for w in words if _rev(where, f"{w}^{{commit}}")]
             for directory, ref in refs:
-                named = {m.group().upper() for m in id_regex.finditer(ref)}
-                hit = {tid for tid in named
-                       if tid in parked or _parked_at_tip(tid, ref, directory)}
-                found.extend(f"{tid} is parked: {ref} may not be merged or pushed to the default "
-                             "branch until the user answers (T380)" for tid in sorted(hit))
-                found.extend(
-                    f"{tid} is parked ({parked[tid]}) and {ref} brings in commits of its branch, "
-                    "or that cannot be ruled out (T380)" for tid in sorted(set(parked) - hit)
-                    if branch_carries_task_work(command, cwd, tid, _board_row(tid),
-                                                refs=[(directory, ref)], head=head))
+                found.extend(_parked_ref_blockers(command, cwd, parked, id_regex, directory, ref,
+                                                  head, base))
         return list(dict.fromkeys(found))
     except Exception as exc:
-        return [f"the parked-ticket check failed ({type(exc).__name__}) (T380)"]
+        return [f"the parked-ticket check failed ({type(exc).__name__}: {exc}) (T380)"]
 
 
 # --- What to actually do about an unattributed Bash call (T095 defect B) ----

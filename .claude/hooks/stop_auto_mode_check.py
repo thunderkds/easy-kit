@@ -29,7 +29,8 @@ or a `Mode: auto` line, and the newest `tasks/MINIMAL_LOG.md` record carrying `M
 can never disagree about which tasks are in auto mode. Skipped as finished: a task whose row is in
 Done, and a review file whose `verify` row has `☑ pass` in its Result cell. Skipped as paused (T348):
 a task whose row is In Progress and whose report holds a `Paused: unsure — …` line (T310) or a
-`Paused: parked — …` line (T380), with one stderr line; at Ready for Review it is checked again. A board row counts as
+`Paused: parked — …` line (T380, only under the `[admin]` session tag), with one stderr line; at
+Ready for Review it is checked again. A board row counts as
 auto mode when its report is marked as above, or the task's files changed while a request carrying
 `[auto]` or `[admin]` (T284; outside code spans) was the latest user request — up to the next request
 without it (T229). T317: under a session tag (`[admin]` or `[ticket]`, `docs/claude-md/tracks.md`
@@ -513,7 +514,8 @@ DEBATE_BEFORE_WINDOW = ("a Debate was found before the task's first change in th
                         "it after the first change")
 
 
-def check_task(task, windows, owned=None, debates=None, window=None, in_progress=frozenset()):
+def check_task(task, windows, owned=None, debates=None, window=None, in_progress=frozenset(),
+               admin=False):
     """The reasons this task's report fails, or [] (also [] when the task is not auto mode).
     `owned(task)` (T250 G3, T252) narrows the check, for an extended-track task marked auto mode or
     any task found in an `[auto]` window, to this session's work; None, or an answer of None, keeps
@@ -563,7 +565,7 @@ def check_task(task, windows, owned=None, debates=None, window=None, in_progress
              "reported, not checked (T348)")
         return []
 
-    if task_id.upper() in in_progress and am.PARKED_LINE.search(mask_comments(body)):
+    if admin and task_id.upper() in in_progress and am.PARKED_LINE.search(mask_comments(body)):
         warn(f"{task_id}: parked (`Paused: parked` line) while its row is In Progress — "
              "reported, not checked (T380)")
         return []
@@ -712,12 +714,13 @@ def main():
     for message, subject in notes:
         warn(f"{message} — auto-mode check skipped for {subject}")
     tasks.extend(from_files.items())
+    admin = am.session_tag(event.get("transcript_path")) == "admin"  # T380: parking is `[admin]`
     failures = {}
     for task_id, row in tasks:
         try:
             task = am.resolve(task_id, row, dirs)
             for report_path, minimal, reason, stamp in check_task(task, windows, owned, debates, window,
-                                                                    in_progress):
+                                                                    in_progress, admin):
                 failures.setdefault(task_id, (report_path, minimal, [], stamp))[2].append(reason)
         except am.Unreadable as exc:
             warn(f"{exc} — auto-mode check skipped for {task_id}")
