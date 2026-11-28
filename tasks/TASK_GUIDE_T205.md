@@ -160,3 +160,5 @@ Test first, in temporary git repos built like `test_merge_gate_t210.py`. Then ru
 ---
 
 ## Questions Log
+
+- 2026-11-28 DEBATE How does the working-tree read bind a pass to the task's own code? → (a) the task's local branches and the board row's branch (Advocate 1: (a), older ancestors only when the row names a branch; Advocate 2: (a), the rule as coded; Advocate 3: (a), with no unverified row-less branch covered by a newer one) ⚠ decided for you — please review

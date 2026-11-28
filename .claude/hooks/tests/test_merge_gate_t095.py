@@ -104,10 +104,10 @@ class GateFixture:
     """A main checkout and a stand-in worktree, both constructed on disk, with
     the hook module's module-level paths pointed at them.
 
-    The worktree is a plain directory, not a real `git worktree`: the gate is
-    handed its `tasks/` path through the `tasks_dir` parameter, so the test
-    exercises the resolution logic without depending on git or on this machine's
-    actual worktree list.
+    The main checkout is a constructed git repo and the worktree is a real
+    `git worktree` of it on `fix/t900`: since T205 a worktree's pass counts only
+    when it is the code of the task's own branch. The gate is still handed the
+    `tasks/` paths, so this machine's own worktree list is never read.
     """
 
     def __init__(self, review_in_worktree=True, review_in_main=False):
@@ -115,6 +115,10 @@ class GateFixture:
         self.main_tasks = os.path.join(self.root, "main", "tasks")
         self.worktree_tasks = os.path.join(self.root, "wt-t900", "tasks")
         self.trace_dir = os.path.join(self.root, "main", "memory", "event-trace")
+        main_dir = os.path.dirname(self.main_tasks)
+        hook_verify_row.code_commit(main_dir)
+        hook_verify_row._git(main_dir, "worktree", "add", "-q", "-b", "fix/t900",
+                             os.path.dirname(self.worktree_tasks))
         for path in (self.main_tasks, self.worktree_tasks, self.trace_dir):
             os.makedirs(path)
 
