@@ -24,7 +24,7 @@ Resumed: 2026-11-28 — the user answered "continue [admin]" to the request to r
 3. T357 resumed after its park — RULE: `docs/claude-md/tracks.md` § Stops that stay
 Resumed: 2026-11-28 — the user answered "just continous the work [admin]" to the request to rebuild this branch; read as a yes. Rebuilt on `main` `8d2335cf` as `feat/t357-start-page-v2`; the old branch `feat/t357-start-page` is kept at `033a48f1`
 4. In the rebuilt change log both new lines are kept, T357 before T379 (the order the work was planned), and the count is 109 — RULE: `site/docs.html` § Change log
-Not done: merge (admin: after the auto verify pass); auto verify: ☑ pass (session f4eb05a4-c922-4463-b91c-e12e9616a2cc, commit 995850a158abe14ee6bac9179516cba770e7d6f5, log .claude/verify-runs/T357-995850a158ab.log); the home page link is not in view on first load; body text is 15 px on the whole site (older); the 2 older site test failures
+Not done: merge (admin: after the auto verify pass); auto verify: running (T182); the home page link is not in view on first load; body text is 15 px on the whole site (older); the 2 older site test failures
 Checks (rebuilt branch): `python3 scripts/agent_ws.py run -- python3 -m pytest tests/test_site*.py tests/test_t357_start_page.py` — 254 passed, 2 failed (the same two older failures)
 Resolved 2026-11-28: the first close-out refused Gate 6 on the design-system row; the row's Notes were reworded.
 
@@ -159,3 +159,15 @@ New notes:
 Tests: the Verification Command at `422bac57` gave "2 failed, 235 passed"; the two names are the ones round 1 found failing on base too (`test_every_paragraph_item_cell_and_definition_of_the_old_page_is_on_docs`, `test_every_section_shows_at_most_150_words_on_first_load`). Not re-run this round: full suite, screenshots, width checks (the change is text only).
 
 AC 1 to 5: pass (AC 5 widths carried from round 1).
+
+### Round 3 (rebuilt branch)
+
+Reviewer: independent qa-expert spawn, 2026-11-28, commit `12e221ac6475498f4b8d783299e0fd8640adfe39`, diff `main...12e221ac` (main = merge base = `8d2335cf`).
+
+**Verdict: PASS** (no P0 or P1 open; the accepted P2 on the home page link stands). Manual review: no `Skill` tool is available to this spawn.
+
+- `site/start.html`, `site/index.html` and the new test are identical to `422bac57`; the change log count is 109 and matches 109 items.
+- Guide Verification Command: "2 failed, 235 passed"; base gives the same two failures with identical error lines.
+- Full `tests/` on scratch exports: base "99 failed, 2295 passed, 5 skipped", head "99 failed, 2300 passed, 5 skipped", identical failing names. This replaces the older counts in the Evidence table.
+- P3: the Demonstration cites the old-branch commit `8b4aa1db` (rebuilt as `b10a9934`); the older notes on `#board`, `#merge-gate` and test coverage stand.
+
