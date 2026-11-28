@@ -5,6 +5,26 @@
 > this template and deletes the example comment. The same block is the Supervisor's final chat message.
 
 
+## T141 — Docs say whose kit version names a backup · minimal
+Mode: auto
+**Asked:** "let pick the tasks that does not conflict and start doing continous by picking task and continous [admin]"
+**Decisions:**
+1. Took T141 under the session loop: it is in Todo, its dependency is Done, and the peer session that also claimed it handed it over in a message — RULE: docs/claude-md/tracks.md `### Session tags`
+2. Track minimal — RULE: docs/claude-md/tracks.md `## Track rule` (C0, Risk Low, one sentence in two docs, no user data)
+3. The "no interactive input" wording named by the row needed no change: a failed backup now counts as a backup failure, not as an unanswered conflict — FACT: tests/test_update_auto_approve.sh:266 "ok \"SC8: no false 'no interactive input' reason\""
+4. The claim written into the docs is what the code does: Update writes the fetched kit's commit into the lock whatever the per-file answers were — FACT: lib/harness-update.sh:573 "printf '  \"kit_commit\": \"%s\",\n' \"$HARNESS_KIT_COMMIT\""
+5. The site sentence is a new paragraph, not an edit: a page test pins every earlier paragraph — FACT: tests/test_site_visual_first.py:438 "assert not"
+**Checked:**
+- New test `tests/test_t141_backup_origin_docs.py` (2 tests) — 2 failed before the change, 2 pass after
+- Suite: `python3 -m pytest -q -p no:cacheprovider -rf tests .claude/hooks/tests` — `106 failed, 8527 passed, 7 skipped` before the change log line was added; the files that failed, run alone, give `13 failed, 487 passed, 2 skipped` on both the base commit and this branch, with the same 13 names (T385 tracks the suite's order-dependent failures)
+- Real run: the six doc test files after the change log line — `2 failed, 233 passed`; both failures are among the 13 base failures (auto-checked, not /verify)
+- Simplify: skipped: under 20 lines
+- verify: ☑ pass — auto-run by hook, session 2d2ed1e3-5441-45d9-b87d-a02e0f5c7bfb, commit eed0e27047d89600414a109c2644cda32a3daf7a, log .claude/verify-runs/T141-eed0e27047d8.log
+**Files:** `RUNBOOK.md`, `site/docs.html`, `tests/test_t141_backup_origin_docs.py`, `tasks/MINIMAL_LOG.md`
+**Memory:** nothing new
+**Not done:** merge (admin: after the auto verify pass); auto verify: ☑ pass (session 2d2ed1e3-5441-45d9-b87d-a02e0f5c7bfb, commit eed0e27047d89600414a109c2644cda32a3daf7a, log .claude/verify-runs/T141-eed0e27047d8.log)
+Closed: row moved to Done 2026-11-28 — auto verify pass (session 2d2ed1e3-5441-45d9-b87d-a02e0f5c7bfb, commit eed0e27047d89600414a109c2644cda32a3daf7a); Gates 5 and 6 checked
+
 ## T366 — CLAUDE_LEGACY.md places general-agent-template.md in templates/ · minimal
 Mode: auto
 **Asked:** "continue your work on the pending tasks, [admin]"
