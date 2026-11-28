@@ -46,11 +46,11 @@ def required_claims(text: str) -> list[str]:
     out = []
     for sentence in re.split(r"(?<=[.!?;])\s+|\n", text):
         s = sentence.lower()
-        if not re.search(r"`score`|skill: \"score\"|ui-test|easy-ui|easy-verifier|companion score", s):
+        if not re.search(r"`score`|skill: \"score\"|ui-test|easy-ui|easy-verifier|companion score|\b(?:both|either) tools?\b", s):
             continue
         if re.search(r"\boptional\b|\bnot required\b|\bnever required\b|\bno dependency\b", s):
             continue
-        if re.search(r"\brequired\b|\bmandatory\b|\bmust (?:be )?(?:run|use|install)|cannot reach done", s):
+        if re.search(r"\brequired\b|\bmandatory\b|\bmust (?:be )?(?:run|use|install)|cannot reach done|\bneeds? \S+ before done", s):
             out.append(sentence)
     return out
 
@@ -94,6 +94,26 @@ def test_ac5_binding_only_when_run_in_one_sentence():
             "and no dependency.") in _norm(_stage4())
 
 
+def test_ac4_the_gate_limit_is_stated_truthfully():
+    stage = _norm(_stage4())
+    assert "The merge gate enforces only a ticked `fail`, and only while the task is in Ready for Review" in stage
+    assert "Auto close-out checks the `UI:` rows but not the Companion score row" in stage
+    assert "never move a task with a failed row to Done" in stage
+    assert "this enforces the Stage 5 sentence" not in stage
+
+
+def test_ac3_ui_test_names_all_its_preconditions():
+    step = _step("ui-test")
+    assert "a target URL that answers" in step and "at least one of the three rows still open" in step
+
+
+def test_sc2_no_task_guide_sets_its_own_floor():
+    own_floor = re.compile(r"(?im)^[^a-z\n]*floor[^a-z\n]*:")
+    assert own_floor.search("**Floor**: 70")
+    set_by = [p.name for p in sorted((ROOT / "tasks").glob("TASK_GUIDE_*.md")) if own_floor.search(_read(p))]
+    assert set_by == []
+
+
 def test_ac6_a_task_guide_never_names_its_own_floor():
     assert "A `TASK_GUIDE` may never name its own floor." in _norm(_stage4())
 
@@ -122,4 +142,6 @@ def test_ac9_nothing_says_a_tool_is_required():
 def test_ac9_the_check_is_not_vacuous():
     assert required_claims("The `score` skill is mandatory at Stage 4.")
     assert required_claims("A task cannot reach Done without ui-test.")
+    assert required_claims("Both tools are required.")
+    assert required_claims("Every UI task needs ui-test before Done.")
     assert not required_claims("`score` is optional and not required.")
