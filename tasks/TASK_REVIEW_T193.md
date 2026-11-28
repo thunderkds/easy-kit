@@ -15,7 +15,8 @@ Mode: auto
 6. One ticket at a time, only tickets no other session holds — RULE: docs/claude-md/tracks.md § Session tags
 Checks: tests `python3 -m pytest tests/test_companion_doctrine.py` — 15 passed; `python3 -m pytest tests/` at `abe87f7e` — 90 failed, 2353 passed, no new failure (see Evidence); `sh scripts/validate.sh` — PASS; reviews code-review — no P0 or P1 of my own; Reviewer: T193 round 1 changes requested (2 P1, fixed), round 2 PASS at `04d9afb2` (auto-checked, not /verify)
 Memory: `memory/learnings.md` — "A doctrine sentence about a gate must be checked against the gate (T193, 2026-11-28)" (committed on main)
-Not done: merge (admin: after the auto verify pass); auto verify: running (T182); not done: T390 (a failed Companion score row does not stop close-out); the guide's Out of scope text still holds the overstated sentence
+Not done: merge (admin: after the auto verify pass); auto verify: ☑ pass (session 539a2846-5c48-4563-8f16-8776b96f93db, commit 6f9abb5dce96b4f197b754620796b2103034e8c7, log .claude/verify-runs/T193-6f9abb5dce96.log); not done: T390 (a failed Companion score row does not stop close-out); the guide's Out of scope text still holds the overstated sentence
+Closed: row moved to Done 2026-11-28 — auto verify pass (session 539a2846-5c48-4563-8f16-8776b96f93db, commit 6f9abb5dce96b4f197b754620796b2103034e8c7); Gates 5 and 6 checked
 
 ## Evidence
 
@@ -24,7 +25,7 @@ Not done: merge (admin: after the auto verify pass); auto verify: running (T182)
 | **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_companion_doctrine.py`, red first (8 failed), then `15 passed in 0.06s` |
 | Verification command run | ☑ pass | `python3 -m pytest tests/` at `abe87f7e`: `90 failed, 2353 passed`; not green: 88 pass when run alone and 2 also fail on unchanged main. `validate.sh: PASS`. After the review fixes only targeted tests ran |
 | Negative cases hold | ☑ pass | AC 9 probes go red on required-sounding sentences; the floor grep goes red on a set floor; the reviewer probed the gate and close-out on fixtures |
-| verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
+| verify | ☑ pass | auto-run by hook, session 539a2846-5c48-4563-8f16-8776b96f93db, commit 6f9abb5dce96b4f197b754620796b2103034e8c7, log .claude/verify-runs/T193-6f9abb5dce96.log — pass |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | the 7 changed files and the tests that read them; `lane: C1, 7 files, 157 lines, EXCEEDS (files 7 > 6)`: the three extra files are pins |
 | Full smoke suite still green (no regression) | ☑ pass | no new failure (see the verification row); round 2 reviewer: 1 of 1332 and 4 of 255 targeted tests fail, all also on the merge base |
 | **Companion score (easy-verifier)** | ☑ N/A | easy-verifier was not run in this session |
