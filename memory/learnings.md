@@ -3232,3 +3232,9 @@ pytest names `tmp_path` after the test, and the gate's refusal quotes file paths
 - A test that runs `rustc` or another proxy without `cwd=` fails in a full suite run, because an earlier test can leave pytest in a deleted folder (T385). Always pass `cwd`.
 
 **Files**: scripts/agent_ws.py, .claude/hooks/tests/test_agent_ws_t384.py
+
+### 2026-11-29 — A dead verify run, and many sessions on one board (T384)
+- A session that ends mid verify leaves `.claude/verify-runs/<ID>-<commit>.log` holding only its command line. `--start` then refuses that commit. Check that no run process lives, add a report-only commit (it counts as the same code), and start again.
+- Eight sessions can start on one prompt. A ticket claim by message races. `mkdir .claude/hooks/.state/claims/<ID>` plus an `owner` file is atomic. For a write in the main checkout take both lock folders in use (`.claude/verify-runs/main-lock`, then `.claude/hooks/.state/claims/MAIN`) and remove both.
+
+**Files**: .claude/hooks/stop_auto_verify.py
