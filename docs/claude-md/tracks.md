@@ -477,6 +477,13 @@ line. After a pass, the same run closes out a task whose report has the `Mode: a
 A task without it stays in Ready for Review after its pass, and the Supervisor moves it to Done as before.
 The merge stays yours, unless the request carried `[admin]` (`### Admin tag`). You may still run `/verify` yourself at any time; when the run is blocked, you must (with `[admin]`, only after its one retry is blocked too: `### Admin tag`).
 
+**A pass covers only the task's own code (T205).** The merge gate counts a pass that it reads from a working
+tree only when the verified commit is the code of the task's own branches: the branch its board row names, and
+the local branches that name the task. The row's branch must be that code. Another of them may also be an older
+commit that the verified one contains. A row that names no branch requires every such branch to be that code.
+When the row's branch is gone, or no branch is known, only the main checkout's row counts. The refusal names the
+branch and the verified commit. The gate does not compare the merged ref with that commit.
+
 **A task with no runtime surface (T289).** A lone SKIP verdict is a pass in one case. The hook, never the
 model, asks git: it lists the files the task's branch changed since it left `main`
 (`git diff` from the one merge-base of `main` and the head commit, renames off). When every file is in

@@ -158,9 +158,14 @@ GATE_REL = ".claude/hooks/pre_bash_block_unsafe_merge.py"
 #          it counts as a test run, or is read as a GitHub merge, as if bare
 #          (`tasks/TASK_GUIDE_T379.md`, AC 9). Supervisor sign-off under `[admin]`, 2026-11-27, after
 #          a 3-Advocate Debate.
+#   T205 — a working-tree verify pass counts only for the task's own code: `has_filled_verify_row`
+#          binds it to the task's branches (`_task_code_doubt`), so it only adds a refusal
+#          (`tasks/TASK_GUIDE_T205.md`, AC 1-3). Supervisor sign-off under session `[admin]`,
+#          2026-11-27 (the user's "let continuous to finish all tasks [admin]").
 AUTHORISED_TASKS = ("T182", "T188", "T190", "T197", "T196", "T210", "T211", "T232", "T250", "T284",
                     "T289", "T291", "T296", "T295", "T308", "T309", "T317", "T323", "T326", "T341",
-                    "T320", "T354", "T321", "T372", "T370", "T365", "T346", "T348", "T380", "T379")
+                    "T320", "T354", "T321", "T372", "T370", "T365", "T346", "T348", "T380", "T379",
+                    "T205")
 
 
 def _git(root, *args):
