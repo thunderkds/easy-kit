@@ -20,7 +20,8 @@ Mode: auto
 Resolved 2026-11-28: the stop check ran before the review; the lines below and the `code-review` call answer it.
 Checks: tests `python3 -m pytest -q tests/test_t357_start_page.py` — 5 passed; the guide's Verification Command — 235 passed, 2 failed (both also fail without this change); reviews — `Reviewer: T357` round 1 FAIL at `a827ee75` (1 P1, fixed), round 2 PASS at `422bac57`; `code-review` — no open P0 or P1; real run — screenshots at 375, 768 and 1280 px on `a827ee75`, before the wording fix (auto-checked, not /verify)
 Memory: nothing new
-Not done: merge (admin: after the auto verify pass); auto verify: running (T182); the home page link is not in view on first load; body text is 15 px on the whole site (older); the 2 older site test failures
+Not done: merge (admin: after the auto verify pass); auto verify: ☑ pass (session f4eb05a4-c922-4463-b91c-e12e9616a2cc, commit 995850a158abe14ee6bac9179516cba770e7d6f5, log .claude/verify-runs/T357-995850a158ab.log); the home page link is not in view on first load; body text is 15 px on the whole site (older); the 2 older site test failures
+Paused: done not moved — Gate 6: the `UI: Design-system compliance` row has no reason
 
 ## Evidence
 
@@ -29,7 +30,7 @@ Not done: merge (admin: after the auto verify pass); auto verify: running (T182)
 | **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass / ☐ fail | `tests/test_t357_start_page.py`. Red before the page existed: "5 failed in 0.11s" (FileNotFoundError site/start.html). Now: "5 passed in 0.02s" |
 | Verification command run | ☐ pass / ☐ fail | Not ticked: exit is non-zero because of 2 failures that also happen without this change (`git stash push -u`, same command minus the new test: "2 failed, 230 passed"). Output now: FAILED tests/test_site_story.py::test_every_paragraph_item_cell_and_definition_of_the_old_page_is_on_docs<br>FAILED tests/test_site_visual_first.py::test_every_section_shows_at_most_150_words_on_first_load<br>2 failed, 235 passed in 0.85s |
 | Negative cases hold | ☑ pass / ☐ fail | Mutation: a sixth `<section id="sixth">` added to start.html (`git diff --no-index --stat`: "1 file changed, 4 insertions(+)") gave "FAILED tests/test_t357_start_page.py::test_ac1_ac2_exactly_the_five_topic_sections_in_order ... 1 failed, 4 passed"; page restored |
-| verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
+| verify | ☑ pass | auto-run by hook, session f4eb05a4-c922-4463-b91c-e12e9616a2cc, commit 995850a158abe14ee6bac9179516cba770e7d6f5, log .claude/verify-runs/T357-995850a158ab.log — pass; done not moved: Gate 6: the `UI: Design-system compliance` row has no reason |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | The 5 changed files, the site tests that pin them and the doctrine the page quotes; `lane: C1, 5 files, 175 lines, FITS` |
 | Full smoke suite still green (no regression) | ☐ pass / ☐ fail | Not ticked: `python3 -m pytest tests -q` with the change: "90 failed, 2314 passed"; with the change stashed (`-u`): "90 failed, 2309 passed" (difference: the 5 new tests; counts compared, not the failure names). `.claude/hooks/tests/` not run |
 | **Companion score (easy-verifier)** | ☐ pass / ☐ fail / ☑ N/A | Neither companion tool was run by the implementer |
