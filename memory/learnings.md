@@ -3217,3 +3217,10 @@ pytest names `tmp_path` after the test, and the gate's refusal quotes file paths
 - The change log line is optional for a task finished after T344. A branch that leaves it out cannot miscount beside a parallel merge, and needs no rebase (the gate refuses `git rebase` while other tickets are open).
 
 **Files**: skills/ui-test/SKILL.md, site/docs.html, tests/test_stage_names.py
+
+## A doctrine sentence about a gate must be checked against the gate (T193, 2026-11-28)
+
+- "A failed row stops the merge" was false for the Companion score: the merge gate reads companion rows only for Ready for Review, and `auto_closeout.evidence_gaps` checks only the `UI:` rows, so the row moves to Done and the gate then allows the merge (open: T390). Probe the hook on a fixture before the doctrine says what it blocks.
+- An `AGENTS.md` edit moves three pins: the byte cap (`tests/test_claude_md_slim.py`), a `REPLACED_SPANS` pair (`tests/test_agents_md_primary.py`) and `T070_BASELINE_REF` (`.claude/hooks/tests/test_agent_guide_dedup.py`, a branch commit: merge without squash). The line cap is 196.
+
+**Files**: docs/claude-md/pipeline-stages.md, .claude/hooks/lib/auto_closeout.py, tests/test_claude_md_slim.py
