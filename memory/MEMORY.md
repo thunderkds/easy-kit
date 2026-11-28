@@ -172,6 +172,7 @@
 - [T348/T380: `[admin]` runs up to 3 tickets](decisions.md) — a blocked one is parked, noted, never ships
 - [T379: agent-ws is used when on](decisions.md) — 4 hooks; gate counts `scripts/agent_ws.py run --`; leased clean-up
 - [T192: `ui-test` proves desktop only](decisions.md) — a new skill also trips six site/size pins (learnings.md)
+- [T193: probe the gate before the doctrine says what it blocks](learnings.md) — a failed Companion score reaches Done (T390); `AGENTS.md` has three pins
 
 ### Patterns & Gotchas
 - [`[admin]` can't self-merge a task it did not `--start`](learnings.md) — T348: ask about exactly one task; a short `yes` binds
