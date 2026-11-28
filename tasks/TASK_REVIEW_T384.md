@@ -20,9 +20,10 @@ Resumed: 2026-11-28 — the user answered "resume T384"
 10. 2026-11-29, session f4cf4efb took T384 over (the session that held it has ended; the parallel sessions agreed by message and a claim folder). The auto verify run for `62a832a0` left only its command line in the log, with no process and no result, so it is started again on this report-only commit — RULE: `docs/claude-md/tracks.md` § Auto verify (Stop hook)
 Checks: tests — verification command at `0c7f3334`: `231 passed, 2 skipped in 27.03s` (reviewer round 6); full suite at `0c7f3334`: `103 failed, 8592 passed, 7 skipped`, no failing name that the T141 full run on the same base did not have; reviews — `Reviewer: T384` rounds 1-4 FAIL, round 5 PASS at `eed22e99`, round 6 PASS at `0c7f3334`; `code-review` Skill by the Supervisor on `main...5a541803`: no P0-P2, lane check exceeds C2 (warn only); security review by hand on the T384 diff: no HIGH or MEDIUM finding (the built-in skill read the wrong range); real run — `test_real_cargo_keeps_the_same_folder_across_builds_and_a_clean` runs real `new`, `cargo build` twice, `cargo clean` and a rebuild (auto-checked, not /verify)
 Memory: `memory/learnings.md` — "T384: four ways a safety check on a build folder was wrong" (committed on main)
-Not done: merge (admin: after the auto verify pass); auto verify: running (T182)
+Not done: merge (admin: after the auto verify pass); auto verify: ☑ pass (session 361369de-0120-409e-8a10-2a5756eed050, commit 6d4299abf181516e79f48bdfcad38d06b741d762, log .claude/verify-runs/T384-6d4299abf181.log)
 
 ---
+Closed: row moved to Done 2026-11-29 — auto verify pass (session 361369de-0120-409e-8a10-2a5756eed050, commit 6d4299abf181516e79f48bdfcad38d06b741d762); Gates 5 and 6 checked
 
 ## Review round 1
 
@@ -193,7 +194,7 @@ Verification Command in the task worktree (with `-p no:cacheprovider`): `231 pas
 | **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `.claude/hooks/tests/test_agent_ws_t384.py` — `python3.12 -m pytest .claude/hooks/tests/test_agent_ws_t384.py -q` at `0c7f3334`: `64 passed in 9.76s`; with the T379 and T345 files on python3: `231 passed, 2 skipped in 43.39s` |
 | Verification command run | ☑ pass | reviewer round 6 at `0c7f3334`: `231 passed, 2 skipped in 27.03s` |
 | Negative cases hold | ☑ pass | red before each fix: `8 failed, 16 passed` on the `main` script (round 1), `19 failed, 33 passed` before the round 1 fix, `5 failed, 54 passed` before the symlink fix, `2 failed, 62 passed` before the byte-reading fix |
-| verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
+| verify | ☑ pass | auto-run by hook, session 361369de-0120-409e-8a10-2a5756eed050, commit 6d4299abf181516e79f48bdfcad38d06b741d762, log .claude/verify-runs/T384-6d4299abf181.log — pass |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | `scripts/agent_ws.py`, `docs/agent-ws.md`, the T384 test file, the T345 and T379 tests; `cleanup_task.py` read as a caller only |
 | Full smoke suite still green (no regression) | ☑ pass | no regression, but not green: `103 failed, 8592 passed, 7 skipped` at `0c7f3334`; no failing name is new against the T141 full run on the same base (T385 tracks them) |
 | **Companion score (easy-verifier)** | ☐ N/A | no companion tool was run |
