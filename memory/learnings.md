@@ -3201,4 +3201,6 @@ pytest names `tmp_path` after the test, and the gate's refusal quotes file paths
 - Every branch adds one `<li>` at the same place in `site/docs.html` and edits the same count, so the second merge conflicts (T379 then T357). `.claude/hooks/tests/merge_gate_guard.py` `AUTHORISED_TASKS` does the same for two gate tasks (T379, T205).
 - While any ticket is parked, `git merge main` in a task branch is refused when `main` shares base commits with a parked branch, so a conflicted ticket cannot update itself: create the later branch after the earlier merge, or ask to rebuild it.
 - Merged 2026-11-28: T379. Its real-project proof is T388; the merged-ref gap in the merge gate that the T205 Debate found is T389.
+- The change log count merges silently wrong: both sides write the same new number, so git keeps it with no conflict. Count the `<li>` items after every merge or rebuild.
+- The rebuild that worked (T357, on the user's "continue"): in the task's worktree `git switch -c <branch>-v2 main`, then `git cherry-pick <old base>..<old tip>`; keep the old branch; turn the `Paused:` line into `Resumed:`; point the board row at the new branch; then a new reviewer spawn and a new verify run.
 

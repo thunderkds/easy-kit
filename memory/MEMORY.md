@@ -384,3 +384,4 @@
 - [Full suite: ~100 order failures on `main`](learnings.md) — compare failure IDs from the same kind of run, never counts
 - [A failure test asserts the reason (T163)](learnings.md) — a shared warning line passes for the wrong cause
 - [T319: the literal `\` reading only adds or tightens](decisions.md) — shared matching unchanged; a `\` command gets no predicted exemption; gaps in T382
+- [Parked loop tickets and the change log](learnings.md) — create the next branch after the last merge; a stuck branch is rebuilt (`-v2` + cherry-pick) on the user's yes; count the change log items
