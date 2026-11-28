@@ -17,9 +17,10 @@ Mode: auto
 8. The session loop runs one ticket at a time, and takes only tickets no other session holds — RULE: docs/claude-md/tracks.md § Session tags
 Checks: tests `python3 -m pytest tests/test_companion_scoring_skills.py` — 47 passed; full suite at `65652623` — 106 failed, 8554 passed, none new (see Evidence); reviews code-review — 2 P1 and 1 P2 found and fixed; security-review — no findings; Reviewer: T192 rounds 1 and 2 — PASS at `eb22da2a`; real run: two easy-ui sessions, one passed, one failed on the broken page (auto-checked, not /verify)
 Memory: `memory/learnings.md` — "A new skill trips six site and size pins; read the tool before you promise what it checks (T192, 2026-11-28)" (committed on main)
-Not done: merge (admin: after the auto verify pass); auto verify: running (T182); not done: the change log line for this task; `skills/ux-evaluate/SKILL.md` still offers easy-ui for 375px, which it cannot drive; reviewer P3s (a partly filled unticked row, holes in the `requires_easy_ui` test probe)
+Not done: merge (admin: after the auto verify pass); auto verify: ☑ pass (session f6741c04-3b1a-489a-b1d6-df402c88f012, commit d4c3170e14b954d1c3188228c672ae65f0cd12ad, log .claude/verify-runs/T192-d4c3170e14b9.log); not done: the change log line for this task; `skills/ux-evaluate/SKILL.md` still offers easy-ui for 375px, which it cannot drive; reviewer P3s (a partly filled unticked row, holes in the `requires_easy_ui` test probe)
 
 Notes: both Advocate prompts named `tasks/TASK_GUIDE_T192.md`, against the `resolve-question` rule that they carry no guide path. The sensitive-path hook did not ask about 1 Bash call (a commit message matched `**/secrets/**`); it was logged in `sensitive-admin-ff1b8f65-f4e9-440f-8c8c-3256e277867a.jsonl`.
+Closed: row moved to Done 2026-11-28 — auto verify pass (session f6741c04-3b1a-489a-b1d6-df402c88f012, commit d4c3170e14b954d1c3188228c672ae65f0cd12ad); Gates 5 and 6 checked
 
 ## Evidence
 
@@ -28,7 +29,7 @@ Notes: both Advocate prompts named `tasks/TASK_GUIDE_T192.md`, against the `reso
 | **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_companion_scoring_skills.py` (T192 section, AC 1-12 and the review findings). Red first: 13 failed before the skill existed, then `47 passed in 2.95s` |
 | Verification command run | ☑ pass | at `eb22da2a`: `47 passed`; `-k "task_guide_template or ui_method"` `2 passed, 2427 deselected`; `validate.sh: PASS` |
 | Negative cases hold | ☑ pass | AC 10 probes go red on a required-sounding sentence; reviewer mutations on a scratch copy turned the AC 1, 5, 6, 10 and 11 tests red; the broken-page session failed (Demonstration) |
-| verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
+| verify | ☑ pass | auto-run by hook, session f6741c04-3b1a-489a-b1d6-df402c88f012, commit d4c3170e14b954d1c3188228c672ae65f0cd12ad, log .claude/verify-runs/T192-d4c3170e14b9.log — pass |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | the branch diff (8 files) plus the tests that read them; `lane: C2, FITS; unpredicted: site/docs.html, tasks/TASK_GUIDE_T192.md` |
 | Full smoke suite still green (no regression) | ☑ pass | no new failure, not a green suite: at `65652623` `106 failed, 8554 passed, 7 skipped`; run alone in the task checkout 13 of them fail, 8 on unchanged main too and 5 read live parked reports and fail in the main checkout too; the reviewer's own two full runs at head and main gave identical failing names. The later commits were checked with the targeted tests only |
 | **Companion score (easy-verifier)** | ☑ N/A | easy-verifier was not run in this session |
