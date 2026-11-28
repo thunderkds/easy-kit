@@ -24,9 +24,10 @@ Resumed: 2026-11-28 — the user answered "continue [admin]" to the request to r
 3. T357 resumed after its park — RULE: `docs/claude-md/tracks.md` § Stops that stay
 Resumed: 2026-11-28 — the user answered "just continous the work [admin]" to the request to rebuild this branch; read as a yes. Rebuilt on `main` `8d2335cf` as `feat/t357-start-page-v2`; the old branch `feat/t357-start-page` is kept at `033a48f1`
 4. In the rebuilt change log both new lines are kept, T357 before T379 (the order the work was planned), and the count is 109 — RULE: `site/docs.html` § Change log
-Not done: merge (admin: after the auto verify pass); auto verify: running (T182); the home page link is not in view on first load; body text is 15 px on the whole site (older); the 2 older site test failures
+Not done: merge (admin: after the auto verify pass); auto verify: ☑ pass (session 28cb612a-2c6a-4be5-b175-5645065a5573, commit 73dbfca06abbc0d82eae6c217e9103b281fce33d, log .claude/verify-runs/T357-73dbfca06abb.log); the home page link is not in view on first load; body text is 15 px on the whole site (older); the 2 older site test failures
 Checks (rebuilt branch): `python3 scripts/agent_ws.py run -- python3 -m pytest tests/test_site*.py tests/test_t357_start_page.py` — 254 passed, 2 failed (the same two older failures)
 Resolved 2026-11-28: the first close-out refused Gate 6 on the design-system row; the row's Notes were reworded.
+Closed: row moved to Done 2026-11-28 — auto verify pass (session 28cb612a-2c6a-4be5-b175-5645065a5573, commit 73dbfca06abbc0d82eae6c217e9103b281fce33d); Gates 5 and 6 checked
 
 ## Evidence
 
@@ -35,7 +36,7 @@ Resolved 2026-11-28: the first close-out refused Gate 6 on the design-system row
 | **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass / ☐ fail | `tests/test_t357_start_page.py`. Red before the page existed: "5 failed in 0.11s" (FileNotFoundError site/start.html). Now: "5 passed in 0.02s" |
 | Verification command run | ☐ pass / ☐ fail | Not ticked: exit is non-zero because of 2 failures that also happen without this change (`git stash push -u`, same command minus the new test: "2 failed, 230 passed"). Output now: FAILED tests/test_site_story.py::test_every_paragraph_item_cell_and_definition_of_the_old_page_is_on_docs<br>FAILED tests/test_site_visual_first.py::test_every_section_shows_at_most_150_words_on_first_load<br>2 failed, 235 passed in 0.85s |
 | Negative cases hold | ☑ pass / ☐ fail | Mutation: a sixth `<section id="sixth">` added to start.html (`git diff --no-index --stat`: "1 file changed, 4 insertions(+)") gave "FAILED tests/test_t357_start_page.py::test_ac1_ac2_exactly_the_five_topic_sections_in_order ... 1 failed, 4 passed"; page restored |
-| verify | ☑ pass | auto-run by hook, session f4eb05a4-c922-4463-b91c-e12e9616a2cc, commit 995850a158abe14ee6bac9179516cba770e7d6f5, log .claude/verify-runs/T357-995850a158ab.log — pass; done not moved: Gate 6: the `UI: Design-system compliance` row has no reason |
+| verify | ☑ pass | auto-run by hook, session 28cb612a-2c6a-4be5-b175-5645065a5573, commit 73dbfca06abbc0d82eae6c217e9103b281fce33d, log .claude/verify-runs/T357-73dbfca06abb.log — pass |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | The 5 changed files, the site tests that pin them and the doctrine the page quotes; `lane: C1, 5 files, 175 lines, FITS` |
 | Full smoke suite still green (no regression) | ☐ pass / ☐ fail | Not ticked: `python3 -m pytest tests -q` with the change: "90 failed, 2314 passed"; with the change stashed (`-u`): "90 failed, 2309 passed" (difference: the 5 new tests; counts compared, not the failure names). `.claude/hooks/tests/` not run |
 | **Companion score (easy-verifier)** | ☐ pass / ☐ fail / ☑ N/A | Neither companion tool was run by the implementer |
