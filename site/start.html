@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Easy Kit: start here</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23121413'/%3E%3Cpath d='M8 23 L16 9 L24 23' fill='none' stroke='%233CF5A8' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body id="top">
+
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+<div class="site-header-inner">
+  <div class="brand-wrap">
+    <a class="brand" href="index.html">
+      <svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <rect x="0.75" y="0.75" width="24.5" height="24.5" rx="5"/>
+        <circle cx="8" cy="8" r="2"/><circle cx="18" cy="9" r="2"/><circle cx="13" cy="19" r="2"/>
+        <path d="M9.9 8.2 L16.1 8.8 M9.2 9.8 L11.9 17.2 M16.9 10.8 L14.1 17.2"/>
+      </svg>
+      Easy Kit
+    </a>
+    <span class="tag-version">supervisor kit &middot; v2.3.0</span>
+  </div>
+  <div class="header-actions">
+    <nav class="page-nav" aria-label="Pages">
+    <a href="index.html">Home</a>
+    <a href="docs.html">Docs</a>
+    </nav>
+    <nav class="family-nav" aria-label="Easy Kit family">
+    <a href="https://personal-agentic-claude.vercel.app/" aria-current="page"><span class="dot" aria-hidden="true"></span>Easy Kit</a>
+    <a href="https://easy-verifier.vercel.app/"><span class="dot" aria-hidden="true"></span>Easy Verifier</a>
+    <a href="https://easy-ui-mcp.vercel.app/"><span class="dot" aria-hidden="true"></span>Easy UI</a>
+    <a href="https://easy-memory.vercel.app/"><span class="dot" aria-hidden="true"></span>Easy Memory</a>
+    <a href="https://easy-personal.vercel.app/"><span class="dot" aria-hidden="true"></span>Easy Personal</a>
+    <a class="btn btn-secondary" href="https://github.com/thunderkds/easy-kit">GitHub</a>
+    </nav>
+  </div>
+</div>
+</header>
+
+<main id="main" class="content story">
+
+<div class="hero">
+  <p class="eyebrow">&gt; start here</p>
+  <h1>The minimum you need to know</h1>
+  <p class="lead">You ask an AI assistant for a change. In Easy Kit, the assistant that runs the job is called the Supervisor. You meet these five things first.</p>
+</div>
+
+<section id="track">
+<h2>Track</h2>
+<p>A track is the path your request takes. A rule picks it, and the Supervisor tells you which one and why, in one line.</p>
+<ul>
+  <li><strong>Minimal track:</strong> small, low-risk work. A test first, then the change, a real run and a short record.</li>
+  <li><strong>Extended track:</strong> the full pipeline of planning, building and review. For example, a job with three or more files, a screen to design, or medium or high risk.</li>
+</ul>
+<p>You can reply <code>full</code> or <code>minimal</code> to change the track.</p>
+</section>
+
+<section id="session-tag">
+<h2>Session tag</h2>
+<p>Type a tag in your request, and the Supervisor works without asking you questions. It still pauses for a few serious stops, such as a safety block.</p>
+<ul>
+  <li><code>[ticket]</code>: it works through the board, one task at a time. After a task passes its check, it pushes that task's branch. It does not merge.</li>
+  <li><code>[admin]</code>: it works through the board, up to 3 tasks at once. After a task passes its check, it may merge and push it. On a new project, it still asks you the first questions.</li>
+  <li><code>[stop]</code>: ends the session tag.</li>
+</ul>
+<p><code>[ticket]</code> and <code>[admin]</code> hold for the whole session, until <code>[stop]</code> or another tag. A resumed session needs the tag again.</p>
+<p><code>[auto]</code> also stops the questions, but for one request only. It never merges or pushes.</p>
+</section>
+
+<section id="task-guide">
+<h2>Task guide</h2>
+<p>On the extended track, each task has a written guide: <code>tasks/TASK_GUIDE_Txxx.md</code>. It says what to build, how to check it and which files to change. Without a guide, no code is written.</p>
+<p>The minimal track has no guide. It records what was decided in <code>tasks/MINIMAL_LOG.md</code>.</p>
+</section>
+
+<section id="board">
+<h2>Board</h2>
+<p>The board is the list of tasks, in <code>PROJECT_KANBAN.md</code>. A task moves from <code>Todo</code> to <code>In Progress</code>, then <code>Ready for Review</code>, then <code>Done</code>. The Supervisor keeps it up to date.</p>
+</section>
+
+<section id="merge-gate">
+<h2>Merge gate</h2>
+<p>The merge gate is a script that checks a <code>git push</code> or <code>git merge</code> the assistant tries to run. It blocks the command while an open task that it checks has no passing <code>verify</code> result, which shows that the work really runs.</p>
+<p>On the extended track, it also blocks the merge until a separate reviewer has checked that code.</p>
+<p>Without <code>[admin]</code>, a task merges only when you ask. The gate runs on Claude Code only, not on Codex or Cursor.</p>
+</section>
+
+<p class="story-actions"><a class="btn btn-secondary" href="index.html">Back to the home page</a> <a class="btn btn-secondary" href="docs.html">Read the docs</a></p>
+
+</main>
+
+<footer class="story-footer">
+  <nav class="family-nav family-nav-drawer" aria-label="Easy Kit family (footer)">
+    <a href="https://personal-agentic-claude.vercel.app/" aria-current="page"><span class="dot" aria-hidden="true"></span>Easy Kit</a>
+    <a href="https://easy-verifier.vercel.app/"><span class="dot" aria-hidden="true"></span>Easy Verifier</a>
+    <a href="https://easy-ui-mcp.vercel.app/"><span class="dot" aria-hidden="true"></span>Easy UI</a>
+    <a href="https://easy-memory.vercel.app/"><span class="dot" aria-hidden="true"></span>Easy Memory</a>
+    <a href="https://easy-personal.vercel.app/"><span class="dot" aria-hidden="true"></span>Easy Personal</a>
+    <a class="btn btn-secondary" href="https://github.com/thunderkds/easy-kit">GitHub</a>
+  </nav>
+</footer>
+
+</body>
+</html>
