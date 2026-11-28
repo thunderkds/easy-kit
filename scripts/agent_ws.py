@@ -15,7 +15,8 @@ prints the absolute path as the only stdout line; every other line goes to stder
 `/dev/shm`, `/tmp` with 4 GB free, at `<mount>/agent-ws-<uid>/<repo id>/<name>-<token>/`; the
 `agent-ws-<uid>` folder is 0700, owned by the user, never a symlink. The worktree's untracked
 `.cargo/config.toml` holds only `[build] target-dir` (cargo merges it with ~/.cargo/config.toml).
-With no fit tmpfs, the worktree keeps an on-disk `target/`. A full tmpfs mid-build fails with
+With no fit tmpfs, the worktree keeps an on-disk `target/`; `run` then uses the project's own
+`target-dir` instead when `configured_target` finds it safe. A full tmpfs mid-build fails with
 cargo's own error: the free-space check at `new` is the only guard.
 
 `rm` and `gc` reuse the removal rules of `scripts/cleanup_task.py`: they refuse, and remove
@@ -558,11 +559,10 @@ def disk_target(path):
     return os.path.join(path, crates[0] if len(crates) == 1 else "", "target")
 
 
-def configured_target(path, cwd):
-    """The `target-dir` the project's own cargo config sets for a call in cwd, when it is safe to
-    use: strictly inside the worktree and holding no tracked file (`cargo clean` empties it).
-    Configs are read as cargo reads them, nearest first, never above the worktree. Else None."""
-    root, here = os.path.realpath(path), os.path.realpath(cwd)
+def named_target(root, cwd):
+    """The absolute `target-dir` the project's own cargo config names for a call in cwd, or None.
+    Configs are read as cargo reads them, nearest first, never above the worktree."""
+    here = os.path.realpath(cwd)
     while tomllib and (here == root or here.startswith(root + os.sep)):
         for name in ("config", "config.toml"):  # cargo reads only the first one a folder has
             config = os.path.join(here, ".cargo", name)
@@ -571,17 +571,69 @@ def configured_target(path, cwd):
             try:
                 with open(config, "rb") as f:
                     table = tomllib.load(f).get("build", {})
+                if not isinstance(table, dict):
+                    return None
                 if "target-dir" not in table:
                     break
-                target = os.path.realpath(os.path.join(here, table["target-dir"]))
-            except (OSError, TypeError, ValueError):
+                return os.path.realpath(os.path.join(here, table["target-dir"]))
+            except (OSError, TypeError, ValueError, RecursionError):
                 return None
-            if not target.startswith(root + os.sep):
-                return None
-            tracked = git(root, "ls-files", "-z", "--", f":(literal){os.path.relpath(target, root)}")
-            return target if tracked.returncode == 0 and not tracked.stdout else None
         here = os.path.dirname(here)
     return None
+
+
+def made_by_cargo(folder):
+    """cargo marks a folder only when it creates it."""
+    tag = os.path.join(folder, "CACHEDIR.TAG")
+    if os.path.islink(tag) or not os.path.isfile(tag):
+        return False
+    with open(tag, "rb") as f:
+        head = f.read(512)
+    return head.startswith(b"Signature: 8a477f597d28d172789f06886806bc55") \
+        and b"created by cargo" in head
+
+
+def why_not_used(root, target):
+    """Why `run` must not build into this folder (`cargo clean` empties it). None: it may."""
+    if not target.startswith(root + os.sep):
+        return "it is not inside the worktree"
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}  # ask this worktree
+    folder = target
+    while folder != root:
+        if os.path.lexists(os.path.join(folder, ".git")):
+            return "it is in another git repository"
+        rel = os.path.relpath(folder, root)
+        done = subprocess.run(["git", "-C", root, "ls-files", "-s", "-z", "--", f":(literal){rel}"],
+                              capture_output=True, text=True, errors="replace", env=env)
+        if done.returncode != 0:
+            return "git cannot list its files"
+        entries = [e for e in done.stdout.split("\0") if e]
+        if folder == target and entries:
+            return "it holds tracked files"
+        if any(e.startswith("160000 ") and e.partition("\t")[2] == rel for e in entries):
+            return "it is in a submodule"
+        folder = os.path.dirname(folder)
+    if os.path.lexists(target) and not made_by_cargo(target):
+        return "it exists and cargo did not make it (no cargo CACHEDIR.TAG)"
+    return None
+
+
+def configured_target(path, cwd):
+    """The project's own `target-dir` when it is safe to use: strictly inside the worktree, in no
+    other git repository or submodule, holding no tracked file, and absent or made by cargo.
+    Else None, with the reason on stderr when the project did name a folder."""
+    root = os.path.realpath(path)
+    target = named_target(root, cwd)
+    if target is None:
+        return None
+    try:
+        why = why_not_used(root, target)
+    except (OSError, ValueError) as exc:
+        why = f"it cannot be checked: {exc}"
+    if why:
+        err(f"target-dir {target} not used: {why}")
+        return None
+    return target
 
 
 def build_env(lease):

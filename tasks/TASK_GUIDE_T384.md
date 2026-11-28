@@ -64,6 +64,9 @@ file crashes `new` and leaves a tmpfs build folder"*.
 | 4 | A config that cannot be read or parsed, or whose `target-dir` is not a string, changes nothing: `run` keeps its own folder and does not crash | FR-001 |
 | 5 | A repo that tracks `.cargo` as a regular file: `new` exits 0, says the on-disk `target/` is kept, creates no tmpfs build folder, and `rm` then removes the worktree | "crashes `new` and leaves a tmpfs build folder" |
 | 7 | A `target-dir` whose folder holds a tracked file (`.`, `src`, a folder above the crate) is never used: a later `cargo clean` there could delete source | FR-001 (`rm` never loses work) |
+| 8 | A `target-dir` in a submodule (checked out or not) or another git repository is never used | FR-001, review round 1 |
+| 9 | A folder that exists and that cargo did not make (no `CACHEDIR.TAG` with cargo's line) is never used; `run` names the folder and the reason on stderr; a cargo-made folder stays in use across builds and a clean | review round 1 |
+| 10 | The tracked check ignores the caller's `GIT_*` variables | review round 1 |
 | 6 | `docs/agent-ws.md` says what `run` now does with a crate's own `target-dir` | FR-003 |
 
 ---
@@ -109,6 +112,7 @@ python3 -m pytest .claude/hooks/tests/test_agent_ws_t384.py .claude/hooks/tests/
 ## Questions Log
 
 - 2026-11-28 DEBATE what should `run` do with a crate's own relative `target-dir`? → use it only when the lease has no tmpfs folder and it resolves strictly inside the worktree to a folder with no tracked file; else today's folder (Advocate 1: honor it inside the worktree, and refuse a folder that holds a tracked file; Advocate 2: honor it inside the worktree, and refuse an empty value or a folder that holds a crate) ⚠ decided for you — please review (reports/question_T384_20261128T154840.html)
+- 2026-11-28 DEBATE which rule decides that a configured build folder is safe to use? → inside the worktree, in no other git repository or submodule, no tracked file, and absent or made by cargo; else today's folder, said on stderr (Advocate 1: absent or cargo-tagged, plus a same-repo and gitlink check; Advocate 2: absent or cargo-tagged, no scan below the folder, an upward `.git` check optional) ⚠ decided for you — please review
 
 ---
 

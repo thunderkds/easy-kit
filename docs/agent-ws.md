@@ -39,10 +39,13 @@ python3 scripts/agent_ws.py gc [--dry-run]      # removes worktrees whose owner 
   with `CARGO_TARGET_DIR` set in your shell ignores the worktree's folder: `new` warns.
   `run` wins over a `target-dir` in a cargo config too, so two worktrees never share a folder.
   One case differs, when the worktree has no tmpfs folder: `run` uses the project's own
-  `target-dir` if it resolves inside the worktree and holds no tracked file. It reads the configs
-  as cargo does, from the folder you start `run` in up to the worktree root. Start `run` in the
-  crate folder for a crate that names its own folder: from the root, cargo does not read its
-  config. This needs Python 3.11 or later.
+  `target-dir` if it resolves inside the worktree and holds no tracked file. The folder must also
+  be outside every submodule and other git repository, and either not exist yet or carry the
+  `CACHEDIR.TAG` file that cargo writes into a folder it makes. A folder you made yourself is
+  refused, even when empty: `cargo clean` would delete its files. `run` then says why on stderr
+  and uses `<crate>/target`. It reads the configs as cargo does, from the folder you start `run`
+  in up to the worktree root. Start `run` in the crate folder for a crate that names its own
+  folder: from the root, cargo does not read its config. This needs Python 3.11 or later.
 - **Leases.** `new` writes `<git common dir>/agent-ws/leases/<name>.json` with the owner process.
   `gc` removes a worktree only when that process is gone and `rm` would allow it. A worktree made
   by plain `git worktree add` has no lease, and `gc` never touches it.
