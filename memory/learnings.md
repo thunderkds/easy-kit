@@ -3209,3 +3209,11 @@ pytest names `tmp_path` after the test, and the gate's refusal quotes file paths
 - Two reviewer rounds each found a condition that could be removed with all tests green. Before spawning the reviewer, remove each new condition in a scratch clone and see a test fail; include the git-error and `except` paths.
 - A script that mutates a file must check every pattern first and restore in `finally`, or one bad pattern leaves the clone mutated.
 - Parallel sessions: another session's Stop check counts a task it only read files of, and appends `Paused:` lines to that report. Read another session's worktree only when you need to; strip such a line before committing.
+
+## A new skill trips six site and size pins; read the tool before you promise what it checks (T192, 2026-11-28)
+
+- Adding one skill needs: the `Skills (N)` heading and both number strips in `site/docs.html` and `site/index.html`, a chip on both pages, `scripts/gen_kit_explorer.py`, the chip count in `tests/test_stage_names.py`, and a free word under the 150-word cap of the docs skills section. `TASK_GUIDE_template.md` has a line cap in `.claude/hooks/tests/test_vital_slice.py`.
+- A guide written weeks earlier assumed easy-ui could drive three viewports. The running server has no viewport tool (`browser.newContext()` with no options), so one session proves desktop only. Read the server source before the skill claims a row.
+- The change log line is optional for a task finished after T344. A branch that leaves it out cannot miscount beside a parallel merge, and needs no rebase (the gate refuses `git rebase` while other tickets are open).
+
+**Files**: skills/ui-test/SKILL.md, site/docs.html, tests/test_stage_names.py
