@@ -20,7 +20,7 @@ from test_merge_gate_t210 import gate  # noqa: E402
 
 assert gate and verified  # the fixtures, imported for pytest
 
-VERB_HINT = "in the clause that names the task"
+VERB_HINT = "last clause must name that task and say `merge` or `push`"
 
 
 @pytest.mark.parametrize("question", [

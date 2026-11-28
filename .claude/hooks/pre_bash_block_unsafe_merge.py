@@ -2522,7 +2522,7 @@ SHORT_YES_MAX = 40
 MERGE_ASK = re.compile(r"(?<![\w./-])(?:merge|push)(?![\w/-])", re.I)
 ANSWER_HINT = ("a bare yes binds only when the Supervisor's last message asked about exactly one "
                "task; else reply with the task ID and `[admin]`. The question's last clause must "
-               "name that task and say `merge` or `push` in the clause that names the task")
+               "name that task and say `merge` or `push`")
 
 
 def _short_yes(text):
