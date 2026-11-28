@@ -111,8 +111,7 @@ If docs/legacy/ exists (legacy mode): also read `docs/legacy/risk-hotspots.md` a
 
 > **Only fill for tasks with a UI component. Delete this entire section for pure-backend tasks.**
 > Each row must name a verification method and produce pasted evidence before Done (Hard-Stop Gate 6).
-> "Manual" is only acceptable for C0 tasks — C1+ must use an automated tool or LLM-vision screenshot.
-> An easy-ui session (`Skill({ skill: "ui-test" })`) is one method among these, not required. A session that ran is binding: it must pass.
+> "Manual" is only acceptable for C0 tasks — C1+ must use an automated tool or LLM-vision screenshot. An easy-ui session (`Skill({ skill: "ui-test" })`) is one method among these, not required. A session that ran is binding: it must pass.
 
 ### 1. Visual Regression
 
