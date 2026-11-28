@@ -133,3 +133,5 @@ Test first, in temporary git repos built like `test_t205_verify_row_branch.py`. 
 ---
 
 ## Questions Log
+
+- 2026-11-28 DEBATE Which rule decides which incoming refs the gate refuses? → unsettled, parked (Advocate 1: judge refs and push side parents, cover by a waiting task or a branch-named task; Advocate 2: the same, and check closed-out Done tasks; Advocate 3: the same, and judge direct commits on main) ⚠ not decided — needs the user
