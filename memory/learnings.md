@@ -3189,3 +3189,10 @@ The test board had no `team`, so the pull stopped on the config error and the wa
 pytest names `tmp_path` after the test, and the gate's refusal quotes file paths. `"parked" in text` and `"cap" in text` passed from the path alone; a mutation (comments read as parked lines) stayed green. Assert the refusal's own phrase (`is parked`, `cap of 3`).
 
 **Files**: .claude/hooks/tests/test_t380_parked_ticket.py
+
+## The `[admin]` loop: touching an unfinished ticket blocks every later merge (2026-11-28)
+
+- Rule: before you touch another session's In Progress or Ready for Review ticket (edit its report, run its tests, set it as the active task), decide whether the loop takes it. The picked-ticket rule is Todo only (`docs/claude-md/tracks.md` `### Session tags`). T357's merge was refused with `this session holds 4 tasks In Progress or Ready for Review (T205, T357, T379, T387), above the loop's cap of 3`.
+- A Ready for Review row with no verify result (T379) also fails the board-wide merge check, so check for one before the loop starts new tickets.
+- Close-out Gate 6 reads a `<name>` in an Evidence Notes cell as an unfilled placeholder: write tag names without angle brackets.
+
