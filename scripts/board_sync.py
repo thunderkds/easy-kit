@@ -94,6 +94,9 @@ DEFAULT_BOARD_NAMES = {"Todo": "Todo", "In Progress": "In Progress",
                        "Ready for Review": "In Review", "Done": "Done"}
 
 
+TEAM_COMMANDS = ("pull", "create", "triage")  # the commands that send the team id
+
+
 class ConfigError(Exception):
     pass
 
@@ -108,23 +111,29 @@ def make_board(config, root):
                               "shell profile; the key is never stored in a file")
         team = config.get("team")
         if not isinstance(team, str) or not team:
-            team = _team_id(key, config.get("team_key"))
+            team_key = config.get("team_key")
+            if not isinstance(team_key, str) or not team_key:
+                raise ConfigError("`team` is missing from .claude/board.json; run "
+                                  "`python3 scripts/board_sync.py init` again")
+            team = ""  # `resolve_team` looks it up, only for a command that sends it
         return LinearBoard(key, team, config.get("project") or None), key
     if kind == "fake":
         return FakeBoard.from_file(os.path.join(root, str(config.get("fake_board", "")))), None
     raise ConfigError(f"unknown board {render.one_line(kind)!r} in .claude/board.json")
 
 
-def _team_id(key, team_key):
-    """The id of the Linear team whose key is `team_key`: `init` with `mcp` stores the key only,
-    because it makes no request (T383)."""
-    if not isinstance(team_key, str) or not team_key:
-        raise ConfigError("`team` is missing from .claude/board.json; run "
-                          "`python3 scripts/board_sync.py init` again")
-    for team in LinearBoard(key, "").list_teams():
-        if team.get("id") and str(team.get("key", "")).casefold() == team_key.casefold():
-            return str(team["id"])
-    raise ConfigError(f"no Linear team has the key {render.one_line(team_key)!r}; "
+def resolve_team(board, config):
+    """Give a Linear board with no team id the id of the team whose key is `team_key`:
+    `init` with `mcp` stores the key only, because it makes no request (T383). It makes a
+    request, so a command that can queue its write offline never calls it."""
+    if config.get("board") != "linear" or board.team:
+        return
+    wanted = config["team_key"]
+    for team in board.list_teams():
+        if team.get("id") and str(team.get("key", "")).casefold() == wanted.casefold():
+            board.team = str(team["id"])
+            return
+    raise ConfigError(f"no Linear team has the key {render.one_line(wanted)!r}; "
                       f"check `team_key` in .claude/board.json")
 
 
@@ -705,6 +714,8 @@ def main(argv=None, root=None):
     try:
         board, secret = make_board(config, root)
         use_decision_doc(board, config)
+        if args.command in TEAM_COMMANDS:
+            resolve_team(board, config)
         if args.command == "pull":
             return pull(board, config, root)
         if args.command == "flush":
