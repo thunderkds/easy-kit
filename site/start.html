@@ -54,7 +54,7 @@
 <p>A track is the path your request takes. A rule picks it, and the Supervisor tells you which one and why, in one line.</p>
 <ul>
   <li><strong>Minimal track:</strong> small, low-risk work. A test first, then the change, a real run and a short record.</li>
-  <li><strong>Extended track:</strong> the full pipeline of planning, building and review. For example, a job with three or more files, a screen to design, or medium or high risk.</li>
+  <li><strong>Extended track:</strong> the full pipeline of planning, building and review. For example, a job with three or more files, any change to a screen, or medium or high risk.</li>
 </ul>
 <p>You can reply <code>full</code> or <code>minimal</code> to change the track.</p>
 </section>
@@ -73,18 +73,18 @@
 
 <section id="task-guide">
 <h2>Task guide</h2>
-<p>On the extended track, each task has a written guide: <code>tasks/TASK_GUIDE_Txxx.md</code>. It says what to build, how to check it and which files to change. Without a guide, no code is written.</p>
+<p>On the extended track, each task has a written guide: <code>tasks/TASK_GUIDE_Txxx.md</code>. It says what to build, how to check it and which files to change. On this track, no code is written without a guide.</p>
 <p>The minimal track has no guide. It records what was decided in <code>tasks/MINIMAL_LOG.md</code>.</p>
 </section>
 
 <section id="board">
 <h2>Board</h2>
-<p>The board is the list of tasks, in <code>PROJECT_KANBAN.md</code>. A task moves from <code>Todo</code> to <code>In Progress</code>, then <code>Ready for Review</code>, then <code>Done</code>. The Supervisor keeps it up to date.</p>
+<p>The board is the list of tasks, in <code>PROJECT_KANBAN.md</code>. An extended-track task moves from <code>Todo</code> to <code>In Progress</code>, then <code>Ready for Review</code>, then <code>Done</code>. A minimal-track task is added at <code>Ready for Review</code>. The Supervisor keeps the board up to date; after an automatic check passes in auto mode, a script moves the task to <code>Done</code>.</p>
 </section>
 
 <section id="merge-gate">
 <h2>Merge gate</h2>
-<p>The merge gate is a script that checks a <code>git push</code> or <code>git merge</code> the assistant tries to run. It blocks the command while an open task that it checks has no passing <code>verify</code> result, which shows that the work really runs.</p>
+<p>The merge gate is a script that checks a <code>git push</code> or <code>git merge</code> the assistant tries to run. It blocks the command while a task that it checks is still <code>In Progress</code>, or waits at <code>Ready for Review</code> with no passing <code>verify</code> result.</p>
 <p>On the extended track, it also blocks the merge until a separate reviewer has checked that code.</p>
 <p>Without <code>[admin]</code>, a task merges only when you ask. The gate runs on Claude Code only, not on Codex or Cursor.</p>
 </section>

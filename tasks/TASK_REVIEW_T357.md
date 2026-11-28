@@ -74,3 +74,49 @@ index.html words 300
 **DELTA**: A new user can open one page from the home page or the README and read the five things they meet first.
 
 **WITNESS**: captured by the implementing agent (frontend-developer) on 2026-11-28; not yet confirmed from `memory/event-trace/T357.jsonl` by a second party.
+
+---
+
+## Reviewer findings
+
+Reviewer: independent qa-expert spawn, 2026-11-28, commit `a827ee7570f25943a6d6f58aee1a99e7f149f315`, diff `main...a827ee75` (main = merge base = `38aa0800`).
+
+**Verdict: FAIL** (one P1, on AC 4; a text-only fix).
+
+`Skill({ skill: "code-review" })` did **not** run: the call returned `No such tool available: Skill`. This is a manual review of the diff. It does not count as a `code-review` Skill call in the trace.
+
+### Findings
+
+1. **P1, AC 4, `site/start.html` `#board`.** The page says: "A task moves from `Todo` to `In Progress`, then `Ready for Review`, then `Done`." This is not true for a minimal-track task. `docs/claude-md/tracks.md` `## Minimal-track flow` step 7: "Add one board row under Ready for Review in `PROJECT_KANBAN.md`". The same page introduces both tracks. Fix: limit the sentence to the extended track, and say that a minimal-track task is added at `Ready for Review`.
+2. **P2, `site/index.html:216-218`, link placement.** The link is outside `<main>`. `<main>` already holds 300 words (Demonstration: "index.html words 300"), and `tests/test_site_story.py::test_main_holds_at_most_300_words` caps `<main>` at 300. So the new words are not counted by that cap. The Evidence does not say this. In `index-1280.png` the button also sits alone below "Go deeper", after a large gap, at the very bottom; a new user is unlikely to see it. AC 3 is still met. The Supervisor decides: accept and record it, or move the link into `<main>` (hero actions) and cut as many words.
+3. **P2, AC 4, `#track`.** "a screen to design" is narrower than the rule. `tracks.md` `## Track rule`: "A UI component: the Gate 6 design Evidence rows do not fit a Decision record" (any UI component, not only a new design). A reader can think that a small UI change is minimal track. The list also omits the user-data row; "For example" covers that omission. Suggested text: "any change to a screen".
+4. **P3, `#merge-gate`.** "It blocks the command while an open task that it checks has no passing `verify` result" is incomplete: an `In Progress` task of this session blocks whatever its result says (`pre_bash_block_unsafe_merge.py` `main()`: "Tasks still In Progress"; `tracks.md` `## Hooks for a task with no guide`). "which shows that the work really runs" is also not true for a `skip-pass` (docs-only) result.
+5. **P3, `#task-guide`.** "Without a guide, no code is written." is true only on the extended track. The paragraph starts with that scope, but the next paragraph says the minimal track has no guide. "On this track, ..." removes the doubt.
+6. **P3, `#board`.** "The Supervisor keeps it up to date." In auto mode the hook, not the Supervisor, moves a row to `Done`.
+7. **P3, tests.** `test_ac4_...` checks only that each `<code>` word exists in the doctrine. It cannot catch findings 1 or 3. AC 4 rests on this manual check. AC 5 sideways scroll has no automated test.
+
+### AC 4, sentence check
+
+All other sentences agree with `AGENTS.md` and `tracks.md`: the one-line track statement; the minimal-track steps (short form); `full` / `minimal`; `[ticket]` (one at a time, pushes the task branch, no merge); `[admin]` (up to 3, merge and push after a pass, first questions on a new project); `[stop]`; session duration and resume; `[auto]` (one request, no merge or push); guide path and content; `MINIMAL_LOG.md`; the reviewer requirement; "merges only when you ask" without `[admin]`; Claude Code only.
+
+### Acceptance Criteria
+
+| AC | Result |
+|----|--------|
+| 1 five sections in order | pass |
+| 2 no other topic section | pass (the hero and the two return buttons are not topic sections) |
+| 3 links from index and README | pass |
+| 4 agrees with doctrine | **fail** (finding 1) |
+| 5 theme.css, no other host, no sideways scroll | pass |
+
+### Evidence rows, reproduced
+
+- New tests: 5 pass. Red first: not reproduced exactly. With `start.html` removed from an export of the head commit, "4 failed, 1 passed" (the index/README test passes because the links exist there). The implementer's "5 failed" was before the links.
+- Verification command (in the worktree): "2 failed, 235 passed", the same two names as claimed. Both are also in the full-suite failures on base (see smoke note).
+- Negative case: a sixth section gave "1 failed, 4 passed" on `test_ac1_ac2_exactly_the_five_topic_sections_in_order` (run on a scratch export).
+- Responsiveness: headless Chrome re-run gave the claimed values for both pages: 360/360, 753/753, 1265/1265. The 44px tap probe was not re-run.
+- Visual and design system: viewed `start-375.png`, `start-fold-1280.png`, `index-1280.png`; no overlap; no `<style>` or `style=`; `theme.css` unchanged. The other screenshots were not viewed.
+- BEFORE: second-party check done. `memory/event-trace/T357.jsonl` line 24 is the capture call at 04:25:37Z; the implementation commit `8b4aa1db` is at 04:34:44Z.
+- `.claude/hooks/tests/` was not run.
+- Outside the diff: `## Auto decisions` holds only a hook `Paused:` line (no decision line, `Checks:`, `Memory:` or `Not done:`). Auto close-out needs these.
+- Smoke suite, reproduced: worktree head "90 failed, 2314 passed"; scratch clones: base `38aa0800` "90 failed, 2309 passed", head `a827ee75` "90 failed, 2314 passed". The sorted failing test names of base and head are identical (`diff` exit 0), which closes the implementer's "counts compared, not the failure names". No regression from this diff. The suite is not green on base, so the row cannot read pass.
