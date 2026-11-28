@@ -265,19 +265,30 @@ def test_without_tomllib_the_old_folder_is_used(tmp_path, env):
     code = ("import sys; sys.modules['tomllib'] = None; sys.path.insert(0, sys.argv[1]); "
             "import agent_ws; print(agent_ws.configured_target(sys.argv[2], sys.argv[2] + '/rust'))")
     r = subprocess.run([sys.executable, "-c", code, os.path.join(ROOT, "scripts"), wt],
-                       capture_output=True, text=True, env=env)
+                       cwd=wt, capture_output=True, text=True, env=env)
     assert r.stdout.strip() == "None", r.stderr
+
+
+@pytest.fixture
+def back_to_root():
+    yield
+    os.chdir(ROOT)
 
 
 @NEEDS_TOMLLIB
 @pytest.mark.skipif(not HAS_CARGO, reason="no cargo")
 @pytest.mark.parametrize("triple", [False, True])
+@pytest.mark.usefixtures("back_to_root")
 def test_real_cargo_keeps_the_same_folder_across_builds_and_a_clean(tmp_path, env, triple):
     e, _ = cargo_env(env, tmp_path)
     wt = new_wt(crate_repo(tmp_path, toml("../deep/out")), e, "real")
+    gone = tmp_path / "gone"  # an earlier test can leave pytest in a deleted folder
+    gone.mkdir()
+    os.chdir(gone)
+    gone.rmdir()
     cwd, out = os.path.join(wt, "rust"), os.path.join(wt, "deep", "out")
     host = [line.split()[1] for line in subprocess.run(
-        ["rustc", "-vV"], env=e, capture_output=True, text=True).stdout.splitlines()
+        ["rustc", "-vV"], cwd=cwd, env=e, capture_output=True, text=True).stdout.splitlines()
         if line.startswith("host:")][0]
     build = ["cargo", "build", "--offline"] + (["--target", host] if triple else [])
     for command in (build, build, ["cargo", "clean"], build):
@@ -305,7 +316,7 @@ def test_a_symlink_loop_never_leads_the_build_folder_outside(tmp_path, env, pyth
     code = ("import sys; sys.path.insert(0, sys.argv[1]); import agent_ws; "
             "print(agent_ws.configured_target(sys.argv[2], sys.argv[2] + '/rust'))")
     r = subprocess.run([python, "-c", code, os.path.join(ROOT, "scripts"), wt],
-                       capture_output=True, text=True, env={**env, "PYTHONDONTWRITEBYTECODE": "1"})
+                       cwd=wt, capture_output=True, text=True, env={**env, "PYTHONDONTWRITEBYTECODE": "1"})
     assert r.stdout.strip() == "None", r.stdout + r.stderr
 
 
