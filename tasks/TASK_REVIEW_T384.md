@@ -17,9 +17,9 @@ Mode: auto
 8. Review round 4: git's file list is read as bytes, so no submodule name is rewritten — RULE: `skills/code-review/SKILL.md` § Phase 4 — Apply Safe Fixes
 9. Resume the ticket after the step-limit stop — RULE: `tasks/TASK_REVIEW_T384.md` § Auto decisions
 Resumed: 2026-11-28 — the user answered "resume T384"
-Checks: tests — verification command at `eed22e99`: `231 passed, 2 skipped` (reviewer round 5); full suite at `eed22e99`: `108 failed, 8587 passed, 7 skipped`, and against the T141 full run on the same base the only new names are `test_real_cargo_keeps_the_same_folder_across_builds_and_a_clean[False]` and `[True]` (`IndexError: list index out of range`; they pass when the agent-ws files run alone; cause not found); reviews — `Reviewer: T384` rounds 1-4 FAIL, round 5 PASS at `eed22e99`; `code-review` Skill by the Supervisor on `main...5a541803`: no P0-P2, lane check exceeds C2 (warn only); security review by hand on the T384 diff: no HIGH or MEDIUM finding (the built-in skill read the wrong range); real run — `new`, `cargo build`, `rm` on a throwaway crate on the first commit `a2c6ea3a`: status clean (auto-checked, not /verify)
-Memory: nothing written yet — the T384 pass runs when the ticket resumes
-Not done: merge (admin: after the auto verify pass); auto verify: not started
+Checks: tests — verification command at `0c7f3334`: `231 passed, 2 skipped in 27.03s` (reviewer round 6); full suite at `0c7f3334`: `103 failed, 8592 passed, 7 skipped`, no failing name that the T141 full run on the same base did not have; reviews — `Reviewer: T384` rounds 1-4 FAIL, round 5 PASS at `eed22e99`, round 6 PASS at `0c7f3334`; `code-review` Skill by the Supervisor on `main...5a541803`: no P0-P2, lane check exceeds C2 (warn only); security review by hand on the T384 diff: no HIGH or MEDIUM finding (the built-in skill read the wrong range); real run — `test_real_cargo_keeps_the_same_folder_across_builds_and_a_clean` runs real `new`, `cargo build` twice, `cargo clean` and a rebuild (auto-checked, not /verify)
+Memory: `memory/learnings.md` — "T384: four ways a safety check on a build folder was wrong" (committed on main)
+Not done: merge (admin: after the auto verify pass); auto verify: running (T182)
 
 ---
 
@@ -167,16 +167,34 @@ No new finding in this diff.
 
 ---
 
+## Review round 6
+
+Reviewer: qa-expert, fresh context, commit `0c7f33346b906e3c2b579b97e7f6322825520050`; scope `git diff eed22e99..0c7f3334 -- .claude/hooks/tests scripts docs` (only `test_agent_ws_t384.py` changed). No code, test or doc was changed and nothing was committed. Earlier probes and the full smoke suite were not run.
+
+Can the changed tests still fail (mutations in a scratch clone, `-k 'real_cargo or tomllib_the_old or symlink_loop'`, base `9 passed`):
+- `cwd=cwd` removed from the `rustc -vV` call: both real-cargo cases fail (`IndexError`), so the deleted-folder setup does reproduce the dependency.
+- `configured_target` always returns None: both real-cargo cases fail (`rust/target` instead of `deep/out`).
+- The refusal switched off (`if why:` to `if False:`): all 6 symlink-loop cases run here fail.
+- The tomllib test only gained `cwd=wt`; its assertion is unchanged (not mutated).
+
+Harm: a test that leaves pytest in a deleted folder, run before the whole file: `65 passed`. The changed subprocess calls run in the throwaway worktree. The task worktree stayed clean after the run.
+
+Finding 1 (P3, not blocking): `back_to_root` moves to `ROOT`, not to the folder pytest was in. When pytest starts elsewhere, later tests run with the checkout root as current folder (observed). No effect found; the verification run starts at `ROOT`.
+
+Verification Command in the task worktree (with `-p no:cacheprovider`): `231 passed, 2 skipped in 27.03s`.
+
+**Verdict: PASS**
+
 ## Evidence
 
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
-| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☐ pass / ☐ fail | [test file path(s) — required before Done] |
-| Verification command run | ☑ pass | reviewer round 5 at `eed22e99`: `231 passed, 2 skipped in 31.20s` |
-| Negative cases hold | ☐ pass / ☐ fail | [paste the red run against the prior content, or the mutation diff (`git diff --stat`, non-empty) before each verdict] |
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `.claude/hooks/tests/test_agent_ws_t384.py` — `python3.12 -m pytest .claude/hooks/tests/test_agent_ws_t384.py -q` at `0c7f3334`: `64 passed in 9.76s`; with the T379 and T345 files on python3: `231 passed, 2 skipped in 43.39s` |
+| Verification command run | ☑ pass | reviewer round 6 at `0c7f3334`: `231 passed, 2 skipped in 27.03s` |
+| Negative cases hold | ☑ pass | red before each fix: `8 failed, 16 passed` on the `main` script (round 1), `19 failed, 33 passed` before the round 1 fix, `5 failed, 54 passed` before the symlink fix, `2 failed, 62 passed` before the byte-reading fix |
 | verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
-| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☐ pass / ☐ fail | [what was reviewed vs. skipped, and why] |
-| Full smoke suite still green (no regression) | ☐ fail | `108 failed, 8587 passed, 7 skipped`; 2 of the failing names are this task's real-cargo tests |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | `scripts/agent_ws.py`, `docs/agent-ws.md`, the T384 test file, the T345 and T379 tests; `cleanup_task.py` read as a caller only |
+| Full smoke suite still green (no regression) | ☑ pass | no regression, but not green: `103 failed, 8592 passed, 7 skipped` at `0c7f3334`; no failing name is new against the T141 full run on the same base (T385 tracks them) |
 | **Companion score (easy-verifier)** | ☐ N/A | no companion tool was run |
 | **UI: Visual regression (diff or verdict pasted)** | ☐ N/A | no UI: a Python script and a Markdown doc |
 | **UI: Design-system compliance (tokens/colors/typography verified)** | ☐ N/A | no UI: a Python script and a Markdown doc |
@@ -190,8 +208,8 @@ No new finding in this diff.
 
 **BEFORE**: 2026-11-28T15:43:07+07:00, `python3 -m pytest .claude/hooks/tests/test_agent_ws_t384.py -q` on the unchanged script: `2 failed in 0.86s`, `FileExistsError: [Errno 17] File exists: '…/wt-f1/.cargo'`
 
-**AFTER**: [pending]
+**AFTER**: 2026-11-28, `python3.12 -m pytest .claude/hooks/tests/test_agent_ws_t384.py -q` at `0c7f3334`: `64 passed in 9.76s`
 
-**DELTA**: [pending]
+**DELTA**: A project that names its own build folder inside a worktree keeps it under `agent-ws run` when `cargo clean` cannot harm other files there, and `new` no longer crashes on a tracked `.cargo` file.
 
-**WITNESS**: [pending]
+**WITNESS**: `Reviewer: T384` round 6, a fresh qa-expert context, ran the verification command at `0c7f3334` (record in `memory/event-trace/T384.jsonl`)
