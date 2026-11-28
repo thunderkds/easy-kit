@@ -108,11 +108,24 @@ def make_board(config, root):
                               "shell profile; the key is never stored in a file")
         team = config.get("team")
         if not isinstance(team, str) or not team:
-            raise ConfigError("`team` is missing from .claude/board.json")
+            team = _team_id(key, config.get("team_key"))
         return LinearBoard(key, team, config.get("project") or None), key
     if kind == "fake":
         return FakeBoard.from_file(os.path.join(root, str(config.get("fake_board", "")))), None
     raise ConfigError(f"unknown board {render.one_line(kind)!r} in .claude/board.json")
+
+
+def _team_id(key, team_key):
+    """The id of the Linear team whose key is `team_key`: `init` with `mcp` stores the key only,
+    because it makes no request (T383)."""
+    if not isinstance(team_key, str) or not team_key:
+        raise ConfigError("`team` is missing from .claude/board.json; run "
+                          "`python3 scripts/board_sync.py init` again")
+    for team in LinearBoard(key, "").list_teams():
+        if team.get("id") and str(team.get("key", "")).casefold() == team_key.casefold():
+            return str(team["id"])
+    raise ConfigError(f"no Linear team has the key {render.one_line(team_key)!r}; "
+                      f"check `team_key` in .claude/board.json")
 
 
 def write_atomically(root, files):
@@ -598,7 +611,7 @@ def init(root, ask, make_adapter, env, out, err):
             if not me:
                 err("[board] init: no usable user name; nothing written")
                 return 1
-            chosen = {"me": me, "status_map": {}}
+            chosen = {"team_key": team_key, "me": me, "status_map": {}}
         else:
             if not key:
                 out("LINEAR_API_KEY is not set. Create a key in Linear (Settings > API) and add "
