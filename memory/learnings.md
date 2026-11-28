@@ -3250,3 +3250,8 @@ pytest names `tmp_path` after the test, and the gate's refusal quotes file paths
 - Site and hook-table tests read the working copy of `.claude/settings.json`, so an uncommitted change in the main checkout fails them there and not in a worktree.
 
 **Files**: .claude/hooks/lib/auto_closeout.py, site/docs.html, tests/test_site_story.py, tests/test_site_content.py
+
+### 2026-11-29 — A merge gate change needs a guard-list entry the permission check can refuse (T162)
+- A commit that edits the merge gate fails 3 guard tests until its task ID is in `AUTHORISED_TASKS` (`.claude/hooks/tests/merge_gate_guard.py`). In auto mode the permission check refused that edit ("Undermining Oversight"). Plan a gate task so the user can approve the entry before the review round, because the entry changes code.
+
+**Files**: .claude/hooks/tests/merge_gate_guard.py, .claude/hooks/pre_bash_block_unsafe_merge.py

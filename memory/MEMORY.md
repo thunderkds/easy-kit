@@ -391,3 +391,4 @@
 - [T205: a verify pass covers only the task's own branches](decisions.md) — name the branch on the row; a diverged old branch refuses; merged ref still unchecked (T389)
 - [Gate change: one failing test per condition](learnings.md) — mutate before review; another session's Stop check can write into your report
 - [Dead verify run; many sessions on one board](learnings.md) — T384: new report commit restarts it; claim a ticket with `mkdir`
+- [Gate change needs a guard-list entry](learnings.md) — T162: the permission check can refuse it; get it approved before review
