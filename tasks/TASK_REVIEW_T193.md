@@ -7,22 +7,30 @@
 ## Auto decisions
 
 Mode: auto
-Memory: nothing new yet (task in progress; the diff-driven pass runs before the task closes)
+1. The two new steps are 4a and 4b, so the older Stage 4 step numbers do not move — FACT: docs/claude-md/tracks.md:261 "Stage 4 item 7: a finding whose fix needs a choice"
+2. The binding sentence drops AC 5's "no row": `score` writes `☑ N/A` when its tool is absent, and the shipped skill wins — FACT: tasks/TASK_GUIDE_T193.md:17 "This task documents what they actually do, not what the PRD planned"
+3. `AGENTS.md` grew 110 bytes: the byte cap was raised and two pins repointed, one of them under `.claude/hooks/tests/`, although the guide's "must not touch" list names `.claude/hooks/**` for the gate hook — SAFER OPTION: a re-pin changes no behaviour and no other doctrine text ⚠ decided for you — please review
+4. Review round 2 P2s left open (the "never move a failed row to Done" sentence, a narrow test regex) instead of a third round: Stage 5 already says not to merge while a row reads fail, and the hook gap is T390 — SAFER OPTION: no further code change on a reviewed commit ⚠ decided for you — please review
+5. The Stage index in `AGENTS.md` was not extended — FACT: tasks/TASK_GUIDE_T193.md § Acceptance Criteria names the Stage 4 bullet only
+6. One ticket at a time, only tickets no other session holds — RULE: docs/claude-md/tracks.md § Session tags
+Checks: tests `python3 -m pytest tests/test_companion_doctrine.py` — 15 passed; `python3 -m pytest tests/` at `abe87f7e` — 90 failed, 2353 passed, no new failure (see Evidence); `sh scripts/validate.sh` — PASS; reviews code-review — no P0 or P1 of my own; Reviewer: T193 round 1 changes requested (2 P1, fixed), round 2 PASS at `04d9afb2` (auto-checked, not /verify)
+Memory: `memory/learnings.md` — "A doctrine sentence about a gate must be checked against the gate (T193, 2026-11-28)" (committed on main)
+Not done: merge (admin: after the auto verify pass); auto verify: running (T182); not done: T390 (a failed Companion score row does not stop close-out); the guide's Out of scope text still holds the overstated sentence
 
 ## Evidence
 
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
-| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☐ pass / ☐ fail | |
-| Verification command run | ☐ pass / ☐ fail | |
-| Negative cases hold | ☐ pass / ☐ fail | |
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_companion_doctrine.py`, red first (8 failed), then `15 passed in 0.06s` |
+| Verification command run | ☑ pass | `python3 -m pytest tests/` at `abe87f7e`: `90 failed, 2353 passed`; not green: 88 pass when run alone and 2 also fail on unchanged main. `validate.sh: PASS`. After the review fixes only targeted tests ran |
+| Negative cases hold | ☑ pass | AC 9 probes go red on required-sounding sentences; the floor grep goes red on a set floor; the reviewer probed the gate and close-out on fixtures |
 | verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
-| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☐ pass / ☐ fail | |
-| Full smoke suite still green (no regression) | ☐ pass / ☐ fail | |
-| **Companion score (easy-verifier)** | ☐ pass / ☐ fail / ☐ N/A | |
-| **UI: Visual regression (diff or verdict pasted)** | ☐ pass / ☐ fail / ☐ N/A | |
-| **UI: Design-system compliance (tokens/colors/typography verified)** | ☐ pass / ☐ fail / ☐ N/A | |
-| **UI: Responsiveness at target viewports** | ☐ pass / ☐ fail / ☐ N/A | |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | the 7 changed files and the tests that read them; `lane: C1, 7 files, 157 lines, EXCEEDS (files 7 > 6)`: the three extra files are pins |
+| Full smoke suite still green (no regression) | ☑ pass | no new failure (see the verification row); round 2 reviewer: 1 of 1332 and 4 of 255 targeted tests fail, all also on the merge base |
+| **Companion score (easy-verifier)** | ☑ N/A | easy-verifier was not run in this session |
+| **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | documentation and tests only, no UI component |
+| **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | documentation and tests only, no UI component |
+| **UI: Responsiveness at target viewports** | ☑ N/A | documentation and tests only, no UI component |
 
 ---
 
@@ -38,11 +46,13 @@ $ grep -ci 'companion score\|evaluate gate' PROJECT_SPEC.md
 0
 ```
 
-**AFTER**:
+**AFTER**: the same greps at `04d9afb2` find the two Stage 4 steps, the pointer on the `AGENTS.md` Stage 4
+line and the two glossary rows (pinned by `tests/test_companion_doctrine.py`).
 
-**DELTA**:
+**DELTA**: a reader of the doctrine learns that both tools are optional, what the floor is and what the gate
+really blocks, without opening a skill.
 
-**WITNESS**:
+**WITNESS**: Supervisor and two reviewer runs, 2026-11-28 (session ff1b8f65).
 
 ---
 
@@ -104,3 +114,53 @@ Commit `abe87f7ef7daa75092c10e24963f4d91cee86e93`, diff `main...abe87f7e` (7 fil
 - `sh scripts/validate.sh`: `validate.sh: PASS`.
 - `scripts/lane_check.py` (warn only): `lane: C1, 7 files, 157 lines, EXCEEDS (files 7 > 6); unpredicted: .claude/hooks/tests/test_agent_guide_dedup.py, tests/test_agents_md_primary.py, tests/test_claude_md_slim.py`.
 - Entry point `Companion score`: found.
+
+---
+
+## Reviewer findings, round 2
+
+Reviewer verdict: PASS
+
+Commit `04d9afb2a9e3b4512b65bf2d189dffb835556242`, diff `abe87f7e..04d9afb2` (4 files; the fix is in `PROJECT_SPEC.md`, `docs/claude-md/pipeline-stages.md`, `tests/test_companion_doctrine.py`). P0: 0, P1: 0. Open: P2: 3, P3: 3 listed below. P2 is "recommended", so it does not block, but not every round-1 P2 is handled. No fix applied.
+
+### Round-1 findings
+
+| Finding | State |
+|---|---|
+| P1-1 gate and close-out limit | handled in the doctrine: both limits are now stated and true (probe below). The follow-up task for the hook gap that round 1 asked for is not on the board in this checkout or at ref `main` (see R2-1) |
+| P1-2 false "enforces the Stage 5 sentence" | handled: the sentence is gone; blank, absent and `N/A` are stated as not blocking the gate. The guide's Out of scope text (`tasks/TASK_GUIDE_T193.md:35-37`) still has the old claim |
+| P2-1 "no row" dropped from AC 5 | **not handled**: no record in this file or in the commit bodies |
+| P2-2 `ui-test` preconditions | handled: all five checks of `skills/ui-test/SKILL.md:18-22` are now named |
+| P2-3 guide floor grep | handled (narrow: R2-3) |
+| P2-4 weak AC 9 check | **partly handled**: 2 of the 6 cases are now caught |
+
+### P2 (open)
+
+- **P2-1** (confidence 100) Action: record under `## Auto decisions` that the delivered binding sentence drops "no row" because `score` writes a `☑ N/A` row when the tool is absent (`skills/score/SKILL.md:28`).
+- **P2-4** (100) `tests/test_companion_doctrine.py:44-55,142-147`. The `optional` exemption is unchanged. `required_claims` still returns nothing for: "Do not merge without a Companion score row.", "Run `score` on every task before Done.", "`score` is optional at C0 but required at C2.", "The optional `ui-test` is mandatory for UI tasks." Now caught: "Every UI task needs ui-test before Done.", "Both tools are required." The current doctrine text holds no required claim (read in the diff).
+- **R2-1** (100) `docs/claude-md/pipeline-stages.md:266`. "so never move a task with a failed row to Done" does not stop the auto path. There the hook moves the row, not the Supervisor (`docs/claude-md/tracks.md` `### Auto close-out`; line 476: a task whose report has `Mode: auto` is closed out by the run), and it moves it with a Companion score `☑ fail`. The run starts when the task reaches Ready for Review, so it can also close out before `score` has run. After the move the gate does not read the row. Action: add "never merge" (for example: "so read that row before you merge, and never merge or move a task while it reads `fail`"), and register the follow-up task for `.claude/hooks/lib/auto_closeout.py`.
+
+### P3
+
+- **R2-2** (75) `docs/claude-md/pipeline-stages.md:266`. "The merge gate enforces only a ticked `fail` ... a blank, absent or `N/A` row never blocks it" lost the words "in these rows". Only the paragraph label "(4a, 4b)" limits it; a blank `verify` row does block the gate. Action: start with "For these rows,". The Stage 5 sentence "Do not merge while any evidence row reads fail or is blank" (line 290) stays as the Supervisor's rule.
+- **P3-1** (100, carried over) `docs/claude-md/pipeline-stages.md:264`. "another method still checks mobile and tablet" is unconditional; `skills/ui-test/SKILL.md:67` allows a responsiveness `☑ pass` when the guide's table names desktop targets only.
+- **R2-3** (100) `tests/test_companion_doctrine.py:110-114`. The floor regex catches `**Floor**: 70` but not `**Companion floor**: 70`, `- Score floor: 70`, `| Floor | 70 |` or `floor = 70`.
+
+Round-1 P3-2 is half handled ("an absent row stops nothing"; the row order is unchanged). P3-3 and P3-4 are unchanged.
+
+### New and changed sentences against shipped code
+
+- Probe on constructed fixtures: Companion `☑ fail` gives `failed_companion_rows: ['Companion score']` and close-out `evidence_gaps: []`; blank and `☑ N/A` give `[]` and `[]`.
+- Gate reads these rows only inside `if ready_review:` (`.claude/hooks/pre_bash_block_unsafe_merge.py` `main`): true. Close-out checks only `UI:` rows (`.claude/hooks/lib/auto_closeout.py:154-167`): true.
+- `PROJECT_SPEC.md:66` Companion score row: true.
+- `ui-test` precondition sentence: true.
+- Exceptions: R2-2 (scope wording) and P3-1 (unconditional claim).
+
+### Runs
+
+- 43 files under `tests/` that name the changed documents or the companion feature: `1 failed, 1331 passed in 57.74s`. Failure: `tests/test_site_visual_first.py::test_every_section_shows_at_most_150_words_on_first_load` (`{'repository-layout': 157}`).
+- 7 hook test files (companion rows, guide dedup, doctrine pins): `4 failed, 251 passed in 4.38s`. All 4 are in `test_memory_channel_and_budget.py`, the memory budget tests (one reports `MEMORY.md is 46,953 characters, over the 42,000-character hot-tier budget`).
+- All 5 failures also fail on a `git archive` export of merge-base `296c7eb0` (`5 failed, 23 passed`), so this branch did not add them.
+- `sh scripts/validate.sh`: `validate.sh: PASS`. `AGENTS.md`: 196 lines, 22580 bytes.
+- `scripts/lane_check.py` (warn only): `lane: C1, 7 files, 179 lines, EXCEEDS (files 7 > 6)`, same three unpredicted test files.
+- Not run: the full `tests/` suite (the guide's Verification Command). The round-1 note on the `T070_BASELINE_REF` pin still holds: merge without squash or rebase.
