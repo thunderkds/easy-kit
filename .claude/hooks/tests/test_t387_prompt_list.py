@@ -19,10 +19,14 @@ ASKS = (
     "config/app.production.json", "src/application-prod.yml", "helm/values_prod.yaml",
     ".env.prod", ".env.production", ".env.production.local", "deploy/prod.env",
     "production.env",
+    "terraform/prod.tfvars", "infra/prod.tfvars", "terraform/envs/production.tfvars",
+    "terraform/app.prod.tfvars", "infra/app-prod.tf", "config/app.prod.toml",
+    "config/application_production.properties",
 )
 SILENT = (
     ".env.local", ".env.development", ".env.test", ".env.example", "app/.env.staging",
-    "infra/main.tf", "terraform/vpc.tf", "config/dev.json", "config/app.development.json",
+    "infra/main.tf", "terraform/vpc.tf", "terraform/dev.tfvars", "config/dev.json",
+    "config/app.development.json",
     "docs/prod-notes.md",
 )
 

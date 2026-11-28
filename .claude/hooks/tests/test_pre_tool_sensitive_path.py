@@ -118,8 +118,8 @@ class SensitivePathHookTest(unittest.TestCase):
             lines = [l.strip() for l in f if l.strip() and not l.startswith("#")]
         self.assertEqual(lines, [
             ".env", "**/secrets/**", "**/*.pem", "**/*.key", ".env.prod*",
-            "{prod,production}.env", "**/prod*.{yml,yaml,json,tf}",
-            "**/*{.,-,_}{prod,production}.{yml,yaml,json,tf,toml,properties}",
+            "{prod,production}.env", "**/prod*.{yml,yaml,json,tf,tfvars}",
+            "**/*{.,-,_}{prod,production}.{yml,yaml,json,tf,tfvars,toml,properties}",
         ])
 
     # --- SC1 / SC2 / AC2: Edit and Write ----------------------------------
