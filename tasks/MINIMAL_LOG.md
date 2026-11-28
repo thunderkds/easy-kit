@@ -19,9 +19,11 @@ Mode: auto
 - Suite: `python3 -m pytest -q -p no:cacheprovider -rf tests .claude/hooks/tests` — `106 failed, 8527 passed, 7 skipped` before the change log line was added; the files that failed, run alone, give `13 failed, 487 passed, 2 skipped` on both the base commit and this branch, with the same 13 names (T385 tracks the suite's order-dependent failures)
 - Real run: the six doc test files after the change log line — `2 failed, 233 passed`; both failures are among the 13 base failures (auto-checked, not /verify)
 - Simplify: skipped: under 20 lines
+- verify: ☑ pass — auto-run by hook, session 2d2ed1e3-5441-45d9-b87d-a02e0f5c7bfb, commit eed0e27047d89600414a109c2644cda32a3daf7a, log .claude/verify-runs/T141-eed0e27047d8.log
 **Files:** `RUNBOOK.md`, `site/docs.html`, `tests/test_t141_backup_origin_docs.py`, `tasks/MINIMAL_LOG.md`
 **Memory:** nothing new
-**Not done:** merge (admin: after the auto verify pass); auto verify: running (T182)
+**Not done:** merge (admin: after the auto verify pass); auto verify: ☑ pass (session 2d2ed1e3-5441-45d9-b87d-a02e0f5c7bfb, commit eed0e27047d89600414a109c2644cda32a3daf7a, log .claude/verify-runs/T141-eed0e27047d8.log)
+Closed: row moved to Done 2026-11-28 — auto verify pass (session 2d2ed1e3-5441-45d9-b87d-a02e0f5c7bfb, commit eed0e27047d89600414a109c2644cda32a3daf7a); Gates 5 and 6 checked
 
 ## T366 — CLAUDE_LEGACY.md places general-agent-template.md in templates/ · minimal
 Mode: auto
