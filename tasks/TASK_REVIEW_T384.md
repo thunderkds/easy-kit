@@ -13,6 +13,7 @@ Mode: auto
 4. After review round 1: the folder must also be in no submodule or other git repository, and be absent or made by cargo — DEBATED: absent or cargo-tagged, plus the repository check (Advocate 1: absent or cargo-tagged, with a same-repo and gitlink check; Advocate 2: absent or cargo-tagged, no scan below the folder, an upward `.git` check optional) ⚠ decided for you — please review
 5. Review round 1 findings 3 to 7 are fixed in the same round; each fix has one shape — RULE: `skills/code-review/SKILL.md` § Phase 4 — Apply Safe Fixes
 6. Review round 2: the symlink-loop hole is closed by refusing any link left in the resolved path, and the fallback folder is no longer reported as refused; the `--target-dir <folder>/sub` case is left as it is (safe direction, reason printed) — RULE: `skills/code-review/SKILL.md` § Phase 4 — Apply Safe Fixes
+7. Review round 3: the submodule name that is not UTF-8 is read byte for byte; the three overlapping guards the tests do not separate stay as they are (each backs up another) — RULE: `skills/code-review/SKILL.md` § Phase 4 — Apply Safe Fixes
 Checks: in progress; `.claude/hooks/tests/test_agent_ws_t384.py` 2 tests failed before the `.cargo` guard and pass after it (auto-checked, not /verify)
 Memory: not run yet — the task is in progress; the diff-driven pass runs before the run ends
 Not done: merge (admin: after the auto verify pass); auto verify: not started
@@ -94,6 +95,38 @@ Note, not a finding: `build.build-dir = "../notes"` makes `cargo clean` delete `
 Python 3.14 and 3.12: `cargo clean` lost no file for untracked, ignored, tracked, root, `.git` file, `.cargo`, outside, symlink, `..` after a link or a missing name, nested and bare repository, and `include` cases. The chosen folder stayed the same after each tried subcommand (build, check, clippy, test, doc, rustdoc, bench, run, package, fix, install, vendor, metadata, tree, fetch, clean, fmt, generate-lockfile), after a compile error and a `build.rs` panic, across 6 concurrent first builds, and through a symlinked path to the worktree. A root-crate config was used from the root and from subfolders; an existing ignored parent folder did not cause a refusal.
 
 **Verdict: FAIL**
+
+---
+
+## Review round 3
+
+Reviewer: qa-expert, fresh context, commit `6c939f9d079dc8effdab3789234e76d22310aaf7`, diff `main...6c939f9d`. `code-review` and the security review were done by hand from `skills/code-review/SKILL.md` and `references/security-reviewer.md`, in one context (no separate persona or verifier spawns). No code, test or doc was changed in the worktree. Probes ran on a scratch clone and throwaway repos (Python 3.14.4, 3.12.3, 3.11.11, 3.10.16; cargo 1.99.1).
+
+Scope: `scripts/agent_ws.py` (`setup_build_dir`, `named_target`, `made_by_cargo`, `why_not_used`, `configured_target`, `build_env`; callers `cmd_new`, `cmd_run`), `docs/agent-ws.md`, `test_agent_ws_t384.py`, with the T345 and T379 tests. `lane: C2, 4 files, 598 lines, EXCEEDS (lines 598 > 500); unpredicted: tasks/TASK_GUIDE_T384.md` (warn-only). The full smoke suite was not run.
+
+Verification Command on the scratch clone: Python 3.14 `226 passed, 2 skipped in 51.95s`; `/usr/bin/python3.12` `226 passed, 2 skipped in 41.68s`. `test_agent_ws_t384.py` against the `main` script: `23 failed, 36 passed` on both.
+
+### Open findings from round 2, checked on this commit
+
+1. Symlink loop (P1): fixed. Real `new` then `run -- cargo clean` on 3.14, 3.12, 3.11 and 3.10 lost no file for seven loop and link layouts. Control on the `95cf2856` script with 3.12: `lost=20` in the other project. The new tests turn red on the round-2 script (3.14 `5 failed`, 3.12 `7 failed`) and without the `islink` guard (`4 failed`, `6 failed`).
+2. Test gaps (P3): partly fixed. The linked-tag and `:(literal)` mutations now turn a test red. Removing the outside-root check, allowing the root, or ignoring the `ls-files` return code still leaves 59 green (the guards back each other up).
+3. Misleading message for `<crate>/target` (P3): fixed; the test turns red without the change.
+4. `--target-dir <folder>/sub` (P3): left as it is by the logged decision; safe direction.
+
+### Findings
+
+1. **P2 (breaks AC 8; no data loss; contrived): a folder in a submodule is used when the submodule's name is not UTF-8.** `scripts/agent_ws.py` `why_not_used`: `ls-files` output is decoded with `errors="replace"`, while `rel` comes from the filesystem with surrogate escapes, so the gitlink path never equals `rel`. Confidence 100. Reproduced end to end on 3.14 and 3.12: a gitlink named `v\xff` (not checked out), a committed link `lnk -> v\xff`, `target-dir = "../lnk/build"`; `run` from `rust/` gives `CARGO_TARGET_DIR=<wt>/v\xff/build`. The same layout with a UTF-8 name is refused. A checked-out submodule is still refused by the `.git` check, and an existing folder by the tag check, so nothing was found that deletes a file. Fix: `errors="surrogateescape"` on that call; on a scratch copy `run` then gives `<wt>/rust/target`, and `test_agent_ws_t384.py` stays `59 passed` on both. Add a regression test.
+2. **Note, not from this diff:** the fallback `<crate>/target` is not checked. With a refused `target-dir`, `run -- cargo clean` deletes a hand-made file in `<crate>/target` (reproduced). The `main` script forces the same folder, so this commit adds no loss there.
+
+### Security review (by hand)
+
+No confirmed vulnerability. The actor who controls `target-dir`, links and gitlinks is a repo author, whose `build.rs` already runs code on `cargo build`. No shell or option injection: `ls-files` takes a list argument after `--`. Finding 1 is a hardening note on that axis.
+
+### Checked and held
+
+A random test of symlink trees (loops, chains, links out, to the root, to tracked and nested-repository folders; long names) on 3.14, 3.12 and 3.11: 0 accepted paths that were outside the worktree, passed through a link, were in a repository, existed without a tag, or held tracked files. Real `cargo clean` lost no file for untracked, ignored, tracked, sparse-index, `git rm --cached`, root and nested-repository targets; a good `out` target was used (3.11 and later; 3.10 keeps `<crate>/target`).
+
+**Verdict: FAIL** (only finding 1, an AC 8 corner case; no way was found for `cargo clean` under `run` to delete a file that the `main` script or plain cargo would keep)
 
 ---
 

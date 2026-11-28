@@ -608,7 +608,7 @@ def why_not_used(root, target):
             return "it is in another git repository"
         rel = os.path.relpath(folder, root)
         done = subprocess.run(["git", "-C", root, "ls-files", "-s", "-z", "--", f":(literal){rel}"],
-                              capture_output=True, text=True, errors="replace", env=env)
+                              capture_output=True, text=True, errors="surrogateescape", env=env)
         if done.returncode != 0:
             return "git cannot list its files"
         entries = [e for e in done.stdout.split("\0") if e]
