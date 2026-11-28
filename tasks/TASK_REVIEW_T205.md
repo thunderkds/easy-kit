@@ -10,9 +10,9 @@ Mode: auto
 3. T205 resumed by session `13cedc16` — RULE: `docs/claude-md/tracks.md` § Stops that stay
 Resumed: 2026-11-28 — the user answered "just continous the work [admin]" to the request to rebuild this branch; read as a yes. Rebuilt on `main` `7aac19b4` as `fix/t205-verify-row-branch-v2`; the old branch `fix/t205-verify-row-branch` is kept at `ae0535a1`. The one conflict (`merge_gate_guard.py`) keeps both the T379 and the T205 entry
 4. No change log line in this branch: the board title says the run record carries the branch, and no record field was built (decision 2) — RULE: `tests/test_site_changelog.py:27` "may be listed (any board task may) but need not be"
-Checks: reviews — `Reviewer: T205` round 1 FAIL at `2e3cc028` and round 2 FAIL at `733abe6e`, each a rule with no test; both fixed (see Reviewer findings); `code-review` (no P0 or P1; P2: a kept old branch of a rebuilt task that diverged refuses the working-tree read, as criterion 2 says); `security-review` (no finding at confidence 8 or more; two 6/10 leads, neither allows what `main` refuses: `same_code` runs `git diff --name-only` with rename detection on, and a board row that names the default branch relaxes the other task branches) (auto-checked, not /verify)
+Checks: reviews — `Reviewer: T205` round 1 FAIL at `2e3cc028` and round 2 FAIL at `733abe6e`, each a rule with no test, both fixed; round 3 PASS at `7bdbec7f` (see Reviewer findings); `code-review` (no P0 or P1; P2: a kept old branch of a rebuilt task that diverged refuses the working-tree read, as criterion 2 says); `security-review` (no finding at confidence 8 or more; two 6/10 leads, neither allows what `main` refuses: `same_code` runs `git diff --name-only` with rename detection on, and a board row that names the default branch relaxes the other task branches) (auto-checked, not /verify)
 Memory: pending until the merge (the rebuild and old-branch note)
-Not done: merge (admin: after the auto verify pass); auto verify: not started; the debate log page (`thinking-report`) was not written
+Not done: merge (admin: after the auto verify pass); auto verify: running (T182); the debate log page (`thinking-report`) was not written
 Resolved 2026-11-28: the stop check asked for a 3-Advocate Debate on the two flagged choices; it ran and is decision 2.
 
 ## So far
@@ -73,7 +73,8 @@ FAILED .claude/hooks/tests/test_t205_verify_row_branch.py::test_ac3_one_code_com
 - The gate does not compare the merged ref with the verified commit (T389).
 - Also newly refused: a task whose branch does not name its ID, whose row has no `Started …` branch note, with the pass in that branch's worktree ("no branch of the task is known"). Name the branch on the row.
 - When a branch doubts the pass and the row is also uncommitted, the refusal shows the branch only; the commit step shows after that is fixed.
-- `same_code` runs `git diff --name-only` with rename detection on (older helper, security lead).
+- Older helper, not changed here: `same_code` runs `git diff --name-only` with rename detection on, so a task branch that renames a code file onto its review report counts as the verified code. `main` has no branch check, so nothing is newly allowed (follow-up: add `--no-renames`).
+- No behaviour test fails when the run-record check on a minimal-track line is removed (an older condition on a line this change rewrote), or when the `report_rel` argument is dropped (review round 3, notes 1 and 2).
 
 ## Reviewer findings
 
@@ -105,4 +106,10 @@ Reviewer: independent qa-expert spawn, 2026-11-28, commit `733abe6e41cea69f8e0a5
 | P3 | The uncommitted-row refusal drops the commit step | recorded under Known limits |
 
 Own check after round 2: the git-error paths had no test either; added in `66fc7094`.
+
+### Round 3
+
+Reviewer: independent qa-expert spawn, 2026-11-28, commit `7bdbec7ff10df32cf72fc656eccc2e94890bdb5c`.
+
+**Verdict: PASS** (no P0 or P1). All six criteria pass. 47 hook test files that name the gate: "2 failed, 4860 passed, 5 skipped" (the allowlist pin that fails on `main`, and the unchanged-gate test). 50 single-condition mutations: 37 caught, 13 survived, none lets unverified code through under this change. The two P2 notes are under Known limits.
 
