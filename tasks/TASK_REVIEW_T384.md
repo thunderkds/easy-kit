@@ -15,8 +15,9 @@ Mode: auto
 6. Review round 2: the symlink-loop hole is closed by refusing any link left in the resolved path, and the fallback folder is no longer reported as refused; the `--target-dir <folder>/sub` case is left as it is (safe direction, reason printed) — RULE: `skills/code-review/SKILL.md` § Phase 4 — Apply Safe Fixes
 7. Review round 3: the submodule name that is not UTF-8 is read byte for byte; the three overlapping guards the tests do not separate stay as they are (each backs up another) — RULE: `skills/code-review/SKILL.md` § Phase 4 — Apply Safe Fixes
 8. Review round 4: git's file list is read as bytes, so no submodule name is rewritten — RULE: `skills/code-review/SKILL.md` § Phase 4 — Apply Safe Fixes
-Checks: in progress; `.claude/hooks/tests/test_agent_ws_t384.py` 2 tests failed before the `.cargo` guard and pass after it (auto-checked, not /verify)
-Memory: not run yet — the task is in progress; the diff-driven pass runs before the run ends
+Paused: parked — the step-limit hook stopped T384 after 90 tool calls, before Ready for Review — needs: your yes to resume (then fix the two real-cargo tests that fail only in the full suite, and run the auto verify)
+Checks: tests — verification command at `eed22e99`: `231 passed, 2 skipped` (reviewer round 5); full suite at `eed22e99`: `108 failed, 8587 passed, 7 skipped`, and against the T141 full run on the same base the only new names are `test_real_cargo_keeps_the_same_folder_across_builds_and_a_clean[False]` and `[True]` (`IndexError: list index out of range`; they pass when the agent-ws files run alone; cause not found); reviews — `Reviewer: T384` rounds 1-4 FAIL, round 5 PASS at `eed22e99`; `code-review` Skill by the Supervisor on `main...5a541803`: no P0-P2, lane check exceeds C2 (warn only); security review by hand on the T384 diff: no HIGH or MEDIUM finding (the built-in skill read the wrong range); real run — `new`, `cargo build`, `rm` on a throwaway crate on the first commit `a2c6ea3a`: status clean (auto-checked, not /verify)
+Memory: nothing written yet — the T384 pass runs when the ticket resumes
 Not done: merge (admin: after the auto verify pass); auto verify: not started
 
 ---
@@ -149,16 +150,32 @@ The change breaks nothing found: ASCII, multibyte UTF-8, tab and LF gitlink name
 
 ---
 
+## Review round 5
+
+Reviewer: qa-expert, fresh context, commit `eed22e99ccfa9a8a4ac10ec7e1bf8e0c8ebe9d46`; scope `git diff 5a541803..eed22e99` (`scripts/agent_ws.py` `why_not_used` reads the file list as bytes, one test now parametrized). No code, test or doc was changed and nothing was committed. Earlier probes and the full smoke suite were not run.
+
+Round 4 finding 1 (carriage return in a submodule name): **fixed**. Real `new` then `run` on throwaway repos with a not-checked-out gitlink, a committed link to it and `target-dir = "../lnk/build"`, on 3.14.4 and 3.12, locales `C.UTF-8` and `C` (3.11 not available here). Names `v\r`, `v\r\nz`, `a\rb`, `v\xff\r` and `\xc3\xa9\r`: the `5a541803` script uses the submodule folder, the `eed22e99` script gives `<wt>/rust/target` with the `submodule` reason on stderr. Names `v\xff`, `v\n` and `plain` are refused by both. No traceback.
+
+The new test cases against the `5a541803` script (scratch clone): `cr` and `crlf` fail, the other three pass (`2 failed, 3 passed, 59 deselected`).
+
+Verification Command in the task worktree (Python 3.14.4, with `-p no:cacheprovider`): `231 passed, 2 skipped in 31.20s`.
+
+No new finding in this diff.
+
+**Verdict: PASS**
+
+---
+
 ## Evidence
 
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
 | **New test(s) cover Acceptance Criteria (file paths pasted)** | ☐ pass / ☐ fail | [test file path(s) — required before Done] |
-| Verification command run | ☐ pass / ☐ fail | [paste actual output] |
+| Verification command run | ☑ pass | reviewer round 5 at `eed22e99`: `231 passed, 2 skipped in 31.20s` |
 | Negative cases hold | ☐ pass / ☐ fail | [paste the red run against the prior content, or the mutation diff (`git diff --stat`, non-empty) before each verdict] |
 | verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☐ pass / ☐ fail | [what was reviewed vs. skipped, and why] |
-| Full smoke suite still green (no regression) | ☐ pass / ☐ fail | |
+| Full smoke suite still green (no regression) | ☐ fail | `108 failed, 8587 passed, 7 skipped`; 2 of the failing names are this task's real-cargo tests |
 | **Companion score (easy-verifier)** | ☐ N/A | no companion tool was run |
 | **UI: Visual regression (diff or verdict pasted)** | ☐ N/A | no UI: a Python script and a Markdown doc |
 | **UI: Design-system compliance (tokens/colors/typography verified)** | ☐ N/A | no UI: a Python script and a Markdown doc |
