@@ -44,7 +44,35 @@ screenshots; `easy-ui` saves URL query strings in its own reports.
 - Rollback: `git revert -m 1 e9841e3f` before publishing; after publishing, the previous tag as `RUNBOOK.md` says.
 - Release note: new optional `ui-test` skill fills the UI design Evidence rows from a real browser run.
 
+## T193 — Doctrine and glossary for the two optional review tools
+
+**Outcome:** merged at `1bf7a120` (local `main`, not pushed)
+
+| # | Acceptance Criteria | met / not met | Evidence |
+|---|---------------------|---------------|----------|
+| 1 | `AGENTS.md` stays within 200 lines | met | 196 lines; `test_ac1_*` in `tests/test_companion_doctrine.py` |
+| 2 | Stage 4 bullet names both tools as optional and points at the doctrine | met | `test_ac2_*` |
+| 3 | Two optional numbered steps with what each needs | met | steps 4a and 4b; `test_ac3_*` |
+| 4 | The floor and the `change_risk` rule | met | `test_ac4_*` |
+| 5 | One binding sentence: ran is binding, not run means no row, no stop, no dependency | not met as worded | the sentence drops "no row": `score` writes `☑ N/A` when its tool is absent |
+| 6 | A task guide never names its own floor | met | `test_ac6_*`, `test_sc2_*` |
+| 7 | Glossary: Companion score | met | `test_ac7_*` |
+| 8 | Glossary: evaluate gate, kept apart | met | `test_ac8_*` |
+| 9 | Nothing says a tool is required | met | `test_ac9_*` (the check is narrow, reviewer P2) |
+| 10 | `validate.sh` passes and the suite stays green | met as "no new failure" | `tasks/TASK_REVIEW_T193.md` |
+
+Decided for you, please review: `AGENTS.md` grew 110 bytes, so its size cap and two pins were raised (one under
+`.claude/hooks/tests/`); two small review points stay open instead of a third review round.
+
+Found: **a failed Companion score does not stop a task.** It moves to Done and the merge is then allowed.
+Registered as T390.
+
+Release plan (plan only, nothing run): documentation and test pins only, **NO-GO** to publish for the same
+reasons as T192. Rollback before publishing: `git revert -m 1 1bf7a120`.
+
 ## Also in this run
+
+- Registered T390 (the score gap above, P1) and T391 (`ux-evaluate` offers `easy-ui` for 375px).
 
 - Other sessions hold T384 and T141 (`personal-agentic-claude-c5`), T389 (`personal-agentic-claude-07`) and
   T387 (`personal-agentic-claude-67`).
