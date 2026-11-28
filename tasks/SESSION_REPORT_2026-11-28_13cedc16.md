@@ -1,20 +1,20 @@
 # Session report — 2026-11-28 · session 13cedc16
 
-**Tag:** `[admin]` · **Ended:** stopped at a clean point after T357 and T205 merged (very long session). Merged in this run: T379, T357, T205. Parked: T361. Ready and unclaimed: T389, T358, T362
+**Tag:** `[admin]` · **Ended:** stopped at a clean point after T389 was parked (very long session). Merged in this run: T379, T357, T205. Parked: T389, T361. Ready and unclaimed: T358, T362
 
 ## Parked
 
 | Ticket | Reason | Needs from you |
 |--------|--------|----------------|
+| T389 (the merge gate checks that the merged code is the verified code) | The three advisers disagree on the edges of the rule, and no written rule picks one | Reply `T389: A` (recommended: merged refs and merged sides of a `main` push, Ready for Review tasks only), `B` (also direct commits on `main`) or `C` (also tasks moved to Done but not merged) |
 | T361 (learning records state a general rule) | The merge step conflicts with FR-002 and FR-003 of `docs/prd/PRD_self-review.md` | Say whether those two rules may change, or the merge moves into `learn` |
 
 ## Not picked
 
 | Ticket | Why |
 |--------|-----|
-| T389 (the merge gate never compares the merged ref with the verified code) | Ready since T205 merged; not started: session too long for another gate change |
-| T358, T362 | Ready; not started for the same reason |
-| T192, T193 | Held by session `personal-agentic-claude-7a` |
+| T358, T362 | Ready; not started: session too long. T358 changes how many agents a question spawns and may need your choice |
+| T192, T193 | Session `personal-agentic-claude-7a` merged T192 and holds T193 |
 | T384 | Held by session `personal-agentic-claude-c5` (it merged T141) |
 | T387 | Held by session `personal-agentic-claude-67` |
 | T385 | Parked 2026-11-27: needs your `/verify T385` |
@@ -61,6 +61,15 @@ Choices made for you, please review: no new field in the run record, so the boar
 | 4 | `self-review` proposes one merged record, written only on approval | not met | parked |
 | 5 | An approved merge supersedes and deletes nothing | not met | parked |
 | 6 | `self-review` stays user-started, one miner, size cap | not met | its test calls the unbuilt merge step |
+
+## T389 — What a merge brings in is the verified code
+
+**Outcome:** paused: parked (branch `fix/t389-merged-ref`, not merged)
+
+| # | Acceptance Criteria | met / not met | Evidence |
+|---|---------------------|---------------|----------|
+| 1-3 | Refuse a ref past the pass, an older commit, and the push that carries it | not met | `.claude/hooks/tests/test_t389_merged_ref.py`: 6 failed, 5 passed on the unchanged gate |
+| 4-7 | No legitimate merge newly refused; clear refusal | not met | no code written; `tasks/TASK_REVIEW_T389.md` holds the three options |
 
 ## T357 — One "minimum you need to know" page on the site
 
