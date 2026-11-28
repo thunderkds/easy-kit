@@ -570,6 +570,10 @@ def has_filled_verify_row(task_id, tasks_dir=None, refused=None):
     with the same proof; the upper date is the commit that added the row to the
     file it was read from (the guide or the review file), and only that file may
     differ from `<sha>`.
+
+    **T205.** On the live read (no `tasks_dir`) a pass counts only when its commit is also the code
+    of the task's own branches (`_task_code_doubt`). `refused`, when a list, collects why a
+    confirmed pass did not count.
     """
     def covers(checkout, notes, rel):
         """T205: only the live read (no `tasks_dir`) binds the pass to the task's own code."""
@@ -775,7 +779,8 @@ def user_line_confirmed(checkout, task_id, notes, head, ref=None, report_rel=MIN
 # pushed ref must resolve for the command itself to work.
 #
 # Never weaker than before: when the tip cannot be resolved, the caller falls back to
-# `has_filled_verify_row` (the working trees), exactly the pre-T210 rule.
+# `has_filled_verify_row` (the working trees): the pre-T210 rule, bound since T205 to the task's
+# own code.
 UNCOMMITTED_ROW_MESSAGE = "verify row for {tid} is not committed on {branch} — commit it, then merge"
 
 
@@ -3731,7 +3736,7 @@ def main():
             has_evidence_row = (has_filled_verify_row(tid, refused=doubts_here)
                                 if committed is None else committed)
             has_trace = trace_shows_verification(tid)
-            if committed is False and has_filled_verify_row(tid):
+            if committed is False and has_filled_verify_row(tid, refused=doubts_here):
                 uncommitted.append(UNCOMMITTED_ROW_MESSAGE.format(tid=tid, branch=missing_on))
             elif not has_evidence_row or not has_trace:
                 unverified.append(tid if has_evidence_row else f"{tid} (no evidence row)")

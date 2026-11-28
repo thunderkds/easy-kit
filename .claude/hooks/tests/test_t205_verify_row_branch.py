@@ -198,3 +198,79 @@ def test_branches_that_cannot_be_listed_refuse(gate, monkeypatch):
     refused = []
     assert not merge_gate.has_filled_verify_row("T900", refused=refused)
     assert refused == ["the local branches cannot be read"]
+
+
+# --- Each rule has a test that fails without it (Stage 4 review) -------------
+
+USER_SID = "11111111-2222-3333-4444-555555555555"
+
+
+@pytest.mark.parametrize("track", ["extended", "minimal"])
+def test_ac3_the_users_verify_line_is_bound_too(gate, monkeypatch, track):
+    fx = gate(t210.kanban(ready=("T900",)))
+    commit_code(fx.wt, "work.txt")
+    decoy = os.path.join(fx.root, "wt-decoy")
+    git(fx.main, "worktree", "add", "-q", "-b", "decoy", decoy, "main")
+    sha = commit_code(decoy, "decoy.txt")
+    notes = f"/verify by the user, session {USER_SID}, commit {sha}"
+    if track == "extended":
+        write(os.path.join(decoy, "tasks", "TASK_REVIEW_T900.md"),
+              REVIEW.format(tid="T900", result="\u2611 pass", notes=notes))
+    else:
+        write(os.path.join(decoy, "tasks", "MINIMAL_LOG.md"),
+              f"# MINIMAL_LOG\n\n## T900 \u2014 fixture\n\n**Checked:** tests pass\n"
+              f"- verify: \u2611 pass \u2014 {notes}\n")
+    dirs = [os.path.join(decoy, "tasks")]
+    monkeypatch.setattr(merge_gate, "worktree_tasks_dirs", lambda: dirs)
+    monkeypatch.setattr(merge_gate, "user_line_confirmed", lambda *a, **k: True)  # proof is T308's
+    assert merge_gate.has_filled_verify_row("T900", dirs)  # unbound read: the line is well formed
+    assert not merge_gate.has_filled_verify_row("T900")
+
+
+def test_a_row_branch_without_the_task_id_must_be_the_verified_code(gate, monkeypatch):
+    fx = gate(t210.kanban(ready=("T900",)))
+    board(fx, "Started 2026-11-27: branch `feat/unnamed`")
+    drop_task_branch(fx)
+    work = os.path.join(fx.root, "wt-unnamed")
+    git(fx.main, "worktree", "add", "-q", "-b", "feat/unnamed", work, "main")
+    commit_code(work, "work.txt")
+    add_decoy(fx, monkeypatch)
+    refused = []
+    assert not merge_gate.has_filled_verify_row("T900", refused=refused)
+    assert any("feat/unnamed is at" in doubt for doubt in refused), refused
+
+
+def test_a_gone_row_branch_leaves_only_the_main_checkout_row(gate):
+    fx = gate(t210.kanban(ready=("T900",)))
+    board(fx, "Started 2026-11-27: branch `feat/t900-gone`")
+    commit_code(fx.wt, "work.txt")
+    pass_row(fx, fx.wt)  # the head of `feat/t900-x`, which the row does not name
+    refused = []
+    assert not merge_gate.has_filled_verify_row("T900", refused=refused)
+    assert any("feat/t900-gone does not exist" in doubt for doubt in refused), refused
+
+
+def test_an_error_while_checking_the_branches_refuses(gate, monkeypatch):
+    fx = gate(t210.kanban(ready=("T900",)))
+    pass_row(fx, fx.wt)
+    assert merge_gate.has_filled_verify_row("T900")
+
+    def broken(*_args):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(merge_gate.auto_mode, "names_task", broken)
+    refused = []
+    assert not merge_gate.has_filled_verify_row("T900", refused=refused)
+    assert refused == ["the task's branches cannot be checked (RuntimeError)"]
+
+
+def test_ac4_an_uncommitted_row_refused_for_a_branch_names_it(gate):
+    fx = gate(t210.kanban(ready=("T900",)))
+    old = os.path.join(fx.root, "wt-old")
+    git(fx.main, "worktree", "add", "-q", "-b", "old/t900-first", old, "main")
+    commit_code(old, "first-try.txt")
+    verified = commit_code(fx.wt, "work.txt")
+    pass_row(fx, fx.wt)  # not committed
+    text = t210.reason(MERGE + " feat/t900-x", fx.main)
+    assert refused_for_t900(text)
+    assert "old/t900-first is at" in text and verified[:8] in text
