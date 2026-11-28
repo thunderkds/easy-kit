@@ -55,14 +55,14 @@ The map template (document, needed or not, reason, file, watched paths) and one 
 
 ### 1. Activate the pack
 
-Every project ships this pack inactive in `packs/`. No CLI loads it until it is activated. Activation copies two paths into the kit folders, after you approve (ADR-0002). Ask your Supervisor to do it, or run, from the project root:
+Every project ships this pack inactive in `packs/`. No CLI loads it until it is activated (ADR-0002). Recommended by `select-packs`, activated on client approval: run `/select-packs`, or ask your Supervisor. The skill copies two paths into the kit folders:
 
 ```sh
-cp packs/tech-lead/agents/tech-lead.md agents/tech-lead.md
-cp -r packs/tech-lead/skills/architecture-docs skills/architecture-docs
+cp packs/tech-lead/agents/tech-lead.md agents/
+cp -r packs/tech-lead/skills/architecture-docs skills/
 ```
 
-Do not overwrite an existing `agents/tech-lead.md` or `skills/architecture-docs`: stop and rename instead. The `select-packs` skill (task T117) will do this copy for you.
+It refuses the whole pack when `agents/tech-lead.md` or `skills/architecture-docs` already holds other content.
 
 ### 2. When the Supervisor spawns `tech-lead`
 

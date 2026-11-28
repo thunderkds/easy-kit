@@ -60,10 +60,10 @@ Code auto-loads the matching `agents/<name>.md` as the agent's system prompt, th
 | Frontend-Implementer | `frontend-developer` | `agents/frontend.md` | `easy-kit:frontend-developer` |
 | QA-Automation-Agent | `qa-expert` | `agents/qa.md` | `easy-kit:qa-expert` |
 
-> `general-agent-template` is shared base rules, not a directly spawned sub-agent. Pack skills
-> symlink into `skills/` alongside these when a pack is installed.
+> `general-agent-template` is shared base rules, not a directly spawned sub-agent. `select-packs` copies
+> an approved pack's agents and skills into `agents/` and `skills/`.
 
-**Stage index** (names only): 0=`brainstorming`,`ideate` | 1=`git-guardrails-claude-code`,`map-codebase`,`settings-setup`,`companion-setup`,`craft-agent` | 2=`grill-with-docs`,`to-issues` | 3=`tdd`,`bugfix`,`diagnose`,`craft-spawn-prompt`,`migration-safety`,`ux-evaluate` | 4=`blast-radius`,`code-review`,`html-report` | 5=`release-plan`,`delivery-report`. Built-ins (no definition file): `security-review`, `verify`, `run`, `update-config`, `fewer-permission-prompts`. Cross-cutting (any stage, not tied to a single one): `compact-memory` (cold memory files), `compact-advisor` (live conversation health — see Self-monitoring rule above), `dotfiles` (shared agent config, optional), `resolve-question` (a confused Supervisor, or a sub-agent `Status: blocked` + `Question:`), `self-review` (started only by the user's `/self-review`: mines new Stage 4 review records for defects that recur and proposes kit changes the user approves).
+**Stage index** (names only): 0=`brainstorming`,`ideate` | 1=`git-guardrails-claude-code`,`map-codebase`,`settings-setup`,`companion-setup`,`select-packs`,`craft-agent` | 2=`grill-with-docs`,`to-issues` | 3=`tdd`,`bugfix`,`diagnose`,`craft-spawn-prompt`,`migration-safety`,`ux-evaluate` | 4=`blast-radius`,`code-review`,`html-report` | 5=`release-plan`,`delivery-report`. Built-ins (no definition file): `security-review`, `verify`, `run`, `update-config`, `fewer-permission-prompts`. Cross-cutting (any stage, not tied to a single one): `compact-memory` (cold memory files), `compact-advisor` (live conversation health — see Self-monitoring rule above), `dotfiles` (shared agent config, optional), `resolve-question` (a confused Supervisor, or a sub-agent `Status: blocked` + `Question:`), `self-review` (started only by the user's `/self-review`: mines new Stage 4 review records for defects that recur and proposes kit changes the user approves).
 
 > **Naming note:** `blast-radius` (skill) is **data-breach** impact; distinct from the
 > *code-dependency* "blast radius" used for Risk assignment/review scoping below.
