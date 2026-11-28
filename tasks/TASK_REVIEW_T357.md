@@ -22,6 +22,7 @@ Checks: tests `python3 -m pytest -q tests/test_t357_start_page.py` — 5 passed;
 Memory: `memory/learnings.md` — "The `[admin]` loop: touching an unfinished ticket blocks every later merge"
 Resumed: 2026-11-28 — the user answered "continue [admin]" to the request to resume T379 and T205; T379 is merged
 3. T357 resumed after its park — RULE: `docs/claude-md/tracks.md` § Stops that stay
+Paused: parked — merge conflict in `site/docs.html` (both T379 and T357 added a change log line at the same place; the count must become 109), and updating the branch from `main` is refused while T361 is parked — needs: approve rebuilding the branch on today's `main` (as for T379), then a new reviewer and auto verify run
 Not done: merge (admin: after the auto verify pass); auto verify: ☑ pass (session f4eb05a4-c922-4463-b91c-e12e9616a2cc, commit 995850a158abe14ee6bac9179516cba770e7d6f5, log .claude/verify-runs/T357-995850a158ab.log); the home page link is not in view on first load; body text is 15 px on the whole site (older); the 2 older site test failures
 Paused: done not moved — Gate 6: the `UI: Design-system compliance` row has no reason
 
