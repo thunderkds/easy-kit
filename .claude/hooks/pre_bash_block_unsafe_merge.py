@@ -2519,7 +2519,10 @@ def _named_tasks(text, id_regex):
 SHORT_YES = re.compile(r"\s*(?:yes|y|ok|okay|sure|go(?: ahead)?|do it|merge(?: it)?)\W*", re.I)
 SHORT_YES_MAX = 40
 # T325: the verb as a word of its own, so `fix/t900-merge-gate`, `pre-push` and `merged` do not count.
-MERGE_ASK = re.compile(r"(?<![\w./-])(?:merge|push)(?![\w/-])", re.I)
+MERGE_ASK = re.compile(r"(?<![\w/-])(?:merge|push)(?![\w/-])", re.I)
+# T325: what ends a clause of the question: `CLAUSE_END`'s marks, and the colon, brackets, dashes,
+# ellipsis and arrows that also join a status sentence to another question.
+ASK_SPLIT = re.compile(CLAUSE_END.pattern + r"|[:()—–…→]|\s(?:--?|->|=>)\s")
 ANSWER_HINT = ("a bare yes binds only when the Supervisor's last message asked about exactly one "
                "task; else reply with the task ID and `[admin]`. The question's last clause must "
                "name that task and say `merge` or `push`")
@@ -2539,10 +2542,10 @@ def _answered_task(transcript_path, request_entry, id_regex):
     non-sidechain assistant entry with a `text` block after the previous human request; only its
     `text` blocks are read. It names exactly one task (`_named_tasks`, so a negated ID drops out) and
     its last non-empty line ends with `?`. T325: the last clause of that line (after the final
-    `CLAUSE_END` before the `?`) names the same task and holds `MERGE_ASK`, so a yes to another
-    question binds nothing. A plain reading: "Should I revert the merge of T900?" still binds
-    (documented limit). A compact summary, an unreadable line or a malformed assistant entry after
-    the previous request leaves no question. Never raises: any doubt is None."""
+    `ASK_SPLIT` mark before the `?`) names the same task and holds `MERGE_ASK`. A plain reading of
+    words: "Should I revert the merge of T900?" still binds (documented limit). A compact summary,
+    an unreadable line or a malformed assistant entry after the previous request leaves no question.
+    Never raises: any doubt is None."""
     try:
         if (not isinstance(transcript_path, str) or not os.path.isabs(transcript_path)
                 or not isinstance(request_entry, dict)
@@ -2584,7 +2587,7 @@ def _answered_task(transcript_path, request_entry, id_regex):
         if not lines or not lines[-1].endswith("?"):
             return None
         named = _named_tasks(answered, id_regex)
-        ask = CLAUSE_END.split(lines[-1][:-1])[-1]
+        ask = ASK_SPLIT.split(lines[-1][:-1])[-1]
         # `_named_tasks` on the clause too: an earlier clean mention must not carry a negated ask.
         if (len(named) != 1 or _named_tasks(ask, id_regex) != named
                 or not MERGE_ASK.search(ask)):

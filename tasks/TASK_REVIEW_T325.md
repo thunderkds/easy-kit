@@ -8,7 +8,9 @@
 
 Mode: auto
 1. kept the three other bindings and `_named_tasks` unchanged — RULE: tasks/TASK_GUIDE_T325.md § Requirement (Pillar 1 — Adapt the requirement)
-Checks: tests `python3 -m pytest .claude/hooks/tests/test_t325_merge_question.py` — red before the change: 12 failed, 7 passed (auto-checked, not /verify); implementation waits for the Debate
+2. which question lets a short yes bind: its last clause names the task and holds `merge` or `push` as its own word — DEBATED: last clause names the task and holds the verb (Advocate 1: the last clause must be a fixed ask form, verb then task; Advocate 2: the last clause names the task and holds the verb; Advocate 3: same as Advocate 2). Picked by AGENTS.md § Karpathy Engineering Principles (Simplicity First): the fixed ask form was not requested. With this choice a last clause such as "Should I revert the merge of T900?" still binds; Advocates 2 and 3 said to write that as a known limit, and `docs/claude-md/tracks.md` now does ⚠ decided for you — please review
+3. no Change log line in `site/docs.html` for this task — RULE: tasks/TASK_GUIDE_T325.md § Files to Change (Predicted)
+Checks: tests `python3 -m pytest .claude/hooks/tests/test_t325_merge_question.py` — red before the change: 12 failed, 7 passed; reviews security-review — no findings (rescoped to this task's diff) (auto-checked, not /verify)
 Memory: nothing new
 Not done: merge (admin: after the auto verify pass); auto verify: not started
 Paused: auto-mode check failed — Risk High, but no decision was DEBATED with 3 Advocates; extended track, but the trace has no `code-review` Skill call (Stage 4 runs in auto mode); Risk High, but the trace has no `security-review` Skill call [report ffe9d81980d6]

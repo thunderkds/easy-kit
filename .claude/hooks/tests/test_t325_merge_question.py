@@ -40,11 +40,34 @@ VERB_HINT = "last clause must name that task and say `merge` or `push`"
     "T900 passed verify. Shall I not merge T900?",
     "Do you mind me merging T900?",
     "T900 passed verify. Shall I merge T900??",
+    # Stage 4: the verb sits in an earlier clause while the last clause names the task.
+    "I can merge it now, shall I close T900?",
+    "Merge is next, may I first rebase T900?",
+    # Stage 4: other marks that end a clause.
+    "T900 is ready to merge — should I delete the old logs?",
+    "T900 is ready to merge – should I delete the old logs?",
+    "T900 is ready to merge: should I delete the old logs?",
+    "T900 is ready to merge… should I delete the old logs?",
+    "T900 waits for your merge - may I run more tests first?",
+    "T900 waits for your merge -- may I run more tests first?",
+    "T900 → merge blocked → may I reset its branch?",
+    "T900 merge blocked -> may I reset its branch?",
+    "T900 passed verify (you can merge it yourself) so may I close its worktree?",
+    "For `fix/t900-merge-gate`: shall I merge it?",
+    # Stage 4: more words that hold the verb but are not the verb.
+    "Should I premerge T900?",
+    "Should I run merge-base for T900?",
+    "Should I open merge/x of T900?",
+    "Should I open x/merge of T900?",
+    "Should I rename the T900 merge_gate file?",
 ], ids=["row-example", "verb-in-next-sentence", "verb-in-other-clause", "delete-worktree",
         "past-tense-merged", "past-tense-pushed", "verb-in-branch-name", "verb-in-hyphen-word",
         "verb-in-a-path", "verb-inside-a-longer-word", "verb-before-the-question",
         "ask-not-last-clause", "reply-line-then-other-question", "negated-ask",
-        "ing-form", "empty-last-clause"])
+        "ing-form", "empty-last-clause", "comma-before-task", "comma-before-rebase",
+        "em-dash", "en-dash", "colon", "ellipsis", "spaced-hyphen", "double-hyphen",
+        "arrow", "ascii-arrow", "brackets", "colon-after-branch", "premerge", "merge-base",
+        "merge-slash", "slash-merge", "merge-underscore"])
 def test_a_question_that_does_not_ask_to_merge_or_push_binds_nothing(verified, tmp_path, question):
     path = asked(tmp_path, question)
     refused_unbound(reason(MERGE + " " + BRANCH, verified.main, path))
@@ -60,10 +83,11 @@ def test_the_row_example_binds_nothing_on_the_per_request_path(verified, tmp_pat
     "May I push T900 to `origin`?",
     "T900 passed verify.\n\nMerge T900 into `main`?",
     "Shall I merge the verified branch of T900?",
-    "For `fix/t900-merge-gate`: shall I merge it?",
+    "Shall I merge `fix/t900-merge-gate` into `main`?",
+    "T900: the verify run passed. Shall I merge T900 into `main`?",
     "Should I `git merge feat/t900-x` now?",
 ], ids=["merge-branch", "push-id", "preamble", "verb-before-id", "branch-name-and-verb",
-        "git-command"])
+        "colon-in-an-earlier-clause", "git-command"])
 def test_a_question_that_asks_to_merge_or_push_still_binds(verified, tmp_path, question):
     assert reason(MERGE + " " + BRANCH, verified.main, asked(tmp_path, question)) is None
 
