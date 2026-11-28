@@ -1,0 +1,249 @@
+#!/usr/bin/env python3
+"""Show `PROJECT_KANBAN.md` as a read-only web page.
+
+    python3 scripts/board_view.py                  # write reports/board.html once
+    python3 scripts/board_view.py --watch          # rewrite it after each board edit, until Ctrl-C
+    python3 scripts/board_view.py --out my.html
+
+Run it in the project root. It reads the board and writes the page, nothing else. Board text is
+untrusted: all of it is HTML-escaped, the page has no script and loads nothing.
+"""
+import argparse
+import html
+import os
+import re
+import sys
+import tempfile
+import time
+
+BOARD = "PROJECT_KANBAN.md"
+OUT = os.path.join("reports", "board.html")
+RELOAD_S = 15  # watch mode: how often the open page reloads itself
+FOLDED = ("Done", "Closed")
+
+ROW = re.compile(r"- \[[ x~]\] \*\*(?P<id>[^*]+)\*\*\s*(?:[—–-]\s*)?(?P<rest>.*)")
+# A code span, an escaped character (online board rows escape `|` and friends), a separator, or text.
+TOKEN = re.compile(r"(?P<code>`[^`]*`)|\\(?P<escaped>[\\`*#|()<>])|(?P<sep>\|)|(?P<text>[^`\\|]+|.)")
+LABELS = (("complexity", re.compile(r"C[0-3]")),
+          ("risk", re.compile(r"Risk: (?:Low|Med|Medium|High)")),
+          ("priority", re.compile(r"P[0-3]")))
+
+
+def split_fields(text):
+    """`text` split at each `|` that is not escaped and not inside a code span."""
+    fields = [""]
+    for token in TOKEN.finditer(text):
+        if token.group("sep"):
+            fields.append("")
+        else:
+            fields[-1] += token.group(0)
+    return [field.strip() for field in fields]
+
+
+def inline(text):
+    """Board text as safe HTML: escaped, code spans as `<code>`, bold marks dropped."""
+    parts = []
+    for token in TOKEN.finditer(text):
+        code = token.group("code")
+        if code:
+            parts.append(f"<code>{html.escape(code[1:-1])}</code>")
+        elif token.group("escaped"):
+            parts.append(html.escape(token.group("escaped")))
+        else:
+            parts.append(html.escape(token.group(0).replace("**", "")))
+    return "".join(parts)
+
+
+def parse(board):
+    """`[(section name, [(task id, fields)])]` in board order: each `###` section under `## Board`,
+    and `## Blocked`. A row is a checkbox line, or a table line under Blocked."""
+    sections, area, rows, table_head = [], None, None, False
+    for line in board.splitlines():
+        if line.startswith("## "):
+            area, rows = line[3:].strip(), None
+            if area == "Blocked":
+                rows, table_head = [], True
+                sections.append((area, rows))
+        elif area == "Board" and line.startswith("### "):
+            rows = []
+            sections.append((line[4:].strip(), rows))
+        elif rows is None:
+            continue
+        elif hit := ROW.match(line):
+            rows.append((hit["id"].strip(), split_fields(hit["rest"])))
+        elif area == "Blocked" and line.startswith("|"):
+            cells = split_fields(line.strip().strip("|"))
+            if set(line) <= set("|-: "):
+                table_head = False
+            elif not table_head and cells[0] and "[" not in cells[0]:
+                rows.append((cells[0], cells[1:] or [""]))
+    return sections
+
+
+def card(task_id, fields):
+    title, chips, rest = fields[0], [], []
+    for field in fields[1:]:
+        kind = next((name for name, shape in LABELS if shape.fullmatch(field)), None)
+        if kind:
+            level = field.rsplit(" ", 1)[-1].lower()
+            chips.append(f'<span class="chip {kind} {level}">{html.escape(field)}</span>')
+        elif field:
+            rest.append(f"<li>{inline(field)}</li>")
+    more = f"<details><summary>details</summary><ul>{''.join(rest)}</ul></details>" if rest else ""
+    return (f'<article class="card" data-task="{html.escape(task_id)}">'
+            f'<header><span class="id">{html.escape(task_id)}</span>{"".join(chips)}</header>'
+            f'<p class="title">{inline(title)}</p>{more}</article>')
+
+
+def render(board, reload_s=None):
+    nav, blocks = [], []
+    for index, (name, rows) in enumerate(parse(board)):
+        label, count = html.escape(name), len(rows)
+        nav.append(f'<a href="#s{index}">{label} <b>{count}</b></a>')
+        cards = "".join(card(*row) for row in rows) or '<p class="empty">No tasks</p>'
+        attrs = f'id="s{index}" data-section="{label}" data-count="{count}"'
+        heading = f'<h2>{label} <span class="count">{count}</span></h2>'
+        if name.startswith(FOLDED):
+            blocks.append(f'<details class="column folded" {attrs}><summary>{heading}</summary>'
+                          f'<div class="cards">{cards}</div></details>')
+        else:
+            blocks.append(f'<section class="column" {attrs}>{heading}<div class="cards">{cards}</div></section>')
+    updated = re.search(r"(?m)^\*\*Last updated\*\*:\s*(.+)$", board)
+    note = f"Last updated {inline(updated[1].strip())}. " if updated else ""
+    note += (f"This page reloads every {reload_s} seconds." if reload_s
+             else "Run the command again to refresh this page.")
+    refresh = f'<meta http-equiv="refresh" content="{reload_s}">\n' if reload_s else ""
+    body = "".join(blocks) or '<p class="empty">No board sections found in PROJECT_KANBAN.md</p>'
+    return PAGE.format(refresh=refresh, note=note, nav="".join(nav), body=body)
+
+
+PAGE = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+{refresh}<title>Project board</title>
+<style>
+:root {{
+  --bg: #0a0a12; --surface: #111128; --surface2: #16162e; --border: #1e1e42; --text: #e2e2f0;
+  --cyan: #00d4ff; --green: #00ff88; --amber: #ffb800; --red: #ff3b6b;
+}}
+* {{ box-sizing: border-box; }}
+body {{ margin: 0; padding: 16px; background: var(--bg); color: var(--text);
+  font: 16px/1.5 'Segoe UI', system-ui, sans-serif; }}
+h1 {{ margin: 0 0 4px; font-size: 1.5rem; }}
+h2 {{ display: inline-block; margin: 0 0 8px; font-size: 1.05rem; }}
+.note {{ margin: 0 0 12px; opacity: .8; }}
+nav {{ display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }}
+nav a {{ display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
+  color: var(--cyan); text-decoration: none; }}
+nav b {{ color: var(--text); }}
+main {{ display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }}
+@media (min-width: 700px) {{ main {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }} }}
+@media (min-width: 1100px) {{ main {{ grid-template-columns: repeat(4, minmax(0, 1fr)); }} }}
+.column {{ min-width: 0; }}
+.folded {{ order: 1; grid-column: 1 / -1; }}
+.count {{ margin-left: 4px; color: var(--cyan); }}
+.cards {{ display: grid; gap: 8px; }}
+@media (min-width: 700px) {{ .folded .cards {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }} }}
+@media (min-width: 1100px) {{ .folded .cards {{ grid-template-columns: repeat(4, minmax(0, 1fr)); }} }}
+.card {{ min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface); overflow-wrap: anywhere; }}
+.card header {{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }}
+.id {{ font-weight: 700; color: var(--cyan); }}
+.chip {{ padding: 0 8px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface2); font-size: .875rem; }}
+.chip.high, .chip.p0 {{ color: var(--red); }}
+.chip.medium, .chip.med, .chip.p1 {{ color: var(--amber); }}
+.chip.low {{ color: var(--green); }}
+.title {{ margin: 8px 0 0; display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4; overflow: hidden; }}
+.card:has(details[open]) .title {{ display: block; }}
+summary {{ min-height: 44px; align-content: center; cursor: pointer; color: var(--cyan); }}
+.card ul {{ margin: 0; padding-left: 20px; }}
+code {{ font-size: .9em; background: var(--surface2); border-radius: 4px; padding: 0 4px; }}
+.empty {{ margin: 0; opacity: .8; }}
+</style>
+</head>
+<body>
+<h1>Project board</h1>
+<p class="note">{note}</p>
+<nav>{nav}</nav>
+<main>{body}</main>
+</body>
+</html>
+"""
+
+
+def read_board():
+    with open(BOARD, encoding="utf-8", errors="replace") as handle:
+        return handle.read()
+
+
+def write_page(out, page):
+    """Replace `out` in one step, so an open page never reads half a file."""
+    folder = os.path.dirname(os.path.abspath(out))
+    os.makedirs(folder, exist_ok=True)
+    handle, temp = tempfile.mkstemp(dir=folder, suffix=".tmp")
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+            stream.write(page)
+        os.chmod(temp, 0o644)
+        os.replace(temp, out)
+    finally:
+        if os.path.exists(temp):
+            os.remove(temp)
+
+
+def board_stamp():
+    try:
+        info = os.stat(BOARD)
+    except OSError:
+        return None
+    return info.st_mtime_ns, info.st_size
+
+
+def is_board(out):
+    if os.path.realpath(out) == os.path.realpath(BOARD):
+        return True
+    return os.path.exists(out) and os.path.exists(BOARD) and os.path.samefile(out, BOARD)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Show PROJECT_KANBAN.md as a read-only web page.")
+    parser.add_argument("--out", default=OUT, help=f"page to write (default {OUT})")
+    parser.add_argument("--watch", action="store_true", help="rewrite the page after each board edit")
+    parser.add_argument("--interval", type=float, default=2.0, help="seconds between checks in --watch")
+    args = parser.parse_args(argv)
+    if is_board(args.out):
+        print(f"board_view: --out is the board file {BOARD}; nothing written", file=sys.stderr)
+        return 2
+    reload_s = RELOAD_S if args.watch else None
+    try:
+        stamp = board_stamp()
+        write_page(args.out, render(read_board(), reload_s))
+    except OSError as error:
+        print(f"board_view: cannot write the page: {error.strerror}: {error.filename}", file=sys.stderr)
+        return 2
+    print(os.path.abspath(args.out), flush=True)
+    if not args.watch:
+        return 0
+    try:
+        while True:
+            time.sleep(max(args.interval, 0.1))
+            now = board_stamp()
+            if now is None or now == stamp:
+                continue  # an editor may remove the file for a moment while it saves
+            try:
+                write_page(args.out, render(read_board(), reload_s))
+                stamp = now
+            except OSError as error:
+                print(f"board_view: not rewritten: {error.strerror}: {error.filename}", file=sys.stderr)
+    except KeyboardInterrupt:
+        return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
