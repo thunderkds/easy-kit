@@ -45,7 +45,13 @@ python3 scripts/agent_ws.py gc [--dry-run]      # removes worktrees whose owner 
   refused, even when empty: `cargo clean` would delete its files. `run` then says why on stderr
   and uses `<crate>/target`. It reads the configs as cargo does, from the folder you start `run`
   in up to the worktree root. Start `run` in the crate folder for a crate that names its own
-  folder: from the root, cargo does not read its config. This needs Python 3.11 or later.
+  folder: from the root, cargo does not read its config. This needs Python 3.11 or later. On an older
+  Python `run` says on stderr that it did not read the `target-dir`, and uses the worktree's own
+  folder.
+- **Git variables.** `GIT_DIR`, `GIT_COMMON_DIR`, `GIT_WORK_TREE` and the other variables that
+  point git at another repository are ignored: agent-ws asks about the folder you call it from. The
+  command behind `run --` still receives them. `scripts/cleanup_task.py` run on its own does read
+  them.
 - **Leases.** `new` writes `<git common dir>/agent-ws/leases/<name>.json` with the owner process.
   `gc` removes a worktree only when that process is gone and `rm` would allow it. A worktree made
   by plain `git worktree add` has no lease, and `gc` never touches it.

@@ -71,8 +71,16 @@ def err(text):
     print(f"agent-ws: {text}", file=sys.stderr, flush=True)
 
 
+# T392: variables that make git answer for another repository than the folder `-C` names (the merge
+# gate's list, and the one that stops the search for the repository).
+GIT_LOCATION_ENV = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+                    "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_NAMESPACE",
+                    "GIT_CEILING_DIRECTORIES")
+
+
 def git(cwd, *args):
-    return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True)
+    env = {k: v for k, v in os.environ.items() if k not in GIT_LOCATION_ENV}
+    return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, env=env)
 
 
 def sha256(path):
@@ -582,6 +590,26 @@ def named_target(root, cwd):
     return None
 
 
+def unread_target(root, cwd):
+    """Python before 3.11 has no `tomllib`: the first cargo config between cwd and the worktree
+    root that sets `target-dir`, so `run` can say it did not read it. None: no config sets one."""
+    here = os.path.realpath(cwd)
+    while here == root or here.startswith(root + os.sep):
+        for name in ("config", "config.toml"):  # cargo reads only the first one a folder has
+            config = os.path.join(here, ".cargo", name)
+            if not os.path.isfile(config):
+                continue
+            try:
+                with open(config, "rb") as f:
+                    if re.search(rb"(?m)^[^#\n]*\btarget-dir\s*=", f.read()):
+                        return config
+            except OSError:
+                pass
+            break
+        here = os.path.dirname(here)
+    return None
+
+
 def made_by_cargo(folder):
     """cargo marks a folder only when it creates it."""
     tag = os.path.join(folder, "CACHEDIR.TAG")
@@ -627,6 +655,12 @@ def configured_target(path, cwd):
     other git repository or submodule, holding no tracked file, and absent or made by cargo.
     Else None, with the reason on stderr when the project did name a folder."""
     root = os.path.realpath(path)
+    if tomllib is None:
+        config = unread_target(root, cwd)
+        if config:
+            err(f"target-dir in {config} not read: Python 3.11 or newer is needed (this is "
+                f"{sys.version_info[0]}.{sys.version_info[1]}); the worktree's own folder is used")
+        return None
     target = named_target(root, cwd)
     if target is None or target == disk_target(root):  # the fallback itself: nothing to say
         return None
@@ -926,6 +960,9 @@ def main(argv):
     if len(argv) < 2 or argv[1] not in COMMANDS:
         print(__doc__, file=sys.stderr)
         return 1
+    if argv[1] != "run":  # the command behind `run --` keeps the caller's variables
+        for name in GIT_LOCATION_ENV:  # also for the git calls of `cleanup_task`
+            os.environ.pop(name, None)
     try:
         return COMMANDS[argv[1]](argv[2:])
     except Refused as exc:
