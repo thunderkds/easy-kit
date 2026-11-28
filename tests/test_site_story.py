@@ -596,15 +596,21 @@ CHANGED_BY_T355 = {
     "364df8c8170a4049": "the Providers list says no skill is over the Codex cap now (T355 split the four)",
 }
 
+# T387: the shipped sensitive list is narrower, so the hook row says what it covers now.
+CHANGED_BY_T387 = {
+    "87ebcaea77abde11": "the hook row's list of what is covered: `.env`, secrets, keys, production configs (T387)",
+    "9bde5ec940afac52": "the hook row's whole cell, which holds that list (T387)",
+}
+
 
 def test_every_paragraph_item_cell_and_definition_of_the_old_page_is_on_docs():
     now = set(sentence_hashes(docs_html()))
-    missing = [(h, t) for h, t in _baseline()["sentences"] if h not in now and h not in CHANGED_BY_T239 and h not in CHANGED_BY_T240 and h not in CHANGED_BY_T245 and h not in CHANGED_BY_T251 and h not in CHANGED_BY_T256 and h not in CHANGED_BY_T261 and h not in CHANGED_BY_T284 and h not in CHANGED_BY_T290 and h not in CHANGED_BY_T303 and h not in CHANGED_BY_T341 and h not in CHANGED_BY_T352 and h not in CHANGED_BY_T355]
+    missing = [(h, t) for h, t in _baseline()["sentences"] if h not in now and h not in CHANGED_BY_T387 and h not in CHANGED_BY_T239 and h not in CHANGED_BY_T240 and h not in CHANGED_BY_T245 and h not in CHANGED_BY_T251 and h not in CHANGED_BY_T256 and h not in CHANGED_BY_T261 and h not in CHANGED_BY_T284 and h not in CHANGED_BY_T290 and h not in CHANGED_BY_T303 and h not in CHANGED_BY_T341 and h not in CHANGED_BY_T352 and h not in CHANGED_BY_T355]
     assert not missing, f"{len(missing)} text(s) lost from docs.html: {missing[:5]}"
 
 
 def test_every_listed_change_is_a_real_baseline_text():
-    assert set(CHANGED_BY_T239) | set(CHANGED_BY_T240) | set(CHANGED_BY_T245) | set(CHANGED_BY_T251) | set(CHANGED_BY_T256) | set(CHANGED_BY_T261) | set(CHANGED_BY_T284) | set(CHANGED_BY_T290) | set(CHANGED_BY_T341) | set(CHANGED_BY_T352) | set(CHANGED_BY_T355) <= {h for h, _ in _baseline()["sentences"]}
+    assert set(CHANGED_BY_T387) | set(CHANGED_BY_T239) | set(CHANGED_BY_T240) | set(CHANGED_BY_T245) | set(CHANGED_BY_T251) | set(CHANGED_BY_T256) | set(CHANGED_BY_T261) | set(CHANGED_BY_T284) | set(CHANGED_BY_T290) | set(CHANGED_BY_T341) | set(CHANGED_BY_T352) | set(CHANGED_BY_T355) <= {h for h, _ in _baseline()["sentences"]}
 
 
 def test_the_baseline_is_not_empty():
