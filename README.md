@@ -72,4 +72,4 @@ choose **Reinstall** and pick it. Fork installs, packs and the full Update flow:
 
 Repository layout, agent guides, packs (`mobile`/`data`/`devops`/`ai-agent`/`api`/`tech-lead`), the custom
 skills catalog, the pipeline enforcement hooks table, and the two-tier memory system are all
-documented on the [site](https://personal-agentic-claude.vercel.app/).
+documented on the [site](https://personal-agentic-claude.vercel.app/). New here? Read the [five basics](https://personal-agentic-claude.vercel.app/start.html).
