@@ -4,6 +4,11 @@
 
 ## Architecture
 
+### 2026-11-28 — T192: `ui-test` fills the UI rows from one desktop session; responsiveness is never passed from it
+**Decision** ([admin], extended track; Debate 2/2): easy-ui has no viewport control, so on a passing session the responsiveness Result stays unchecked (desktop-only evidence in Notes) and a failed session writes `☑ fail`; a row passes only on what the session asserted. A pass on responsiveness only when the guide's table names desktop targets alone.
+**Why**: auto close-out accepts a ticked pass as Gate 6 evidence, so one viewport would have claimed mobile and tablet. **Traps**: easy-ui saves URL query strings in its reports; `skills/ux-evaluate/SKILL.md` still offers easy-ui for 375px screenshots.
+**Files**: skills/ui-test/SKILL.md, templates/TASK_GUIDE_template.md, tests/test_companion_scoring_skills.py
+
 ### 2026-11-25 — T368: under `[admin]` a failed verify starts a fix round (max 2); a changed shell suite is named in the `/verify` request
 **Decision** ([admin], extended track; Debate 3/3 for option (A)): `verify_record.shell_suites_changed` lists the `tests/**/test_*.sh` suites a branch adds or modifies (regular files, safe names, not `tests/lib/`, [] on any git doubt) and `stop_auto_verify.verify_request` names them in the `-p` text with an ask for PASS or FAIL by exit code; with none the text stays `/verify <ID>`. `docs/claude-md/tracks.md` `### Admin tag`: a `fail` → fix on the branch, fresh `Reviewer: <ID>` on the new commit, new run; at most 2 fix rounds, then stop. Rejected: (B) `.sh` on the docs-only list (breaks T289, `tracks.md:491`; T367's red suite would have passed), (C) the hook runs suites itself (branch code outside the user's permission settings).
 **Why**: the user wants `[admin]` to finish every job ("when using [admin] tag, I assume you can do all the jobs"; the verify loop "like the debate agents"). T367, a shell-test-only CI fix, blocked twice on SKIP. **Unproven**: whether the bundled `/verify` follows the extra text — if it still answers SKIP the run stays `blocked` (fails closed). `[admin]` on a `master` repo is T370.
