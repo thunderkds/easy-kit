@@ -10,6 +10,7 @@ Every board, guide, trace and git repo here is constructed.
 Run with: python3 -m pytest .claude/hooks/tests/test_t205_verify_row_branch.py -v
 """
 import os
+import subprocess
 
 import pytest
 
@@ -188,13 +189,15 @@ def test_ac3_a_minimal_track_line_is_bound_too(gate, monkeypatch):
     assert not merge_gate.has_filled_verify_row("T900")
 
 
-def test_branches_that_cannot_be_listed_refuse(gate, monkeypatch):
+@pytest.mark.parametrize("answer", [None, subprocess.CompletedProcess([], 128, "", "bad")],
+                         ids=["no-answer", "git-error"])
+def test_branches_that_cannot_be_listed_refuse(gate, monkeypatch, answer):
     fx = gate(t210.kanban(ready=("T900",)))
     pass_row(fx, fx.wt)
     assert merge_gate.has_filled_verify_row("T900")
     real = merge_gate._git
     monkeypatch.setattr(merge_gate, "_git",
-                        lambda where, *a: None if a[0] == "for-each-ref" else real(where, *a))
+                        lambda where, *a: answer if a[0] == "for-each-ref" else real(where, *a))
     refused = []
     assert not merge_gate.has_filled_verify_row("T900", refused=refused)
     assert refused == ["the local branches cannot be read"]
@@ -313,3 +316,9 @@ def test_a_replace_ref_does_not_make_a_diverged_branch_older(gate):
     pass_row(fx, fx.wt)
     git(fx.main, "replace", "--graft", verified, unverified)
     assert not merge_gate.has_filled_verify_row("T900")
+
+
+def test_a_commit_git_cannot_compare_is_not_older(gate):
+    fx = gate(t210.kanban(ready=("T900",)))
+    head = commit_code(fx.wt, "work.txt")
+    assert merge_gate._is_older(fx.main, "0" * 40, head) is False
