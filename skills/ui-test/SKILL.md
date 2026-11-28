@@ -19,11 +19,11 @@ In this order. Make no other easy-ui call until the first passes.
 2. The task's guide has a `## UI / Design Acceptance Criteria` section.
 3. The `ui_*` tools are available in this session. If not, the operator can register them: `claude mcp add --transport http easy-ui-mcp http://localhost:8765/mcp` (their step, never yours).
 4. The target URL answers: `curl -s -m 5 -o /dev/null -w '%{http_code}' <url>` prints a status, not `000`.
-5. At least one of the three rows is open. A filled row has a ticked Result. Skip when all three rows are already filled by another method.
+5. At least one of the three rows is open. A row is open when its Result is unticked, or its Notes start with `easy-ui session` (your own earlier run). Skip when all three rows are already filled by another method.
 
 When a check fails, print one line, `ui-test skipped: <what was unreachable or absent>`, and stop. Name the health check and its URL, no `## UI / Design Acceptance Criteria` section, the `ui_*` tools, or the target URL. Leave all three rows as they are: no `fail`, no `pass`, no `N/A`. A skip never blocks the pipeline; fill the rows by another method.
 
-**Where the app is.** The container runs with `network_mode: host`, so `localhost:<port>` is the host's port where your dev server runs. From inside the container a wrong host silently times out instead of failing with a clear error. On Docker Desktop (macOS, Windows), where host networking is limited, use `host.docker.internal` in `ui_navigate`.
+**Where the app is.** Drive a local dev server only, never a remote or production URL: your clicks and fills act on the app. The container runs with `network_mode: host`, so `localhost:<port>` is the host's port where your dev server runs. From inside the container a wrong host silently times out instead of failing with a clear error. On Docker Desktop (macOS, Windows), where host networking is limited, use `host.docker.internal` in `ui_navigate`.
 
 ## 2. Plan the assertions
 
@@ -51,7 +51,7 @@ Also available, with no procedure here: `ui_select_option`, `ui_press_key`, `ui_
 
 ## 4. Read the report
 
-`ui_end_session` returns the status and the report paths as the container sees them (`/app/reports/...`). The host copy is in the `reports/` folder of the easy-ui checkout that runs the container. Confirm the HTML file exists and use its absolute host path.
+`ui_end_session` returns the status and the report paths as the container sees them (`/app/reports/...`). The host copy is in the `reports/` folder of the easy-ui checkout that runs the container. Confirm the HTML file exists and use its absolute host path. If you cannot confirm the file, tick no pass; a fail stays a fail, with the container path.
 
 Read the report's **Browser problems**: console errors, uncaught page errors and failed network requests. Record them in Notes, or "none captured". They never change the verdict. HTTP 404 and 500 responses are not captured automatically (a missing file may show only as a console error that names the status), so a silent 500 reads as clean: assert on what the page shows. The report keeps 50 at most; past that, write "first 50, more dropped".
 
@@ -59,12 +59,12 @@ Auto-failure screenshots have a per-session budget (default 3).
 
 ## 5. Write the rows
 
-Write the session verdict and `report: <absolute path>` in the Notes of all three rows you may write (the open ones). Keep each row on one line, with no `|` in Notes, and edit the existing row (the gate reads the first match). Start Notes with `easy-ui session PASSED` or `easy-ui session FAILED`, and for a failure name the step and the condition. The Result is `☑ pass` or `☑ fail`, with these limits:
+Write the session verdict and `report: <absolute path>` in the Notes of all three rows you may write (the open ones). Keep each row on one line, with no `|` in Notes, and edit the existing row (the gate reads the first match). Keep any other Notes already in an open row, after yours. Start Notes with `easy-ui session PASSED` or `easy-ui session FAILED`, and for a failure name the step and the condition. The Result is `☑ pass` or `☑ fail`, with these limits:
 
 - **Fail.** A failed session writes `☑ fail` in every row you write, also when the failed step was about another row. There is one session verdict.
 - **Pass.** Tick a row `☑ pass` only when the session asserted that row's expected results. Otherwise leave its Result unchecked and write what was not asserted.
 - **Visual regression** is the session verdict plus the embedded screenshots. It is not a visual diff: easy-ui compares no baseline. Say so in Notes.
-- **Responsiveness.** Name the viewport you drove: easy-ui has no viewport control: a session drives one desktop viewport. Measure it in the session (`ui_check` on `window.innerWidth`) and write the size. On a passing session leave the responsiveness Result unchecked and write that mobile and tablet were not driven; another method checks them, in the same row. Only when the guide's responsiveness table names desktop targets alone may it read `☑ pass`.
+- **Responsiveness.** Name the viewport you drove. easy-ui has no viewport control: a session drives one desktop viewport. Measure it in the session (`ui_check` on `window.innerWidth`) and write the size. On a passing session leave the responsiveness Result unchecked and write that mobile and tablet were not driven; another method checks them, in the same row. Only when the guide's responsiveness table names desktop targets alone may it read `☑ pass`.
 
 A row you leave unchecked is not done (Hard-Stop Gate 6): say which method still has to run.
 

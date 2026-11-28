@@ -396,3 +396,20 @@ def test_t192_edge_a_run_that_happened_is_binding():
     assert "a harness error" in t
     assert "more than 50" in t or "first 50" in t
     assert "not a visual diff" in t
+
+
+def test_t192_review_your_own_earlier_rows_stay_open():
+    t = _norm(_text(UI_TEST))
+    assert ("A row is open when its Result is unticked, or its Notes start with `easy-ui session` "
+            "(your own earlier run)") in t
+    assert "Keep any other Notes already in an open row" in t
+
+
+def test_t192_review_no_confirmed_report_no_pass():
+    t = _norm(_text(UI_TEST))
+    assert "If you cannot confirm the file, tick no pass; a fail stays a fail" in t
+
+
+def test_t192_review_local_targets_only():
+    t = _norm(_text(UI_TEST))
+    assert "Drive a local dev server only, never a remote or production URL" in t
