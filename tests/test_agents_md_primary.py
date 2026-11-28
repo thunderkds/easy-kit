@@ -35,7 +35,9 @@ BASE_REF = "c573bbf"
 # T341's doctrine commit.
 # T366: `CLAUDE_LEGACY.md` places `general-agent-template.md` in `templates/` (lines 216, 355); the pin
 # moves to T366's edit commit.
-CLAUDE_LEGACY_REF = "1ca76763"
+# T117: `CLAUDE_LEGACY.md` gains the `select-packs` skills-list and Stage 1 lines; the pin moves to T117's
+# edit commit.
+CLAUDE_LEGACY_REF = "73a8a037"
 
 # AC 1 allowed edits (a) and (b): (base span, new span). Each span must hit exactly one base line.
 REPLACED_SPANS = [
