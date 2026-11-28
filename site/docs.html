@@ -4030,7 +4030,7 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
 <h2>Change log</h2>
 <p>Every release, newest first. Each entry gives a short summary, then every change it shipped, one line each, in the order the work was planned. A change sits in the release whose tag first contains the commit that marked it done; the release log in <code>RUNBOOK.md</code> decides for the changes it names.</p>
 <details open>
-<summary>Unreleased · 110 tasks</summary>
+<summary>Unreleased · 109 tasks</summary>
 <p>Merged after v2.2.0 and not yet tagged. The largest changes: the <code>[admin]</code>, <code>[ticket]</code> and <code>[stop]</code> session tags; the merge gate that counts only hook-written verify rows; and the Supervisor now writes extended-track code itself while the merge gate requires a finished fresh reviewer (<code>Reviewer: &lt;ID&gt;</code>, DDR-0011).</p>
 <ul>
 <li>An aborted install says what it actually did, not "nothing was replaced"</li>
@@ -4043,7 +4043,6 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
 <li>Auto close-out: after an auto verify pass the hook moves the row to Done (Gates 5 and 6 still hold); the auto run does its own memory pass</li>
 <li>The merge gate blocks a push when a Companion score or UI design row reads <code>fail</code>, and stays silent when there is none</li>
 <li><code>score</code> skill: one easy-verifier session at <code>changes</code> scope writes the Companion score row</li>
-<li><code>ui-test</code> skill: health-check <code>localhost:8765</code>, drive one labelled easy-ui session, write the verdict and report path into the three UI design rows; the guide template names easy-ui as one method beside the existing ones, never the required one</li>
 <li>Sub-agents can use easy-memory, and read less of <code>memory/<wbr>MEMORY.md</code></li>
 <li>The event-trace attribution channel was one file per checkout, so two live sessions mis-attributed each other's <code>Bash</code> calls</li>
 <li>The push gate checks only the task being pushed (resolved from its branch), not every task on the board</li>
