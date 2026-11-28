@@ -15,7 +15,12 @@
 Mode: auto
 
 ---
-Paused: auto-mode check failed — no `Memory:` line in the report — run the memory pass before you stop and record it there (each entry written, or `Memory: nothing new`); extended track, but the trace has no `code-review` Skill call (Stage 4 runs in auto mode) [report 89fa885c6424]
+1. The `index.html` link sits after `<main>`, at the bottom of the page, because `<main>` is at its 300-word cap — SAFER OPTION: no existing words are cut ⚠ decided for you — please review
+2. The reviewer's P2 on that link is accepted, not fixed — SAFER OPTION: moving it means cutting words from the home page ⚠ decided for you — please review
+Resolved 2026-11-28: the stop check ran before the review; the lines below and the `code-review` call answer it.
+Checks: tests `python3 -m pytest -q tests/test_t357_start_page.py` — 5 passed; the guide's Verification Command — 235 passed, 2 failed (both also fail without this change); reviews — `Reviewer: T357` round 1 FAIL at `a827ee75` (1 P1, fixed), round 2 PASS at `422bac57`; `code-review` — no open P0 or P1; real run — screenshots at 375, 768 and 1280 px on `a827ee75`, before the wording fix (auto-checked, not /verify)
+Memory: nothing new
+Not done: merge (admin: after the auto verify pass); auto verify: running (T182); the home page link is not in view on first load; body text is 15 px on the whole site (older); the 2 older site test failures
 
 ## Evidence
 
@@ -25,12 +30,12 @@ Paused: auto-mode check failed — no `Memory:` line in the report — run the m
 | Verification command run | ☐ pass / ☐ fail | Not ticked: exit is non-zero because of 2 failures that also happen without this change (`git stash push -u`, same command minus the new test: "2 failed, 230 passed"). Output now: FAILED tests/test_site_story.py::test_every_paragraph_item_cell_and_definition_of_the_old_page_is_on_docs<br>FAILED tests/test_site_visual_first.py::test_every_section_shows_at_most_150_words_on_first_load<br>2 failed, 235 passed in 0.85s |
 | Negative cases hold | ☑ pass / ☐ fail | Mutation: a sixth `<section id="sixth">` added to start.html (`git diff --no-index --stat`: "1 file changed, 4 insertions(+)") gave "FAILED tests/test_t357_start_page.py::test_ac1_ac2_exactly_the_five_topic_sections_in_order ... 1 failed, 4 passed"; page restored |
 | verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
-| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☐ pass / ☐ fail | [what was reviewed vs. skipped, and why] |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | The 5 changed files, the site tests that pin them and the doctrine the page quotes; `lane: C1, 5 files, 175 lines, FITS` |
 | Full smoke suite still green (no regression) | ☐ pass / ☐ fail | Not ticked: `python3 -m pytest tests -q` with the change: "90 failed, 2314 passed"; with the change stashed (`-u`): "90 failed, 2309 passed" (difference: the 5 new tests; counts compared, not the failure names). `.claude/hooks/tests/` not run |
 | **Companion score (easy-verifier)** | ☐ pass / ☐ fail / ☑ N/A | Neither companion tool was run by the implementer |
 | **UI: Visual regression (diff or verdict pasted)** | ☑ pass / ☐ fail / ☐ N/A | LLM vision on `/tmp/claude-1000/-home-hungnguyenhuu-workspace-pets-personal-agentic-claude/13cedc16-9cb4-42cd-a225-3e139e05d864/scratchpad/t357-shots/start-375.png`, `start-768.png`, `start-1280.png`, `start-fold-1280.png` against `docs-fold-1280.png`: same header, mint eyebrow, h1/h2, lead, secondary buttons (start has no sidebar, as the story page). `index-375/768/1280.png`: the only addition seen is the "New here? Start with five basics" button below "Go deeper" |
 | **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ pass / ☐ fail / ☐ N/A | start.html has no `<style>` and no `style=` (asserted by test_ac5); it and the new index.html link use only existing theme.css classes (content, story, hero, eyebrow, lead, btn, btn-secondary); theme.css unchanged; test_no_hex_colour_and_no_third_party_asset passes for index/docs |
-| **UI: Responsiveness at target viewports** | ☑ pass / ☐ fail / ☐ N/A | Headless Chrome, page in an iframe of the target width: start and index at 375: clientWidth=360 scrollWidth=360; 768: 753/753; 1280: 1265/1265 (15px is the scrollbar). tap_probe at 375 on start.html: "0 under 44px"; new index link 243x44 at 375 |
+| **UI: Responsiveness at target viewports** | ☑ pass / ☐ fail / ☐ N/A | Headless Chrome, page in an iframe of the target width: start and index at 375: clientWidth=360 scrollWidth=360; 768: 753/753; 1280: 1265/1265 (15px is the scrollbar). tap_probe at 375 on start.html: "0 under 44px"; new index link 243x44 at 375. Taken on `a827ee75`; round 1's reviewer reproduced the widths; the later commit changes text only |
 
 ---
 
@@ -120,3 +125,31 @@ All other sentences agree with `AGENTS.md` and `tracks.md`: the one-line track s
 - `.claude/hooks/tests/` was not run.
 - Outside the diff: `## Auto decisions` holds only a hook `Paused:` line (no decision line, `Checks:`, `Memory:` or `Not done:`). Auto close-out needs these.
 - Smoke suite, reproduced: worktree head "90 failed, 2314 passed"; scratch clones: base `38aa0800` "90 failed, 2309 passed", head `a827ee75` "90 failed, 2314 passed". The sorted failing test names of base and head are identical (`diff` exit 0), which closes the implementer's "counts compared, not the failure names". No regression from this diff. The suite is not green on base, so the row cannot read pass.
+
+### Round 2
+
+Reviewer: independent qa-expert spawn, 2026-11-28, commit `422bac57c62e3949e831452d6568aa13837b5dc5`, fix diff `a827ee75..422bac57 -- site/start.html` (4 lines changed).
+
+**Verdict: PASS** (no P0, P1 or P2 open; two P3 notes). Manual review: no `Skill` tool is available to this spawn, so `code-review` did not run as a Skill call.
+
+Round-1 findings:
+
+| # | Result |
+|---|--------|
+| 1 (P1, board) | Fixed. The four-step flow is limited to the extended track; "A minimal-track task is added at `Ready for Review`" agrees with `tracks.md` flow step 7. |
+| 2 (P2, link outside `<main>`) | Accepted as is by the Supervisor (`<main>` is at its word cap). |
+| 3 (P2, "a screen to design") | Fixed. "any change to a screen" covers the UI component row. |
+| 4 (P3, merge gate) | Fixed. `In Progress` blocks; `Ready for Review` blocks without a passing `verify` result. Agrees with `main()` of `pre_bash_block_unsafe_merge.py`; "that it checks" covers the narrowed and exempt cases. The untrue "work really runs" clause is gone. |
+| 5 (P3, no code without a guide) | Fixed. Limited to "On this track". |
+| 6 (P3, who moves to `Done`) | Fixed. It matches the wording of `tracks.md` auto-mode table row 19. |
+| 7 (P3, tests) | Not changed (outside `site/start.html`). AC 4 still rests on manual review. |
+
+New notes:
+
+- P3, `#board`: "after an automatic check passes in auto mode, a script moves the task to `Done`" leaves out that the script also needs Gates 5 and 6 and a complete report (`tracks.md` `### Auto close-out`). "can move" would be exact.
+- P3, `#merge-gate`: the page no longer says what `verify` means.
+- Outside this diff: `tracks.md` flow ("Merge is automatic only under `[admin]`") and `## Hooks for a task with no guide` read as if any minimal-track row at `Ready for Review` blocks; the hook and `### Auto verify` accept a passing minimal `verify:` line. The page agrees with the hook.
+
+Tests: the Verification Command at `422bac57` gave "2 failed, 235 passed"; the two names are the ones round 1 found failing on base too (`test_every_paragraph_item_cell_and_definition_of_the_old_page_is_on_docs`, `test_every_section_shows_at_most_150_words_on_first_load`). Not re-run this round: full suite, screenshots, width checks (the change is text only).
+
+AC 1 to 5: pass (AC 5 widths carried from round 1).
