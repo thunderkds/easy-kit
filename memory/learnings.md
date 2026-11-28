@@ -3244,3 +3244,9 @@ pytest names `tmp_path` after the test, and the gate's refusal quotes file paths
 - `tests/test_site_content.py` caps a visible lead at 35 words.
 
 **Files**: site/docs.html, tests/test_site_visual_first.py, tests/test_site_story.py
+
+### 2026-11-29 — T194: an angle-bracket tag in an evidence cell reads as a placeholder
+- `auto_closeout.py` treats Notes that hold `<...>` as unfilled, even inside backticks: "computed style equals the sibling `<li>`" gave `done not moved: Gate 6: ... has no evidence`. Write the element name in words. No new run closes the task afterwards, so the row stays in Ready for Review.
+- Site and hook-table tests read the working copy of `.claude/settings.json`, so an uncommitted change in the main checkout fails them there and not in a worktree.
+
+**Files**: .claude/hooks/lib/auto_closeout.py, site/docs.html, tests/test_site_story.py, tests/test_site_content.py
