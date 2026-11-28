@@ -3938,10 +3938,7 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
 <section id="mcps">
 <h2>MCPs</h2>
 <p class="lead">
-  Four separate companion tools, not part of this kit. The kit can call two of them, easy-verifier-mcp and easy-ui-mcp, through two optional Stage 4 skills, and requires neither.
-</p>
-<p>
-  They are MCP servers to run alongside the kit. Your Supervisor offers them at Stage 1 (<code>companion-setup</code>); skip is the default, and the kit installs none.
+  Four separate companion tools, not part of this kit. The kit installs none, can call two (verifier, UI) via optional Stage 4 skills, requires neither. Supervisor offers all at Stage 1 (<code>companion-setup</code>), skippable.
 </p>
 
 <div class="mcp-cards">
@@ -3949,7 +3946,7 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
 <div class="card agent-card" id="verifier">
 <h3>easy-verifier-mcp</h3>
 <p class="lead">
-  A separate companion tool, not part of this kit: a no-LLM evidence engine you can run beside review. The optional <code>score</code> skill can call it and write a Companion score row.
+  A separate companion tool, not part of this kit: a no-LLM evidence engine you can run alongside Stage 4 review.
 </p>
 <details class="more">
 <summary>Details</summary>
@@ -3960,6 +3957,7 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
   <li>Read-only and local — never runs the target repo's code, no outbound network</li>
   <li>Kit-aware mode treats this kit's specs, task guides and memory as ground truth</li>
 </ul>
+<p>The optional <code>score</code> skill can call it and write a Companion score row.</p>
 </details>
 <p><a href="https://github.com/thunderkds/easy-verifier-mcp" target="_blank" rel="noopener noreferrer">easy-verifier-mcp on GitHub</a> &middot; <a href="https://easy-verifier.vercel.app/" target="_blank" rel="noopener noreferrer">Easy Verifier site</a></p>
 </div>
@@ -3967,7 +3965,7 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
 <div class="card agent-card" id="easy-ui-mcp">
 <h3>easy-ui-mcp</h3>
 <p class="lead">
-  A separate companion tool, not part of this kit: a Dockerized MCP server for local web UI testing. The optional <code>ui-test</code> skill can call it and fill the three UI design review rows.
+  A separate companion tool, not part of this kit: a Dockerized MCP server for testing a web UI locally.
 </p>
 <details class="more">
 <summary>Details</summary>
@@ -3978,6 +3976,7 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
   <li>Captures console errors, page errors and failed network requests as "Browser problems"</li>
   <li>Version 1 covers web only (Chromium) and runs locally only</li>
 </ul>
+<p>The optional <code>ui-test</code> skill can call it and fill the three UI design review rows.</p>
 </details>
 <p><a href="https://github.com/thunderkds/easy-ui-mcp" target="_blank" rel="noopener noreferrer">easy-ui-mcp on GitHub</a></p>
 </div>

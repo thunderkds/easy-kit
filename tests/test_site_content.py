@@ -881,8 +881,7 @@ def test_mcps_section_says_separate_and_never_claims_kit_integration():
 def test_t194_mcps_lead_says_the_kit_can_call_two_and_requires_neither():
     lead = _plain_text(re.search(r'<p class="lead">(.*?)</p>', _mcps_section_body(), re.DOTALL).group(1))
     assert (
-        "the kit can call two of them, easy-verifier-mcp and easy-ui-mcp, through two optional "
-        "stage 4 skills, and requires neither." in lead
+        "the kit installs none, can call two (verifier, ui) via optional stage 4 skills, requires neither." in lead
     ), f"section lead must state both facts, got: {lead}"
 
 
@@ -895,10 +894,10 @@ def test_t194_mcps_lead_says_the_kit_can_call_two_and_requires_neither():
 )
 def test_t194_called_card_names_the_optional_skill_and_its_row(entry_id, skill, row):
     card = _mcp_entry_body(entry_id)
-    lead = re.search(r'<p class="lead">(.*?)</p>', card, re.DOTALL).group(1)
-    assert f"<code>{skill}</code>" in lead, f"{entry_id} lead must name the {skill} skill"
-    text = _plain_text(lead)
-    assert "optional" in text and row in text, f"{entry_id} lead must say optional and name the {row}"
+    lines = [p for p in re.findall(r"<p>(.*?)</p>", card, re.DOTALL) if f"<code>{skill}</code>" in p]
+    assert len(lines) == 1, f"{entry_id} card must have one line naming the {skill} skill"
+    text = _plain_text(lines[0])
+    assert "optional" in text and row in text, f"{entry_id} line must say optional and name the {row}"
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     assert os.path.isfile(os.path.join(root, "skills", skill, "SKILL.md"))
 
