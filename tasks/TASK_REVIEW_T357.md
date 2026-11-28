@@ -20,7 +20,8 @@ Mode: auto
 Resolved 2026-11-28: the stop check ran before the review; the lines below and the `code-review` call answer it.
 Checks: tests `python3 -m pytest -q tests/test_t357_start_page.py` — 5 passed; the guide's Verification Command — 235 passed, 2 failed (both also fail without this change); reviews — `Reviewer: T357` round 1 FAIL at `a827ee75` (1 P1, fixed), round 2 PASS at `422bac57`; `code-review` — no open P0 or P1; real run — screenshots at 375, 768 and 1280 px on `a827ee75`, before the wording fix (auto-checked, not /verify)
 Memory: `memory/learnings.md` — "The `[admin]` loop: touching an unfinished ticket blocks every later merge"
-Paused: parked — the merge gate refused the merge: it counts T205, T357, T379 and T387 as held by this session (cap of 3), and T379 waits at Ready for Review with no verify result — needs: type `resume T379 and T205 [admin]` so that both finish, then T357 merges; afterwards move the T357 row to Done (the close-out did not: a `style` tag name in the design row read as an empty placeholder, now reworded)
+Resumed: 2026-11-28 — the user answered "continue [admin]" to the request to resume T379 and T205; T379 is merged
+3. T357 resumed after its park — RULE: `docs/claude-md/tracks.md` § Stops that stay
 Not done: merge (admin: after the auto verify pass); auto verify: ☑ pass (session f4eb05a4-c922-4463-b91c-e12e9616a2cc, commit 995850a158abe14ee6bac9179516cba770e7d6f5, log .claude/verify-runs/T357-995850a158ab.log); the home page link is not in view on first load; body text is 15 px on the whole site (older); the 2 older site test failures
 Paused: done not moved — Gate 6: the `UI: Design-system compliance` row has no reason
 
