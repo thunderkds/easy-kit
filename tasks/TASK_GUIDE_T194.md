@@ -176,6 +176,8 @@ the opposite one.
 |------|--------|
 | `site/index.html` | `#mcps` lead paragraph; one new highlight per entry |
 | `tests/test_site_content.py` | `HONESTY_PHRASES` re-based; the honesty test updated; a new assertion for AC 6 |
+| `site/docs.html` | the `#mcps` section lives here since the guide was written (2026-11-29) |
+| `tests/test_site_story.py` | one listed rewording of the old lead |
 
 ## Files Must NOT Touch
 
