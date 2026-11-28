@@ -108,7 +108,7 @@ python3 -m pytest .claude/hooks/tests/test_agent_ws_t384.py .claude/hooks/tests/
 
 ## Questions Log
 
-- 2026-11-28 DEBATE what should `run` do with a crate's own relative `target-dir`? → use it only when the lease has no tmpfs folder and it resolves strictly inside the worktree to a folder with no tracked file; else today's folder (Advocate 1: honor it inside the worktree, and refuse a folder that holds a tracked file; Advocate 2: honor it inside the worktree, and refuse an empty value or a folder that holds a crate) ⚠ decided for you — please review
+- 2026-11-28 DEBATE what should `run` do with a crate's own relative `target-dir`? → use it only when the lease has no tmpfs folder and it resolves strictly inside the worktree to a folder with no tracked file; else today's folder (Advocate 1: honor it inside the worktree, and refuse a folder that holds a tracked file; Advocate 2: honor it inside the worktree, and refuse an empty value or a folder that holds a crate) ⚠ decided for you — please review (reports/question_T384_20261128T154840.html)
 
 ---
 
