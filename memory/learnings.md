@@ -3238,3 +3238,9 @@ pytest names `tmp_path` after the test, and the gate's refusal quotes file paths
 - Eight sessions can start on one prompt. A ticket claim by message races. `mkdir .claude/hooks/.state/claims/<ID>` plus an `owner` file is atomic. For a write in the main checkout take both lock folders in use (`.claude/verify-runs/main-lock`, then `.claude/hooks/.state/claims/MAIN`) and remove both.
 
 **Files**: .claude/hooks/stop_auto_verify.py
+
+### 2026-11-29 — T194: the docs page has a first-load word budget
+- `tests/test_site_visual_first.py` allows at most 150 visible words per section and a page total; `#mcps` had 4 words of room. Put new detail inside a card `<details>` fold-out, keep old paragraphs byte-identical, and list a reworded one in the story test dict with the task ID. Measure with `_visible()` before writing the copy.
+- `tests/test_site_content.py` caps a visible lead at 35 words.
+
+**Files**: site/docs.html, tests/test_site_visual_first.py, tests/test_site_story.py
