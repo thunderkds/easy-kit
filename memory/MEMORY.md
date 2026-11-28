@@ -385,3 +385,6 @@
 - [A failure test asserts the reason (T163)](learnings.md) — a shared warning line passes for the wrong cause
 - [T319: the literal `\` reading only adds or tightens](decisions.md) — shared matching unchanged; a `\` command gets no predicted exemption; gaps in T382
 - [Parked loop tickets and the change log](learnings.md) — create the next branch after the last merge; a stuck branch is rebuilt (`-v2` + cherry-pick) on the user's yes; count the change log items
+
+- [T205: a verify pass covers only the task's own branches](decisions.md) — name the branch on the row; a diverged old branch refuses; merged ref still unchecked (T389)
+- [Gate change: one failing test per condition](learnings.md) — mutate before review; another session's Stop check can write into your report

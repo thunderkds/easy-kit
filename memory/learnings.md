@@ -3204,3 +3204,8 @@ pytest names `tmp_path` after the test, and the gate's refusal quotes file paths
 - The change log count merges silently wrong: both sides write the same new number, so git keeps it with no conflict. Count the `<li>` items after every merge or rebuild.
 - The rebuild that worked (T357, on the user's "continue"): in the task's worktree `git switch -c <branch>-v2 main`, then `git cherry-pick <old base>..<old tip>`; keep the old branch; turn the `Paused:` line into `Resumed:`; point the board row at the new branch; then a new reviewer spawn and a new verify run.
 
+## A gate change needs one failing test per condition before its first review (2026-11-28, T205)
+
+- Two reviewer rounds each found a condition that could be removed with all tests green. Before spawning the reviewer, remove each new condition in a scratch clone and see a test fail; include the git-error and `except` paths.
+- A script that mutates a file must check every pattern first and restore in `finally`, or one bad pattern leaves the clone mutated.
+- Parallel sessions: another session's Stop check counts a task it only read files of, and appends `Paused:` lines to that report. Read another session's worktree only when you need to; strip such a line before committing.
