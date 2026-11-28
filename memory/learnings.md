@@ -3196,3 +3196,9 @@ pytest names `tmp_path` after the test, and the gate's refusal quotes file paths
 - A Ready for Review row with no verify result (T379) also fails the board-wide merge check, so check for one before the loop starts new tickets.
 - Close-out Gate 6 reads a `<name>` in an Evidence Notes cell as an unfilled placeholder: write tag names without angle brackets.
 
+## Two open task branches that each add a change log line conflict (2026-11-28)
+
+- Every branch adds one `<li>` at the same place in `site/docs.html` and edits the same count, so the second merge conflicts (T379 then T357). `.claude/hooks/tests/merge_gate_guard.py` `AUTHORISED_TASKS` does the same for two gate tasks (T379, T205).
+- While any ticket is parked, `git merge main` in a task branch is refused when `main` shares base commits with a parked branch, so a conflicted ticket cannot update itself: create the later branch after the earlier merge, or ask to rebuild it.
+- Merged 2026-11-28: T379. Its real-project proof is T388; the merged-ref gap in the merge gate that the T205 Debate found is T389.
+

@@ -1,30 +1,45 @@
 # Session report — 2026-11-28 · session 13cedc16
 
-**Tag:** `[admin]` · **Ended:** stopped at a clean point (long session; every further merge would be refused). Not started though ready: T358, T362, T141
+**Tag:** `[admin]` · **Ended:** stopped at a clean point after "continue [admin]" (very long session). Ready but not started: T192, T384, T358, T362, T141
 
 ## Parked
 
 | Ticket | Reason | Needs from you |
 |--------|--------|----------------|
-| T357 (start page) | Auto verify passed; the merge gate refused: it counts T205, T357, T379 and T387 as held by this session (cap of 3), and T379 has no verify result | Type `resume T379 and T205 [admin]`; after the T357 merge, move its row to Done |
-| T361 (learning records state a general rule) | The merge step conflicts with two locked rules of `docs/prd/PRD_self-review.md` (FR-002, FR-003) | Say whether those two rules may change, so `/self-review` merges records on every run, or the merge moves into `learn` |
+| T357 (start page) | Verify passed; the merge conflicts in `site/docs.html` with T379, and updating the branch is refused while other tickets are parked | Approve rebuilding the branch on today's `main` |
+| T205 (a verify pass counts only for the task's own code) | `merge_gate_guard.py` overlaps T379; same refusal | The same approval |
+| T361 (learning records state a general rule) | The merge step conflicts with FR-002 and FR-003 of `docs/prd/PRD_self-review.md` | Say whether those two rules may change, or the merge moves into `learn` |
 
 ## Not picked
 
 | Ticket | Why |
 |--------|-----|
-| T379, T205 | Unfinished work of sessions that ended 2026-11-27. A 3-adviser Debate (3 of 3) said the loop picks only Todo tickets. To have them finished: `resume T379 and T205 [admin]` |
-| T385 | Parked yesterday: needs your `/verify T385` |
-| T163 | Merged yesterday; its row waits for you to move it to Done |
+| T385 | Parked 2026-11-27: needs your `/verify T385` |
+| T163 | Merged 2026-11-27; its row waits for you to move it to Done |
 | T387 | Held by another live session |
-| T192, T193 | `site/docs.html` and doctrine edits overlap the unfinished T379 branch; T193 needs T192 first |
-| T351, T381, T162, T315, T325, T237 | Edit files that T379, T205 or T387 are changing |
+| T388 | Needs a change in another project (rollout) |
+| T389 | Depends on T205 |
 | T349, T343, T356, T359, T360, T117, T133, T217 | Need your choice, a brainstorm, a person in the loop, or were deferred by you |
-| T358 | Needs a cost measurement before merge; `skills/resolve-question/SKILL.md` is 2 bytes under its size cap |
+| T351, T381, T162, T315, T325, T237, T193 | Overlap a parked or live branch, need a direction from you, or wait for T192 |
 
-## Merge block
+## T379 — An opted-in project really uses agent-ws
 
-The merge gate checks every Ready for Review row. T379 is there with no verify result. The one merge tried (T357) was refused first on the loop's cap of 3 held tickets.
+**Outcome:** merged at `6f6c1dbd`; row Done by the verify close-out; worktree and branch cleaned up
+
+| # | Acceptance Criteria | met / not met | Evidence |
+|---|---------------------|---------------|----------|
+| 1-11 | as `tasks/TASK_GUIDE_T379.md` words them | met on a throwaway project | `tasks/TASK_REVIEW_T379.md`; auto verify pass at `e1e26241`; after the merge `180 passed, 2 skipped` (agent-ws and change log tests) |
+| row | "one real task shows a lease, a build folder on tmpfs and no `target/` on disk" | not met | follow-up T388 |
+
+Choices made for you, please review: the merge gate counts any path ending `scripts/agent_ws.py`; the real-project proof moved to T388. One adviser read (did not run) that `easy-personal-mcp` build scripts read `rust/target`, which moves to tmpfs: check before you turn it on there.
+
+## T205 — A verify pass counts only for the task's own code
+
+**Outcome:** paused: parked (branch `fix/t205-verify-row-branch` at `ae0535a1`, not merged)
+
+| # | Acceptance Criteria | met / not met | Evidence |
+|---|---------------------|---------------|----------|
+| 1-6 | as `tasks/TASK_GUIDE_T205.md` words them | tests pass on the branch; not reviewed or verified | 1365 passed, 2 expected failures |
 
 ## T361 — A learning record states a general principle and when it applies
 
@@ -41,7 +56,7 @@ The merge gate checks every Ready for Review row. T379 is there with no verify r
 
 ## T357 — One "minimum you need to know" page on the site
 
-**Outcome:** verify pass at `995850a1`; paused: parked (branch `feat/t357-start-page` at `0a2e12d5`, not merged)
+**Outcome:** verify pass at `995850a1`; paused: parked on a merge conflict (branch `feat/t357-start-page` at `033a48f1`, not merged)
 
 | # | Acceptance Criteria | met / not met | Evidence |
 |---|---------------------|---------------|----------|
@@ -55,5 +70,5 @@ Choices made for you, please review: the home page link is at the bottom, so no 
 
 ## Also in this run
 
-- Before the Debate I had started on T379; I undid my one edit to its report. T205's tests were run, nothing there changed.
+- In the first part of the run I started on T379 before the Debate said to leave it; "continue [admin]" then resumed T379 and T205.
 - The `[admin]` push goes to the remote `origin`, which is another repository than `main` tracks. Nothing is pushed.
