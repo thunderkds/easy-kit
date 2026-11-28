@@ -2254,6 +2254,39 @@ Decided by: auto-approve (overwrite all)
    "stage": "2"
   },
   {
+   "name": "ui-test",
+   "description": "Use at Stage 4 or 5 of a task with a UI part, when the easy-ui server runs locally, to drive one labelled browser session against the running app and write its verdict and report path into the three UI design Evidence rows; also when asked to \"ui-test this\" or \"run easy-ui on this page\". Optional tool - without it the skill prints one skip line and stops.",
+   "role": "Browser Session Runner",
+   "kind": "sections",
+   "steps": [
+    {
+     "title": "Check before any session",
+     "note": "In this order. Make no other easy-ui call until the first passes."
+    },
+    {
+     "title": "Plan the assertions",
+     "note": "Read the guide's Visual Regression, Design-System Compliance and Layout / Responsiveness tables before you start. For each expected result, write one JavaScript condition: an element is present, getComputedStyle returns the token's value,…"
+    },
+    {
+     "title": "Drive one labelled session",
+     "note": "ui_start_session (target: task ID and page) → for each part of the flow: ui_step, then ui_navigate, ui_wait_for, the actions (ui_click, ui_fill), the assertions, ui_take_screenshot → ui_end_session. Always end the session, also after a failure."
+    },
+    {
+     "title": "Read the report",
+     "note": "ui_end_session returns the status and the report paths as the container sees them (/app/reports/...). The host copy is in the reports/ folder of the easy-ui checkout that runs the container. Confirm the HTML file exists and use its absolute host path."
+    },
+    {
+     "title": "Write the rows",
+     "note": "Write the session verdict and report: <absolute path> in the Notes of all three rows you may write (the open ones). Keep each row on one line, with no | in Notes, and edit the existing row (the gate reads the first match). Start Notes with easy-ui session…"
+    },
+    {
+     "title": "A run that happened",
+     "note": "Never rerun unchanged code to shop for a pass. A failed run stands until the cause is fixed: the app, or a harness error in your own condition. Then run once more, and name both runs in Notes. When the new run passes, replace your own ☑ fail; for a row it…"
+    }
+   ],
+   "stage": "any"
+  },
+  {
    "name": "ux-evaluate",
    "description": "Use when a change touches UI - a frontend agent before it moves a task to Ready for Review, and code-review on a diff that touches UI files. Takes screenshots of the changed screens at 375px and 1280px, reads them, and judges each UX Acceptance Criteria row of the TASK_GUIDE, and a fixed set of baseline UX checks, pass or fail. Works with no design and no rows. Also when asked \"does this UI meet the requirement\" or \"check the UX\".",
    "role": "UX Evaluator",
@@ -3500,7 +3533,7 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
   <p class="chips">
     <span class="chip">compact-advisor</span><span class="chip">compact-memory</span><span class="chip">compound</span><span class="chip">compound-refresh</span><span class="chip">dotfiles</span>
     <span class="chip">learn</span><span class="chip">optimize</span><span class="chip">resolve-pr-feedback</span><span class="chip">resolve-question</span><span class="chip">self-review</span><span class="chip">slim-skills</span>
-    <span class="chip">strategy</span><span class="chip">teach</span><span class="chip">thinking-report</span><span class="chip">wake</span>
+    <span class="chip">strategy</span><span class="chip">teach</span><span class="chip">thinking-report</span><span class="chip">ui-test</span><span class="chip">wake</span>
     <span class="chip">write-better-skill</span>
   </p>
 </div>
@@ -3997,7 +4030,7 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
 <h2>Change log</h2>
 <p>Every release, newest first. Each entry gives a short summary, then every change it shipped, one line each, in the order the work was planned. A change sits in the release whose tag first contains the commit that marked it done; the release log in <code>RUNBOOK.md</code> decides for the changes it names.</p>
 <details open>
-<summary>Unreleased · 109 tasks</summary>
+<summary>Unreleased · 110 tasks</summary>
 <p>Merged after v2.2.0 and not yet tagged. The largest changes: the <code>[admin]</code>, <code>[ticket]</code> and <code>[stop]</code> session tags; the merge gate that counts only hook-written verify rows; and the Supervisor now writes extended-track code itself while the merge gate requires a finished fresh reviewer (<code>Reviewer: &lt;ID&gt;</code>, DDR-0011).</p>
 <ul>
 <li>An aborted install says what it actually did, not "nothing was replaced"</li>
@@ -4010,6 +4043,7 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
 <li>Auto close-out: after an auto verify pass the hook moves the row to Done (Gates 5 and 6 still hold); the auto run does its own memory pass</li>
 <li>The merge gate blocks a push when a Companion score or UI design row reads <code>fail</code>, and stays silent when there is none</li>
 <li><code>score</code> skill: one easy-verifier session at <code>changes</code> scope writes the Companion score row</li>
+<li><code>ui-test</code> skill: health-check <code>localhost:8765</code>, drive one labelled easy-ui session, write the verdict and report path into the three UI design rows; the guide template names easy-ui as one method beside the existing ones, never the required one</li>
 <li>Sub-agents can use easy-memory, and read less of <code>memory/<wbr>MEMORY.md</code></li>
 <li>The event-trace attribution channel was one file per checkout, so two live sessions mis-attributed each other's <code>Bash</code> calls</li>
 <li>The push gate checks only the task being pushed (resolved from its branch), not every task on the board</li>
