@@ -331,13 +331,15 @@ def test_the_default_folder_named_by_the_config_is_not_reported_as_refused(tmp_p
 
 
 @NEEDS_TOMLLIB
-def test_a_submodule_whose_name_is_not_utf8_is_never_used(tmp_path, env):
+@pytest.mark.parametrize("raw", [b"v\xff", b"v\r", b"v\r\nz", b"v\nz", b"v\tz"],
+                         ids=["not-utf8", "cr", "crlf", "lf", "tab"])
+def test_a_submodule_with_an_odd_name_is_never_used(tmp_path, env, raw):
     repo = crate_repo(tmp_path, toml("../lnk/build"))
-    name = os.fsdecode(b"v\xff")
+    name = os.fsdecode(raw)
     head = git(repo, "rev-parse", "HEAD").stdout.strip()
     git(repo, "update-index", "--add", "--cacheinfo", f"160000,{head},{name}")
     os.symlink(name, repo / "lnk")
     git(repo, "add", "lnk")
-    git(repo, "commit", "-qm", "gitlink with a raw-byte name")
+    git(repo, "commit", "-qm", "gitlink with an odd name")
     wt = new_wt(repo, env, "bytes")
     assert seen(wt, env) == default_of(wt)

@@ -608,10 +608,10 @@ def why_not_used(root, target):
             return "it is in another git repository"
         rel = os.path.relpath(folder, root)
         done = subprocess.run(["git", "-C", root, "ls-files", "-s", "-z", "--", f":(literal){rel}"],
-                              capture_output=True, text=True, errors="surrogateescape", env=env)
+                              capture_output=True, env=env)  # bytes: text mode rewrites `\r`
         if done.returncode != 0:
             return "git cannot list its files"
-        entries = [e for e in done.stdout.split("\0") if e]
+        entries = [e for e in os.fsdecode(done.stdout).split("\0") if e]
         if folder == target and entries:
             return "it holds tracked files"
         if any(e.startswith("160000 ") and e.partition("\t")[2] == rel for e in entries):

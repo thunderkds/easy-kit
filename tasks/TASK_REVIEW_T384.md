@@ -14,6 +14,7 @@ Mode: auto
 5. Review round 1 findings 3 to 7 are fixed in the same round; each fix has one shape — RULE: `skills/code-review/SKILL.md` § Phase 4 — Apply Safe Fixes
 6. Review round 2: the symlink-loop hole is closed by refusing any link left in the resolved path, and the fallback folder is no longer reported as refused; the `--target-dir <folder>/sub` case is left as it is (safe direction, reason printed) — RULE: `skills/code-review/SKILL.md` § Phase 4 — Apply Safe Fixes
 7. Review round 3: the submodule name that is not UTF-8 is read byte for byte; the three overlapping guards the tests do not separate stay as they are (each backs up another) — RULE: `skills/code-review/SKILL.md` § Phase 4 — Apply Safe Fixes
+8. Review round 4: git's file list is read as bytes, so no submodule name is rewritten — RULE: `skills/code-review/SKILL.md` § Phase 4 — Apply Safe Fixes
 Checks: in progress; `.claude/hooks/tests/test_agent_ws_t384.py` 2 tests failed before the `.cargo` guard and pass after it (auto-checked, not /verify)
 Memory: not run yet — the task is in progress; the diff-driven pass runs before the run ends
 Not done: merge (admin: after the auto verify pass); auto verify: not started
@@ -127,6 +128,24 @@ No confirmed vulnerability. The actor who controls `target-dir`, links and gitli
 A random test of symlink trees (loops, chains, links out, to the root, to tracked and nested-repository folders; long names) on 3.14, 3.12 and 3.11: 0 accepted paths that were outside the worktree, passed through a link, were in a repository, existed without a tag, or held tracked files. Real `cargo clean` lost no file for untracked, ignored, tracked, sparse-index, `git rm --cached`, root and nested-repository targets; a good `out` target was used (3.11 and later; 3.10 keeps `<crate>/target`).
 
 **Verdict: FAIL** (only finding 1, an AC 8 corner case; no way was found for `cargo clean` under `run` to delete a file that the `main` script or plain cargo would keep)
+
+---
+
+## Review round 4
+
+Reviewer: qa-expert, fresh context, commit `5a541803761ab9c321d64e51a9bf9773ca19a400`; scope `git diff 6c939f9d..5a541803` (one line in `scripts/agent_ws.py` `why_not_used`, one new test), reviewed by hand. No code, test or doc was changed in the worktree and nothing was committed. Probes ran on a scratch clone and throwaway repos. The full smoke suite and the earlier rounds' probes were not run.
+
+Verification Command in the task worktree (Python 3.14.4, with `-p no:cacheprovider`): `227 passed, 2 skipped in 24.55s`.
+
+Round 3 finding 1 (non-UTF-8 submodule name): **fixed**. Real `new` then `run` with gitlink `v\xff`, on 3.14.4, 3.12.3 and 3.11.11, locales `C.UTF-8` and `C`: `<wt>/rust/target`, stderr `it is in a submodule`. The `6c939f9d` script (3.14, 3.12) uses `<wt>/v\xff/build`. The new test turns red on the old script (`1 failed, 59 passed`, 3.14 and 3.12).
+
+The change breaks nothing found: ASCII, multibyte UTF-8, tab and LF gitlink names are refused before and after; a checked-out raw-byte submodule stays refused.
+
+### Findings
+
+1. **P2 (breaks AC 8; no data loss found; contrived; not introduced by this change): a folder in a submodule is still used when the submodule's name holds a carriage return.** Same call as round 3: `text=True` also translates `\r` and `\r\n` in the `ls-files -z` output to `\n`, so the gitlink path never equals `rel`. Confidence 100. Gitlink `v\r` or `v\r\nz` (not checked out), committed link `lnk` to it, `target-dir = "../lnk/build"`: `run` gives `CARGO_TARGET_DIR=<wt>/v\r/build`, no stderr (3.14, 3.12, 3.11; the `6c939f9d` script does the same). A checked-out `w\r` submodule is refused by the `.git` check. Fix: read bytes (drop `text=True` and `errors=`) and split `os.fsdecode(done.stdout)`. On the scratch clone every probed name is then refused (3.14, 3.12), and `test_agent_ws_t384.py` gives `60 passed` on both. Add a regression test.
+
+**Verdict: FAIL** (the round 3 defect is fixed and the change causes no regression found; only finding 1, an AC 8 corner case on the same line, remains)
 
 ---
 
