@@ -12,6 +12,7 @@ Mode: auto
 3. `run` uses a project's own `target-dir` only inside the worktree and with no tracked file, and only when there is no tmpfs folder — DEBATED: honour it inside the worktree (Advocate 1: honour it inside the worktree and refuse a folder with a tracked file; Advocate 2: honour it inside the worktree and refuse an empty value or a folder that holds a crate) ⚠ decided for you — please review
 4. After review round 1: the folder must also be in no submodule or other git repository, and be absent or made by cargo — DEBATED: absent or cargo-tagged, plus the repository check (Advocate 1: absent or cargo-tagged, with a same-repo and gitlink check; Advocate 2: absent or cargo-tagged, no scan below the folder, an upward `.git` check optional) ⚠ decided for you — please review
 5. Review round 1 findings 3 to 7 are fixed in the same round; each fix has one shape — RULE: `skills/code-review/SKILL.md` § Phase 4 — Apply Safe Fixes
+6. Review round 2: the symlink-loop hole is closed by refusing any link left in the resolved path, and the fallback folder is no longer reported as refused; the `--target-dir <folder>/sub` case is left as it is (safe direction, reason printed) — RULE: `skills/code-review/SKILL.md` § Phase 4 — Apply Safe Fixes
 Checks: in progress; `.claude/hooks/tests/test_agent_ws_t384.py` 2 tests failed before the `.cargo` guard and pass after it (auto-checked, not /verify)
 Memory: not run yet — the task is in progress; the diff-driven pass runs before the run ends
 Not done: merge (admin: after the auto verify pass); auto verify: not started
@@ -49,6 +50,48 @@ No confirmed vulnerability. A repo author controls `target-dir`, but a repo that
 ### Checked and held
 
 AC 5 (`new` rc 0, no tmpfs folder, `rm` works), AC 2 and AC 3 on the cases tried, legacy `config` name order, NUL, over-long, non-string and non-UTF-8 values, unreadable config, a target naming a regular file or the `.git` file (cargo refuses to clean it), `rm` after a build into an ignored own folder.
+
+**Verdict: FAIL**
+
+---
+
+## Review round 2
+
+Reviewer: qa-expert, fresh context, commit `95cf28561b1edca6ae8973a53870b7446a34913b`, diff `main...95cf2856`. No `Skill` tool: `code-review` and the security review were done by hand from `skills/code-review/SKILL.md` and `references/security-reviewer.md`, in one context (no separate persona or verifier spawns). No code, doc or test was changed in the worktree. Probes ran on a scratch clone and throwaway repos (Python 3.14.4, 3.12.3, 3.11.11, 3.10.16; git 2.53.0; cargo 1.99.1).
+
+Scope: `scripts/agent_ws.py` (`setup_build_dir`, `named_target`, `made_by_cargo`, `why_not_used`, `configured_target`, `build_env`; callers `cmd_new`, `cmd_run`), `docs/agent-ws.md`, `test_agent_ws_t384.py`, with the T345 and T379 tests. `lane: C2, 4 files, 555 lines, EXCEEDS (lines 555 > 500); unpredicted: tasks/TASK_GUIDE_T384.md` (warn-only; for the Supervisor). Entry point `def disk_target` exists. Startup-reads check N/A (the Supervisor wrote the code). Stale-reference grep for "wins over any" in `docs/` and `site/`: no hit. The full smoke suite was not run.
+
+Verification Command on the scratch clone: Python 3.14 `218 passed, 2 skipped in 34.13s`; Python 3.12 `218 passed, 2 skipped in 42.94s`. `test_agent_ws_t384.py` against the `main` script: `17 failed, 34 passed`. Python 3.10 pytest was not available offline.
+
+### Round 1 findings, checked on this commit
+
+1. Submodule and nested repository (P0): fixed. `run -- cargo clean` lost no file; tests turn red without the checks.
+2. Untracked and ignored user files (P2): fixed. Untracked, ignored `.env` and untracked crate folders were refused; no file lost.
+3. `RecursionError` (P2): fixed; the test turns red without it.
+4. Caller's `GIT_*` variables (P2): fixed; 2 tests turn red without the filter.
+5. `build = "x"` / `build = []` (P3): fixed; 2 tests turn red when it falls through.
+6. Docstring (P3): fixed.
+7. Test gaps (P3): partly fixed, see finding 2 below.
+
+### P1
+
+1. **On Python 3.11 and 3.12, `run -- cargo clean` can delete files outside the worktree, and two worktrees can share one folder (AC 2, AC 3).** `scripts/agent_ws.py`, `named_target` (`os.path.realpath`) and `why_not_used`. Confidence 100. Before Python 3.13, `realpath` stops resolving after a symlink loop and still collapses `..`, so the returned path can hold an unresolved symlink; the `startswith(root)` check then passes on the text. Reproduced: committed links `rust/loop -> loop` and `rust/ln -> <other project>`, `target-dir = "loop/../ln/target"`, `new`, then from `rust/` on `/usr/bin/python3.12`: `run -- cargo clean` prints `Removed 22 files, 8.7MiB total` and the other project's `target/` goes from 22 files to 0. Plain `cargo clean` and the `main` script on the same layout remove 0, so this diff introduces the loss. Same cause: with `ln -> <shared folder>` and `target-dir = "loop/../ln/sub"`, worktrees `a` and `b` both build into `<shared folder>/sub`. Python 3.14 refuses it (`it is not inside the worktree`). Limits: it needs a deliberately made link loop plus a second link, and what is lost is a cargo-made or newly made folder, not source. Action: refuse in `why_not_used` when `os.path.realpath(target) != target` (tried on a scratch copy with 3.12: refused, `Removed 0 files`), and add a regression test; the test is red only before Python 3.13.
+
+### P3
+
+2. Test gaps. These mutations leave all 51 tests green: remove the outside-root check; allow the root itself; ignore the `ls-files` return code (these three back each other up); drop `os.path.islink(tag)`; drop `:(literal)`. `test_a_glob_character_in_the_name_is_read_literally` passes without `:(literal)`, so it does not test it. Confidence 100.
+3. When the configured folder is `<crate>/target` and cargo did not make it, stderr says `target-dir <wt>/rust/target not used` and `run` then uses that same folder as the fallback. Same folder as `main`, so no new loss; the message misleads. Confidence 100.
+4. If the first command builds into a subfolder (`cargo build --target-dir ../out/sub` with `target-dir = "../out"`), cargo tags only the subfolder, and later runs refuse `out` and switch to `<crate>/target`. It errs on the safe side and the message names the reason. Confidence 100.
+
+### Security review (by hand)
+
+No confirmed vulnerability. The actor who controls `target-dir` and committed links is a repo author, whose `build.rs` already runs code on `cargo build`, so finding 1 is not rated as a security vulnerability (hardening note); it is rated as a broken Acceptance Criterion with demonstrated loss. No shell or option injection: `ls-files` takes a list argument after `--`.
+
+Note, not a finding: `build.build-dir = "../notes"` makes `cargo clean` delete `notes/` under both this commit and `main` (out of scope in the guide).
+
+### Checked and held
+
+Python 3.14 and 3.12: `cargo clean` lost no file for untracked, ignored, tracked, root, `.git` file, `.cargo`, outside, symlink, `..` after a link or a missing name, nested and bare repository, and `include` cases. The chosen folder stayed the same after each tried subcommand (build, check, clippy, test, doc, rustdoc, bench, run, package, fix, install, vendor, metadata, tree, fetch, clean, fmt, generate-lockfile), after a compile error and a `build.rs` panic, across 6 concurrent first builds, and through a symlinked path to the worktree. A root-crate config was used from the root and from subfolders; an existing ignored parent folder did not cause a refusal.
 
 **Verdict: FAIL**
 

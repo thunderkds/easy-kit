@@ -238,9 +238,9 @@ def test_a_tracked_folder_that_is_absent_on_disk_is_never_used(tmp_path, env):
 @NEEDS_TOMLLIB
 def test_a_glob_character_in_the_name_is_read_literally(tmp_path, env):
     repo = crate_repo(tmp_path, toml("o[u]t"))
-    put(str(repo / "rust" / "out"), "kept.txt")
+    put(str(repo / "rust"), "out")
     git(repo, "add", "-A")
-    git(repo, "commit", "-qm", "a tracked folder the glob would match")
+    git(repo, "commit", "-qm", "a tracked file the glob would match")
     wt = new_wt(repo, env, "glob")
     assert seen(wt, env) == os.path.join(wt, "rust", "o[u]t")
 
@@ -286,3 +286,42 @@ def test_real_cargo_keeps_the_same_folder_across_builds_and_a_clean(tmp_path, en
         assert "not used" not in r.stderr, r.stderr
         assert target_dir_seen_by_run(cwd, e) == out
     assert os.path.isdir(out) and not os.path.exists(default_of(wt))
+
+
+# ── review round 2: a symlink loop must not smuggle a path out of the worktree ───────────────
+
+# Before Python 3.13, realpath stops at a link loop but still collapses `..`, so each is asked.
+INTERPRETERS = [sys.executable] + [p for p in map(shutil.which, ("python3.11", "python3.12")) if p]
+
+
+@pytest.mark.parametrize("python", INTERPRETERS, ids=os.path.basename)
+@pytest.mark.parametrize("target", ["loop/../ln/target", "loop/../ln/sub", "loop/out"])
+def test_a_symlink_loop_never_leads_the_build_folder_outside(tmp_path, env, python, target):
+    outside = tmp_path / "other-project"
+    outside.mkdir()
+    wt = new_wt(crate_repo(tmp_path, toml(target)), env, "loop")
+    os.symlink("loop", os.path.join(wt, "rust", "loop"))
+    os.symlink(outside, os.path.join(wt, "rust", "ln"))
+    code = ("import sys; sys.path.insert(0, sys.argv[1]); import agent_ws; "
+            "print(agent_ws.configured_target(sys.argv[2], sys.argv[2] + '/rust'))")
+    r = subprocess.run([python, "-c", code, os.path.join(ROOT, "scripts"), wt],
+                       capture_output=True, text=True, env={**env, "PYTHONDONTWRITEBYTECODE": "1"})
+    assert r.stdout.strip() == "None", r.stdout + r.stderr
+
+
+@NEEDS_TOMLLIB
+def test_a_linked_cache_tag_is_not_cargos_mark(tmp_path, env):
+    wt = new_wt(crate_repo(tmp_path, toml("out")), env, "ltag")
+    put(str(tmp_path), "TAG", TAG)
+    os.makedirs(os.path.join(wt, "rust", "out"))
+    os.symlink(tmp_path / "TAG", os.path.join(wt, "rust", "out", "CACHEDIR.TAG"))
+    assert seen(wt, env) == default_of(wt)
+
+
+@NEEDS_TOMLLIB
+def test_the_default_folder_named_by_the_config_is_not_reported_as_refused(tmp_path, env):
+    wt = new_wt(crate_repo(tmp_path, toml("target")), env, "same")
+    os.makedirs(default_of(wt))
+    r = ws(os.path.join(wt, "rust"), env, "run", "--", "true")
+    assert r.returncode == 0 and "not used" not in r.stderr, r.stderr
+    assert seen(wt, env) == default_of(wt)

@@ -600,6 +600,10 @@ def why_not_used(root, target):
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}  # ask this worktree
     folder = target
     while folder != root:
+        # A resolved path holds no link, unless a link loop stopped realpath (Python before 3.13
+        # then collapses `..`, so the path can lead anywhere).
+        if os.path.islink(folder):
+            return "it passes through a symlink that does not resolve"
         if os.path.lexists(os.path.join(folder, ".git")):
             return "it is in another git repository"
         rel = os.path.relpath(folder, root)
@@ -624,7 +628,7 @@ def configured_target(path, cwd):
     Else None, with the reason on stderr when the project did name a folder."""
     root = os.path.realpath(path)
     target = named_target(root, cwd)
-    if target is None:
+    if target is None or target == disk_target(root):  # the fallback itself: nothing to say
         return None
     try:
         why = why_not_used(root, target)
