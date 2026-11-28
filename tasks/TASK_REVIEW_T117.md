@@ -4,6 +4,20 @@
 
 ---
 
+## Auto decisions
+
+Mode: auto
+1. Branched from `main`, not from the integration branch the guide names — FACT: `PROJECT_KANBAN.md` batch note of 2026-09-12 "the user merged T109 + the integration branch into `main`"
+2. Doctrine edits go in `AGENTS.md`; `CLAUDE.md` is unchanged — FACT: CLAUDE.md:1 "@AGENTS.md"
+3. In `[auto]` and `[admin]` runs the skill asks nothing and copies nothing — RULE: `tasks/TASK_GUIDE_T117.md` § Requirement
+4. The copy is a shell block inside the skill, run by the test; no new script file — RULE: `tasks/TASK_GUIDE_T117.md` § Files to Change (Predicted)
+5. The HITL row stays unticked and the branch is not merged until you review the sample run — RULE: `tasks/TASK_GUIDE_T117.md` § Completion Checklist
+Checks: tests — see Evidence; reviews — pending; real run — pending (auto-checked, not /verify)
+Memory: pending
+Not done: merge (admin: after the auto verify pass); auto verify: not started (the ticket waits for your HITL review)
+
+---
+
 ## Evidence
 
 | Check | Result | Notes / output snippet |
