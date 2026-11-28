@@ -52,7 +52,6 @@
 
 
 
-- [ ] **T117** — `select-packs` — the Supervisor recommends packs from the business domain and activates the ones the client approves | Common-Infrastructure-Agent | C2 | Risk: Medium | P1 | HITL | Guide: `tasks/TASK_GUIDE_T117.md` | Review: `tasks/TASK_REVIEW_T117.md` | Depends on: T116 | Registered 2026-09-12
 
 > **Session handoff — 2026-08-31.** T097 merged. Its worktree and the T096 lessons both held: the
 > guide was tracked before the spawn, and the `setsid` launch survived (46 min elapsed, agent
@@ -89,6 +88,7 @@
 
 
 ### In Progress
+- [ ] **T117** — `select-packs` — the Supervisor recommends packs from the business domain and activates the ones the client approves | Common-Infrastructure-Agent | C2 | Risk: Medium | P1 | HITL | Guide: `tasks/TASK_GUIDE_T117.md` | Review: `tasks/TASK_REVIEW_T117.md` | Depends on: T116 | Registered 2026-09-12 | Track: extended | Started 2026-11-29 [admin]: worktree `../wt-T117` (`feat/t117-select-packs`)
 - [ ] **T362** — Local-mode live board view: a read-only HTML page rendered from `PROJECT_KANBAN.md` (online mode already has Linear, T154) (GitHub #99) | frontend-developer | C2 | Risk: Low | P3 | Registered 2026-11-25, user: "if you can fix all in this session, let do it in this session only [admin], if not, let note the new task" (after the issue-list check: #81 #83 #95 #98 #99 #122) | Then comment on #99 that online mode exists; its open bugs are T162, T163, T237 | Track: extended | Started 2026-11-29 [admin]: worktree `../wt-t362` (`feat/t362-board-view`)
 - [ ] **T391** — `ux-evaluate` offers easy-ui for its 375px screenshots, but easy-ui drives one desktop viewport only | common-infrastructure | C0 | Risk: Low | P3 | Registered 2026-11-28 [admin] from the T192 review | Depends on: T192 | Track: minimal | Started 2026-11-29 [admin]: worktree `../wt-t391` (`docs/t391-easy-ui-viewport`)
 - [ ] **T194** — The site says the kit can call both servers and requires neither: `#mcps` copy updated and `HONESTY_PHRASES` re-based so it still catches the overclaim without banning the true sentence (it bans the substring `required` today); mutations M1-M4 as the oracle | frontend-developer | C1 | Risk: Low | P2 | Guide: `tasks/TASK_GUIDE_T194.md` | Depends on: T193 | Registered 2026-10-28 from `docs/prd/PRD_companion-scoring.md` (Stage 0.5 grilling D1-D6, Path A selected). User: "checking the repos and adding the options to use the easy-ui and easy-verifier as scoring to evaluate gate", then "if you use verifier mcp, and ui to check, the code must pass them. if not, just work on the normal flow, that all". Optional feature: binding when a tool ran, invisible when none did (FR-014, FR-015). | Track: extended | Started 2026-11-29 [admin]: worktree `../wt-T194` (`feat/t194-site-mcps-copy`)
