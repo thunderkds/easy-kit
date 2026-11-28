@@ -7,7 +7,7 @@
 Mode: auto
 1. The change goes in `site/docs.html`, not `site/index.html` as the guide predicts: `#mcps` moved there after the guide was written — FACT: tests/test_site_content.py:774 "re.search(r'<section id=\"mcps\">(.*?)</section>', _page_text(), re.DOTALL)"
 2. The section now holds four companion cards, so the lead says the kit can call two of them, and the other two cards do not change — RULE: `tasks/TASK_GUIDE_T194.md` § Requirement (Pillar 1 — Adapt the requirement)
-3. What the kit does with each of the two servers goes in the card's lead paragraph, not in a new highlight: the easy-ui card already holds five highlights, the most the guide allows — RULE: `tasks/TASK_GUIDE_T194.md` § Acceptance Criteria (row 9)
+3. What the kit does with each of the two servers goes in one paragraph per card, not in a new highlight: the easy-ui card already holds five highlights, the most the guide allows — RULE: `tasks/TASK_GUIDE_T194.md` § Acceptance Criteria (row 9)
 4. The copy makes no claim that a failed result blocks a merge: T390 on the board records a gap there — SAFER OPTION: say only what the kit calls and which row it writes ⚠ decided for you — please review
 5. The page's first-load word budget left 4 words of room, so the lead is terse and the two skill lines sit in the cards' fold-outs, not in the card leads — RULE: `tests/test_site_visual_first.py` § AC 4: the reading budget (the ratchet) ⚠ decided for you — please review
 6. No change log line was added: the guide limits the page edit to `#mcps` — RULE: `tasks/TASK_GUIDE_T194.md` § Files Must NOT Touch
@@ -28,7 +28,7 @@ Not done: merge (admin: after the auto verify pass); auto verify: running (T182)
 | Full smoke suite still green (no regression) | ☑ pass | site, companion and docs tests: `382 passed, 2 failed`; the 2 failures (`repository-layout` words and lost texts) fail the same way on `main` at `54425536`. Ten other files that read `docs.html`: `190 passed`. The whole suite was not run (it fails about 100 tests on `main`, T385) |
 | **Companion score (easy-verifier)** | ☑ N/A | optional tool, not run: a one-paragraph copy change |
 | **UI: Visual regression (diff or verdict pasted)** | ☑ pass | `ui-test` skipped: the `ui_*` tools are not in this session. Headless Chrome screenshots before (`main`) and after at 375, 768 and 1280 px, read by the Supervisor: only the section lead and one new line in two fold-outs differ; cards, links and layout unchanged (card left edges and widths identical at all three widths) |
-| **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ pass | computed style, headless Chrome: section lead `rgb(220, 224, 221) | IBM Plex Sans | 15px | 400 | margin-bottom 12px` equals `#memory-system` lead; new fold-out line `rgb(220, 224, 221) | IBM Plex Sans | 14px | 400` equals the sibling `<li>`; no CSS or hex value added |
+| **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ pass | computed style, headless Chrome: section lead `rgb(220, 224, 221), IBM Plex Sans, 15px, 400, margin-bottom 12px` equals `#memory-system` lead; new fold-out line `rgb(220, 224, 221), IBM Plex Sans, 14px, 400` equals the sibling `<li>`; no CSS or hex value added |
 | **UI: Responsiveness at target viewports** | ☑ pass | 375 / 768 / 1280 px: `scrollWidth` equals `clientWidth` (375, 768, 1280), 0 elements past the right edge, 0 clipped `p`/`li` in `#mcps` |
 
 ---
