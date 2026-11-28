@@ -26,6 +26,19 @@ HOOK = os.path.join(HOOKS_DIR, "pre_tool_sensitive_path.py")
 REPO_ROOT = os.path.dirname(os.path.dirname(HOOKS_DIR))
 SHIPPED_PATTERNS = os.path.join(REPO_ROOT, ".claude", "sensitive-paths.txt")
 
+# The mechanics cases (symlinks, folders, predicted paths, backslashes) need folder and `.env.*`
+# patterns, which the shipped list no longer carries (T387). Their fixtures write this list.
+BROAD_PATTERNS = "\n".join((
+    ".env", ".env.*", "!.env.example", "**/secrets/**", "**/*.pem", "**/*.key",
+    "**/prod*.{yml,yaml,json,tf}", "infra/**", "terraform/**",
+)) + "\n"
+
+
+def write_broad_list(project):
+    with open(os.path.join(project, ".claude", "sensitive-paths.txt"), "w") as f:
+        f.write(BROAD_PATTERNS)
+
+
 PREDICTING_GUIDE = """# TASK_GUIDE — T901: fixture
 
 ## Files to Change (Predicted)
@@ -61,7 +74,7 @@ class SensitivePathHookTest(unittest.TestCase):
         self.project = tempfile.mkdtemp(prefix="t146-")
         os.makedirs(os.path.join(self.project, ".claude"))
         os.makedirs(os.path.join(self.project, "tasks"))
-        shutil.copy(SHIPPED_PATTERNS, os.path.join(self.project, ".claude", "sensitive-paths.txt"))
+        write_broad_list(self.project)
         # T232: the hook runs from this repo against a temp project, as a plugin hook does, so the
         # project must be a kit project or the hook stands down.
         with open(os.path.join(self.project, "PROJECT_KANBAN.md"), "w") as f:
@@ -104,8 +117,9 @@ class SensitivePathHookTest(unittest.TestCase):
         with open(SHIPPED_PATTERNS) as f:
             lines = [l.strip() for l in f if l.strip() and not l.startswith("#")]
         self.assertEqual(lines, [
-            ".env", ".env.*", "!.env.example", "**/secrets/**", "**/*.pem", "**/*.key",
-            "**/prod*.{yml,yaml,json,tf}", "infra/**", "terraform/**",
+            ".env", "**/secrets/**", "**/*.pem", "**/*.key", ".env.prod*",
+            "{prod,production}.env", "**/prod*.{yml,yaml,json,tf}",
+            "**/*{.,-,_}{prod,production}.{yml,yaml,json,tf,toml,properties}",
         ])
 
     # --- SC1 / SC2 / AC2: Edit and Write ----------------------------------
