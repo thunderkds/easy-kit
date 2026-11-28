@@ -3224,3 +3224,11 @@ pytest names `tmp_path` after the test, and the gate's refusal quotes file paths
 - An `AGENTS.md` edit moves three pins: the byte cap (`tests/test_claude_md_slim.py`), a `REPLACED_SPANS` pair (`tests/test_agents_md_primary.py`) and `T070_BASELINE_REF` (`.claude/hooks/tests/test_agent_guide_dedup.py`, a branch commit: merge without squash). The line cap is 196.
 
 **Files**: docs/claude-md/pipeline-stages.md, .claude/hooks/lib/auto_closeout.py, tests/test_claude_md_slim.py
+
+### 2026-11-28 — T384: four ways a safety check on a build folder was wrong
+- `git ls-files -- <path inside a submodule>` returns exit 0 and no output: "nothing tracked" does not mean "no one's files". Check each ancestor for `.git` and for a gitlink (mode 160000), and accept an existing folder only when cargo tagged it (`CACHEDIR.TAG`).
+- Before Python 3.13, `os.path.realpath` stops at a symlink loop but still collapses `..`, so a resolved path can still hold a link and lead outside. Refuse any link left in the result, and run path tests on 3.12 too.
+- `subprocess` text mode rewrites `\r` to `\n`, even in `-z` output. Read git's NUL lists as bytes (`os.fsdecode`).
+- A test that runs `rustc` or another proxy without `cwd=` fails in a full suite run, because an earlier test can leave pytest in a deleted folder (T385). Always pass `cwd`.
+
+**Files**: scripts/agent_ws.py, .claude/hooks/tests/test_agent_ws_t384.py
