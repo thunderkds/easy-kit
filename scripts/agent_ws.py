@@ -47,6 +47,11 @@ import sys
 import tempfile
 import time
 
+try:
+    import tomllib  # Python 3.11+
+except ImportError:
+    tomllib = None
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True  # run from a worktree, a cache here is an untracked file (T379)
 import cleanup_task as ct  # noqa: E402  (removal rules: T327)
@@ -258,6 +263,10 @@ def setup_build_dir(repo, path, name):
            for rel in (POINTER, ".cargo/config")]
     if os.path.islink(os.path.join(path, ".cargo")):  # the pointer would land outside
         err(".cargo is a symlink: on-disk target/ kept (agent-ws writes nothing through it)")
+        return None, {}
+    cargo = os.path.join(path, ".cargo")
+    if os.path.lexists(cargo) and not os.path.isdir(cargo):  # no folder to hold the pointer
+        err(".cargo is not a folder: on-disk target/ kept (agent-ws never edits it)")
         return None, {}
     for rel in (POINTER, ".cargo/config", *own):
         if os.path.lexists(os.path.join(path, rel)):
@@ -549,13 +558,40 @@ def disk_target(path):
     return os.path.join(path, crates[0] if len(crates) == 1 else "", "target")
 
 
+def configured_target(path, cwd):
+    """The `target-dir` the project's own cargo config sets for a call in cwd, when it is safe to
+    use: strictly inside the worktree and holding no tracked file (`cargo clean` empties it).
+    Configs are read as cargo reads them, nearest first, never above the worktree. Else None."""
+    root, here = os.path.realpath(path), os.path.realpath(cwd)
+    while tomllib and (here == root or here.startswith(root + os.sep)):
+        for name in ("config", "config.toml"):  # cargo reads only the first one a folder has
+            config = os.path.join(here, ".cargo", name)
+            if not os.path.isfile(config):
+                continue
+            try:
+                with open(config, "rb") as f:
+                    table = tomllib.load(f).get("build", {})
+                if "target-dir" not in table:
+                    break
+                target = os.path.realpath(os.path.join(here, table["target-dir"]))
+            except (OSError, TypeError, ValueError):
+                return None
+            if not target.startswith(root + os.sep):
+                return None
+            tracked = git(root, "ls-files", "-z", "--", f":(literal){os.path.relpath(target, root)}")
+            return target if tracked.returncode == 0 and not tracked.stdout else None
+        here = os.path.dirname(here)
+    return None
+
+
 def build_env(lease):
     env = dict(os.environ)
     if lease:  # AC 18: each worktree its own target, whatever CARGO_TARGET_DIR the caller had
         build = lease.get("build_dir")
         if build:
             ensure_build_dir(build)
-        env["CARGO_TARGET_DIR"] = build or disk_target(lease["path"])
+        env["CARGO_TARGET_DIR"] = (build or configured_target(lease["path"], os.getcwd())
+                                   or disk_target(lease["path"]))
     return env
 
 
