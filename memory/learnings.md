@@ -3255,3 +3255,9 @@ pytest names `tmp_path` after the test, and the gate's refusal quotes file paths
 - A commit that edits the merge gate fails 3 guard tests until its task ID is in `AUTHORISED_TASKS` (`.claude/hooks/tests/merge_gate_guard.py`). In auto mode the permission check refused that edit ("Undermining Oversight"). Plan a gate task so the user can approve the entry before the review round, because the entry changes code.
 
 **Files**: .claude/hooks/tests/merge_gate_guard.py, .claude/hooks/pre_bash_block_unsafe_merge.py
+
+### 2026-11-29 — T392: `git -C` does not override `GIT_DIR`
+- `git -C <folder>` still answers for the repository that `GIT_DIR` or `GIT_COMMON_DIR` names, and `GIT_CEILING_DIRECTORIES` can stop it finding one. A script that means "the repository of this folder" must drop those variables from the environment it gives git.
+- `pre_agent_validate_guide.py` looks for the guide in the main checkout: commit a new `TASK_GUIDE` on `main` before the first spawn, and do not edit it on the branch afterwards (the merge would add/add conflict).
+
+**Files**: scripts/agent_ws.py, .claude/hooks/pre_agent_validate_guide.py
