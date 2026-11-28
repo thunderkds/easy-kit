@@ -274,3 +274,42 @@ def test_ac4_an_uncommitted_row_refused_for_a_branch_names_it(gate):
     text = t210.reason(MERGE + " feat/t900-x", fx.main)
     assert refused_for_t900(text)
     assert "old/t900-first is at" in text and verified[:8] in text
+
+
+# --- Another task branch may be older, never diverged (review round 2) -------
+
+def diverged_second(fx):
+    path = os.path.join(fx.root, "wt-second")
+    git(fx.main, "worktree", "add", "-q", "-b", "fix/t900-second", path, "main")
+    return commit_code(path, "unverified.txt")
+
+
+def test_a_row_branch_does_not_cover_a_diverged_second_branch(gate):
+    fx = gate(t210.kanban(ready=("T900",)))
+    board(fx, "Started 2026-11-27: branch `feat/t900-x`")
+    commit_code(fx.wt, "work.txt")
+    unverified = diverged_second(fx)
+    pass_row(fx, fx.wt)
+    text = t210.reason(MERGE + " " + unverified, fx.main)
+    assert refused_for_t900(text) and "fix/t900-second is at" in text
+
+
+def test_a_gone_row_branch_does_not_cover_a_diverged_second_branch(gate):
+    fx = gate(t210.kanban(ready=("T900",)))
+    board(fx, "Started 2026-11-27: branch `feat/t900-gone`")
+    drop_task_branch(fx)
+    unverified = diverged_second(fx)
+    commit_code(fx.main, "done-on-main.txt")
+    pass_row(fx, fx.main)
+    text = t210.reason(MERGE + " " + unverified, fx.main)
+    assert refused_for_t900(text) and "fix/t900-second is at" in text
+
+
+def test_a_replace_ref_does_not_make_a_diverged_branch_older(gate):
+    fx = gate(t210.kanban(ready=("T900",)))
+    board(fx, "Started 2026-11-27: branch `feat/t900-x`")
+    verified = commit_code(fx.wt, "work.txt")
+    unverified = diverged_second(fx)
+    pass_row(fx, fx.wt)
+    git(fx.main, "replace", "--graft", verified, unverified)
+    assert not merge_gate.has_filled_verify_row("T900")
