@@ -251,6 +251,20 @@ For every task that reaches "Ready for Review" (auto mode: Stage 4 still runs be
    ```
    Confirms the migration is reversible, backward-compatible, zero-downtime, and loses no data before it ships. A DB task with a failing or unrun migration-safety gate is **not** review-complete.
 
+4a. **Companion score** (optional; extended track, after `code-review`):
+   ```
+   Skill({ skill: "score" })
+   ```
+   Needs easy-verifier, as a registered MCP server or its CLI. A tool that is not available is skipped, never waited for: `score` then records `☑ N/A` in the **Companion score (easy-verifier)** row. The row is `pass` only at `overall ≥ 80`, and a failing `change_risk` rule fails the row whatever `overall` says. A `TASK_GUIDE` may never name its own floor.
+
+4b. **UI test** (optional; a task with a UI part):
+   ```
+   Skill({ skill: "ui-test" })
+   ```
+   Needs a local easy-ui server (`http://localhost:8765/health`), the `ui_*` tools in the session, a `## UI / Design Acceptance Criteria` section in the guide, a target URL that answers and at least one of the three rows still open. A tool that is not available is skipped, never waited for: `ui-test` prints one skip line and writes no row. It drives one desktop viewport, so another method still checks mobile and tablet.
+
+   **Binding only when used (4a, 4b).** A tool that ran is binding and its `fail` stops the merge, while a tool nobody ran means no stop and no dependency. The merge gate enforces only a ticked `fail`, and only while the task is in Ready for Review: a blank, absent or `N/A` row never blocks it. Auto close-out checks the `UI:` rows but not the Companion score row, so never move a task with a failed row to Done. This adds no new gate.
+
 5. **Evidence Gate** (always): open the task's `TASK_GUIDE_Txxx.md` **Evaluation & Acceptance** block and confirm the reviewer has filled the **Evidence** table — **especially the "New test(s) cover Acceptance Criteria" row** (test file paths and passing output must be pasted; a blank or unchecked row blocks Done per Hard-Stop Gate 5), the verification command was actually run and its real output pasted in, negative cases hold, and the full smoke suite is still green. For UI tasks: also confirm the three UI Evidence rows (visual regression, design-system compliance, responsiveness) are filled with pasted evidence — blank or ☐ N/A without justification blocks Done per Hard-Stop Gate 6. Also confirm every **Requirement Refs** entry (FR/NFR/US IDs) listed in the task's Pillar 1 section maps to at least one passing Acceptance Criterion. A task with empty evidence rows or uncovered Requirement Refs is **not** review-complete, regardless of how the diff looks. The implementing agent must not be the sole author of its own acceptance test — the Supervisor writes or signs off on the oracle.
 
 6. **HTML Report** (after every review skill that produces findings):

@@ -31,7 +31,10 @@ RAW = (ROOT / "AGENTS.md").read_bytes()
 # built-in `/ship` shadows it) at seven AGENTS.md sites (Stage index, Tracks paragraph, Stage 5 line, Permanent
 # Rule, Gates 5 and 6, Non-Claude CLIs list): a token swap, 8 bytes x 7, no prose added. A cut of other text was
 # debated and rejected (Surgical Changes: the rename does not need it). Measured at commit 7863a113.
-AGENTS_MD_BYTE_CAP = 22470
+# T193: raised 22470 -> 22580 (+110 bytes): the Stage 4 line names the optional `score` and `ui-test` skills and
+# points at pipeline-stages.md (TASK_GUIDE_T193 AC 2). One clause on the same line; no other text was cut, because
+# a cut would change doctrine this task does not own. Measured at commit 5f9637bb.
+AGENTS_MD_BYTE_CAP = 22580
 
 
 def _norm(t: str) -> str:
@@ -54,7 +57,7 @@ def _byte_cap_problem(data: bytes):
     )
 
 
-def test_agents_md_is_at_most_22470_bytes():
+def test_agents_md_is_at_most_22580_bytes():
     assert _byte_cap_problem(RAW) is None, _byte_cap_problem(RAW)
 
 
