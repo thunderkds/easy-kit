@@ -754,8 +754,10 @@ command, from this session's transcript. It allows a `git merge` or `git push` o
    Or (T323) the request is only a short yes (`yes`, `ok`, `sure`, `go ahead`, `do it`, `merge it`, at
    most 40 characters besides the tag), and the Supervisor's message directly before it asked a question
    that names exactly this one task: only that message's visible text counts, and its last line ends
-   with `?`. When the Supervisor asks to merge, it names exactly one task and asks for `merge <ID>
-   [admin]` or a yes.
+   with `?`. (T325) The last clause of that line (the text after the last `. ; , ! ?` before the final
+   `?`) must name the task and hold the word `merge` or `push`, so a yes to another question binds
+   nothing. When the Supervisor asks to merge, it names exactly one task and ends with a question
+   such as `Merge <ID> into main?`, answered by a yes or by `merge <ID> [admin]`.
 4. The branch tip commits the hook-written `auto-run by hook` verify result for the task, with its run
    record for that commit, and the result says pass. A hand-typed pass row does not count. A `skip-pass`
    record counts only because the gate repeats the docs-only path check from git.
@@ -879,6 +881,10 @@ Known limits:
 - Repo config the gate does not read, such as a `core.hooksPath` hook run by `git commit`, and a model
   that runs git through `python3 -c` or a script, are out of the gate's reach (the T211 limit).
 - `git merge -s ours` publishes nothing unverified, but it drops the task's changes from `main`.
+- The answered-question check (T325) reads words, not meaning. A last clause such as "Should I
+  revert the merge of T900?" holds the task and the verb, so a yes binds it. A yes to a `push`
+  question also allows the merge, and the reverse. A negation written with a curly apostrophe is not
+  seen. A branch name with a `.` splits the clause, so that question binds nothing.
 - A `tool_result` with no `is_error` field counts as a result that is not an error.
 - The remote `origin` itself is trusted: the gate checks that its push URL equals its fetch URL, not
   that the URL is the one you meant. `git remote set-url origin <other>` changes both, so it passes.
@@ -1080,7 +1086,7 @@ No hook writes or reads this file. Each ticket keeps its own final report.
   request is a short yes to the Supervisor's question directly before it that named this one task
   (`### Admin tag` item 3; the yes may carry no tag, and the row is in Ready for Review except for the
   `main` push), or it is the loop's task. When the Supervisor asks to merge, it names exactly one task
-  and asks for `merge <ID> [admin]` or a yes. The loop's task is the branch's task when all of these hold. Its own row is in Ready
+  and ends with a question such as `Merge <ID> into main?` (item 3). The loop's task is the branch's task when all of these hold. Its own row is in Ready
   for Review, or in Done by the hook's close-out of that same pass (T354: the close-out moves a
   `Mode: auto` row at once, so the merge and the task branch push come after it). A Done row binds only
   when it is the task's one Done row and ends with the close-out's note

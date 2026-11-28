@@ -162,10 +162,14 @@ GATE_REL = ".claude/hooks/pre_bash_block_unsafe_merge.py"
 #          binds it to the task's branches (`_task_code_doubt`), so it only adds a refusal
 #          (`tasks/TASK_GUIDE_T205.md`, AC 1-3). Supervisor sign-off under session `[admin]`,
 #          2026-11-27 (the user's "let continuous to finish all tasks [admin]").
+#   T325 — the answered-question binding (T323) also needs the question's last clause to name the
+#          task and hold the verb `merge` or `push` (`MERGE_ASK`, `_answered_task`); it only adds a
+#          refusal (`tasks/TASK_GUIDE_T325.md`, AC 1-5). Supervisor sign-off under session `[admin]`,
+#          2026-11-29, after a 3-Advocate Debate.
 AUTHORISED_TASKS = ("T182", "T188", "T190", "T197", "T196", "T210", "T211", "T232", "T250", "T284",
                     "T289", "T291", "T296", "T295", "T308", "T309", "T317", "T323", "T326", "T341",
                     "T320", "T354", "T321", "T372", "T370", "T365", "T346", "T348", "T380", "T379",
-                    "T205")
+                    "T205", "T325")
 
 
 def _git(root, *args):
