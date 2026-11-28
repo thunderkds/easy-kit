@@ -20,5 +20,5 @@
 # Production configs (T387). Other `.env.*` files, `infra/` and `terraform/` are not listed.
 .env.prod*
 {prod,production}.env
-**/prod*.{yml,yaml,json,tf}
-**/*{.,-,_}{prod,production}.{yml,yaml,json,tf,toml,properties}
+**/prod*.{yml,yaml,json,tf,tfvars}
+**/*{.,-,_}{prod,production}.{yml,yaml,json,tf,tfvars,toml,properties}

@@ -53,7 +53,7 @@ Option 1 was: "Prompts for .env, secrets/ folders, *.pem and *.key. Passes .env.
 | # | Criterion (testable) | Traces to requirement |
 |---|----------------------|-----------------------|
 | 1 | With the shipped list, a Write, an Edit and a Bash write of `.env`, `secrets/` files, `*.pem` and `*.key` ask | option 1 |
-| 2 | A production config asks: `prod*.{yml,yaml,json,tf}`, a `prod` or `production` suffix (`app.production.json`, `application-prod.yml`), `.env.prod*`, `prod.env`, `production.env` | "adding the prod, production config" |
+| 2 | A production config asks: `prod*.{yml,yaml,json,tf,tfvars}`, a `prod` or `production` suffix (`app.production.json`, `application-prod.yml`), `.env.prod*`, `prod.env`, `production.env` | "adding the prod, production config" |
 | 3 | `.env.local`, `.env.development`, `.env.test`, `.env.example`, and non-production files under `infra/` and `terraform/` are silent | "the .env.local or another should be approve" |
 | 4 | The hook's control files still ask | the question stated they keep prompting |
 | 5 | The sub-agent sandbox profile is regenerated from the list | existing rule: generated, never hand-copied |
@@ -83,7 +83,10 @@ python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t387_prompt_li
 **Vital slice**: the list file; the hook already reads it.
 **Cut list**:
 - Production configs in other spellings (`environment.prod.ts`, `prod.toml`, `prod/` folders without a `prod` file name).
-- `products.json` still asks: the old `prod*` line is unchanged.
+- `products.json` still asks: the `prod*` line keeps its old reach.
+- `appsettings.Production.json` (matching is case-sensitive), `docker.prod.env`, `app.production.env` and `production.properties` do not ask. They did not ask on the old list either.
+- `pre-prod` and `non-production` file names ask (the `-prod` / `-production` suffix). The direction is safe.
+- `.env.$APP_ENV`, `.env.PRODUCTION`, `.env.prd` and `.env.local.production` no longer ask.
 - No `site/docs.html` change-log line: its test needs the board row, and the open T379 branch edits the same file.
 
 ---
@@ -106,6 +109,7 @@ python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t387_prompt_li
 | `templates/subagent-sandbox.settings.json` | regenerated |
 | `site/docs.html` | the "What the list covers" sentence |
 | `.claude/hooks/pre_tool_sensitive_path.py` | the same sentence in the docstring only |
+| `scripts/gen_sandbox_profile.py`, `skills/craft-spawn-prompt/references/sandbox.md` | drop the stale `.env.example` example (review finding 2) |
 | `.claude/hooks/tests/test_t387_prompt_list.py` | new tests |
 | Pre-existing pin tests | `test_pre_tool_sensitive_path.py` (list pin, cases that use `.env.local` and `infra/`), `test_subagent_sandbox_profile.py` (`terraform/**` ordering anchor), other tests that copy the shipped list and use a dropped path: repoint to a listed path, or give the fixture its own list. Never weaken what a case proves. |
 
