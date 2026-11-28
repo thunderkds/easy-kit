@@ -345,7 +345,7 @@ def test_t192_ac10_nothing_says_easy_ui_is_required():
 
 def test_t192_ac10_checks_are_not_vacuous():
     assert requires_easy_ui("easy-ui is required for every UI task.")
-    assert requires_easy_ui("A task cannot finish without easy-ui.") 
+    assert requires_easy_ui("A task cannot finish without easy-ui.")
     assert other_methods("| x | [easy-ui session] | y |") == []
     assert other_methods("| x | [easy-ui session / ui-test] | y |") == []
     assert other_methods("| x | [manual / easy-ui session] | y |") == ["manual"]
@@ -400,8 +400,8 @@ def test_t192_edge_a_run_that_happened_is_binding():
 
 def test_t192_review_your_own_earlier_rows_stay_open():
     t = _norm(_text(UI_TEST))
-    assert ("A row is open when its Result is unticked, or its Notes start with `easy-ui session` "
-            "(your own earlier run)") in t
+    assert ("A row is open when its Result is unticked, or your own earlier run alone ticked it: its "
+            "Notes start with `easy-ui session` and hold no other method's evidence") in t
     assert "Keep any other Notes already in an open row" in t
 
 
@@ -413,3 +413,15 @@ def test_t192_review_no_confirmed_report_no_pass():
 def test_t192_review_local_targets_only():
     t = _norm(_text(UI_TEST))
     assert "Drive a local dev server only, never a remote or production URL" in t
+
+
+def test_t192_review_a_wrong_url_or_selector_is_a_harness_error():
+    assert "a harness error in your session (a condition, a selector or the URL)" in _norm(_text(UI_TEST))
+
+
+def test_t192_review_no_secret_in_notes_and_quoted_url():
+    t = _norm(_text(UI_TEST))
+    assert "Never copy a token, a password or a URL query string into Notes" in t
+    assert "`ui_fill` test values only: the session report saves them" in t
+    assert "'%{http_code}' '<url>'" in t
+    assert "Write a condition that returns false instead of throwing" in t

@@ -18,8 +18,8 @@ In this order. Make no other easy-ui call until the first passes.
 1. The health check: `curl -s -m 5 http://localhost:8765/health` must print `{"status":"ok"}`.
 2. The task's guide has a `## UI / Design Acceptance Criteria` section.
 3. The `ui_*` tools are available in this session. If not, the operator can register them: `claude mcp add --transport http easy-ui-mcp http://localhost:8765/mcp` (their step, never yours).
-4. The target URL answers: `curl -s -m 5 -o /dev/null -w '%{http_code}' <url>` prints a status, not `000`.
-5. At least one of the three rows is open. A row is open when its Result is unticked, or its Notes start with `easy-ui session` (your own earlier run). Skip when all three rows are already filled by another method.
+4. The target URL answers: `curl -s -m 5 -o /dev/null -w '%{http_code}' '<url>'` prints a status, not `000`.
+5. At least one of the three rows is open. A row is open when its Result is unticked, or your own earlier run alone ticked it: its Notes start with `easy-ui session` and hold no other method's evidence. Skip when all three rows are already filled by another method.
 
 When a check fails, print one line, `ui-test skipped: <what was unreachable or absent>`, and stop. Name the health check and its URL, no `## UI / Design Acceptance Criteria` section, the `ui_*` tools, or the target URL. Leave all three rows as they are: no `fail`, no `pass`, no `N/A`. A skip never blocks the pipeline; fill the rows by another method.
 
@@ -43,7 +43,7 @@ Start every group with `ui_step`: the label is the report's only caller-authored
 - `ui_check` records and continues: an observation that should not condemn the run.
 - `ui_wait_for` polls and fails only on timeout: waiting for render or settle.
 
-Never call `ui_assert` in a retry loop to wait for something: the first false result permanently fails the run, even when the app is fine. Call `ui_wait_for` first, then assert once.
+Never call `ui_assert` in a retry loop to wait for something: the first false result permanently fails the run, even when the app is fine. Call `ui_wait_for` first, then assert once. Write a condition that returns false instead of throwing (use `?.`).
 
 A condition that cannot run (no page open, the expression throws) fails the session, also under `ui_check` and `ui_wait_for`: a harness error.
 
@@ -59,7 +59,7 @@ Auto-failure screenshots have a per-session budget (default 3).
 
 ## 5. Write the rows
 
-Write the session verdict and `report: <absolute path>` in the Notes of all three rows you may write (the open ones). Keep each row on one line, with no `|` in Notes, and edit the existing row (the gate reads the first match). Keep any other Notes already in an open row, after yours. Start Notes with `easy-ui session PASSED` or `easy-ui session FAILED`, and for a failure name the step and the condition. The Result is `☑ pass` or `☑ fail`, with these limits:
+Write the session verdict and `report: <absolute path>` in the Notes of all three rows you may write (the open ones). Never copy a token, a password or a URL query string into Notes; give `ui_fill` test values only: the session report saves them. Keep each row on one line, with no `|` in Notes, and edit the existing row (the gate reads the first match). Keep any other Notes already in an open row, after yours. Start Notes with `easy-ui session PASSED` or `easy-ui session FAILED`, and for a failure name the step and the condition. The Result is `☑ pass` or `☑ fail`, with these limits:
 
 - **Fail.** A failed session writes `☑ fail` in every row you write, also when the failed step was about another row. There is one session verdict.
 - **Pass.** Tick a row `☑ pass` only when the session asserted that row's expected results. Otherwise leave its Result unchecked and write what was not asserted.
@@ -70,7 +70,7 @@ A row you leave unchecked is not done (Hard-Stop Gate 6): say which method still
 
 ## A run that happened
 
-Never rerun unchanged code to shop for a pass. A failed run stands until the cause is fixed: the app, or a harness error in your own condition. Then run once more, and name both runs in Notes. When the new run passes, replace your own `☑ fail`; for a row it may not pass, restore the unchecked Result.
+Never rerun unchanged code to shop for a pass. A failed run stands until the cause is fixed: the app, or a harness error in your session (a condition, a selector or the URL). Then run once more, and name both runs in Notes. When the new run passes, replace your own `☑ fail`; for a row it may not pass, restore the unchecked Result.
 
 ## Communication Protocol
 
