@@ -7,22 +7,34 @@
 ## Auto decisions
 
 Mode: auto
-Memory: nothing new yet (task in progress; the diff-driven pass runs before the task closes)
+1. Responsiveness row when a session drives one desktop viewport: pass leaves the Result unchecked, fail ticks fail — DEBATED: unchecked on pass, fail on fail (Advocate 1: unchecked on pass, fail on fail; Advocate 2: unchecked on pass, fail on fail) ⚠ decided for you — please review
+2. A closed port stood in for a stopped container; the shared container was not stopped — RULE: tasks/TASK_GUIDE_T192.md § Requirement (Pillar 1 — Adapt the requirement), "Starting, building or managing the container. The operator runs it."
+3. `AGENTS.md` and the pipeline doctrine not edited; the skill's chip is in the "Any stage" band — FACT: tasks/TASK_GUIDE_T192.md:188 "| `AGENTS.md`, `docs/claude-md/pipeline-stages.md` | T193 |"
+4. A row filled by another method is never overwritten, and a failed session still blocks: no session runs when all three rows are filled, else only open rows are written — RULE: tasks/TASK_GUIDE_T192.md § Edge Case Checklist and docs/prd/PRD_companion-scoring.md:75 "An easy-ui session that ran is binding: it must pass."
+5. The skill count pins moved from 37 to 38 — FACT: tests/test_site_content.py:1128 "T173 AC12: the `Skills (N)` heading equals the number of skills/*/ folders."
+6. No change log line on this branch (a parallel task edited the same count, and the gate refused the rebase; it was not worked around) — FACT: tests/test_site_changelog.py:27 "listed exactly once. A task finished later may be listed (any board task may) but need not be: the change"
+7. `ux-evaluate` not run and the three UI rows are N/A (reviewer P2) — FACT: tasks/TASK_GUIDE_T192.md:213 "UI Evidence rows marked ☐ N/A with a justification — this task ships a skill and template text, not a UI component."
+8. The session loop runs one ticket at a time, and takes only tickets no other session holds — RULE: docs/claude-md/tracks.md § Session tags
+Checks: tests `python3 -m pytest tests/test_companion_scoring_skills.py` — 47 passed; full suite at `65652623` — 106 failed, 8554 passed, none new (see Evidence); reviews code-review — 2 P1 and 1 P2 found and fixed; security-review — no findings; Reviewer: T192 rounds 1 and 2 — PASS at `eb22da2a`; real run: two easy-ui sessions, one passed, one failed on the broken page (auto-checked, not /verify)
+Memory: `memory/learnings.md` — "A new skill trips six site and size pins; read the tool before you promise what it checks (T192, 2026-11-28)" (committed on main)
+Not done: merge (admin: after the auto verify pass); auto verify: running (T182); not done: the change log line for this task; `skills/ux-evaluate/SKILL.md` still offers easy-ui for 375px, which it cannot drive; reviewer P3s (a partly filled unticked row, holes in the `requires_easy_ui` test probe)
+
+Notes: both Advocate prompts named `tasks/TASK_GUIDE_T192.md`, against the `resolve-question` rule that they carry no guide path. The sensitive-path hook did not ask about 1 Bash call (a commit message matched `**/secrets/**`); it was logged in `sensitive-admin-ff1b8f65-f4e9-440f-8c8c-3256e277867a.jsonl`.
 
 ## Evidence
 
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
-| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☐ pass / ☐ fail | |
-| Verification command run | ☐ pass / ☐ fail | |
-| Negative cases hold | ☐ pass / ☐ fail | |
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_companion_scoring_skills.py` (T192 section, AC 1-12 and the review findings). Red first: 13 failed before the skill existed, then `47 passed in 2.95s` |
+| Verification command run | ☑ pass | at `eb22da2a`: `47 passed`; `-k "task_guide_template or ui_method"` `2 passed, 2427 deselected`; `validate.sh: PASS` |
+| Negative cases hold | ☑ pass | AC 10 probes go red on a required-sounding sentence; reviewer mutations on a scratch copy turned the AC 1, 5, 6, 10 and 11 tests red; the broken-page session failed (Demonstration) |
 | verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
-| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☐ pass / ☐ fail | |
-| Full smoke suite still green (no regression) | ☐ pass / ☐ fail | |
-| **Companion score (easy-verifier)** | ☐ pass / ☐ fail / ☐ N/A | |
-| **UI: Visual regression (diff or verdict pasted)** | ☐ pass / ☐ fail / ☐ N/A | |
-| **UI: Design-system compliance (tokens/colors/typography verified)** | ☐ pass / ☐ fail / ☐ N/A | |
-| **UI: Responsiveness at target viewports** | ☐ pass / ☐ fail / ☐ N/A | |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | the branch diff (8 files) plus the tests that read them; `lane: C2, FITS; unpredicted: site/docs.html, tasks/TASK_GUIDE_T192.md` |
+| Full smoke suite still green (no regression) | ☑ pass | no new failure, not a green suite: at `65652623` `106 failed, 8554 passed, 7 skipped`; run alone in the task checkout 13 of them fail, 8 on unchanged main too and 5 read live parked reports and fail in the main checkout too; the reviewer's own two full runs at head and main gave identical failing names. The later commits were checked with the targeted tests only |
+| **Companion score (easy-verifier)** | ☑ N/A | easy-verifier was not run in this session |
+| **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | this task ships a skill and template text, not a UI component (guide Completion Checklist); the site edits are a chip and counts, pinned by the site tests |
+| **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | same reason: no new or restyled UI component |
+| **UI: Responsiveness at target viewports** | ☑ N/A | same reason: no layout change; no screenshot was taken for the site edits |
 
 ---
 
@@ -180,3 +192,92 @@ authentication, so by Node's default other machines on the network may reach it.
 - SC2 was shown with a closed port (8799), not the skill's own URL with a stopped container.
 - `tasks/TASK_GUIDE_T192.md` lines 117, 123 and 211 point to `TASK_REVIEW_T190.md`. That text predates this diff,
   and the Evidence reader still resolves to this file.
+
+---
+
+## Reviewer findings, round 2
+
+Fresh-context review of `65652623..eb22da2a7c3cfecb46119b14a7b9bf6c4835aaa5` and of
+`main...eb22da2a7c3cfecb46119b14a7b9bf6c4835aaa5`, code-review process plus security pass.
+No fix was applied and nothing was committed: this section is the only edit.
+
+Reviewer verdict: PASS
+
+Counts: P0 none, P1 none, P2 one (carried from round 1), P3 three (two new, one carried).
+
+### P0 — Must Fix
+
+None.
+
+### P1 — Should Fix
+
+None.
+
+### P2 — Recommended
+
+1. **P2**, carried (round 1, P2 3) `site/index.html:146`, `site/docs.html`. The diff touches UI files, the guide
+   has no UX criteria, `ux-evaluate` was not run, and no waiver is recorded. Since round 1 the pages changed only
+   in two Explorer notes and one removed change log line. This round took no new screenshot. The Supervisor may
+   waive.
+
+### P3 — Optional
+
+1. **P3**, new (confidence 75) `skills/ui-test/SKILL.md:22` against lines 62 and 73. A row can hold another
+   method's partial evidence while still unticked. A failed session then ticks it `☑ fail` and keeps that evidence.
+   By line 22 the row is now closed, because it does not "hold no other method's evidence". Line 73 still says to
+   replace your own `☑ fail` after the fix. A strict reader leaves the old fail in place. The error is on the safe
+   side (the merge stays blocked). Action: close a row only when another method set its Result, or added evidence
+   after your tick.
+2. **P3**, new (confidence 100) `site/docs.html:4045` (change log, Unreleased). `eb22da2a` removed the `ui-test`
+   line, so the page now adds a skill that its change log does not list. No test fails for this (only the T344
+   floor is enforced). Action: after this branch meets `main`, add the line after the `score` skill line and set
+   the count to 111.
+3. **P3**, carried (round 1, P3 4, confidence 100) `tests/test_companion_scoring_skills.py:252`. Both probes
+   still return `[]`: "easy-ui is required for UI tasks; screenshot diff is optional." and "Every UI task needs an
+   easy-ui session before Done." The trailing whitespace half of that finding is fixed.
+
+### Needs validation
+
+None.
+
+### Round 1 findings
+
+| Round 1 | State at `eb22da2a` |
+|---------|---------------------|
+| P2 1, setup failure stays binding | Fixed: `SKILL.md:73` names a condition, a selector or the URL |
+| P2 2, own-row rule reopens another method's pass | Fixed: `SKILL.md:22`; one narrow side effect, new P3 1 |
+| P2 3, `ux-evaluate` not run | Open, carried above |
+| P3 1, secrets in Notes | Fixed: `SKILL.md:62` |
+| P3 2, unquoted URL | Fixed: `SKILL.md:21` |
+| P3 3, throwing wait condition | Fixed: `SKILL.md:46` |
+| P3 4, probe holes and trailing whitespace | Whitespace fixed; probe holes open |
+| P3 5, Browser problems count | Fixed in the Demonstration SC1 row |
+
+### Acceptance Criteria at `eb22da2a`
+
+AC1 to AC12 are met. `skills/ui-test/SKILL.md` is 7782 bytes (cap 8192) and `validate.sh` passes. The round 2 edits
+keep every AC sentence: AC2 and AC3 at lines 16-24, AC4 to AC6 at lines 38-46, AC7 at lines 62-67, AC8 at line 56,
+AC11 at line 26. The template diff for AC9 and AC10 did not change since round 1. AC12 tests pass.
+
+### Security pass
+
+No confirmed vulnerability. The round 2 edits add a no-secrets rule and quote the URL; they add no tool-argument
+sink.
+
+### Tests
+
+- Targeted run (`tests/test_companion_scoring_skills.py tests/test_site_*.py tests/test_stage_names.py
+  .claude/hooks/tests/test_vital_slice.py`): 2 failed, 349 passed. The two failures are the lost-text and
+  150-word site tests. A scratch export of `main` fails both with the same printed detail.
+- The three new or changed round 2 tests fail against the `65652623` skill text (3 failed, 44 passed).
+- `python3 -m pytest tests/ -q -k "task_guide_template or ui_method"`: 2 passed, 2427 deselected.
+- `sh scripts/validate.sh`: PASS. `gen_kit_explorer.py --check`: exit 0. `git diff --check main...eb22da2a`: clean.
+- Combined tree (scratch export of `main` plus the branch diff, applied with `patch`): the patch applies with line
+  offsets only, the Explorer check exits 0 and the change log reads 110 tasks. The targeted files plus
+  `tests/test_t141_backup_origin_docs.py` give 17 failed, 336 passed. A scratch export of `main` gives the same 17
+  failing names (17 failed, 311 passed). Both exports had no git history. The full suite was not run.
+- `lane: C2, 7 files, 350 lines, FITS; unpredicted: site/docs.html, site/index.html, tasks/TASK_GUIDE_T192.md, tests/test_stage_names.py`
+
+### Notes for the Supervisor (not findings on this diff)
+
+- The Evidence table is still empty; Hard-Stop Gate 5 needs the tests row before Done.
