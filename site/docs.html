@@ -3938,7 +3938,10 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
 <section id="mcps">
 <h2>MCPs</h2>
 <p class="lead">
-  Four separate companion tools, not part of this kit: MCP servers to run alongside it. Your Supervisor offers them at Stage 1 (<code>companion-setup</code>); skip is the default, and the kit installs none.
+  Four separate companion tools, not part of this kit. The kit can call two of them, easy-verifier-mcp and easy-ui-mcp, through two optional Stage 4 skills, and requires neither.
+</p>
+<p>
+  They are MCP servers to run alongside the kit. Your Supervisor offers them at Stage 1 (<code>companion-setup</code>); skip is the default, and the kit installs none.
 </p>
 
 <div class="mcp-cards">
@@ -3946,7 +3949,7 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
 <div class="card agent-card" id="verifier">
 <h3>easy-verifier-mcp</h3>
 <p class="lead">
-  A separate companion tool, not part of this kit: a no-LLM evidence engine you can run alongside Stage 4 review.
+  A separate companion tool, not part of this kit: a no-LLM evidence engine you can run beside review. The optional <code>score</code> skill can call it and write a Companion score row.
 </p>
 <details class="more">
 <summary>Details</summary>
@@ -3964,7 +3967,7 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
 <div class="card agent-card" id="easy-ui-mcp">
 <h3>easy-ui-mcp</h3>
 <p class="lead">
-  A separate companion tool, not part of this kit: a Dockerized MCP server for testing a web UI locally.
+  A separate companion tool, not part of this kit: a Dockerized MCP server for local web UI testing. The optional <code>ui-test</code> skill can call it and fill the three UI design review rows.
 </p>
 <details class="more">
 <summary>Details</summary>

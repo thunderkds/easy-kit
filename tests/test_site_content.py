@@ -824,7 +824,23 @@ def test_verifier_section_is_short_with_four_to_six_highlights():
 
 
 UI_MCP_REPO_URL = "https://github.com/thunderkds/easy-ui-mcp"
-HONESTY_PHRASES = ("the kit uses", "ships with", "built in", "required")
+# T194: patterns for an overclaim, not for a word. The kit can call two of the servers
+# and requires neither, so the true sentence holds "requires" and must pass.
+HONESTY_PATTERNS = (
+    r"\bships? with\b",
+    r"\bshipped with\b",
+    r"\bbundle[sd]?\b",
+    r"\bbuilt[ -]in\b",
+    r"\bkit installs (?!none\b|neither\b)",
+    r"\binstalls (?:easy-|both\b|either\b)",
+    r"\brequires (?!neither\b)",
+    r"\b(?:is|are) required\b",
+)
+
+
+def _plain_text(html_body):
+    """The words a reader sees: tags removed, spaces collapsed, lower case."""
+    return " ".join(re.sub(r"<[^>]+>", "", html_body).split()).lower()
 
 
 def _ui_mcp_entry_body():
@@ -856,9 +872,61 @@ def test_mcps_section_says_separate_and_never_claims_kit_integration():
     assert lead and "separate" in lead.group(1).lower() and "companion" in lead.group(1).lower(), (
         "section lead must call both servers separate companion tools"
     )
-    lowered = body.lower()
-    for phrase in HONESTY_PHRASES:
-        assert phrase not in lowered, f"#mcps must not say {phrase!r}"
+    text = _plain_text(body)
+    for pattern in HONESTY_PATTERNS:
+        found = re.search(pattern, text)
+        assert not found, f"#mcps overclaims: {found.group(0)!r}"
+
+
+def test_t194_mcps_lead_says_the_kit_can_call_two_and_requires_neither():
+    lead = _plain_text(re.search(r'<p class="lead">(.*?)</p>', _mcps_section_body(), re.DOTALL).group(1))
+    assert (
+        "the kit can call two of them, easy-verifier-mcp and easy-ui-mcp, through two optional "
+        "stage 4 skills, and requires neither." in lead
+    ), f"section lead must state both facts, got: {lead}"
+
+
+@pytest.mark.parametrize(
+    "entry_id, skill, row",
+    [
+        ("verifier", "score", "companion score row"),
+        ("easy-ui-mcp", "ui-test", "three ui design review rows"),
+    ],
+)
+def test_t194_called_card_names_the_optional_skill_and_its_row(entry_id, skill, row):
+    card = _mcp_entry_body(entry_id)
+    lead = re.search(r'<p class="lead">(.*?)</p>', card, re.DOTALL).group(1)
+    assert f"<code>{skill}</code>" in lead, f"{entry_id} lead must name the {skill} skill"
+    text = _plain_text(lead)
+    assert "optional" in text and row in text, f"{entry_id} lead must say optional and name the {row}"
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    assert os.path.isfile(os.path.join(root, "skills", skill, "SKILL.md"))
+
+
+@pytest.mark.parametrize(
+    "claim",
+    [
+        "the kit ships with easy-verifier-mcp",
+        "easy-ui-mcp is required",
+        "the kit bundles both servers",
+        "the kit installs easy-ui-mcp",
+        "this kit requires easy-verifier-mcp",
+        "this kit requires <code>easy-ui-mcp</code>",
+        "both servers are built in",
+    ],
+)
+def test_t194_honesty_patterns_catch_each_overclaim(claim):
+    text = _plain_text(claim)
+    assert any(re.search(p, text) for p in HONESTY_PATTERNS), claim
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    ["The kit can call two of them and requires neither.", "Neither is ever required.", "The kit installs none."],
+)
+def test_t194_honesty_patterns_allow_the_true_sentences(sentence):
+    text = _plain_text(sentence)
+    assert not [p for p in HONESTY_PATTERNS if re.search(p, text)], sentence
 
 
 # ---------------------------------------------------------------------------
