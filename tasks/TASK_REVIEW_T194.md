@@ -12,8 +12,9 @@ Mode: auto
 5. The page's first-load word budget left 4 words of room, so the lead is terse and the two skill lines sit in the cards' fold-outs, not in the card leads — RULE: `tests/test_site_visual_first.py` § AC 4: the reading budget (the ratchet) ⚠ decided for you — please review
 6. No change log line was added: the guide limits the page edit to `#mcps` — RULE: `tasks/TASK_GUIDE_T194.md` § Files Must NOT Touch
 7. The guide names `tasks/TASK_REVIEW_T192.md` for evidence; this file is used instead — RULE: `templates/TASK_REVIEW_template.md` § TASK_REVIEW — T[NNN]: [Short Title]
-Checks: tests `python3 -m pytest tests/test_site_content.py -q` — `159 passed`; `sh scripts/validate.sh` — `PASS`; real run: headless Chrome render at 375, 768 and 1280 px, no overflow (auto-checked, not /verify)
-Memory: <filled before the run ends>
+8. Review round 1 passed with one P2 and four P3 suggestions; none is applied, because a change would need a second review round for no failed criterion. P2: the easy-memory card does not say sub-agents call it (the guide asks for two servers) — SAFER OPTION: leave the reviewed commit as it is and list the follow-ups ⚠ decided for you — please review
+Checks: tests `python3 -m pytest tests/test_site_content.py -q` — `159 passed`; `sh scripts/validate.sh` — `PASS`; real run: headless Chrome render at 375, 768 and 1280 px, no overflow; reviews `Reviewer: T194` round 1 PASS at `1682068d` (P0 0, P1 0, P2 1, P3 4), `code-review` Phase 4: no P0/P1 fix to apply (auto-checked, not /verify)
+Memory: `memory/learnings.md` — "T194: the docs page has a first-load word budget" (written on main)
 Not done: merge (admin: after the auto verify pass); auto verify: running (T182)
 
 ## Evidence
@@ -48,3 +49,51 @@ and in two fold-outs: "The optional <code>score</code> skill can call it and wri
 **DELTA**: a reader of the docs page now learns that the kit can call two of the companion servers, which skill does it, and that neither is required.
 
 **WITNESS**: the Supervisor (session 422dfebf, 2026-11-29); test runs in `memory/event-trace/T194.jsonl`; independent check by the `Reviewer: T194` spawn and the auto verify run.
+
+## Review round 1
+
+Reviewer: T194, fresh context, commit `1682068dc18ee631e3dd5893ac35647f6c01355e`, diff `main...` that commit (merge base `54425536`).
+
+**Verdict: PASS** (P0 0, P1 0, P2 1, P3 4). No fix applied.
+
+Lane: `lane: C1, 4 files, 90 lines, FITS; unpredicted: tasks/TASK_GUIDE_T194.md` (the guide's own file, no concern). Entry point `id="mcps"`: found.
+
+Checks run by the reviewer:
+- `tests/test_site_content.py` + `tests/test_site_story.py`: `1 failed, 211 passed`. `sh scripts/validate.sh`: `PASS`.
+- All test files that name `docs.html`: `2 failed, 507 passed`. A clean export of `54425536` fails the same two tests (story lost texts, with 2 `repository-layout` texts; the 150-word budget), so neither comes from this diff.
+- Mutations, in a scratch export, `tests/test_site_content.py`: M1 `1 failed, 158 passed`; M2 `1 failed, 158 passed`; M3 `1 failed, 158 passed`; M4 verifier repo link `2 failed, 157 passed`; M4 ui repo link `1 failed, 158 passed`.
+- UI rows: the screenshots and computed styles were not re-run.
+
+| AC | Result | Evidence |
+|----|--------|----------|
+| 1 | pass | lead states "can call two (verifier, UI) via optional Stage 4 skills, requires neither" and "The kit installs none" |
+| 2 | pass | "separate" and "companion" stay in the lead |
+| 3 | pass | `HONESTY_PATTERNS` catches ships with, bundles, installs, requires; allows the true sentences (see P3) |
+| 4-7 | pass | M1 to M4 above |
+| 8 | pass | `id="verifier"` and all links unchanged, with `target` and `rel` |
+| 9 | pass | one added line per called card, in the fold-out as a `<p>`; `<li>` counts unchanged |
+| 10 | pass | no test removed; the T135/T165/T168 tests pass |
+
+Truth against the shipped skills: `skills/score/SKILL.md` is optional, Stage 4, calls easy-verifier (MCP or CLI) and writes the Companion score row. `skills/ui-test/SKILL.md` is optional, calls easy-ui and writes the three UI design Evidence rows. `companion-setup` installs nothing and skip is the default. No false statement found; the gaps are below.
+
+## P0 — Must Fix
+None.
+
+## P1 — Should Fix
+None.
+
+## P2 — Recommended
+| File | Line | Finding | Confidence | Action |
+|------|------|---------|------------|--------|
+| `site/docs.html` | 3941 | The kit also calls a third companion: the four `agents/*.md` guides allow and instruct `memory_search` / `memory_read` (easy-memory), skipped if absent. "can call two (verifier, UI) via optional Stage 4 skills" is true for Stage 4 skills, but a reader can conclude the kit calls only two. The easy-memory card does not say the kit calls it. The guide predates this and asks for "two". | 75 | Follow-up task: say on the easy-memory card that sub-agents search it when it is present. |
+
+## P3 — Optional
+| File | Line | Finding | Confidence | Action |
+|------|------|---------|------------|--------|
+| `tests/test_site_content.py` | 829 | Looser than needed: `You must install easy-ui-mcp. The kit needs both.` inserted in `#mcps` leaves `159 passed`. The old phrase `the kit uses` is also no longer caught. AC 3's four claim types are covered. | 100 | Add patterns for `must install` and `kit needs` if wanted. |
+| `site/docs.html` | 3941 | "Supervisor offers all at Stage 1": `companion-setup` lists all four, but the two private ones are "not a choice" (`needs repo access`). The old text also said "offers them". The terse lead also drops an article. | 75 | "lists all" when the word budget allows. |
+| `site/docs.html` | 3979 | "fill the three UI design review rows": the skill writes only open rows and can leave one unticked (responsiveness). The kit's term is "UI design Evidence rows". The skill also runs at Stage 5, while the lead says Stage 4 skills (`pipeline-stages.md` lists it at Stage 4). | 75 | "write to the UI design rows". |
+| `tasks/TASK_GUIDE_T194.md` | 186 | `Files to Change` still lists `site/index.html`, and the Evidence pointer still names `TASK_REVIEW_T192.md`. | 100 | None needed; recorded in Auto decisions 1 and 7. |
+
+## Needs validation
+None.
