@@ -329,7 +329,7 @@ prompt_mode() {
 
 # ── Question: agent-ws (T353) ────────────────────────────────────────────────
 # One y/N question, asked on Install and Reinstall right after the project type,
-# before the plan: a yes copies scripts/agent_ws.py and adds its 3 hooks (overlay
+# before the plan: a yes copies scripts/agent_ws.py and adds its 4 hooks (overlay
 # lib/agent-ws-hooks.json). Linux only (agent-ws needs /proc and flock), so any
 # other system is never asked. No terminal or EOF keeps the default: off on
 # Install, the project's current answer on Reinstall ($1, D2).

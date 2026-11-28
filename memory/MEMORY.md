@@ -170,6 +170,7 @@
 - [T150: spawns are background `Agent()` by default; `wake` flags dirty In Progress worktrees](decisions.md) — CLI pane only on request / non-Claude CLI
 - [T215: Done rows are one-line; full text in docs/archive/KANBAN_DONE_DETAIL.md](decisions.md) — logs moved to docs/brainstorming, docs/prd; write new Done rows short
 - [T348/T380: `[admin]` runs up to 3 tickets](decisions.md) — a blocked one is parked, noted, never ships
+- [T379: agent-ws is used when on](decisions.md) — 4 hooks; gate counts `scripts/agent_ws.py run --`; leased clean-up
 
 ### Patterns & Gotchas
 - [`[admin]` can't self-merge a task it did not `--start`](learnings.md) — T348: ask about exactly one task; a short `yes` binds

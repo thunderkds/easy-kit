@@ -6,8 +6,8 @@ It removes worktrees only when no work can be lost. Linux only; needs git 2.31 o
 
 It is off unless a project turns it on. The installer asks on Install and Reinstall (T353):
 `Turn on parallel builds (agent-ws)? [y/N]` (Linux only). A yes copies `scripts/agent_ws.py` into
-the project and adds its three hooks to the project's `.claude/settings.json`; the lock remembers
-the answer, and Update keeps it. Reinstall and answer `n` to turn it off: the three hooks leave `.claude/settings.json`, and
+the project and adds its four hooks to the project's `.claude/settings.json`; the lock remembers
+the answer, and Update keeps it. Reinstall and answer `n` to turn it off: the four hooks leave `.claude/settings.json`, and
 `scripts/agent_ws.py` stays on disk as your own file (the lock stops tracking it); delete it if you
 like. Users read the short
 version at `site/docs.html#parallel-builds`.
@@ -16,16 +16,17 @@ version at `site/docs.html#parallel-builds`.
 
 ```bash
 python3 scripts/agent_ws.py new <name>          # ../wt-<name> on branch agent-ws/<name>; prints the path
+python3 scripts/agent_ws.py new t123 --branch fix/t123-slug   # ../wt-t123 on the task's own branch
 python3 scripts/agent_ws.py run -- cargo test   # nice -n 19; this worktree's own build folder
 python3 scripts/agent_ws.py rm <name|path>      # refuses on unmerged, dirty, untracked, or a live process
 python3 scripts/agent_ws.py gc [--dry-run]      # removes worktrees whose owner session is gone
 ```
 
-- **Build folder.** A worktree with `Cargo.toml` at its root gets
+- **Build folder.** A worktree with `Cargo.toml` at its root, or one folder down (`rust/Cargo.toml`), gets
   `<mount>/agent-ws-<uid>/<repo id>/<name>-<token>/` on the first tmpfs of `/dev/shm`, `/tmp` that
   has 4 GB free. Its `.cargo/config.toml` (untracked, written by `new`) sets only
   `[build] target-dir`; cargo still reads `~/.cargo/config.toml` for everything else. No fit
-  tmpfs, or a repo that tracks `.cargo/config.toml`: the worktree keeps an on-disk `target/`.
+  tmpfs, or a repo that tracks `.cargo/config.toml`: the worktree keeps an on-disk `target/`. A crate folder one down with its own `.cargo` config also keeps the on-disk build, and so does a repo whose `.cargo` is a symlink. For one crate folder down, the on-disk folder of `run` is `<crate>/target`.
 - **Lost on reboot.** The tmpfs folder is RAM. The next `agent-ws run` or session start
   re-creates it empty, so the first build is cold.
 - **Full tmpfs.** A build that fills tmpfs fails with cargo's own error. The 4 GB check at `new`
@@ -36,9 +37,39 @@ python3 scripts/agent_ws.py gc [--dry-run]      # removes worktrees whose owner 
   it off unless RAM is the limit.
 - **CARGO_TARGET_DIR.** `agent-ws run` sets it to the worktree's own folder. A plain `cargo`
   with `CARGO_TARGET_DIR` set in your shell ignores the worktree's folder: `new` warns.
+  `run` wins over any `target-dir` in a cargo config too, so two worktrees never share a folder.
 - **Leases.** `new` writes `<git common dir>/agent-ws/leases/<name>.json` with the owner process.
   `gc` removes a worktree only when that process is gone and `rm` would allow it. A worktree made
   by plain `git worktree add` has no lease, and `gc` never touches it.
+
+## In a task (T379)
+
+- **Session note.** At session start, `hook-env` tells the session to use `new` and `run --`, and
+  gives the script's path.
+- **Warning.** `hook-bash` (PreToolUse, Bash) adds a note when a command runs `git worktree add`, or
+  a cargo `build`, `check`, `clippy`, `run`, `test`, `bench`, `doc`, `rustc` or `nextest` outside
+  `run`. It never blocks. It reads plain command words only: a command built by a variable,
+  `bash -c`, a script, backticks, or a wrapper option that takes a value (`env -u X cargo build`,
+  `sudo -u me cargo build`) is not seen. A `;` inside a comment can cause a needless warning.
+- **Test evidence.** The merge gate counts `python3 scripts/agent_ws.py run -- <test command>` (a
+  relative or absolute path that ends in `scripts/agent_ws.py`) as a test run. It does not count
+  `"$AGENT_WS_BIN" run`, a path quoted as a whole, or `run` without `--`. Prefer the relative path from the
+  worktree root: the event trace then files the run under the worktree's task.
+- **Clean-up.** `python3 scripts/cleanup_task.py <ID>` removes a leased worktree by the `rm` rules,
+  with its branch, tmpfs build folder and lease.
+- **Never commit** the `.cargo/config.toml` that `new` wrote: it holds a path on this machine.
+
+## Limits of the build folder
+
+- Run cargo with the working directory inside the worktree. Cargo reads `.cargo/config.toml` from
+  the working directory and its parents, not from `--manifest-path`: a call from outside the
+  worktree builds on disk. `run` also sets `CARGO_TARGET_DIR`, but only from inside the worktree.
+- Two or more crate folders in one worktree share one target folder.
+- Only the root and one folder down are searched for `Cargo.toml`. A root crate wins.
+- tmpfs use is RAM. It counts toward a memory cap of the process that writes it, such as a
+  `systemd` slice limit. A build started outside that slice has no cap.
+- The `hook-bash` entry ends in `|| true`: Python exits 2 for a missing file, and exit 2 from a
+  PreToolUse hook blocks the call. So a missing or old script means no warning, never a block.
 
 ## How the installer wires it (T353)
 
@@ -63,12 +94,13 @@ absolute path of this repo; inside this repo you can use `"$CLAUDE_PROJECT_DIR"`
   "hooks": {
     "WorktreeCreate": [{"hooks": [{"type": "command", "command": "python3 /path/to/easy-kit/scripts/agent_ws.py hook-create"}]}],
     "WorktreeRemove": [{"hooks": [{"type": "command", "command": "python3 /path/to/easy-kit/scripts/agent_ws.py hook-remove"}]}],
-    "SessionStart": [{"hooks": [{"type": "command", "command": "python3 /path/to/easy-kit/scripts/agent_ws.py hook-env"}]}]
+    "SessionStart": [{"hooks": [{"type": "command", "command": "python3 /path/to/easy-kit/scripts/agent_ws.py hook-env"}]}],
+    "PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "python3 /path/to/easy-kit/scripts/agent_ws.py hook-bash || true"}]}]
   }
 }
 ```
 
-Restart Claude Code after the edit. To turn it off, delete the three entries. Do not also answer
+Restart Claude Code after the edit. To turn it off, delete the four entries. Do not also answer
 yes in the installer: the installer warns when `settings.local.json` already wires `agent_ws.py`,
 because each hook would run twice. Claude Code does not
 run `WorktreeRemove` when a subagent finishes and keeps its worktree, so run `agent-ws gc` now and

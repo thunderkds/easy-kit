@@ -251,7 +251,9 @@ ENV_ASSIGNMENT_PREFIX = re.compile(r"^(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+")
 BENIGN_COMMAND_PREFIX = re.compile(
     r"^(?:(?:sudo|env|time|nohup|npx|uv\s+run|poetry\s+run|pipenv\s+run|"
     r"pnpm\s+exec|yarn\s+exec|"
-    r"timeout(?:\s+(?:-[ks]\s+\S+|-[-\w=]+))*\s+\d+(?:\.\d+)?[smhd]?)\s+)+",
+    r"timeout(?:\s+(?:-[ks]\s+\S+|-[-\w=]+))*\s+\d+(?:\.\d+)?[smhd]?|"
+    # T379: agent-ws execs the command or returns its exit code. Only this form, case exact.
+    r"(?-i:python3\s+(?:(?!-)\S*/)?scripts/agent_ws\.py\s+run\s+--))\s+)+",
     re.IGNORECASE,
 )
 

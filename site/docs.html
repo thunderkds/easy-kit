@@ -3369,19 +3369,21 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
 <p class="lead">Run several agents on one Rust repo without freezing your computer. Each agent gets its own copy of the repo and its own build folder in memory.</p>
 <ol class="lead">
   <li><strong>Turn it on.</strong> Run the install command, choose <strong>Reinstall</strong>, and answer <code>y</code> to <code>Turn on parallel builds (agent-ws)?</code> Linux only.</li>
-  <li><strong>Work as usual.</strong> <code>claude --worktree &lt;name&gt;</code>, or an agent started in its own copy, lands in <code>../wt-&lt;name&gt;</code> beside your repo.</li>
-  <li><strong>Run heavy commands through it.</strong> <code>python3 scripts/agent_ws.py run -- cargo test</code> runs at low priority, in that copy's own build folder.</li>
-  <li><strong>Clean up.</strong> <code>python3 scripts/agent_ws.py gc</code> removes copies whose session has ended. It never removes unmerged or unsaved work.</li>
+  <li><strong>Work as usual.</strong> Each session is told to use it. <code>claude --worktree &lt;name&gt;</code>, or an agent started in its own copy, lands in <code>../wt-&lt;name&gt;</code> beside your repo.</li>
+  <li><strong>Run heavy commands through it.</strong> <code>python3 scripts/agent_ws.py run -- cargo test</code> runs at low priority, in that copy's own build folder. A plain <code>cargo</code> build or <code>git worktree add</code> gets a warning, never a block.</li>
+  <li><strong>Clean up.</strong> <code>python3 scripts/cleanup_task.py &lt;ID&gt;</code> removes a merged task's copy and build folder. <code>python3 scripts/agent_ws.py gc</code> removes copies whose session has ended. Neither removes unmerged or unsaved work.</li>
 </ol>
 <details class="more">
 <summary>More</summary>
 <ul class="lead">
+  <li><code>python3 scripts/agent_ws.py new &lt;name&gt; --branch &lt;branch&gt;</code> makes a copy on a branch you name.</li>
   <li><code>python3 scripts/agent_ws.py rm &lt;name&gt;</code> removes one copy now.</li>
+  <li>The Rust project may sit at the top of your repo or one folder down. Run <code>cargo</code> from inside the copy.</li>
   <li><code>gc --dry-run</code> shows what <code>gc</code> would remove, and how much memory the build folders use.</li>
   <li>A restart empties the build folders, so the next build starts from scratch.</li>
   <li>Each new copy needs 4 GB free in memory; otherwise it builds on disk.</li>
   <li><code>AGENT_BUILD_SLOTS=N</code> lets at most N heavy commands run at once. It is off by default.</li>
-  <li>To turn it off, choose <strong>Reinstall</strong> and answer <code>n</code>. Its three hooks leave <code>.claude/settings.json</code>; <code>scripts/agent_ws.py</code> stays as your own file, and you can delete it.</li>
+  <li>To turn it off, choose <strong>Reinstall</strong> and answer <code>n</code>. Its four hooks leave <code>.claude/settings.json</code>; <code>scripts/agent_ws.py</code> stays as your own file, and you can delete it.</li>
   <li><strong>Update</strong> keeps your answer and refreshes <code>scripts/agent_ws.py</code> like any kit file.</li>
 </ul>
 </details>
@@ -3995,7 +3997,7 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
 <h2>Change log</h2>
 <p>Every release, newest first. Each entry gives a short summary, then every change it shipped, one line each, in the order the work was planned. A change sits in the release whose tag first contains the commit that marked it done; the release log in <code>RUNBOOK.md</code> decides for the changes it names.</p>
 <details open>
-<summary>Unreleased · 107 tasks</summary>
+<summary>Unreleased · 108 tasks</summary>
 <p>Merged after v2.2.0 and not yet tagged. The largest changes: the <code>[admin]</code>, <code>[ticket]</code> and <code>[stop]</code> session tags; the merge gate that counts only hook-written verify rows; and the Supervisor now writes extended-track code itself while the merge gate requires a finished fresh reviewer (<code>Reviewer: &lt;ID&gt;</code>, DDR-0011).</p>
 <ul>
 <li>An aborted install says what it actually did, not "nothing was replaced"</li>
@@ -4104,6 +4106,7 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
 <li>Extended track: the Supervisor writes the code, a fresh reviewer spawn is required at merge</li>
 <li>a glob inside a quoted span is not a path (sensitive-path hook false positive)</li>
 <li><code>site/<wbr>docs.html</code> gets a Change log section listing every release</li>
+<li><code>agent-ws</code> is installed but never used: make an opted-in project create worktrees and run builds through it, end to end</li>
 <li>The <code>[admin]</code> run never stalls; a blocked ticket is parked and noted</li>
 </ul>
 </details>

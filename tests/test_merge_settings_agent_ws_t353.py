@@ -48,7 +48,8 @@ def agent_ws_commands(root):
 def test_overlay_file_names_the_three_hooks_in_the_owned_form():
     data = json.load(open(OVERLAY))
     found = sorted((e, h["command"]) for e, gs in data["hooks"].items() for g in gs for h in g["hooks"])
-    assert found == [("SessionStart", f"python3 {OWNED} hook-env"),
+    assert found == [("PreToolUse", f"python3 {OWNED} hook-bash || true"),
+                     ("SessionStart", f"python3 {OWNED} hook-env"),
                      ("WorktreeCreate", f"python3 {OWNED} hook-create"),
                      ("WorktreeRemove", f"python3 {OWNED} hook-remove")]
     assert set(data) == {"hooks"}  # no permissions or other keys ride along
@@ -57,7 +58,8 @@ def test_overlay_file_names_the_three_hooks_in_the_owned_form():
 def test_overlay_adds_the_entries_once_and_a_second_run_changes_nothing(tmp_path):
     root = project(tmp_path)
     assert merge(root).returncode == 0
-    assert [e for e, _ in agent_ws_commands(root)] == ["SessionStart", "WorktreeCreate", "WorktreeRemove"]
+    assert [e for e, _ in agent_ws_commands(root)] == ["PreToolUse", "SessionStart", "WorktreeCreate",
+                                                      "WorktreeRemove"]
     first = (root / ".claude" / "settings.json").read_bytes()
     assert merge(root).returncode == 0
     assert (root / ".claude" / "settings.json").read_bytes() == first
