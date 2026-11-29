@@ -34,6 +34,7 @@ Done when: every part is labelled, and each Choice part is sent to the user (aut
 
 If you can give a Citation (a `file:line` and its quoted text, opened this session) that answers
 the question, answer with it, skip the Scanners and go to step 5.
+Rules: `references/cite.md`
 
 With `[admin]`, cite `PRD.md`, the glossary and `docs/legacy/` (if any) first, then code.
 
