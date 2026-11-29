@@ -8,12 +8,14 @@
 
 Mode: auto
 1. Took T401 under the session `[admin]` loop: the user asked "if belong to the kit safety, let remove it", then "you have all right to do all the tasks, do not ask me" — RULE: `docs/claude-md/tracks.md` § Session tags
-2. DEBATED: remove the whole parked-ticket gate, or narrow it? → narrow (3 Advocates agreed; T380 AC 5 is a user decision, `memory/decisions.md:3040`) — RULE: `skills/resolve-question/SKILL.md` Decide rule 1
-3. The P3 notes of the review are left as known limits (`origin/main` not held; two edge cases checked by scratch test, not committed) — RULE: Simplicity First, vital slice
+2. The parked-ticket gate is narrowed, not removed — DEBATED: narrow it for a merge or `git pull .` into a branch (Advocate 1: narrow, option 2, weakening a merge gate check is out of T380's scope; Advocate 2: narrow, option 2, and test a `main` that carries a parked report; Advocate 3: narrow, option 2, the `main` push check stays the backstop) ⚠ decided for you — please review
+3. The P3 notes of the review are left as known limits (`origin/main` not held; two edge cases checked by scratch test, not committed) — RULE: `AGENTS.md` § Karpathy Engineering Principles
 4. `test_t324_test_run_not_work.py::test_ac3_the_merge_gate_is_byte_identical_to_main` fails on this branch by design (it compares the gate with its fork point); it passes once the branch is merged — RULE: `docs/claude-md/tracks.md` § Admin tag (the guide's Verification Command decides)
 Checks: tests — guide Verification Command `127 passed`; new tests red before the fix (2 failed, 2 passed), green after; real run — the new hook on `git merge main` in `../wt-t389` allows, the old hook refuses for 9 parked tickets; reviews — Reviewer: T401 PASS at `495083dd` (`code-review`, `security-review`)
 Memory: decision written to `memory/decisions.md` (T401) and indexed in `memory/MEMORY.md`
-Not done: nothing in scope; auto verify next
+Not done: nothing in scope; auto verify: pass at `f584b64b`
+Paused: auto-mode check failed — extended track, but the trace has no `code-review` Skill call (Stage 4 runs in auto mode); Risk High, but the trace has no `security-review` Skill call [report 38ef5f66b3bc]
+Paused: done not moved — report incomplete: auto verify slot; report incomplete: Not done: merge
 
 ## Scope reviewed
 
@@ -94,7 +96,7 @@ PASS. All four Acceptance Criteria hold, with real output above. No way found fo
 | **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `.claude/hooks/tests/test_t401_main_into_branch.py` (new). Before the fix: `2 failed, 2 passed` (AC 1, AC 2 red). After: guide Verification Command `127 passed` |
 | Verification command run | ☑ pass | `python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t401_main_into_branch.py .claude/hooks/tests/test_t380_parked_ticket.py .claude/hooks/tests/test_merge_gate_t210.py` → `127 passed` |
 | Negative cases hold | ☑ pass | AC 3 (merge of the parked branch refused) and AC 4 (`main` push with parked work refused) pass on the old gate and the new one |
-| verify | ☐ | auto verify not run yet |
+| verify | ☑ pass | auto-run by hook, session f6e29979-ea75-44f2-99f6-43c2265f5e73, commit f584b64bd7c18dd84019eacc1bd08bcea0391715, log .claude/verify-runs/T401-f584b64bd7c1.log — pass |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | the parked-ticket check for `merge` and `pull .`; rebase, push and the T348 caller pass no `held` |
 | Full smoke suite still green (no regression) | ☑ pass | Hook suite, run at the same time on `main` (`028bf4bb`): `11 failed, 6402 passed`; on the branch: `13 failed, 6405 passed`. Extra on the branch: `test_t324_test_run_not_work.py::test_ac3_the_merge_gate_is_byte_identical_to_main` (by design: compares the gate with its fork point) and `test_memory_usage_report.py::test_script_does_not_touch_the_real_repository` (passes alone: `9 passed`) |
 | **Companion score (easy-verifier)** | ☑ N/A | not run (optional) |
