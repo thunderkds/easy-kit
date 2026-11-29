@@ -14,7 +14,8 @@ Mode: auto
 5. review round 3's three P3 (doc wording on rare arrows and dashes, and two more refused or bound wordings): not changed, listed under `## Review findings` — RULE: skills/code-review/SKILL.md § Severity Scale (P3 is optional)
 Checks: tests `python3 -m pytest .claude/hooks/tests/test_t325_merge_question.py` — red before the change: 12 failed, 7 passed; at `4e490c93`: 53 passed; reviews code-review — three fresh reviewer rounds, last PASS at `4e490c93`; security-review — no findings (rescoped to this task's diff); real run: the gate's own entry in the tests refuses "T900 passed verify. Should I wait?" + yes (auto-checked, not /verify)
 Memory: memory/decisions.md — 2026-11-29 T325 a short yes binds only a merge or push question
-Not done: merge (admin: after the auto verify pass); auto verify: running (T182)
+Not done: merge (admin: after the auto verify pass); auto verify: ☑ pass (session b37e1bd3-40a5-4eea-8bfd-fa884bc02edb, commit 1f1d07157ac51ff0f9f55914464956407c67d5fa, log .claude/verify-runs/T325-1f1d07157ac5.log)
+Closed: row moved to Done 2026-11-29 — auto verify pass (session b37e1bd3-40a5-4eea-8bfd-fa884bc02edb, commit 1f1d07157ac51ff0f9f55914464956407c67d5fa); Gates 5 and 6 checked
 
 ## Review findings
 
@@ -29,7 +30,7 @@ Not done: merge (admin: after the auto verify pass); auto verify: running (T182)
 | **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `.claude/hooks/tests/test_t325_merge_question.py`, at `4e490c93`: `53 passed in 57.06s` |
 | Verification command run | ☑ pass | 2026-11-29T00:17:15Z at `4e490c93`: `python3 -m pytest .claude/hooks/tests/test_t325_merge_question.py .claude/hooks/tests/test_t323_answered_question.py .claude/hooks/tests/test_admin_tag.py .claude/hooks/tests/test_merge_gate_guard.py -q -p no:cacheprovider` → `1 failed, 389 passed in 137.15s`. The one failure, `test_the_allowlist_names_the_tasks_that_own_rules_in_the_gate`, also fails on `main` (run there alone: `1 failed`) |
 | Negative cases hold | ☑ pass | red before the change at `54425536`: `12 failed, 7 passed`; round 1 cases red at `81d86482`: `10 failed, 32 passed`; round 2 cases red at `d8abc7d3`: `9 failed, 44 passed`; reviewer mutants of the clause and verb checks were all killed |
-| verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
+| verify | ☑ pass | auto-run by hook, session b37e1bd3-40a5-4eea-8bfd-fa884bc02edb, commit 1f1d07157ac51ff0f9f55914464956407c67d5fa, log .claude/verify-runs/T325-1f1d07157ac5.log — pass |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | `git diff main...HEAD`: `_answered_task`, `ANSWER_HINT`, `MERGE_ASK`, `ASK_SPLIT`, the new test file, `merge_gate_guard.py` list, `tracks.md`, the guide and this file. security-review rescoped from all of local `main` against the old remote |
 | Full smoke suite still green (no regression) | ☑ pass | No regression, but the suite is not green. Full run during `d7397f7c`..`d8abc7d3`: `103 failed, 8637 passed, 7 skipped` (load average 26). The 12 failing files rerun alone: branch `14 failed, 453 passed`, base `54425536` `13 failed, 453 passed`. The one extra, `test_t324_test_run_not_work.py::test_ac3_the_merge_gate_is_byte_identical_to_main`, compares the gate with the branch's fork point, so every unmerged gate change fails it |
 | **Companion score (easy-verifier)** | ☐ N/A | not run: optional tool; code-review and security-review run |
