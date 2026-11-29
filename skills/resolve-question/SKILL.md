@@ -33,8 +33,7 @@ Done when: every part is labelled, and each Choice part is sent to the user (aut
 #### 2. Citation check
 
 If you can give a Citation (a `file:line` and its quoted text, opened this session) that answers
-the question, answer with it, skip the Scanners and go to step 5. A remembered file
-is not a Citation; open it.
+the question, answer with it, skip the Scanners and go to step 5.
 
 With `[admin]`, cite `PRD.md`, the glossary and `docs/legacy/` (if any) first, then code.
 
@@ -91,7 +90,6 @@ Decision needed: <the one thing the user must decide or confirm>
 ```
 
 The HITL message carries the question, each Scanner's finding, and the decision needed.
-Never answer from memory in its place.
 
 Done when: the answer is accepted with opened Citations, or the HITL message is answered.
 
@@ -119,7 +117,7 @@ whose fix needs a choice.
 
 **Cap.** At most 3 Debates per task; the 4th question goes to the user (HITL), even in auto mode.
 Count the `DEBATE` lines under the guide's `## Questions Log`; `task=none` or no guide: per session.
-A question is never debated twice. If every option deletes or overwrites data, pause and ask.
+A question is never debated twice. If every option deletes or overwrites data, or it is a business or direction change (`tracks.md`), pause and ask.
 
 **Advocates.** By the task's Risk: Low, none (decide, log why); Medium, 2; High, 3 (the third is told "favour the
 smallest safe thing"). Each Advocate works alone: it gets the question only, never another Advocate's

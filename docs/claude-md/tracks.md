@@ -567,6 +567,7 @@ Even in auto mode, the Supervisor pauses the task, with one message that says wh
 - the same sub-agent hitting the step limit twice;
 - with `[admin]` only, an unsettled Debate: the Advocates disagree and no written rule or Citation picks one. `[auto]` alone is unchanged: it decides by its rules and logs `⚠ decided for you`.
   Decide rules 2 and 3 of `resolve-question` (the tie-breakers) do not count as a written rule for this test.
+- a business or direction change that you did not ask for (below), with `[auto]`, `[ticket]` and `[admin]` alike; no Debate decides it.
 
 The pause also goes in the final report, on its `Paused:` line.
 
@@ -581,6 +582,38 @@ requires (rule D10). Risk Low has no Debate, so it has no unsettled Debate and n
 Not a stop: the Advocates disagree on whether to convert `recurring.csv` too, but `AGENTS.md`
 `## Karpathy Engineering Principles` (Surgical Changes) picks "leave it". A written rule picks one, so the
 Supervisor decides and logs `RULE: AGENTS.md § Karpathy Engineering Principles`.
+
+**Business or direction change (T343).** The approved text is what you asked for or confirmed: your
+request, your own words on the task's board row, the file on the `Requirements` line of
+`PROJECT_SPEC.md` `## Readiness` (`PRD.md` or its stand-in), a feature PRD, `STRATEGY.md`, and the
+direction you picked. A change counts when the work would do one of these, whether it edits a document
+or only the code:
+
+  * add, drop or alter a user story, a requirement, a persona, a success metric or an Out of Scope
+    entry, or a business rule the approved text states;
+  * replace the approved direction;
+  * drop, shrink or replace something you asked for (also because it cannot be built as asked), add a
+    user-visible feature nobody asked for, or rewrite approved text to match code that disagrees with it.
+
+When the Supervisor cannot tell, it counts. These do not count, and are decided as before:
+
+  * a change that your request, or your own words on the task's row, ask for, as far as they ask. Text
+    the Supervisor wrote (a restated intent, a row it registered, a review finding) asks for nothing;
+  * a spelling, wording, link or path fix that leaves every requirement as it was;
+  * a technical choice that leaves what you get as approved (library, file layout, design, tests, the
+    fix of a finding), and a fix that restores what a requirement already says;
+  * the first requirements or direction of a new project, where nothing is approved yet (rows 1–4);
+    `Approved by` still waits for you;
+  * a proposal only: a `Not done:` line or a Todo row that names the change, with nothing changed.
+
+No rule, Citation, tie-breaker or Debate decides such a change, and it does not count toward the
+4-Debate cap. This stop wins over `### Every user stop and its auto rule`, `### Debate size by Risk` and
+`### Edge cases`. Before it makes the change, the Supervisor writes
+`Paused: unsure — direction change: <what would change>; options: <make the change> / <keep the approved text>`,
+logs no decision line for it, keeps the row In Progress, sends one `PushNotification` (as above) and ends
+the run. In the session loop only that ticket stops; under `[admin]` the ticket is parked, with the
+`Paused: parked — …` line too (`### Session tags`, **Parking (T380)**). No hook sees such a change: this
+stop is a rule, not a gate.
 
 The user answers in chat. The Supervisor logs that answer as `RULE`, in the shape
 `N. <answer> — RULE: <path> § <heading>`, because a user reply has no file to cite for `FACT`. The path
@@ -636,7 +669,7 @@ The Supervisor never ends such a decision with "your decision" or "please approv
 the line and goes on. A skill's own "ask the user" text yields to the row named in its `[admin]` pointer.
 
 Stops: the Supervisor stops only for the `### Stops that stay` list, which under `[admin]` includes the
-unsettled Debate, and it says so in one line after the track line: `[admin]: I stop only for the stops that stay`.
+unsettled Debate and a business or direction change, and it says so in one line after the track line: `[admin]: I stop only for the stops that stay`.
 The only hand-backs left under `[admin]` are the `### Stops that stay` list, `Approved by` on a new
 project, the settings changes of row 5, a `git pull`, and the second `blocked` verify (T306).
 In the session loop, a hand-back that concerns one ticket parks only that ticket, and the run goes on
@@ -1151,7 +1184,8 @@ after a resume.
   auto.
 - A minimal-track task that moves up mid-task stays in auto mode on the extended
   track, and the report says when it moved.
-- A sub-agent reports `Status: blocked` with a Choice question: a Debate settles it, not the user.
+- A sub-agent reports `Status: blocked` with a Choice question: a Debate settles it, not the user, unless it
+  is a business or direction change (`### Stops that stay`).
 - The session nears its usage limit: stop at a clean point, write the final report so far, and say what is left.
 - Two `[auto]` tasks in one session: each task has its own report and its own Debate count.
 
