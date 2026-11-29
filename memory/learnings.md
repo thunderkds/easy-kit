@@ -3286,3 +3286,8 @@ pytest names `tmp_path` after the test, and the gate's refusal quotes file paths
 A test read the sections in DOM order and passed, while one CSS rule (`order: 1`) showed them in another order on screen. A reviewer's screenshot found it. When an acceptance criterion names an order or a position, check the rendered page, or fail on the CSS that moves elements.
 
 **Files**: scripts/board_view.py, tests/test_t362_board_view.py
+
+### 2026-11-29 — T393: never echo a typed setup answer
+- A user can type a secret at any prompt. `board_sync.py init` printed the team-key answer in its error text, and would store an API key typed as the display name. Name the rule in the message, never the value, and refuse an answer that holds a key. Check the stored form too: stripping characters can rebuild a key that the raw check missed.
+
+**Files**: scripts/board_sync.py
