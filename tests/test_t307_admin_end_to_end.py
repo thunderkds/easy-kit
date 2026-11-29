@@ -186,7 +186,7 @@ def test_ac3_row19_allows_ship_plan_with_admin():
 AC4_KEY = r"`### Stops that stay`"
 AC4_ANCHORS = (r"\bonly\b", r"one line")
 STOPS_SHA = "d73098dc6936799271e92a480c793e05477f8e24d361c6a8e9df3d2cc658832b"  # base text (BASE_COMMIT)
-STOPS_SHA_NOW = "76bb80d0d1f19abb1b84d78858babcaf77139a4303cd54d599fb986261e95f26"  # T343: new business or direction change stop
+STOPS_SHA_NOW = "fb3150eb8489d126b8448ec2f2daa5905841d881e5deb0a6938b07bdcc27be49"  # T343: new business or direction change stop
 
 
 def check_ac4(text):

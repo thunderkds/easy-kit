@@ -597,8 +597,10 @@ or only the code:
 
 When the Supervisor cannot tell, it counts. These do not count, and are decided as before:
 
-  * a change that your request, or your own words on the task's row, ask for, as far as they ask. Text
-    the Supervisor wrote (a restated intent, a row it registered, a review finding) asks for nothing;
+  * a change that your request, or your own words on the task's row, ask for by name, as far as they
+    ask. Asking for a feature does not ask to change a requirement, business rule or Out of Scope entry
+    that the feature breaks: unless your words name that change, it counts. Text the Supervisor wrote (a
+    restated intent, a row it registered, a review finding) asks for nothing;
   * a spelling, wording, link or path fix that leaves every requirement as it was;
   * a technical choice that leaves what you get as approved (library, file layout, design, tests, the
     fix of a finding), and a fix that restores what a requirement already says;
@@ -608,6 +610,8 @@ When the Supervisor cannot tell, it counts. These do not count, and are decided 
     delivers all you asked for. Leaving out something you asked for counts, also when a `Not done:` line
     or a cut list names it. A cut that keeps every asked item and every Acceptance Criterion is a
     technical choice.
+
+This list is not the `RULE:` of a choice it leaves out: cite the rule that decides that choice.
 
 No rule, Citation, tie-breaker or Debate decides such a change, and it does not count toward the
 4-Debate cap. This stop wins over every other rule in this file: where another section says the

@@ -43,7 +43,10 @@ def test_ac1_the_stop_says_what_counts_and_what_does_not():
                    "your own words on the task's row", "asks for nothing", "spelling",
                    "a technical choice", "new project", "a proposal only",
                    "Leaving out something you asked for counts",
-                   "This stop wins over every other rule in this file", "`### Admin tag`"):
+                   "This stop wins over every other rule in this file", "`### Admin tag`",
+                   "ask for by name",
+                   "Asking for a feature does not ask to change a requirement, business rule or Out of Scope entry that the feature breaks: unless your words name that change, it counts.",
+                   "This list is not the `RULE:` of a choice it leaves out"):
         assert phrase in block, phrase
 
 
