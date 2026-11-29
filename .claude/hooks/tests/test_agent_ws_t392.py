@@ -86,3 +86,36 @@ def test_without_tomllib_and_no_target_dir_nothing_is_said(tmp_path, env, config
     r = run_without_tomllib(os.path.join(wt, "rust"), env)
     assert r.returncode == 0, r.stderr
     assert "target-dir" not in r.stderr
+
+
+# ── fix round 1: the key is found however TOML lets a project write it ───────────────────────
+
+NAMED = [
+    '[build]\n"target-dir" = "out"\n',
+    "[build]\n'target-dir'='out'\n",
+    'build.target-dir = "out"\n',
+    'build = { rustc-wrapper = "a#b", target-dir = "out" }\n',
+    "[build]\nrustflags = ['#'] \ntarget-dir = 'out' # why\n",
+]
+NOT_NAMED = [
+    '[alias]\nb = "build --target-dir=out"\n',
+    '[build]\njobs = 1  # target-dir = "out"\n',
+    '[env]\nmy-target-dir = "x"\n',
+    '[env]\nA = "a # b"  # target-dir = "x"\n',
+]
+
+
+@pytest.mark.parametrize("config", NAMED)
+def test_without_tomllib_every_spelling_of_the_key_is_reported(tmp_path, env, config):
+    wt = new_wt(crate_repo(tmp_path, config), env, "spell")
+    r = run_without_tomllib(os.path.join(wt, "rust"), env)
+    assert r.returncode == 0, r.stderr
+    assert len([line for line in r.stderr.splitlines() if "not read" in line]) == 1, r.stderr
+
+
+@pytest.mark.parametrize("config", NOT_NAMED)
+def test_without_tomllib_a_mention_that_is_no_key_stays_silent(tmp_path, env, config):
+    wt = new_wt(crate_repo(tmp_path, config), env, "mention")
+    r = run_without_tomllib(os.path.join(wt, "rust"), env)
+    assert r.returncode == 0, r.stderr
+    assert "not read" not in r.stderr, r.stderr

@@ -10,9 +10,10 @@ Mode: auto
 3. Before Python 3.11 `run` only says that it did not read the `target-dir`; no fallback TOML parser is added — RULE: `AGENTS.md` § Karpathy Engineering Principles
 4. `scripts/cleanup_task.py` run on its own still reads those variables; it is out of this task — RULE: `tasks/TASK_GUIDE_T392.md` § Files Must NOT Touch
 5. Review round 1 passed with two P2 findings on the advisory message (a quoted `target-dir` key gives no line; `--target-dir=` inside a string gives a false line) and two P3; none is applied, so the reviewed commit stands. The two P2 gaps stay as known limits of AC 4 and AC 5 — RULE: `skills/code-review/SKILL.md` § Phase 4 — Apply Safe Fixes
-Checks: tests, the four agent-ws test files — `244 passed, 2 skipped`; real run: the new tests run the script in throwaway repositories; reviews `Reviewer: T392` round 1 PASS at `ee58b0e7` (code and security; P0 0, P1 0, P2 2, P3 2, no security finding), `code-review` Phase 4: nothing to apply, `security-review` of the diff: no finding (auto-checked, not /verify)
+6. Auto verify failed at `f527551b` (decision 5 was wrong to leave a gap in AC 4: a quoted `target-dir` key got no line on Python 3.10). Fix round 1: the key search skips comments only outside strings and accepts a quoted key; one contrived false line stays (`[env]` with a key named `target-dir`) — RULE: `AGENTS.md` § Karpathy Engineering Principles
+Checks: tests, the four agent-ws test files — `253 passed, 2 skipped` after fix round 1 (new cases red before it: `5 failed, 4 passed`); real run: the new tests run the script in throwaway repositories; reviews `Reviewer: T392` round 1 PASS at `ee58b0e7` (code and security; P0 0, P1 0, P2 2, P3 2, no security finding), `code-review` Phase 4: nothing to apply, `security-review` of the diff: no finding (auto-checked, not /verify)
 Memory: `memory/learnings.md` — "T392: `git -C` does not override `GIT_DIR`" (written on main)
-Not done: merge (admin: after the auto verify pass); auto verify: running (T182); follow-up: the same variables in `scripts/cleanup_task.py` (a foreign `GIT_DIR` can make it say "already clean" for a task it did not clean; traced by the advisers, not run)
+Not done: merge (admin: after the auto verify pass); auto verify: ☑ fail (session 87246266-0b4f-41c3-9574-c12b934fe089, commit f527551b6562da170c64b45068ca78290f975771, log .claude/verify-runs/T392-f527551b6562.log); follow-up: the same variables in `scripts/cleanup_task.py` (a foreign `GIT_DIR` can make it say "already clean" for a task it did not clean; traced by the advisers, not run)
 
 ## Evidence
 
@@ -21,7 +22,7 @@ Not done: merge (admin: after the auto verify pass); auto verify: running (T182)
 | **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `.claude/hooks/tests/test_agent_ws_t392.py`; red before the change: `7 failed, 4 passed`; the two cases added after the Debate (ceiling variable, `gc`) were written with the fix |
 | Verification command run | ☑ pass | the guide's four files: `244 passed, 2 skipped in 147.90s` |
 | Negative cases hold | ☑ pass | the red run above is the unchanged script; the cases with no `target-dir` stay silent |
-| verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
+| verify | ☑ fail | auto-run by hook, session 87246266-0b4f-41c3-9574-c12b934fe089, commit f527551b6562da170c64b45068ca78290f975771, log .claude/verify-runs/T392-f527551b6562.log — fail |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | `scripts/agent_ws.py`, `docs/agent-ws.md`, the new test file; callers of `agent_ws.git`, `Repo` and `main`, and `cleanup_task` which imports `Repo` |
 | Full smoke suite still green (no regression) | ☑ pass | all four agent-ws test files pass; the whole suite was not run (it fails about 100 tests on `main`, T385) |
 | **Companion score (easy-verifier)** | ☑ N/A | optional tool, not run |

@@ -590,6 +590,12 @@ def named_target(root, cwd):
     return None
 
 
+# A TOML string (kept) or a comment (dropped): a `#` inside a string starts no comment.
+TOML_STRING_OR_COMMENT = re.compile(rb"""("(?:\\.|[^"\\\n])*"|'[^'\n]*')|#[^\n]*""")
+# `target-dir` as a key, bare or quoted; not `my-target-dir`, not `--target-dir=` in a string.
+TARGET_DIR_KEY = re.compile(rb"""(?<![\w-])["']?target-dir["']?\s*=""")
+
+
 def unread_target(root, cwd):
     """Python before 3.11 has no `tomllib`: the first cargo config between cwd and the worktree
     root that sets `target-dir`, so `run` can say it did not read it. None: no config sets one."""
@@ -601,8 +607,9 @@ def unread_target(root, cwd):
                 continue
             try:
                 with open(config, "rb") as f:
-                    if re.search(rb"(?m)^[^#\n]*\btarget-dir\s*=", f.read()):
-                        return config
+                    text = TOML_STRING_OR_COMMENT.sub(lambda m: m.group(1) or b"", f.read())
+                if TARGET_DIR_KEY.search(text):
+                    return config
             except OSError:
                 pass
             break
