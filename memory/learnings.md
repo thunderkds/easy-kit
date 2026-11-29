@@ -3280,3 +3280,9 @@ pytest names `tmp_path` after the test, and the gate's refusal quotes file paths
 - The Stop hook starts the auto verify run by itself when a Ready for Review row holds a result for older code, even while a new reviewer still runs.
 
 **Files**: scripts/agent_ws.py, .claude/hooks/stop_auto_verify.py
+
+## A DOM-order test cannot see the order on screen (T362, 2026-11-29)
+
+A test read the sections in DOM order and passed, while one CSS rule (`order: 1`) showed them in another order on screen. A reviewer's screenshot found it. When an acceptance criterion names an order or a position, check the rendered page, or fail on the CSS that moves elements.
+
+**Files**: scripts/board_view.py, tests/test_t362_board_view.py
