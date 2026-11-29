@@ -8,7 +8,8 @@ Mode: auto
 1. Code and tests were written before this task guide, against Hard-Stop Gate 1; the guide was written next, before any review — RULE: `AGENTS.md` § Permanent Rules ⚠ decided for you — please review
 2. R2-P3-3 (watch note wording) and P3-9 (card height) stay open: the board row does not name them — RULE: `tasks/TASK_GUIDE_T394.md` § Requirement
 3. Round 1 findings are all fixed on the branch, then reviewed again — RULE: `docs/claude-md/pipeline-stages.md` § Stage 4
-4. Sensitive-path hook, not asked under `[admin]`: two Bash calls named a dotenv file only as test text; no such file was read or written — RULE: `docs/claude-md/tracks.md` § Admin tag
+4. Sensitive-path hook, not asked under `[admin]`: some Bash calls named a dotenv file only as test text; no such file was read or written — RULE: `docs/claude-md/tracks.md` § Admin tag
+5. Any stray backtick other than the two shapes of criterion 1 still splits a closed span, as `main` does: two wider guesses each hid fields that `main` showed (review rounds 1 and 2) — SAFER OPTION: never lose a field the old script showed ⚠ decided for you — please review
 Checks: tests `python3 -m pytest -q -p no:cacheprovider tests/test_t394_board_view_cases.py tests/test_t362_board_view.py` — `45 passed`; reviews — pending; real run — old and new script rendered the same cards for the main checkout's board (350 pieces, 0 differ) (auto-checked, not /verify)
 Memory: pending
 Not done: merge (admin: after the auto verify pass); auto verify: running (T182)
@@ -19,14 +20,14 @@ Not done: merge (admin: after the auto verify pass); auto verify: running (T182)
 
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
-| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_t394_board_view_cases.py`, `tests/test_t362_board_view.py`: `45 passed in 7.51s`. Reviewer round 1 at `8effe876`: `45 passed in 6.59s`; gaps in R1-P2-3 and R1-P3-1 |
-| Verification command run | ☑ pass | `45 passed in 7.51s`. Reviewer round 1 at `8effe876`: `45 passed in 6.59s` |
-| Negative cases hold | ☐ pass / ☑ fail | Reviewer round 1: R1-P1-1 (Blocked rows dropped), R1-P1-2 (bold marks kept), R1-P2-1, R1-P2-2. BEFORE reproduced (new tests, old script): `13 failed, 32 passed in 24.14s` |
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_t394_board_view_cases.py`, `tests/test_t362_board_view.py`: `45 passed in 7.51s`. Reviewer round 1 at `8effe876`: `45 passed in 6.59s`; gaps in R1-P2-3 and R1-P3-1. Reviewer round 2 at `812d2506`: `75 passed in 3.54s`; gap in R2-P1-1 |
+| Verification command run | ☑ pass | `45 passed in 7.51s`. Reviewer round 1 at `8effe876`: `45 passed in 6.59s`. Reviewer round 2 at `812d2506`: `75 passed in 3.54s` |
+| Negative cases hold | ☐ pass / ☑ fail | Reviewer round 1: R1-P1-1 (Blocked rows dropped), R1-P1-2 (bold marks kept), R1-P2-1, R1-P2-2. BEFORE reproduced (new tests, old script): `13 failed, 32 passed in 24.14s`. Reviewer round 2 at `812d2506`: round 1 inputs now hold; R2-P1-1 fails (a stray backtick before a `(`x`)` span drops the chips that `main` shows) |
 | verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
-| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass / ☐ fail | The 5 files of `main...8effe876`, the board template, the two current boards and 876 board revisions in git history |
-| Full smoke suite still green (no regression) | ☐ pass / ☐ fail | Reviewer round 1: full suite not run (run limited to touched tests). The two task files: `45 passed`; `tests/test_companion_doctrine.py tests/test_board_triage.py` (they read every task guide): `33 passed in 1.56s` |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass / ☐ fail | The 5 files of `main...8effe876`, the board template, the two current boards and 876 board revisions in git history. Round 2: `main...812d2506`, the round 1 inputs, the current boards and 887 boards from history files |
+| Full smoke suite still green (no regression) | ☐ pass / ☐ fail | Reviewer round 1: full suite not run (run limited to touched tests). The two task files: `45 passed`; `tests/test_companion_doctrine.py tests/test_board_triage.py` (they read every task guide): `33 passed in 1.56s`. Reviewer round 2: full suite not run (run limited to touched tests). The two task files: `75 passed`; the same two guide-reading files: `33 passed in 0.89s` |
 | **Companion score (easy-verifier)** | ☑ N/A | no companion tool was run |
-| **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | No CSS or markup structure changed. Old and new script on the current board: 350 `<article` pieces each, 0 differ |
+| **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | No CSS or markup structure changed. Old and new script on the current board: 350 `<article` pieces each, 0 differ. Round 2 at `812d2506`: old and new pages equal on the main checkout board (349 `<article`) and the worktree board (346) |
 | **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | `PAGE` and its style block are not touched by the diff |
 | **UI: Responsiveness at target viewports** | ☑ N/A | `PAGE` and its style block are not touched by the diff; the T362 run covered 375, 768 and 1280 |
 
@@ -94,6 +95,71 @@ None.
 | R1-P3-1 | `scripts/board_view.py:26` | The bare-ID end guard has no test | `(?![\w-])` removed: `45 passed` apart from the file-copy setup; no test feeds `T5a` or `ENG-170-b` | 100 |
 | R1-P3-2 | `scripts/board_view.py:37,109` | `LINK` is quadratic on many `[` in a Blocked first cell, and a URL with parentheses leaves a `)` | 8000 `[`: 0.40 s (`main` 0.000 s); `[T7](http://x/a_(b))` shows `T7)` | 100 |
 | R1-P3-3 | `tests/test_t394_board_view_cases.py:96,100` | The watch test reads a line with no time limit, so a missing message would hang the run instead of failing it (read from the code) | watch loop that prints nothing on a failed write | 75 |
+
+### Needs validation
+
+None.
+
+---
+
+## Review: round 2
+
+Reviewer: independent QA reviewer, fresh context. Commit `812d25064fff8ffb0f481f9c90f772cdfed47287`, diff `main...812d2506`. Baseline: `git show main:scripts/board_view.py`.
+
+**Verdict: FAIL** (1 P1, 1 P2, 2 P3).
+
+Tests: the two task files `75 passed in 3.54s`; `tests/test_companion_doctrine.py tests/test_board_triage.py` `33 passed in 0.89s`. Full suite not run. Security review skipped (Risk Low). No code fix applied.
+
+### Round 1 findings on this commit
+
+| Finding | Status | Run evidence |
+|---------|--------|--------------|
+| R1-P1-1 Blocked rows dropped | fixed (narrow rest: R2-P3-1) | Indented row, blank after separator, comment, blank between rows, no leading pipe, dash row: same IDs as `main` |
+| R1-P1-2 bold marks kept | fixed (narrow rest: R2-P3-2) | The six inputs render the same text as `main` |
+| R1-P2-1 triple backticks | fixed | ``Use ```a \| b``` here``: one title, `<code>a \| b</code>`, field `C1` |
+| R1-P2-2 false tasks | fixed | The six lines give no task, as on `main` |
+| R1-P2-3 fallback untested | test added and bites; the new condition causes R2-P1-1 | `if False:` in place of the condition fails `test_spans_that_cannot_be_told_apart_split_at_every_pipe` |
+| R1-P3-1 bare-ID guard untested | fixed | Guard removed: the six `looks_like_an_id` cases fail |
+| R1-P3-2 `LINK` | fixed | 40000 `[`: 0.001 s; `[T7](http://x/a_(b))` shows `T7` |
+| R1-P3-3 watch test could hang | fixed | Message removed from the script: the test fails after 20.10 s with `no message about the failed write` |
+
+(In the mutation runs the copies had no `MANIFEST`, so `test_ac8_manifest_and_docs_name_the_script` also failed there; it is not counted.)
+
+### Acceptance Criteria
+
+| AC | Result | Run evidence |
+|----|--------|--------------|
+| 1 | the tested shapes pass; the change brings a regression | R2-P1-1 |
+| 2 | pass | Stray holding removed: `test_ac2_backticks_double_and_unpaired` fails |
+| 3 | pass | Row-shape and negative cases in the 75 |
+| 4 | pass (see R2-P3-2) | `--include=**.py,**.js,**.ts` keeps its stars; bold marks dropped |
+| 5 | pass | 20000 openers: `main` 12.735 s, branch 0.005 s |
+| 6 | pass (see R2-P3-1) | Linked ID, dash rows, second header |
+| 7 | pass | Watch test in the 75; watch code unchanged since round 1 |
+| 8 | pass | Pages equal on both current boards; `parse` equal on 887 boards. Pages differ on some old boards only in the T066 and T079 cards, where code spans and bold marks now read correctly |
+
+### P0 — Must Fix
+
+None.
+
+### P1 — Should Fix
+
+| # | File:line | Finding | Failing input | Conf. | Action |
+|---|-----------|---------|---------------|-------|--------|
+| R2-P1-1 | `scripts/board_view.py:50-54,71` | Regression against `main` and against `8effe876` (added by `f817249c`). `spans_look_right` trusts the pairing unless a span body ends in a space. A stray backtick before a span that opens right after a non-space then pairs with that opener, and every `\|` between them is lost | ``- [ ] **T1** — Quote the `name field \| backend \| C2 \| Risk: High \| P0 \| see (`scripts/board_view.py`)`` (command-line run). `main`: title ``Quote the `name field``, chips `C2`, `Risk: High`, `P0`, two detail items. Branch: no chip, no detail, the whole row in the title. Same with ``**`x`**``, ``path:`x` ``, ``"`x`"`` and the stray ``(`)``. Blocked row ``\| T7 \| the `name field \| see (`x`) \|``: `main` two cells, branch one. On the main checkout board, one typed stray lost fields at 36 of 2845 insert points; 185 of its 1790 code spans open right after a non-space | 100 | Do not infer correct pairing from the trailing space alone. Either go back to `if not clear:` (the `8effe876` condition gives the `main` fields on this input; the ``the tick` mark`` after-a-span shape then splits as on `main`, so state that limit and drop its test), or also use the fallback when a span body holds a whole chip field (suggestion, not run). Add the failing input as a test |
+
+### P2 — Recommended
+
+| # | File:line | Finding | Failing input | Conf. | Action |
+|---|-----------|---------|---------------|-------|--------|
+| R2-P2-1 | `scripts/board_view.py:42,61-62` | Regression against `main`, also in `8effe876` (missed in round 1): `STRAY` holds the real closer of `` `id`s ``. With one more stray the count turns even, the text counts as clear, and the pipes are lost | ``Rename the `id`s \| C2 \| Risk: High \| P0 \| a 5` disk``: `main` five fields, branch one | 100 | Hold a letter-letter backtick only when it has no opener to close, or check the pairing after holding; add the test |
+
+### P3 — Optional
+
+| # | File:line | Finding | Failing input | Conf. |
+|---|-----------|---------|---------------|-------|
+| R2-P3-1 | `scripts/board_view.py:129-132` | A Blocked data row that starts a block and sits right above a dash-only or empty row is read as a header and dropped; `main` shows it | After header, rule, `\| T1 \| a \|`: blank line, `\| T2 \| b \|`, `\| - \| - \|` (or an empty `\|`-row): `main` `T1, T2`, branch `T1` | 100 |
+| R2-P3-2 | `scripts/board_view.py:35-36` | A bold text that holds an unquoted `**word` now loses the wrong pair | `**Fix (**kwargs) handling**`: `main` `Fix (**kwargs) handling`, branch `**Fix (kwargs) handling`; same shape with `**Match **.py files** now` | 100 |
 
 ### Needs validation
 

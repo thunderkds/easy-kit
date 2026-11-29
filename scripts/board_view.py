@@ -31,11 +31,11 @@ ROW = re.compile(r"[-*] \[[ xX~]\] (?:\*\*(?P<id>[^*]+)\*\*|(?P<bare>T\d+|[A-Z][
 TOKEN = re.compile(r"(?P<code>(?<!(?<!\\)`)(?P<ticks>`+)(?!`)(?P<body>.*?)(?<!`)(?P=ticks)(?!`))"
                    r"|\\(?P<escaped>[\\`*#|()<>])|(?P<sep>\|)|(?P<text>[^`\\|]+|.)")
 # A `**bold**` pair. A lone `**` (a glob such as `src/**/x` or `**.py,**.js`) is not one: a pair
-# does not close on a `,**.x` glob list, and holds no further opener, so many openers are read once.
+# does not close on a `,**.x` glob list, and holds no further opener that starts a word, so many openers are read once.
 OPENER = r"(?<![\w/])\*\*(?=[^\s/])"
-BOLD = re.compile(OPENER + r"((?:(?!" + OPENER + r").)+?)(?<=[^\s/])\*\*(?![\w/])(?!(?<=,\*\*)\.\w)")
-# A backtick alone between spaces, or between two letters (`don`t`), bounds no code span.
-STRAY = re.compile(r"(?<!\S)`(?!\S)|(?<=[^\W\d_])`(?=[^\W\d_])")
+BOLD = re.compile(OPENER + r"((?:(?!(?<!\S)\*\*(?=[^\s/])).)+?)(?<=[^\s/])\*\*(?![\w/])(?!(?<=,\*\*)\.\w)")
+# A backtick alone between spaces, or standing for the apostrophe in `don`t`, bounds no code span.
+STRAY = re.compile(r"(?<!\S)`(?!\S)|(?<=n)`(?=t(?!\w))")
 HELD = "\x01"  # stands for a stray backtick while the text is read
 LINK = re.compile(r"\[([^\[\]]*)\]\((?:[^()]|\([^()]*\))*\)")
 LABELS = (("complexity", re.compile(r"C[0-3]")),
@@ -45,13 +45,6 @@ LABELS = (("complexity", re.compile(r"C[0-3]")),
 
 def unpaired(text):
     return any(token.group("text") == "`" for token in TOKEN.finditer(text))
-
-
-def spans_look_right(text):
-    """False when a code span ends in a space it does not start with: its "closing" backtick is
-    most likely the opener of the next span."""
-    return all(not (body.endswith(" ") and not body.startswith(" "))
-               for body in (token.group("body") or "" for token in TOKEN.finditer(text)))
 
 
 def hold_strays(text):
@@ -66,9 +59,9 @@ def hold_strays(text):
 
 def split_fields(text):
     """`text` split at each `|` that is not escaped and not inside a code span. When the spans
-    cannot be told apart, every unescaped `|` splits."""
+    cannot be told apart and the number of backticks is odd, every unescaped `|` splits."""
     marked, clear = hold_strays(text)
-    if not clear and not spans_look_right(marked):
+    if not clear and len(re.findall(r"(?<!\\)`", text)) % 2:
         return [field.strip() for field in re.split(r"(?<!\\)\|", marked)]
     fields = [""]
     for token in TOKEN.finditer(marked):
@@ -127,7 +120,8 @@ def parse(board):
                 table_head = False
                 continue
             # A later table's header: the first line of its block, with a rule under it.
-            header = (number + 1 < len(lines) and is_rule(lines[number + 1])
+            below = lines[number + 1] if number + 1 < len(lines) else ""
+            header = (is_rule(below) and "--" in below
                       and not lines[number - 1].startswith("|"))
             if not (table_head or header) and task_id.strip("—–- ") and "[NNN]" not in task_id:
                 rows.append((task_id, cells[1:] or [""]))

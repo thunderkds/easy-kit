@@ -152,11 +152,6 @@ def test_a_bare_id_before_a_dash_pipe_or_end_is_a_task(tmp_path, line):
     assert Page(render(tmp_path, todo(line))[0]).section("Todo")["ids"] == ["T5"]
 
 
-def test_a_stray_tick_after_a_closed_span_keeps_the_span(tmp_path):
-    html, _ = render(tmp_path, todo("- [ ] **T1** — Run `a | b`, the tick` mark | C1"))
-    assert title_of(html) == "Run <code>a | b</code>, the tick` mark"
-
-
 def test_spans_that_cannot_be_told_apart_split_at_every_pipe(tmp_path):
     card = card_of(render(tmp_path, todo("- [ ] **T1** — A `tick | C1 | see `x`"))[0], "T1")
     assert ">C1</span>" in card and "<li>see <code>x</code></li>" in card
@@ -172,3 +167,32 @@ def test_a_blocked_cell_full_of_brackets_renders_fast(tmp_path):
 def test_a_link_with_parentheses_shows_its_text(tmp_path):
     board = "## Blocked\n\n| Task | Why |\n|---|---|\n| [T7](http://x/a_(b)) | y |\n"
     assert Page(render(tmp_path, board)[0]).section("Blocked")["ids"] == ["T7"]
+
+
+# ---- review round 2 ----
+
+@pytest.mark.parametrize("span", ["(`scripts/board_view.py`)", "**`x`**", "path:`x`", '"`x`"'])
+def test_a_stray_tick_before_a_later_span_loses_no_field(tmp_path, span):
+    row = "- [ ] **T1** \u2014 Quote the `name field | backend | C2 | Risk: High | P0 | see %s" % span
+    card = card_of(render(tmp_path, todo(row))[0], "T1")
+    for chip in (">C2</span>", ">Risk: High</span>", ">P0</span>"):
+        assert chip in card, chip
+    assert title_of(card) == "Quote the `name field"
+
+
+def test_a_closer_followed_by_a_letter_is_not_set_aside(tmp_path):
+    row = "- [ ] **T1** \u2014 Rename the `id`s | C2 | Risk: High | P0 | a 5` disk"
+    card = card_of(render(tmp_path, todo(row))[0], "T1")
+    assert ">C2</span>" in card and ">Risk: High</span>" in card
+    assert title_of(card) == "Rename the <code>id</code>s"
+
+
+@pytest.mark.parametrize("between", ["| - | - |", "|  |  |"])
+def test_a_placeholder_row_after_a_blank_line_hides_no_row(tmp_path, between):
+    board = "## Blocked\n\n| Task | Reason |\n|---|---|\n| T1 | a |\n\n| T2 | b |\n%s\n| T3 | c |\n" % between
+    assert Page(render(tmp_path, board)[0]).section("Blocked")["ids"] == ["T1", "T2", "T3"]
+
+
+def test_bold_around_a_double_star_argument(tmp_path):
+    html, _ = render(tmp_path, todo("- [ ] **T1** \u2014 **Fix (**kwargs) handling** | C1"))
+    assert title_of(html) == "Fix (**kwargs) handling"
