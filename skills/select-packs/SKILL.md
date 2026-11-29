@@ -113,8 +113,9 @@ Add no entry to `.claude/harness-lock.json`. The lock lists the files the kit ma
 pack file is the project's own: if the lock listed it, the next Update would delete it as a file the
 kit no longer ships.
 
-A Codex project gets the pack's skills at the next Update. A skill over the 8 KB Codex cap is skipped
-with a warning.
+A Codex project does not get an activated pack's skills yet. Install, Reinstall and Update fill
+`.codex/skills/` from the kit, not from this project's `skills/`. Do not copy them there by hand: the
+next Update replaces that folder. Say this to the client when `.codex/skills/` exists.
 
 ### Step 6 — Record the activation
 

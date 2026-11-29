@@ -159,7 +159,9 @@ T069_BASELINE_REF = "8d6d56b"
 # still 196 lines; nothing collapsed. Repointed, NOT deleted.
 # REPOINTED AGAIN by T193 (`8d2eb8de` -> `5f9637bb`, T193's AGENTS.md commit; the Stage 4 line names the optional
 # `score` and `ui-test` skills, TASK_GUIDE_T193 AC 2). Same line, still 196 lines. Repointed, NOT deleted.
-T070_BASELINE_REF = "5f9637bb"  # T193 (was 8d2eb8de)
+# REPOINTED AGAIN by T117 (`5f9637bb` -> `ea6ed03e`, T117's AGENTS.md commit; the pack note and the Stage 1
+# index name `select-packs`, TASK_GUIDE_T117 D1). Same lines, still 196 lines. Repointed, NOT deleted.
+T070_BASELINE_REF = "ea6ed03e"  # T117 (was 5f9637bb)
 
 # T082's own edit commit (same commit as the repoint above). T082 adds a mandatory Base Rule bullet
 # to `general-agent-template.md` too (the same untrusted-content pointer) — a legitimate, required

@@ -208,6 +208,11 @@ def test_ac7_activation_leaves_the_lock_alone(project):
     assert "the next Update would delete" in flat()
 
 
+def test_the_skill_does_not_promise_codex_delivery():
+    assert "A Codex project does not get an activated pack's skills yet." in flat()
+    assert "at the next Update" not in flat()
+
+
 # AC8
 def test_ac8_the_supervisor_records_the_activation():
     assert "`memory/decisions.md`" in text()
