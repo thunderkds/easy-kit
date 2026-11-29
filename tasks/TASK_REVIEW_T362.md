@@ -10,23 +10,36 @@
 
 ---
 
+## Auto decisions
+
+Mode: auto
+1. The page is a script that writes a static file, with `--watch` and no web server or port — SAFER OPTION: the smallest surface that follows board edits ⚠ decided for you — please review
+2. In watch mode the page reloads every 15 seconds and closes opened details; the page says so, and no script is added — RULE: `tasks/TASK_GUIDE_T362.md` § Acceptance Criteria
+3. The requirement fidelity gate, the task breakdown and the guide were signed by the Supervisor — RULE: `docs/claude-md/tracks.md` § Admin tag
+4. Round 2 open findings (two P2: an odd number of backticks splits a closed code span, and its test cannot fail; seven P3) are not fixed on this branch and are registered as a follow-up ticket, because a code change after the review pass needs a third review round — SAFER OPTION: merge the reviewed code as it is ⚠ decided for you — please review
+Checks: tests `python3 -m pytest -q -p no:cacheprovider tests/test_t362_board_view.py` — `28 passed`; reviews — `Reviewer: T362` round 1 FAIL at `0d268584`, round 2 PASS at `61fb1cbd`; `code-review` Skill by the Supervisor over both rounds: no P0 or P1 left; real run — `python3 scripts/board_view.py` on this repo's board wrote `reports/board.html`, screenshots at 375, 768 and 1280 show board order and no sideways scroll; full suite not run on this branch, and two site tests fail the same way on `main` (auto-checked, not /verify)
+Memory: `memory/learnings.md` — "A DOM-order test cannot see the order on screen (T362, 2026-11-29)" (committed on main)
+Not done: merge (admin: after the auto verify pass); auto verify: running (T182)
+
+---
+
 ## Evidence
 
-Screenshot directory (called `<shots>` below):
-`/tmp/claude-1000/-home-hungnguyenhuu-workspace-pets-personal-agentic-claude/32a8e83b-1f79-4829-a480-98fdbc2b8410/scratchpad/t362rev.toMjho`
+Round 2, commit `61fb1cbdaab45efedd2c151165ccbdbf68305702`. Screenshot directory (called `<shots2>` below):
+`/tmp/claude-1000/-home-hungnguyenhuu-workspace-pets-personal-agentic-claude/32a8e83b-1f79-4829-a480-98fdbc2b8410/scratchpad/t362r2.Yj0LC5/shots`
 
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
-| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass / ☐ fail | `tests/test_t362_board_view.py`, 18 tests. Gaps: P1-1 (visual order) and P2-3 (task ID escaping) |
-| Verification command run | ☑ pass / ☐ fail | `python3 -m pytest -q -p no:cacheprovider tests/test_t362_board_view.py` printed `18 passed in 2.95s` (commit `0d268584`) |
-| Negative cases hold | ☑ pass / ☐ fail | Mutations on a temp copy of `scripts/board_view.py` (each replacement asserted present): 13 of 15 turned the suite red (title not escaped: 3 failed; no board guard, no samefile, code span splits, Done not folded, no CSP, refresh always, no refresh in watch, watch never rewrites, Blocked table dropped, no empty text, chips off: 1 failed each; no OSError catch: 2 failed). 2 survived with `18 passed`: "id not escaped" (P2-3) and "watch no skip missing" (the OSError catch covers that case, so behaviour is the same) |
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass / ☐ fail | `tests/test_t362_board_view.py`, 28 tests (10 new in the fix). One gap: the odd-backtick fallback is not tested (R2-P2-2) |
+| Verification command run | ☑ pass / ☐ fail | `python3 -m pytest -q -p no:cacheprovider tests/test_t362_board_view.py` printed `28 passed in 4.90s` (commit `61fb1cbd`) |
+| Negative cases hold | ☑ pass / ☐ fail | Mutations on a temp copy (each replaced text asserted present once): 15 of 16 turned the suite red (`order: 1` back, clamp all titles, ID not escaped, data-task not escaped, no `[X]`, linked Blocked row dropped, stars not stripped from Blocked ID, no double-backtick span, old bold rule, old Last updated rule, no watch note, mode 0644, float interval, no KeyboardInterrupt catch, generic read error). Survivor: odd-backtick fallback removed, `28 passed` (R2-P2-2). CLI run: missing and unreadable board rc 2 with one line; `--out` as board path, `..` path, absolute path, symlink, hard link rc 2 with board unchanged; `--interval` nan, inf, 1e999, 0, -1, abc, 3601 rc 2; Ctrl-C after the path line 60 of 60 rc 0; short escape fuzz of 40399 boards, 0 unexpected tags or attributes |
 | verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
-| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass / ☐ fail | Reviewed: the 5 files of `main...0d268584`, plus the board formats (`PROJECT_KANBAN.md`, template, `.claude/hooks/lib/board/render.py`) and tests that mention `MANIFEST` or `site/docs.html`. No direct callers (new script) |
-| Full smoke suite still green (no regression) | ☐ pass / ☐ fail | Full suite not run (the caller limited the run to touching tests). Python: 948 passed, 2 failed in two runs (511+2, then 437). Both failures (`test_site_story.py::test_every_paragraph_item_cell_and_definition_of_the_old_page_is_on_docs`, `test_site_visual_first.py::test_every_section_shows_at_most_150_words_on_first_load`) fail with the same messages on an export of `main`. Node (3 files): 66 pass, 1 fail, same totals on the `main` export. Shell: `test_manifest_exclusions.sh` 8/0, `test_harness_fetch.sh` 9/0, `test_install_update_smoke.sh` 9/0. Other shell tests that mention these files were not run |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass / ☐ fail | The 5 files of `main...61fb1cbd` (fix delta `0d268584..61fb1cbd`: script and its test), the real board, the template, and every board row in git history (863 revisions, 1289 unique rows, old and new field split identical) |
+| Full smoke suite still green (no regression) | ☐ pass / ☐ fail | Round 2: full suite not run (the caller limited the run to touching tests). 12 Python files that touch the changed files: `2 failed, 349 passed`; the same 2 (`test_site_story.py::test_every_paragraph_item_cell_and_definition_of_the_old_page_is_on_docs`, `test_site_visual_first.py::test_every_section_shows_at_most_150_words_on_first_load`) also fail on an export of `main`. `test_manifest_exclusions.sh`: 8 passed, 0 failed |
 | **Companion score (easy-verifier)** | ☐ pass / ☐ fail / ☑ N/A | Neither companion tool was run |
-| **UI: Visual regression (diff or verdict pasted)** | ☐ pass / ☑ fail / ☐ N/A | New page, no baseline. On screen the order is Todo, In Progress, Ready for Review, Blocked, Done, Closed at 375, 768 and 1280; the board and the nav say Done, Closed, Blocked (AC2, P1-1). `<shots>/real-375-blocked.png`, `<shots>/real-1280.png`. `site/docs.html` entry reads well: `<shots>/docs-branch-375.png`, `<shots>/docs-branch-1280.png` |
-| **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ pass / ☐ fail / ☐ N/A | `--bg --surface --text --cyan --green --amber --red` equal `templates/report_template.html` `:root`; computed font `"Segoe UI", system-ui, sans-serif`, 16px; cards, chips and nav radius 8px (inline `code` 4px) |
-| **UI: Responsiveness at target viewports** | ☑ pass / ☐ fail / ☐ N/A | CDP device metrics on this repo's board: `scrollWidth` equals client width at 375 (375), 768 (753) and 1280 (1265), also with every `details` open; no element outside the viewport; 350 tap targets at 375, minimum 89x44. `<shots>/real-375.png`, `real-768.png`, `real-1280.png` |
+| **UI: Visual regression (diff or verdict pasted)** | ☑ pass / ☐ fail / ☐ N/A | New page, no baseline. Screen order now equals board order at 375, 768 and 1280 (Todo, In Progress, Ready for Review, Done, Closed, Blocked). `<shots2>/real-375x812.png`, `real-768x1024.png`, `real-1280x800.png`, `real-1280x800-bottom.png`, `real-375x812-bottom.png`, `long-375.png`, `empty-1280.png`, `watch-375.png`, `docs-375.png` |
+| **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ pass / ☐ fail / ☐ N/A | Computed: `--bg #0a0a12`, `--surface #111128`, `--text #e2e2f0`, `--cyan #00d4ff`, `--green #00ff88`, `--amber #ffb800`, `--red #ff3b6b` (the values round 1 matched to the report template); font `"Segoe UI", system-ui, sans-serif`, 16px; cards, chips, nav radius 8px (inline `code` 4px) |
+| **UI: Responsiveness at target viewports** | ☑ pass / ☐ fail / ☐ N/A | CDP device metrics on this repo's board: `scrollWidth` equals client width at 375 (375), 768 (753), 1280x800 and 1280x1000 (1265), also with every `details` open; 0 elements outside the viewport; 350 tap targets, minimum 89x44. `<shots2>/real-375x812.png`, `real-768x1024.png`, `real-1280x800.png` |
 
 ---
 
@@ -124,3 +137,85 @@ None.
 **DELTA**: A user in local board mode can read the board as a web page.
 
 **WITNESS**: [reviewer run 2026-11-29; the event trace was not read]
+
+---
+
+## Stage 4 code review, round 2
+
+Reviewer: independent QA reviewer, fresh context. Commit `61fb1cbdaab45efedd2c151165ccbdbf68305702`.
+
+**Verdict: PASS** (no P0 or P1; 2 P2 and the P3 items below stay open).
+
+Lane check: `lane: C2, 5 files, 813 lines, EXCEEDS (lines 813 > 500); unpredicted: MANIFEST, tasks/TASK_GUIDE_T362.md` (warn-only).
+Entry point `scripts/board_view.py`: present. Startup-reads check: N/A, no implementer spawn report.
+Reviewers: correctness, testing, maintainability, standards, adversarial, ux-evaluate, over-engineering. Security review skipped (Risk Low). Performance covered by adversarial. No fixes applied (the caller forbade changes).
+
+### Round 1 findings
+
+| Round 1 | State | Evidence |
+|---------|-------|----------|
+| P1-1 order | fixed | Browser section tops follow board order at 375, 768, 1280; test fails when `order: 1` returns |
+| P2-1 clipped title | fixed | At 375 a long card with no `details` shows 744 of 744 px; one with `details` shows 96 of 744, then 744 when opened |
+| P2-2 reload closes details | accepted | Note is on the page. After 16 s: open `details` 2 then 0, scroll 3000 then 2832. See "Watch note" below |
+| P2-3 ID escaping test | fixed | Mutation now: 1 failed |
+| P3-1 dropped rows | partly open | `[X]` and linked Blocked row show. `- [ ] T5 — plain` and `* [ ] **T6** — star` are still dropped with no warning |
+| P3-2 backticks | fixed for both inputs | The fix adds R2-P2-1 |
+| P3-3 `**` removed | mostly fixed | `src/**/secret` stays. `--include=**.py,**.js` still renders `--include=.py,.js` (`board_view.py:30`) |
+| P3-4 asterisks in Blocked ID | fixed | `T008` |
+| P3-5 error wording | partly open | First write is right. Watch path (`board_view.py:266`) still names the temp file: make `--out` a folder during `--watch`: `not rewritten: Is a directory: .../tmp0r4kr61r.tmp` |
+| P3-6 interval | fixed | rc 2, no traceback |
+| P3-7 Ctrl-C | fixed | 60 of 60 rc 0 |
+| P3-8 Last updated | partly open | Empty value is right. `**Last updated**: ` with one trailing space renders `Last updated . ` (`board_view.py:123`) |
+| P3-9 UX row height | open | At 1280x800 three of four In Progress cards show; `T385` starts at y=807 |
+| P3-10 page mode | fixed | 0600, 0640, 0664, 0444 follow the board, also in watch mode |
+
+### New findings
+
+#### P0 — Must Fix
+
+None.
+
+#### P1 — Should Fix
+
+None.
+
+#### P2 — Recommended
+
+| # | File:line | Finding | Failing input | Conf. | Action |
+|---|-----------|---------|---------------|-------|--------|
+| R2-P2-1 | `scripts/board_view.py:39-40` | Regression in the fix: with an odd count, every `\|` splits, also inside a closed code span. A backslash at the end of a code span makes the count odd although the Markdown is valid. Round 1 code read both inputs correctly. Breaks the guide's edge case "`\|` inside a backtick span ... does not split a field". No row on the current board or in git history triggers it | ``- [ ] **T1** — Strip the trailing `\` then run `ps aux \| grep x` \| dev \| C1`` gives title ``Strip the trailing `\` then run `ps aux``. Also ``Run `ps aux \| grep x`, don`t stop \| C1`` | 100 | Do not drop the closing backtick of `` `\` `` from the count; for a stray backtick, consider splitting only after the last closed span. Add both inputs as tests |
+| R2-P2-2 | `tests/test_t362_board_view.py:291` | The stray-backtick test passes without the fallback, because `Risk: High` then sits in the title, which is also before `<details>` | Mutation `if False:` at `board_view.py:39`: `28 passed` | 100 | Assert the chip markup, for example `>Risk: High</span>` |
+
+#### P3 — Optional
+
+| # | File:line | Finding | Failing input | Conf. |
+|---|-----------|---------|---------------|-------|
+| R2-P3-1 | `scripts/board_view.py:30,64` | New bold rule is quadratic on openers with no closer | `"**a " * 8000` in one field: 5.5 s (round 1 code 0.001 s); 2000 openers 0.36 s. Real board renders in 0.075 s | 100 |
+| R2-P3-2 | `scripts/board_view.py:85-91` | Blocked table: a linked ID shows raw Markdown; a second table's header and a `—` placeholder row count as tasks (the last two predate the fix) | `\| [T7](tasks/x.md) \| v \| t \|` shows `[T7](tasks/x.md)`; `\| — \| — \| — \|` shows task `—` | 100 |
+| R2-P3-3 | `scripts/board_view.py:125` | The watch note does not say that Done and Closed fold again, or how to read without reload | `--watch`, open Done, scroll down, wait 15 s | 100 |
+
+#### Needs validation
+
+None.
+
+### Watch note
+
+The note is enough for this task (Risk Low, P3). It is true, it shows in the first screen at 375px, and AC6 (no script) rules out keeping the open state in the page. Its limits: it is not visible after scrolling, "opened details" does not name the Done and Closed folds, and it does not say "run without `--watch` to read at length" (R2-P3-3).
+
+### Acceptance Criteria
+
+| AC | Result | Run evidence |
+|----|--------|--------------|
+| 1 | pass | Real board: rc 0, absolute path printed |
+| 2 | pass | 342 rows, same split as round 1 code; board order on screen. Rare input in R2-P2-1 |
+| 3 | pass | Done and Closed folded with counts; other sections open |
+| 4 | pass | In-place edit, rename save, missing board, unwritable output then recovery all seen; SIGINT rc 0 |
+| 5 | pass | Board guard: 5 path forms refused, board unchanged |
+| 6 | pass | Fuzz clean; browser requested only the page file |
+| 7 | pass | rc 2, `board_view: cannot read PROJECT_KANBAN.md: No such file or directory; run this in the project root`, no file |
+| 8 | pass | `MANIFEST` unchanged by the fix; "Board page" entry visible at 375 and 1280 |
+
+### ux-evaluate
+
+Row 1 (open work): pass at 375 (all six counts end at y=316) and 1280x1000 (four In Progress cards start in view, the last cut at the bottom edge); round 1 P3-9 at 800px high. Row 2 (empty board): pass. Baseline B-a to B-i: pass; B-b (one reading order) failed in round 1 and passes now.
+`ux-evaluate: 11 pass, 0 fail, 0 not checked, 0 not checkable. Overall: pass`
