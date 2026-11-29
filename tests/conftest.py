@@ -1,22 +1,9 @@
-"""Suite-wide guard for `tests/` (T385): a test leaves the working directory as it found it.
-
-One test that changed into its temp folder, in-process, made about 90 later tests fail in a full
-run (the folder was deleted under them). The guard fails the offender and puts the directory back.
-Use `monkeypatch.chdir`, which undoes itself.
+"""Suite-wide guard for `tests/` (T385, T386): a test or module leaves the working directory as it
+found it. The fixtures live in `tests/cwd_guard.py`, shared with `.claude/hooks/tests/conftest.py`.
 """
 import os
+import sys
 
-import pytest
-
-
-@pytest.fixture(autouse=True)
-def _working_directory_is_left_unchanged():
-    before = os.getcwd()
-    yield  # autouse: set up first, so it checks after the test's own fixtures are undone
-    try:
-        after = os.getcwd()
-    except FileNotFoundError:
-        after = "<deleted>"
-    if after != before:
-        os.chdir(before)
-        pytest.fail(f"this test left the working directory changed ({after}); use monkeypatch.chdir")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from cwd_guard import (  # noqa: E402,F401  (fixtures: pytest finds them by name here)
+    _module_leaves_working_directory_unchanged, _working_directory_is_left_unchanged)

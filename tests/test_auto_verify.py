@@ -211,22 +211,29 @@ def _calls(calls):
     return [json.loads(l) for l in calls.read_text().splitlines()] if calls.exists() else []
 
 
-def _row(checkout, task=TASK):
+def _rows(checkout, task=TASK):
     text = (checkout / "tasks" / f"TASK_REVIEW_{task}.md").read_text(encoding="utf-8")
-    rows = [l for l in text.splitlines() if re.match(r"\|\s*verify\s*\|", l)]
+    return [l for l in text.splitlines() if re.match(r"\|\s*verify\s*\|", l)]
+
+
+def _row(checkout, task=TASK):
+    rows = _rows(checkout, task)
     assert len(rows) == 1, rows
     cells = [c.strip() for c in rows[0].strip().strip("|").split("|")]
     return cells[1], cells[2]
 
 
 def _wait_row(checkout, task=TASK):
+    """T386: the hook's `write_row` truncates the file before it writes, so a poll can read a file
+    with no `verify` row; that is "not written yet", not a failure, until the deadline."""
     deadline = time.monotonic() + WAIT_S
     while time.monotonic() < deadline:
-        result, notes = _row(checkout, task)
-        if "auto-run by hook" in notes:
-            return result, notes
+        if len(_rows(checkout, task)) == 1:
+            result, notes = _row(checkout, task)
+            if "auto-run by hook" in notes:
+                return result, notes
         time.sleep(0.1)
-    raise AssertionError(f"the hook never wrote the verify row: {_row(checkout, task)}")
+    raise AssertionError(f"the hook never wrote the verify row: {_rows(checkout, task)}")
 
 
 def _settle(seconds=1.0):
