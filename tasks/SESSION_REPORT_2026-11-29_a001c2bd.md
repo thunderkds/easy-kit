@@ -46,3 +46,7 @@ check had added; the permission check refused it. The run log and run record are
 - The step-limit hook stopped one command (T390 passed 90 tool calls while In Progress).
 - Nothing was pushed: `origin` is the easy-kit repository and pushing `main` there is the release deploy.
 - Not picked: T396 and T397 are unclaimed and better started in a fresh session.
+
+## Hand-off
+
+Session `personal-agentic-claude-21` relayed that you answered `A` for T390 there. This session released its T390 claim to `-21`; its report is where T390 goes on.
