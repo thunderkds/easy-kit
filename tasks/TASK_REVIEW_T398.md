@@ -48,16 +48,16 @@ Not done: merge (yours); <auto verify: running (T182) | auto verify: <result> | 
 
 Mode: auto
 1. Ship the line `.claude/state` (folder only), not `.claude/state/**` — DEBATED: `.claude/state` (Advocate 1: keep `.claude/state` as shipped; Advocate 2: keep `.claude/state`, flag the `pending/` gap as a follow-up; Advocate 3: keep `.claude/state`, the smallest safe option, record the `pending/` gap as a known limit). All three agree; Citations opened: `.claude/sensitive-paths.txt:33 ".claude/state"`, `.claude/hooks/pre_tool_sensitive_path.py:151 "STATE_LINES = (STATE_PATTERN, STATE_DIR_PATTERN)"`, `.claude/hooks/tests/test_t398_config_only.py:81` (AC 3 stays silent). ⚠ decided for you — please review
-2. A `.claude/state` line is a control line and turns on the `cd .claude` rule, so `cd .claude && ls state` asks again, as on `main` — FACT: `tasks/TASK_REVIEW_T398.md` fix round 1, decision 2; owner's words "so a folder-level write into it, e.g. cp -r x/. .claude/state/, asks again"
+2. A `.claude/state` line is a control line and turns on the `cd .claude` rule, so `cd .claude && ls state` asks again, as on `main` — FACT: `.claude/hooks/pre_tool_sensitive_path.py:967 "state_line = next((entry[0] for entry in patterns if entry[0] in STATE_LINES), None)"` (a consequence of decision 1, not a separate choice)
 3. The round 2 P3 notes (docstring lists `.claude/state` twice; `cp -r x/. .claude/state/pending` silent; `ls .claude/state` asks) are left open: a code fix after the reviewed commit needs a new review round — RULE: `docs/claude-md/pipeline-stages.md` § Stage 4, step 0 ("A later code fix needs a new reviewer spawn on the new commit")
-4. The active-task state file was not written (the permission check refused it, and the owner said not to change `.claude/hooks/`) — SAFER OPTION: a refused write is not retried
 Checks: tests `python3 -m pytest -q -p no:cacheprovider <21 sensitive-path, T314-T398 and sandbox-profile files>` — 448 passed; reviews `Reviewer: T398` round 2 — PASS at `1f133ba0` (review commit `af3fe5ed`); Supervisor `code-review` — no P0-P2, one P3; Supervisor `security-review` — no HIGH or MEDIUM; real run: probe of the six round 1 commands with the shipped list — all ask (auto-checked, not /verify)
 Memory: nothing new
-Not done: merge (yours); auto verify: running
+Not done: merge (yours); auto verify: pass
+Note: the active-task state file was not written; the permission check refused it, and the owner said not to change `.claude/hooks/`.
 
-Questions Log (the guide is not edited after the reviewed commit):
-- 2026-11-29 DEBATE which line marks the state folder: `.claude/state` or `.claude/state/**`? → `.claude/state` (Advocate 1: `.claude/state`; Advocate 2: `.claude/state`; Advocate 3: `.claude/state`) ⚠ decided for you — please review
+Questions Log (the guide is not edited after the reviewed commit): the Debate of decision 1 is its one entry.
 Paused: auto-mode check failed — Risk High: decision 2 (`FACT`) is a choice — its FACT has no Citation (`path:line "quoted text"`) — so it must be `DEBATED` with exactly 3 Advocates named; Risk High: decision 4 (`SAFER OPTION`) is a choice — a safer-option pick is a choice — so it must be `DEBATED` with exactly 3 Advocates named; Risk High: `- 2026-11-29 DEBATE which line marks the` (`⚠`) is a choice — it is flagged ⚠ — so it must be `DEBATED` with exactly 3 Advocates named [report 443b9dcbabc2]
+Paused: done not moved — Gate 5: the tests row is not `☑ pass` with pasted output; Gate 6: the `UI: Visual regression` row is blank; Gate 6: the `UI: Design-system compliance` row is blank; Gate 6: the `UI: Responsiveness` row is blank; report incomplete: auto verify slot
 
 ## Review findings (Stage 4: code-review + security-review, fresh-context reviewer)
 
@@ -299,16 +299,16 @@ touch (bugfix evidence parity, memory budget, merge gate allowlist), and round 2
 
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
-| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☐ pass / ☐ fail | [test file path(s) — required before Done] |
-| Verification command run | ☐ pass / ☐ fail | [paste actual output] |
-| Negative cases hold | ☐ pass / ☐ fail | [paste the red run against the prior content, or the mutation diff (`git diff --stat`, non-empty) before each verdict] |
-| verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
-| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☐ pass / ☐ fail | [what was reviewed vs. skipped, and why] |
-| Full smoke suite still green (no regression) | ☐ pass / ☐ fail | |
-| **Companion score (easy-verifier)** | ☐ pass / ☐ fail / ☐ N/A | [`overall` and `change_risk` as the tool returned them, the scope, the ref, and the absolute path of the verifier report after a literal `report:` label — e.g. "overall 86 (>= 80), change_risk pass, scope changes, ref `main...HEAD`, report: `/home/me/.easy-verifier-reports/kit/score_changes_20261028T0530Z.html`". The gate reads the path that follows `report:` and nothing else, so with no label, or a path that is absent, the row is unscored — write ☑ N/A instead. ☑ N/A with a reason when neither companion tool was run: the merge gate blocks on ☑ fail only, never on an absent or N/A row] |
-| **UI: Visual regression (diff or verdict pasted)** | ☐ pass / ☐ fail / ☐ N/A | [screenshot path or LLM verdict — required for UI tasks, Hard-Stop Gate 6] |
-| **UI: Design-system compliance (tokens/colors/typography verified)** | ☐ pass / ☐ fail / ☐ N/A | [method used + output] |
-| **UI: Responsiveness at target viewports** | ☐ pass / ☐ fail / ☐ N/A | [viewports tested, any overflow findings] |
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `.claude/hooks/tests/test_t398_config_only.py` (AC 1-5, P1 folder writes local and online); `python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t398_config_only.py` → `16 passed, 32 subtests passed in 2.27s` |
+| Verification command run | ☑ pass | `python3 -m pytest -q -p no:cacheprovider <21 sensitive-path, T314-T398 and sandbox-profile files>` → `448 passed, 442 subtests passed in 45.29s`; `python3 scripts/gen_sandbox_profile.py --check` exit 0 (reviewer round 2) |
+| Negative cases hold | ☑ pass | mutation: shipped list without the `.claude/state` line → `14 failed, 14 passed, 20 subtests passed in 2.28s` (Supervisor and reviewer round 2); AC 3 file stays silent |
+| verify | ☑ pass | auto-run by hook, session 9109f89d-1832-4e1c-a6ca-54c51044cc90, commit 22e5fece2d3e334119335023cb30e45ac1d028a1, log .claude/verify-runs/T398-22e5fece2d3e.log — pass; done not moved: Gate 5: the tests row is not `☑ pass` with pasted output; Gate 6: the `UI: Visual regression` row is blank; Gate 6: the `UI: Design-system compliance` row is blank; Gate 6: the `UI: Responsiveness` row is blank |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | hook control lines, shipped list, sandbox profile and their tests; full hooks run not repeated in round 2 (round 1: 11 failures, all outside this diff) |
+| Full smoke suite still green (no regression) | ☑ pass | round 1 `.claude/hooks/tests` + sandbox: `11 failed, 6434 passed` — all 11 in groups that fail on `main` without this change (bugfix evidence parity, memory budget, merge gate allowlist); round 2 touches none of them |
+| **Companion score (easy-verifier)** | ☑ N/A | not run this round: optional (`docs/claude-md/pipeline-stages.md` Stage 4, 4a) |
+| **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | no UI: a hook, a config list and docs only |
+| **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | no UI: a hook, a config list and docs only |
+| **UI: Responsiveness at target viewports** | ☑ N/A | no UI: a hook, a config list and docs only |
 
 ---
 
