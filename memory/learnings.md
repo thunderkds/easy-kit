@@ -3291,3 +3291,7 @@ A test read the sections in DOM order and passed, while one CSS rule (`order: 1`
 - A user can type a secret at any prompt. `board_sync.py init` printed the team-key answer in its error text, and would store an API key typed as the display name. Name the rule in the message, never the value, and refuse an answer that holds a key. Check the stored form too: stripping characters can rebuild a key that the raw check missed.
 
 **Files**: scripts/board_sync.py
+
+## T325: parallel `[admin]` sessions on one repo (2026-11-29)
+**Learning**: 8 sessions got the same board request at once. What worked: a claim per ticket (`mkdir .claude/hooks/.state/claims/<ID>`) and one lock for main-checkout writes. Two traps: the reviewer spawn hook reads the guide from the main checkout, so copy it there untracked and delete it before the merge; a merge waits while another session's task sits in Ready for Review with no verify row (`pre_bash_block_unsafe_merge.py` board check).
+**Files**: .claude/hooks/pre_agent_validate_guide.py, .claude/hooks/pre_bash_block_unsafe_merge.py

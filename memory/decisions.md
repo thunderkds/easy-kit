@@ -4,6 +4,11 @@
 
 ## Architecture
 
+### 2026-11-29 — T325: a short yes binds only a question whose last clause asks to merge or push the task
+**Decision** ([admin], extended track; Debate 2 of 3 plus AGENTS.md Simplicity First): `_answered_task` also needs the last clause of the question to name the task and hold `merge` or `push` as its own word (`MERGE_ASK`, `ASK_SPLIT`). Rejected: a fixed ask form (not requested); a verb in any clause (leaves the defect). The Supervisor now ends a merge ask with `Merge <ID> into main?`.
+**Why**: a yes to "T900 passed verify. Should I wait?" bound T900. **Traps**: a plain reading of words ("Should I revert the merge of T900?" still binds); a bold question ends in `**` and binds nothing; three review rounds went into clause marks.
+**Files**: .claude/hooks/pre_bash_block_unsafe_merge.py, .claude/hooks/tests/test_t325_merge_question.py, docs/claude-md/tracks.md
+
 ### 2026-11-28 — T192: `ui-test` fills the UI rows from one desktop session; responsiveness is never passed from it
 **Decision** ([admin], extended track; Debate 2/2): easy-ui has no viewport control, so on a passing session the responsiveness Result stays unchecked (desktop-only evidence in Notes) and a failed session writes `☑ fail`; a row passes only on what the session asserted. A pass on responsiveness only when the guide's table names desktop targets alone.
 **Why**: auto close-out accepts a ticked pass as Gate 6 evidence, so one viewport would have claimed mobile and tablet. **Traps**: easy-ui saves URL query strings in its reports; `skills/ux-evaluate/SKILL.md` still offers easy-ui for 375px screenshots.
@@ -83,7 +88,7 @@
 
 ### 2026-11-16 — T323: a short yes to the Supervisor's one-task question binds that task for `[admin]`
 **Decision**: The merge gate gains a fourth `[admin]` binding (`_answered_task`): the latest human request is only a short yes (`SHORT_YES`, ≤ 40 chars, without code spans, `>` quotes and `[admin]`), and the newest non-sidechain assistant entry with `text` blocks before it ends with `?` and names exactly one task. Under a session tag this one check reads the latest request (it may carry no tag, dated at or after the tag request); every other binding keeps the tag request. Never under `[ticket]`. Unbound refusals add `ANSWER_HINT`. Doctrine: the Supervisor's merge question names one task and asks for `merge <ID> [admin]` or a yes.
-**Why**: User 2026-11-16: "yes [admin]" to "merge T322?" was refused. Debate 1 (3 Advocates) chose gate path + doctrine (RULE: the registered requirement); Debate 2 (3 Advocates, all agree) chose the latest-request reading (tracks.md:879). P2 open: the question need not be about merging (T325).
+**Why**: User 2026-11-16: "yes [admin]" to "merge T322?" was refused. Debate 1 (3 Advocates) chose gate path + doctrine (RULE: the registered requirement); Debate 2 (3 Advocates, all agree) chose the latest-request reading (tracks.md:879). The question must also ask to merge or push since 2026-11-29 (T325 entry).
 **Files**: .claude/hooks/pre_bash_block_unsafe_merge.py, .claude/hooks/tests/merge_gate_guard.py, docs/claude-md/tracks.md, .claude/hooks/tests/test_t323_answered_question.py
 
 ### 2026-11-16 — T322: `site/docs.html` names the session tags; its push wording says `origin`
