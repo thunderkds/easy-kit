@@ -108,3 +108,4 @@ def test_ac7_glossary_names_the_five_areas():
     spec = (ROOT / "PROJECT_SPEC.md").read_text(encoding="utf-8")
     row = next(line for line in spec.splitlines() if line.startswith("| Scanner |"))
     assert "tests" in row and "memory records" in row
+    assert "Low risk starts 2, Medium 3, High 5" in row

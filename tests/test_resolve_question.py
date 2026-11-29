@@ -89,7 +89,7 @@ def test_ac3_supervisor_citation_skips_scanners():
 
 
 # AC 4 -------------------------------------------------------------------------------------
-def test_ac4_two_or_three_explore_scanners_with_distinct_areas():
+def test_ac4_explore_scanners_by_risk_with_distinct_areas():
     body = _step("Scan")
     assert 'subagent_type: "Explore"' in body
     assert "Low, 2; Medium, 3; High, 5 Scanners in one turn" in " ".join(body.split())  # T358
