@@ -130,9 +130,8 @@ REPLACED_SPANS = [
     ("for DB changes; Evidence Gate on the TASK_GUIDE;",
      'for DB changes; optional `Skill({ skill: "score" })` and `Skill({ skill: "ui-test" })` (`docs/claude-md/pipeline-stages.md`); Evidence Gate on the TASK_GUIDE;'),
     # T117: packs are activated by the `select-packs` skill; the note and the Stage 1 index say so.
-    ("sub-agent. Pack skills", "sub-agent. `select-packs` copies"),
     ("symlink into `skills/` alongside these when a pack is installed.",
-     "an approved pack's agents and skills into `agents/` and `skills/`."),
+     "arrive in `skills/` by `select-packs`."),
     ("`companion-setup`,`craft-agent` |", "`companion-setup`,`select-packs`,`craft-agent` |"),
 ]
 AC6_HEADING = re.compile(r"^## .*cannot enforce", re.IGNORECASE)

@@ -108,7 +108,7 @@ def test_ac5_the_client_chooses_and_nothing_is_copied_first():
 
 
 def test_auto_mode_never_activates():
-    assert "In `[auto]` or `[admin]` mode, ask nothing and copy nothing." in flat()
+    assert "In `[auto]`, `[admin]` or `[ticket]` mode, ask nothing and copy nothing." in flat()
 
 
 # AC6 — behaviour
@@ -157,6 +157,32 @@ def test_an_active_pack_is_reported_and_left_alone(project):
     assert snapshot(project) == before
 
 
+def test_ac6_an_agent_name_under_another_file_is_taken(project):
+    (project / "agents" / "mine.md").write_text('---\nname: "mobile-developer"\n---\n', encoding="utf-8")
+    before = snapshot(project)
+    result = activate(project, "mobile")
+    assert result.returncode == 1 and result.stdout.startswith("refused: mobile")
+    assert "agents/mine.md(name:mobile-developer)" in result.stdout
+    assert snapshot(project) == before
+
+
+def test_other_agent_names_do_not_refuse(project):
+    for source in (ROOT / "agents").glob("*.md"):
+        shutil.copy(source, project / "agents")
+    for pack in PACK_NAMES:
+        assert activate(project, pack).stdout.strip() == "activated: %s" % pack
+
+
+def test_a_failed_copy_says_what_was_copied(project):
+    (project / "packs" / "mobile" / "skills" / "ui-accessibility" / "SKILL.md").chmod(0)
+    result = activate(project, "mobile")
+    if result.returncode == 0:
+        pytest.skip("running as a user that can read an unreadable file")
+    assert result.returncode == 3
+    assert result.stdout.startswith("copy failed: skills/ui-accessibility")
+    assert "agents/mobile-developer.md" in result.stdout
+
+
 def test_a_half_copied_pack_is_refused(project):
     shutil.copy(PACKS / "mobile" / "agents" / "mobile-developer.md", project / "agents")
     result = activate(project, "mobile")
@@ -185,8 +211,7 @@ def test_ac7_activation_leaves_the_lock_alone(project):
 # AC8
 def test_ac8_the_supervisor_records_the_activation():
     assert "`memory/decisions.md`" in text()
-    for word in ("packs chosen", "reasons", "date"):
-        assert word in flat()
+    assert "the packs chosen, the reasons with their `PACK.md` citations, and the date" in flat()
 
 
 # AC9

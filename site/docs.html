@@ -2037,7 +2037,7 @@ Decided by: auto-approve (overwrite all)
     },
     {
      "title": "Activate each approved pack",
-     "note": "Run this once per approved pack, from the project root, with the folder name of the pack:"
+     "note": "Run this once per approved pack, from the project root, with the folder name of the pack. Use a name"
     },
     {
      "title": "Record the activation",
@@ -3574,10 +3574,13 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
     <span class="chip">write-better-skill</span>
   </p>
 </div>
+<details class="more">
+<summary>UI checks</summary>
 <p class="lead">
   <code>ux-evaluate</code> (Stage 3): the frontend agent screenshots its UI at 375px and 1280px,
   judges nine UX checks and the guide's UX rows, and fixes each fail. <code>code-review</code> reruns it.
 </p>
+</details>
 <details class="more">
 <summary>Security finding rules</summary>
 <p>
@@ -3855,9 +3858,10 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
 </div>
 <ul class="lead">
   <li>The installer never asks about packs.</li>
-  <li>Your Supervisor recommends packs for your project from its business domain
-    (<code>select-packs</code>, Stage 1), and activates each pack you approve by copying it into
-    <code>agents/</code> and <code>skills/</code>. It refuses a pack whose names the project already uses.</li>
+  <li>Your Supervisor recommends packs for your project from its business domain, and activates each
+    pack you approve by copying it into <code>agents/</code> and <code>skills/</code>.</li>
+  <li>The <code>select-packs</code> skill does this at Stage 1. It refuses a pack whose names the project
+    already uses.</li>
   <li>Update keeps the <code>packs/</code> catalog current like any other kit file.</li>
 </ul>
 </section>
