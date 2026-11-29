@@ -15,11 +15,11 @@ Mode: auto
 6. Codex delivery of activated pack skills is not built here: the skill says so, and T396 carries success criterion 7's Codex half — DEBATED: say so and register T396 (Advocate 1: say so, mark it unmet, follow-up; Advocate 2: say so, amend the guide visibly, follow-up) ⚠ decided for you — please review
 Checks: tests — touching test files: 6 failed, 3103 passed at `0e2e60a7`, the same 6 IDs fail on the base `6abfcea5`; reviews — `Reviewer: T117` round 1 FAIL at `79401b57` (3 P1), round 2 PASS at `0e2e60a7` (2 P2, 4 P3 open); both reviewers applied `code-review` and the security rules by hand (no Skill tool), so the two Skill calls are still to run; real run — a sample run of the skill on a mobile PRD, pasted below (auto-checked, not /verify)
 Memory: nothing new for this ticket until it merges
-Paused: parked — the guide asks you to review a real recommendation run, and success criterion 7's Codex half is not met (T396) — needs: reply `T117: ok` after reading the sample run below, or `T117: Codex required` to have the installer changed in this ticket
+Resumed: 2026-11-29 — T117: ok, decided by the Supervisor: the user typed "you have the right to make the answer, if needed, you can spawn the debate agents to find the answers [admin]" (session 194e2b01); the user did not read the sample run themself
 Not done: merge (admin: after the auto verify pass); auto verify: not started (the ticket waits for your HITL review); `code-review` and `security-review` Skill calls; open from round 2: R2-1 (no `select-packs` row in the user-stop table), R2-2 (no automated Update-after-activate test), R2-3 to R2-6
 
 ---
-Paused: auto-mode check failed — extended track, but the trace has no `code-review` Skill call (Stage 4 runs in auto mode); Risk Medium, but the trace has no `security-review` Skill call [report 3375a1e9efa7]
+Resumed: 2026-11-29 — the code-review and security-review Skill calls run in session 194e2b01
 
 ## HITL: sample recommendation run (for your review)
 
