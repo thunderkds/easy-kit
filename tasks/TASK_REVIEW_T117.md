@@ -13,24 +13,44 @@ Mode: auto
 4. The copy is a shell block inside the skill, run by the test; no new script file — RULE: `tasks/TASK_GUIDE_T117.md` § Files to Change (Predicted)
 5. The HITL row stays unticked and the branch is not merged until you review the sample run — RULE: `tasks/TASK_GUIDE_T117.md` § Completion Checklist
 6. Codex delivery of activated pack skills is not built here: the skill says so, and T396 carries success criterion 7's Codex half — DEBATED: say so and register T396 (Advocate 1: say so, mark it unmet, follow-up; Advocate 2: say so, amend the guide visibly, follow-up) ⚠ decided for you — please review
-Checks: tests — see Evidence; reviews — pending; real run — pending (auto-checked, not /verify)
-Memory: pending
-Not done: merge (admin: after the auto verify pass); auto verify: not started (the ticket waits for your HITL review)
+Checks: tests — touching test files: 6 failed, 3103 passed at `0e2e60a7`, the same 6 IDs fail on the base `6abfcea5`; reviews — `Reviewer: T117` round 1 FAIL at `79401b57` (3 P1), round 2 PASS at `0e2e60a7` (2 P2, 4 P3 open); both reviewers applied `code-review` and the security rules by hand (no Skill tool), so the two Skill calls are still to run; real run — a sample run of the skill on a mobile PRD, pasted below (auto-checked, not /verify)
+Memory: nothing new for this ticket until it merges
+Paused: parked — the guide asks you to review a real recommendation run, and success criterion 7's Codex half is not met (T396) — needs: reply `T117: ok` after reading the sample run below, or `T117: Codex required` to have the installer changed in this ticket
+Not done: merge (admin: after the auto verify pass); auto verify: not started (the ticket waits for your HITL review); `code-review` and `security-review` Skill calls; open from round 2: R2-1 (no `select-packs` row in the user-stop table), R2-2 (no automated Update-after-activate test), R2-3 to R2-6
 
 ---
-Paused: auto-mode check failed — extended track, but the trace has no `code-review` Skill call (Stage 4 runs in auto mode); Risk Medium, but the trace has no `security-review` Skill call [report 4de315e10b5b]
+Paused: auto-mode check failed — extended track, but the trace has no `code-review` Skill call (Stage 4 runs in auto mode); Risk Medium, but the trace has no `security-review` Skill call [report 3375a1e9efa7]
+
+## HITL: sample recommendation run (for your review)
+
+Run on 2026-11-29 by a fresh agent on a throwaway project. Its `PRD.md`: "Pocket Bank", a Flutter mobile
+banking app for iOS and Android with biometric sign-in, offline balances, payments with push notifications and
+a deep link; the backend API belongs to another team; no data pipeline, machine learning or infrastructure work.
+
+| Pack | Verdict | Lines it quoted |
+|---|---|---|
+| `mobile` | recommended | `packs/mobile/PACK.md:10`, `:13` "Flutter or React Native cross-platform apps", `:16` push, deep links, biometric auth |
+| `tech-lead` | recommended, weaker | `packs/tech-lead/PACK.md:14` "Core features that cross several parts of the system"; it said the fit is its own inference |
+| `api` | not recommended | `:10` "primary deliverable is a public or internal API contract" |
+| `ai-agent` | not recommended | `:10` "builds on top of LLM APIs" |
+| `data` | not recommended | `:10` "primary output is data movement ... not a user-facing application" |
+| `devops` | not recommended | `:10` "primary deliverable is infrastructure" |
+
+It then printed the numbered question (the six packs and `None`) and stopped. No file in the sample project
+changed. The guide's success criterion 6 (copy after your pick) is covered by the automated test, not by this run.
+AC 12's control run on the old tree was not done: that tree has no skill to follow.
 
 ## Evidence
 
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
-| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_select_packs_skill.py` (new), `tests/test_docs_match_installer.py` (extended). `python3 -m pytest tests/test_select_packs_skill.py -q -p no:cacheprovider` on a scratch copy of 79401b57: `56 passed in 1.13s`. Gap: no automated test covers Success Criterion 7 (Update and Codex projection), which fails (review round 1, F1) |
-| Verification command run | ☑ fail | Command 1: `446 passed in 2.22s`. Command 2, `python3 -m pytest .claude/hooks/tests/ tests/ -q`: `105 failed, 8672 passed, 7 skipped, 427 subtests passed in 1798.15s (0:29:58)`. Command 3, `bash tests/test_pack_catalog.sh`: `16 passed, 0 failed` |
-| Negative cases hold | ☑ pass | Mutations on a scratch copy, each with a non-empty `git diff --stat`: hardcoded pack name `1 failed, 55 passed`; `--pack=` re-added to one PACK.md `1 failed, 55 passed`; refusal block removed `4 failed, 52 passed`; `-L` check removed `1 failed, 55 passed`; lock sentence removed `1 failed, 55 passed`; activation writes the lock `1 failed, 55 passed`. Real Install, activate, Update, Reinstall: `no activated-file lock entry` |
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_select_packs_skill.py` (new), `tests/test_docs_match_installer.py` (extended). Round 2, scratch clone of 0e2e60a7: `60 passed in 0.42s` and `6 passed in 0.06s`. Gap: no automated test runs Update on an activated pack (Success Criterion 7; round 2, R2-2). The Codex half of criterion 7 is not met and is moved to T396 |
+| Verification command run | ☑ fail | Round 2, 0e2e60a7. Command 1: `450 passed in 2.31s`. Command 3, `bash tests/test_pack_catalog.sh`: `16 passed, 0 failed`. Command 2 was not run in full (round 2 scope: touched or broken test files). The part that ran: `6 failed, 3103 passed, 15 subtests passed in 422.20s (0:07:02)`; the same 6 test IDs fail on merge base 6abfcea5, so command 2 does not pass, and not because of this diff. Last full run, on 79401b57: `105 failed, 8672 passed, 7 skipped, 427 subtests passed in 1798.15s (0:29:58)` |
+| Negative cases hold | ☑ pass | Round 2 mutations on a scratch clone of 0e2e60a7, each with a non-empty `git diff --stat` and each `1 failed, 59 passed`: hardcoded pack name; `--pack=` re-added to one PACK.md; agent-name check removed; copied-before list removed; `[ticket]` dropped; `, and the date` dropped; old Codex sentence restored. Round 1 on 79401b57: refusal block removed `4 failed, 52 passed`; `-L` check removed, lock sentence removed, activation writes the lock: each `1 failed, 55 passed` |
 | verify | ☐ pass / ☐ fail / ☐ N/A | agent run on sample PRD vs control tree |
-| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | Reviewed the 19 files of `main...79401b57` plus their direct readers: `lib/harness-update.sh`, `lib/harness-fetch.sh`, `setup.sh`, `docs/claude-md/tracks.md`, `packs/*/PACK.md`, the pins that read the changed files. Other code skipped |
-| Full smoke suite still green (no regression) | ☑ fail | 4 test IDs fail on 79401b57 and pass on its merge base 6abfcea5, each file run alone: `test_agents_md_is_at_most_22580_bytes`, `test_ac5_ac10_out_of_scope_files_are_byte_identical_to_the_baseline[AGENTS.md-5f9637bb]`, `test_every_paragraph_and_list_item_from_before_is_still_on_the_page`, `test_ac7_the_docs_page_lists_every_skill_once_under_the_new_stages` (review round 1, F2 and F3) |
-| **Docs updated per guide's "Documentation to Update" (new text quoted)** | ☑ pass | D1 in AGENTS.md (auto decision 2): "`select-packs` copies an approved pack's agents and skills into `agents/` and `skills/`", and `select-packs` is in the Stage 1 index. D2 CLAUDE_LEGACY.md 1.21: "Once the business domain is written, run `Skill({ skill: "select-packs" })`". D3: "With the business domain now written, run `Skill({ skill: "select-packs" })`: it recommends packs and copies only the ones the user approves". D4: "`select-packs` copies the skills of an approved pack here" and "`select-packs` recommends packs from the business domain". D5 (6 PACK.md and template): "Recommended by `select-packs`, activated on client approval". D6 site/docs.html: "(`select-packs`, Stage 1)". D7: `CLAUDE.md` and `CLAUDE_LEGACY.md` added to LIVE_DOCS. Open doc gaps: F5, F6 |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | Round 2: the 23 files of `main...0e2e60a7` with the round 1 fixes (`79401b57..0e2e60a7`) read line by line, plus direct readers `scripts/gen_kit_explorer.py`, `setup.sh`, `lib/harness-fetch.sh`, `lib/harness-update.sh`, `docs/claude-md/tracks.md` and the tests that name a changed file. Other code skipped |
+| Full smoke suite still green (no regression) | ☐ pass / ☐ fail | Not proven at 0e2e60a7: the full suite was not run in round 2. The 4 test IDs that round 1 found new now pass (`4 passed in 0.28s`). The subset in the Verification row shows no new failure; its 6 failures also occur on 6abfcea5 |
+| **Docs updated per guide's "Documentation to Update" (new text quoted)** | ☑ pass | D1 in AGENTS.md (auto decision 2): "Pack skills arrive in `skills/` by `select-packs`.", and `select-packs` is in the Stage 1 index. D2 CLAUDE_LEGACY.md 1.21: "Once the business domain is written, run `Skill({ skill: "select-packs" })`". D3: "With the business domain now written, run `Skill({ skill: "select-packs" })`: it recommends packs and copies only the ones the user approves". D4: "`select-packs` copies the skills of an approved pack here" and "`select-packs` recommends packs from the business domain". D5 (6 PACK.md and template): "Recommended by `select-packs`, activated on client approval". D6 site/docs.html: "The `select-packs` skill does this at Stage 1." D7: `CLAUDE.md` and `CLAUDE_LEGACY.md` added to LIVE_DOCS. Open: R2-1 and R2-6 |
 | HITL: user reviewed the recommendation run | ☐ pass / ☐ fail | |
 | **UI: Visual regression (diff or verdict pasted)** | ☐ N/A | skill + doc text; no UI surface |
 | **UI: Design-system compliance (tokens/colors/typography verified)** | ☐ N/A | no UI |
@@ -166,3 +186,83 @@ No confirmed vulnerability.
 - New on 79401b57: the 4 test IDs in F2 and F3.
 - Same on both: `test_memory_channel_and_budget.py` (4), `test_merge_gate_guard.py` (1), `test_token_audit_format.py` (1), `test_site_story.py` (1), `test_site_visual_first.py` (1 other test).
 - `test_step_limit_agent_scope.py` failed once under parallel load and passed alone on both (`7 passed`).
+
+---
+
+## Review: round 2
+
+**Verdict: PASS — 0 P0, 0 P1, 2 P2, 4 P3**
+
+This verdict covers the diff only. It does not accept the unmet Codex half of Success Criterion 7. The user accepts or rejects that at the HITL review. If the user rejects it, F1 is open again as P1 and the task fails. AC12 (agent run against a control tree) is not evaluated.
+
+Reviewer: fresh-context `qa-expert`, 2026-11-29, commit `0e2e60a7b4bbcdee642ac6fb96886ca61465944e`, diff `main...0e2e60a7`.
+
+Method: the reviewer had no `Skill` tool. It did not invoke `code-review` or `security-review`. It applied `skills/code-review/SKILL.md` and `references/security-reviewer.md` by hand. No fix was applied.
+
+Lane check: `lane: C2, 22 files, 558 lines, EXCEEDS (files 22 > 14; lines 558 > 500); unpredicted: .claude/hooks/tests/test_agent_guide_dedup.py, AGENTS.md, site/docs.html, tasks/TASK_GUIDE_T117.md, tests/test_agents_md_primary.py, tests/test_claude_md_slim.py, tests/test_docs_match_installer.py, tests/test_site_content.py, tests/test_stage_names.py` (warn-only).
+
+Entry point: reachable (`docs/claude-md/pipeline-stages.md:110`). Startup-reads check: not applicable, no implementer report.
+
+### Round 1 findings against 0e2e60a7
+
+| Finding | Status | Proof |
+|---|---|---|
+| F1 P1, Codex claim | False claim fixed. Criterion 7 Codex half still unmet | `SKILL.md` now says Codex does not get the skills. The stated cause holds: `setup.sh:192` and `lib/harness-update.sh:813` project from `$HARNESS_TEMP_DIR`. The guide records the criterion as unmet. T396 is on the `main` board (51b4ba27). Restoring the old sentence turns one test red |
+| F2 P1, `AGENTS.md` tests | Fixed | `AGENTS.md` is 22569 bytes, the cap is lowered to 22569, both tests pass |
+| F3 P1, site tests | Fixed | Both tests pass. See R2-5 for the way the word cap was met |
+| F4 P2, agent name clash | Fixed for agent names written plain, in double quotes or with CRLF | Probe refused all three. Rest: R2-3 |
+| F5 P2, auto rule | Half fixed | `[ticket]` is named and tested. The table row is missing: R2-1 |
+| F6 P2, tech-lead warning | Fixed | Warning is back at `packs/tech-lead/PACK.md` above the `cp` block; `tests/test_tech_lead_pack.sh`: `12 passed, 0 failed` |
+| P3 `date` assertion | Fixed | Mutation observed failing |
+| P3 active pack refused | Fixed | The output table says so |
+| P3 failed copy output | Fixed | Probe: `copy failed: skills/ui-accessibility — copied before it: agents/mobile-developer.md skills/platform-compatibility`; `agents` as a file: `copy failed: cannot create agents/ or skills/`, rc=3 |
+| Hardening note, pack folder name | Done | Step 5 limits the name to `a-z`, `0-9`, `-` |
+
+### P0
+
+None.
+
+### P1
+
+None.
+
+### P2
+
+**R2-1. The new user stop still has no row in the auto-mode table** (confidence 100; rest of F5)
+- Where: `docs/claude-md/tracks.md:236` ("These are all the places where a track waits for the user today"). `select-packs` Step 4 waits for the user and has no row.
+- Failure case: a Supervisor that reads the table for the auto rules of Stage 1 (rows 5 to 11) finds no rule for pack activation, and the table's claim of completeness is false. Behaviour stays safe, because `SKILL.md:19` and `pipeline-stages.md:110` state the rule.
+- Action: add the row, and update `tests/test_stage_names.py:224`, which pins the row count to the base. Or waive it with a recorded reason.
+
+**R2-2. No automated test runs Update on an activated pack** (confidence 100; carried from F1)
+- Where: `tests/test_select_packs_skill.py` (`test_ac7_activation_leaves_the_lock_alone`) checks only that the activation block leaves the lock alone. The guide marks Success Criterion 7 "automated".
+- Failure case: a later change to `lib/harness-update.sh` that deletes or overwrites an unlisted file in `agents/` or `skills/` is not caught by a T117 test.
+- Checked by hand at 0e2e60a7 (real Install, activate `mobile`, Update, isolated `HOME`): `activated untouched after Update: True`; the lock keys that name `mobile` are all under `packs/`.
+- Action: add that run as a test, here or in T396.
+
+### P3
+
+| ID | File | Finding and failure case | Confidence | Action |
+|---|---|---|---|---|
+| R2-3 | `skills/select-packs/SKILL.md:78` | The name check misses a clash in some forms (rest of F4). A project agent with `name: 'mobile-developer'` or `name: mobile-developer # mine` gives `activated: mobile`, rc=0. A project skill `skills/my-ui/` with `name: ui-accessibility` also gives `activated: mobile`. Shipped core files have none of these forms | 100 | Strip single quotes and comments; compare skill `name:` too |
+| R2-4 | `skills/select-packs/SKILL.md:56`, `site/docs.html:2040` | The Explorer note ends mid-sentence at "Use a name", so the page loses the name rule. `scripts/gen_kit_explorer.py` takes the first physical line (other notes are cut the same way) | 100 | End line 56 at a sentence end, then regenerate |
+| R2-5 | `site/docs.html:3578` | The unrelated `ux-evaluate` paragraph is now folded under "UI checks", to meet the 150-word cap. Without the fold: `{'skills': 151, 'repository-layout': 157}`. A reader no longer sees that text on first load | 100 | Accept, or cut words in text this task added |
+| R2-6 | `AGENTS.md:63-64` | D1 asks for "activated by `select-packs` after client approval". The note says "Pack skills arrive in `skills/` by `select-packs`.": no approval, no pack agents. A reader of this file alone does not learn that the client must approve (the skill and `pipeline-stages.md` say it) | 100 | Add the approval words and adjust the byte cap and pins |
+
+### Needs validation
+
+None.
+
+### Security review (by hand, Risk Medium)
+
+No confirmed vulnerability.
+- New name check: values read from `name:` are quoted and used only in string comparison and `echo`. No `eval`, no path built from them.
+- Bad pack names (empty, `..`, `../mobile`, unknown, `Mobile`) copy nothing; tests pass.
+- Auto mode: `[auto]`, `[admin]` and `[ticket]` all ask nothing and copy nothing (`SKILL.md:19`).
+- Lock file: real Install, activate, Update added no lock key outside `packs/` for the pack.
+- The kit's `pre_bash_block_unsafe_merge.py` does not stop the Step 5 command outside auto mode (rc=0, no output).
+
+### Test run notes
+
+- All runs used scratch clones. Plain `pytest` ran the test files that name a file of this diff, in one process: `6 failed, 3103 passed`. Shell tests: `test_pack_catalog.sh` 16/0, `test_tech_lead_pack.sh` 12/0, `test_tech_lead_pipeline_pointer.sh` 6/0.
+- The 6 failures, also on 6abfcea5: `test_memory_channel_and_budget.py` (4), `test_site_story.py` (1), `test_site_visual_first.py::test_every_section_shows_at_most_150_words_on_first_load` (1, `repository-layout` 157).
+- `python3 scripts/gen_kit_explorer.py --check`: rc=0.
