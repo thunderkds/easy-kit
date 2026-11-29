@@ -755,7 +755,8 @@ command, from this session's transcript. It allows a `git merge` or `git push` o
    most 40 characters besides the tag), and the Supervisor's message directly before it asked a question
    that names exactly this one task: only that message's visible text counts, and its last line ends
    with `?`. (T325) The last clause of that line must name the task and hold the word `merge` or
-   `push`. A clause ends at `. ; , ! ? : ( )`, a dash, a spaced hyphen, an ellipsis or an arrow. When the Supervisor asks to merge, it names exactly one task and ends with a question
+   `push`. A clause ends at `. ; , ! ? : ( ) [ ] { } |`, a long dash, a spaced hyphen, an ellipsis or
+   an arrow. When the Supervisor asks to merge, it names exactly one task and ends with a question
    such as `Merge <ID> into main?`, answered by a yes or by `merge <ID> [admin]`.
 4. The branch tip commits the hook-written `auto-run by hook` verify result for the task, with its run
    record for that commit, and the result says pass. A hand-typed pass row does not count. A `skip-pass`
@@ -881,12 +882,13 @@ Known limits:
   that runs git through `python3 -c` or a script, are out of the gate's reach (the T211 limit).
 - `git merge -s ours` publishes nothing unverified, but it drops the task's changes from `main`.
 - The answered-question check (T325) reads words, not meaning. A last clause that holds the task and
-  the verb binds on a yes, whatever it asks: "Should I revert the merge of T900?", "Should I run more
+  the verb, with no negation, binds on a yes, whatever else it asks: "Should I revert the merge of T900?", "Should I run more
   tests on T900 before the merge?", "Reply `merge T900` or should I rerun its tests?". A yes to a
   `push` question also allows the merge, and the reverse. A negation cut off by a comma ("Should I
   not, for now, merge T900?") or written with a curly apostrophe is not seen. It also refuses some
-  real asks: a branch name with a `.`, brackets between the verb and the task, or a bold question
-  (the line then ends in `**`). Under the session loop the loop's own binding does not read the
+  real asks: a branch name with a `.`, brackets or a comma between the verb and the task or after them
+  (`Merge T900 into main (verify passed)?`), or a bold question (the line then ends in `**`). A hyphen
+  with a space on one side only does not end a clause. Under the session loop the loop's own binding does not read the
   question at all.
 - A `tool_result` with no `is_error` field counts as a result that is not an error.
 - The remote `origin` itself is trusted: the gate checks that its push URL equals its fetch URL, not

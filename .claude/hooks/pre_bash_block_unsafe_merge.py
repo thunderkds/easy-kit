@@ -1544,7 +1544,8 @@ def session_owned_in_progress(rows, command, cwd, transcript_path):
 #   * every branch names the same one task, and that task is the request's: the request names it
 #     with no negation in its clause, or it is the one task whose guide was first added after the
 #     request (`_named_tasks`, `_guides_added_since`), or (T323) the latest request is a short yes
-#     to the Supervisor's question directly before it, which named that one task (`_answered_task`);
+#     to the Supervisor's question directly before it, which named that one task and (T325) whose
+#     last clause names it and says `merge` or `push` (`_answered_task`);
 #   * a push of `main` (round 2): the remote's real `main` comes from `git ls-remote origin`, the
 #     local `main` is that sha plus only this session's merge of the task branch (run with `main`
 #     checked out), and the merge commit's tree is `git merge-tree --write-tree`'s result;
@@ -2520,9 +2521,10 @@ SHORT_YES = re.compile(r"\s*(?:yes|y|ok|okay|sure|go(?: ahead)?|do it|merge(?: i
 SHORT_YES_MAX = 40
 # T325: the verb as a word of its own, so `fix/t900-merge-gate`, `pre-push` and `merged` do not count.
 MERGE_ASK = re.compile(r"(?<![\w/-])(?:merge|push)(?![\w/-])", re.I)
-# T325: what ends a clause of the question: `CLAUSE_END`'s marks, and the colon, brackets, dashes,
-# ellipsis and arrows that also join a status sentence to another question.
-ASK_SPLIT = re.compile(CLAUSE_END.pattern + r"|[:()—–…→]|\s(?:--?|->|=>)\s")
+# T325: what ends a clause of the question: `CLAUSE_END`'s marks, and the colon, brackets, pipe,
+# long dashes, ellipsis, spaced hyphens and arrows that also join a status sentence to another question.
+ASK_SPLIT = re.compile(CLAUSE_END.pattern
+                       + r"|[:()\[\]{}|—–―…→←⇒⟶➡]|\s-{1,3}\s|[-=]+>|<[-=]+")
 ANSWER_HINT = ("a bare yes binds only when the Supervisor's last message asked about exactly one "
                "task; else reply with the task ID and `[admin]`. The question's last clause must "
                "name that task and say `merge` or `push`")

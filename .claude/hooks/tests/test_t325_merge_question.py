@@ -54,6 +54,17 @@ VERB_HINT = "last clause must name that task and say `merge` or `push`"
     "T900 merge blocked -> may I reset its branch?",
     "T900 passed verify (you can merge it yourself) so may I close its worktree?",
     "For `fix/t900-merge-gate`: shall I merge it?",
+    "T900 merge is blocked --> may I reset its branch?",
+    "T900 merge is blocked ==> may I reset its branch?",
+    "T900 merge is blocked->may I reset its branch?",
+    "T900 merge is blocked <- may I reset its branch?",
+    "T900 merge is blocked ⇒ may I reset its branch?",
+    "T900 is ready to merge --- should I delete the old logs?",
+    "T900 passed verify [you can merge it yourself] so may I close its worktree?",
+    "T900 passed verify {you can merge it yourself} so may I close its worktree?",
+    "T900 merge is blocked | may I reset its branch?",
+    "(you can merge it) shall I close T900?",
+    "Merge is next => may I rebase T900?",
     # Stage 4: more words that hold the verb but are not the verb.
     "Should I premerge T900?",
     "Should I run merge-base for T900?",
@@ -66,7 +77,9 @@ VERB_HINT = "last clause must name that task and say `merge` or `push`"
         "ask-not-last-clause", "reply-line-then-other-question", "negated-ask",
         "ing-form", "empty-last-clause", "comma-before-task", "comma-before-rebase",
         "em-dash", "en-dash", "colon", "ellipsis", "spaced-hyphen", "double-hyphen",
-        "arrow", "ascii-arrow", "brackets", "colon-after-branch", "premerge", "merge-base",
+        "arrow", "ascii-arrow", "brackets", "colon-after-branch", "long-arrow", "double-arrow",
+        "unspaced-arrow", "left-arrow", "unicode-double-arrow", "triple-hyphen", "square-brackets",
+        "braces", "pipe", "closing-bracket", "fat-arrow", "premerge", "merge-base",
         "merge-slash", "slash-merge", "merge-underscore"])
 def test_a_question_that_does_not_ask_to_merge_or_push_binds_nothing(verified, tmp_path, question):
     path = asked(tmp_path, question)
