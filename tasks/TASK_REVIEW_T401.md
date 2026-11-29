@@ -1,0 +1,77 @@
+# TASK_REVIEW — T401: a commit already on `main` is not a parked ticket's work for a merge into a branch
+
+**Reviewed commit**: 495083dd1f4b5f7e01cac1e12adae54dae4575be (branch `fix/t401-main-into-branch`)
+**Reviewer**: fresh-context reviewer, alone, repo only. Skills run: `code-review`, `security-review` (Risk High).
+**Verdict**: PASS (no P0, P1 or P2 defect in the change; 1 process note and 4 P3 notes below)
+
+## Scope reviewed
+
+Diff `main...495083dd`: `.claude/hooks/pre_bash_block_unsafe_merge.py` (+`held` ref in
+`branch_carries_task_work`, `_is_ancestor`, `held` passed from `parked_blockers` for `merge` and
+`pull .` only), `.claude/hooks/tests/test_t401_main_into_branch.py` (new), `merge_gate_guard.py`
+(T401 added to `AUTHORISED_TASKS`), `docs/claude-md/tracks.md` (one sentence).
+Blast radius: only the parked-ticket check (T380) for the `merge` verb and `git pull .`. Rebase and push
+call `_parked_ref_blockers` with `held=None`, so their behaviour is unchanged. The one other caller of
+`branch_carries_task_work` (the T348 loop path) does not pass `held`, so it is unchanged.
+
+## Acceptance Criteria
+
+| # | Criterion | Result | Evidence |
+|---|-----------|--------|----------|
+| 1 | `git merge main` in a task worktree behind `main` is not a parked refusal | PASS | `test_ac1_...`; fails on the old gate (checked below) |
+| 2 | Same for `git pull . main` | PASS | `test_ac2_...`; fails on the old gate |
+| 3 | A ref with a parked ticket's own commits is still refused; T380 tests unchanged | PASS | `test_ac3_...`; 127 tests incl. all of `test_t380_parked_ticket.py` pass, file not edited |
+| 4 | A `main` push where local `main` holds the parked work is still refused | PASS | `test_ac4_...` (push path passes `held=None`) |
+
+## Verification Command (run in the worktree)
+
+```
+$ python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t401_main_into_branch.py .claude/hooks/tests/test_t380_parked_ticket.py .claude/hooks/tests/test_merge_gate_t210.py
+127 passed in 9.49s
+```
+
+Tests fail without the change: with the gate file replaced by `main`'s copy, the T401 file gave
+`2 failed, 2 passed` (AC 1 and AC 2 fail; AC 3 and AC 4 pass, as they should, since they are negative checks).
+The gate file was restored (`git checkout`) and the tree was clean afterwards.
+
+Wider run (`merge_gate_guard.py`, `test_t3*.py`, `test_admin_tag.py`): `1 failed, 1433 passed`. The one
+failure is `test_t324_test_run_not_work.py::test_ac3_the_merge_gate_is_byte_identical_to_main`; see the process note.
+
+## Adversarial checks on "a parked ticket's own commits reach the default branch"
+
+Scratch tests (not committed; fixtures of the T380/T210 tests) with parked T901, branch `feat/t901-y`
+with commits c1 and c2, `main` holding c1 (merged before parking), a branch `feat/other` cut from c2:
+
+- `git merge main` in the task worktree: allowed (ships nothing new). PASS
+- `git merge feat/t901-y`, `git merge feat/other`, `git pull . feat/other`: refused. The merge base is c2, which is on neither HEAD nor `main`.
+- `git merge main && git merge feat/other`: refused.
+- `git branch -f main feat/t901-y && git merge main` and `git update-ref refs/heads/main feat/t901-y && git merge main`: refused (an earlier write sets `moved`, so the unclear refusal applies; `held` cannot be moved by the same command).
+- Into `main` itself (`git merge feat/other`, `git merge feat/t901-y`, `git -C <main> merge feat/other`) with `main` not holding c1: refused. When HEAD is `main`, `held` equals `head`, so nothing widens.
+- Later merge or push: if `main` holds a parked commit, merging `main` into a branch adds only commits that are already on `main`. A later merge of that branch into `main` ships nothing new. A later push of `main` or `branch:main` is judged against the remote `main` with `held=None`, so a parked commit not on the remote is still refused (AC 4).
+
+Reasoning for soundness: a merge base of the incoming ref M and the parked branch B that is already
+on `main` means that part of B is a commit of `main`, so it is not B's own unmerged work. A part of B
+that M carries and `main` lacks makes the merge base a commit that is not in `main`, so the ticket is still refused.
+`_is_ancestor` returns False on any git error or missing ref, so a failed read still refuses (fail closed).
+`held` is the full ref `refs/heads/<main>`, so a tag or remote named `main` cannot stand in for it.
+
+## Security review (Risk High)
+
+The change only removes one refusal, for the case where the shared commit is already on local `main`.
+No new input reaches a shell or an interpreter: `_is_ancestor` calls the existing `_git` helper with
+fixed argv. No permission or `settings.json` change. The `main` push check is untouched and is the backstop.
+No P0 to P2 finding.
+
+## Findings
+
+| Sev | Finding |
+|-----|---------|
+| Process (not a defect of the change) | `test_t324_test_run_not_work.py::test_ac3_the_merge_gate_is_byte_identical_to_main` fails on this branch by design: it compares the gate with its fork-point copy on `main`, and T401 changes the gate. It is not in the guide's Verification Command. The Supervisor must decide how it is handled at merge (the T324 pin was already re-pointed once, "REPOINTED (T324, user)"). I did not edit it. |
+| P3 | Edge Case Checklist items are only partly tested in the committed tests. "`main` holds a parked commit: `git merge main` allowed, the ticket's branch still refused" and "a failing git read still refuses" have no committed test (the first I verified in a scratch test, above). Add both if cheap. |
+| P3 | `git merge origin/main` and `git pull . origin/main` are not covered by `held` (only local `main` is). A branch behind `origin/main` but not local `main` may still get the false refusal. I did not verify this case; the scratch fixture hit the pipeline gate first. Narrow by design; not a safety issue. |
+| P3 | `git merge-base` returns one base. With criss-cross history it can miss another best base. The same limit already holds for the `HEAD` test; `held` does not add a new hole. |
+| P3 | `tasks/TASK_GUIDE_T401.md` in the worktree has an uncommitted Questions Log line (DEBATE record). It is not in the reviewed commit. I left it alone. Commit it before merge or the guide and the commit disagree. |
+
+## Verdict
+
+PASS. All four Acceptance Criteria hold, with real output above. No way found for a parked ticket's own commits to reach the default branch through a later merge or push.
