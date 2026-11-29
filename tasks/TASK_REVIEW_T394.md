@@ -10,8 +10,8 @@ Mode: auto
 3. Round 1 findings are all fixed on the branch, then reviewed again — RULE: `docs/claude-md/pipeline-stages.md` § Stage 4
 4. Sensitive-path hook, not asked under `[admin]`: some Bash calls named a dotenv file only as test text; no such file was read or written — RULE: `docs/claude-md/tracks.md` § Admin tag
 5. Only the apostrophe of `n't` is set aside; every other stray backtick splits a closed span, as `main` does: three wider guesses each hid fields that `main` showed (review rounds 1 to 3) — SAFER OPTION: never lose a field the old script showed ⚠ decided for you — please review
-Checks: tests `python3 -m pytest -q -p no:cacheprovider tests/test_t394_board_view_cases.py tests/test_t362_board_view.py` — `45 passed`; reviews — pending; real run — old and new script rendered the same cards for the main checkout's board (350 pieces, 0 differ) (auto-checked, not /verify)
-Memory: pending
+Checks: tests `python3 -m pytest -q -p no:cacheprovider tests/test_t394_board_view_cases.py tests/test_t362_board_view.py` — `93 passed`; reviews — `Reviewer: T394` rounds 1-3 FAIL (`8effe876`, `812d2506`, `1f3987b3`), round 4 PASS at `cbc7c21a` (4 P3 open); `code-review` Skill by the Supervisor at `8effe876`; real run — old and new script render the main checkout's board the same, and one stray backtick typed at 25,446 points of its rows loses no field the old script showed; full suite not run (auto-checked, not /verify)
+Memory: `memory/learnings.md` — "A guess about what the writer meant can hide what a strict reader showed (T394, 2026-11-29)"
 Not done: merge (admin: after the auto verify pass); auto verify: running (T182)
 
 ---
@@ -20,14 +20,14 @@ Not done: merge (admin: after the auto verify pass); auto verify: running (T182)
 
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
-| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_t394_board_view_cases.py`, `tests/test_t362_board_view.py`: `45 passed in 7.51s`. Reviewer round 1 at `8effe876`: `45 passed in 6.59s`; gaps in R1-P2-3 and R1-P3-1. Reviewer round 2 at `812d2506`: `75 passed in 3.54s`; gap in R2-P1-1. Reviewer round 3 at `1f3987b3`: `82 passed in 3.77s`; gaps in R3-P1-1, R3-P1-2 and R3-P3-3 |
-| Verification command run | ☑ pass | `45 passed in 7.51s`. Reviewer round 1 at `8effe876`: `45 passed in 6.59s`. Reviewer round 2 at `812d2506`: `75 passed in 3.54s`. Reviewer round 3 at `1f3987b3`: `82 passed in 3.77s` |
-| Negative cases hold | ☐ pass / ☑ fail | Reviewer round 1: R1-P1-1 (Blocked rows dropped), R1-P1-2 (bold marks kept), R1-P2-1, R1-P2-2. BEFORE reproduced (new tests, old script): `13 failed, 32 passed in 24.14s`. Reviewer round 2 at `812d2506`: round 1 inputs now hold; R2-P1-1 fails (a stray backtick before a `(`x`)` span drops the chips that `main` shows). Reviewer round 3 at `1f3987b3`: the round 2 P1 and P2 inputs now hold; R3-P1-1 fails (a `` `- ` `` span plus one stray backtick: `main` shows 3 chips, branch 0, command-line run) and R3-P1-2 fails (20,000 `(**a ` openers: 40.5 s, AC 5 limit 5 s) |
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_t394_board_view_cases.py`, `tests/test_t362_board_view.py`: `45 passed in 7.51s`. Reviewer round 1 at `8effe876`: `45 passed in 6.59s`; gaps in R1-P2-3 and R1-P3-1. Reviewer round 2 at `812d2506`: `75 passed in 3.54s`; gap in R2-P1-1. Reviewer round 3 at `1f3987b3`: `82 passed in 3.77s`; gaps in R3-P1-1, R3-P1-2 and R3-P3-3. Reviewer round 4 at `cbc7c21a`: `93 passed in 4.21s`; the parity half of the new condition has no test (R4-P3-3) |
+| Verification command run | ☑ pass | `45 passed in 7.51s`. Reviewer round 1 at `8effe876`: `45 passed in 6.59s`. Reviewer round 2 at `812d2506`: `75 passed in 3.54s`. Reviewer round 3 at `1f3987b3`: `82 passed in 3.77s`. Reviewer round 4 at `cbc7c21a`: `93 passed in 4.21s` |
+| Negative cases hold | ☑ pass / ☐ fail | Reviewer round 1: R1-P1-1 (Blocked rows dropped), R1-P1-2 (bold marks kept), R1-P2-1, R1-P2-2. BEFORE reproduced (new tests, old script): `13 failed, 32 passed in 24.14s`. Reviewer round 2 at `812d2506`: round 1 inputs now hold; R2-P1-1 fails (a stray backtick before a `(`x`)` span drops the chips that `main` shows). Reviewer round 3 at `1f3987b3`: the round 2 P1 and P2 inputs now hold; R3-P1-1 fails (a `` `- ` `` span plus one stray backtick: `main` shows 3 chips, branch 0, command-line run) and R3-P1-2 fails (20,000 `(**a ` openers: 40.5 s, AC 5 limit 5 s). Reviewer round 4 at `cbc7c21a`: the round 3 P1 inputs now hold on the command line (same chips and title as `main`; 20,000 openers of each tested shape in 0.05 to 0.19 s). One backtick at every insert point of 1,372 historical rows: `lost 0 of 1226470` field boundaries that `main` showed. Mutations: fallback off `7 failed, 86 passed`; apostrophe, glob, dash-row and later-header rules off `1 failed, 92 passed` each. Rare shapes stay open as P3 (R4-P3-1, R4-P3-2) |
 | verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
-| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass / ☐ fail | The 5 files of `main...8effe876`, the board template, the two current boards and 876 board revisions in git history. Round 2: `main...812d2506`, the round 1 inputs, the current boards and 887 boards from history files. Round 3: `main...1f3987b3`, the round 2 inputs, the two current boards, 894 boards from history files and one-stray / two-stray insert runs on their rows |
-| Full smoke suite still green (no regression) | ☐ pass / ☐ fail | Reviewer round 1: full suite not run (run limited to touched tests). The two task files: `45 passed`; `tests/test_companion_doctrine.py tests/test_board_triage.py` (they read every task guide): `33 passed in 1.56s`. Reviewer round 2: full suite not run (run limited to touched tests). The two task files: `75 passed`; the same two guide-reading files: `33 passed in 0.89s`. Reviewer round 3: full suite not run (run limited to touched tests). The two task files: `82 passed in 3.77s`; the same two guide-reading files: `33 passed in 0.86s` |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass / ☐ fail | The 5 files of `main...8effe876`, the board template, the two current boards and 876 board revisions in git history. Round 2: `main...812d2506`, the round 1 inputs, the current boards and 887 boards from history files. Round 3: `main...1f3987b3`, the round 2 inputs, the two current boards, 894 boards from history files and one-stray / two-stray insert runs on their rows. Round 4: `main...cbc7c21a`, the round 3 inputs, the two current boards, 895 historical board versions plus the two current boards, and backtick insert runs on their rows |
+| Full smoke suite still green (no regression) | ☐ pass / ☐ fail | Reviewer round 1: full suite not run (run limited to touched tests). The two task files: `45 passed`; `tests/test_companion_doctrine.py tests/test_board_triage.py` (they read every task guide): `33 passed in 1.56s`. Reviewer round 2: full suite not run (run limited to touched tests). The two task files: `75 passed`; the same two guide-reading files: `33 passed in 0.89s`. Reviewer round 3: full suite not run (run limited to touched tests). The two task files: `82 passed in 3.77s`; the same two guide-reading files: `33 passed in 0.86s`. Reviewer round 4: full suite not run (run limited to touched tests). The two task files: `93 passed in 4.21s`; the same two guide-reading files: `33 passed in 0.81s` |
 | **Companion score (easy-verifier)** | ☑ N/A | no companion tool was run |
-| **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | No CSS or markup structure changed. Old and new script on the current board: 350 `<article` pieces each, 0 differ. Round 2 at `812d2506`: old and new pages equal on the main checkout board (349 `<article`) and the worktree board (346). Round 3 at `1f3987b3`: old and new pages equal on the same two boards (349 and 346 `<article`) |
+| **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | No CSS or markup structure changed. Old and new script on the current board: 350 `<article` pieces each, 0 differ. Round 2 at `812d2506`: old and new pages equal on the main checkout board (349 `<article`) and the worktree board (346). Round 3 at `1f3987b3`: old and new pages equal on the same two boards (349 and 346 `<article`). Round 4 at `cbc7c21a`: old and new pages equal on the same two boards (349 and 346 `<article`) |
 | **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | `PAGE` and its style block are not touched by the diff |
 | **UI: Responsiveness at target viewports** | ☑ N/A | `PAGE` and its style block are not touched by the diff; the T362 run covered 375, 768 and 1280 |
 
@@ -222,6 +222,67 @@ None.
 | R3-P3-2 | `scripts/board_view.py:35-36` | Rest of R2-P3-2: the wrong pair is dropped | `**Match **.py files** now`: `main` `Match **.py files now`, branch `**Match .py files now`. `**Pass **kwargs through** here`: `main` `Pass **kwargs through here`, branch `**Pass kwargs through here` | 100 |
 | R3-P3-3 | `scripts/board_view.py:64` | The new odd-count half of the fallback condition has no test | `if not clear:` in place of the condition: no behaviour test fails | 100 |
 | R3-P3-4 | `scripts/board_view.py:31,63-71` | AC1, rare shapes that keep fewer fields than `main`: one stray plus a later escaped `` \` ``; two typed strays (even count) | ``Quote the `name field \| C2 \| Risk: High \| P0 \| the \` char``: `main` 5 fields, branch 1 (Markdown also reads this as one span). ``…into `docs/claude-md/*.md``` with short pointers \| C2 \| Done …: `CLAUDE.md` …``: `main` 3, branch 1. Random two-stray inserts on real rows: real field boundaries lost against `main` in 364 of 150000. One stray in the 10 rows that hold `` \` ``: 0 of 7772 | 100 |
+
+### Needs validation
+
+None.
+
+---
+
+## Review: round 4
+
+Reviewer: independent QA reviewer, fresh context. Commit `cbc7c21ad85cb64becd31907235fbb2bfafceaa1`, diff `main...cbc7c21a`. Baseline: `git show main:scripts/board_view.py`.
+
+**Verdict: PASS** (0 P0, 0 P1, 0 P2, 4 P3).
+
+Tests: the two task files `93 passed in 4.21s`; `tests/test_companion_doctrine.py tests/test_board_triage.py` `33 passed in 0.81s`. Full suite not run. Security review skipped (Risk Low). No code fix applied. Lane check (warn-only): `lane: C1, 4 files, 453 lines, EXCEEDS (lines 453 > 250); unpredicted: tasks/TASK_GUIDE_T394.md`.
+
+### Round 3 findings on this commit
+
+| Finding | Status | Run evidence |
+|---------|--------|--------------|
+| R3-P1-1 span that ends in a space | fixed | `` `- ` `` with the stray after and before, `` `^## ` `` and the Blocked row: same chips, title and details as `main` (command-line run) |
+| R3-P1-2 openers after punctuation | fixed | 20,000 openers, command-line run: `(**a ` 0.054 s, `"**a ` 0.055 s, `.**a ` 0.054 s, `**a ` 0.046 s |
+| R3-P3-1 single-dash rule in a second table | open, same as `main` | R4-P3-2 |
+| R3-P3-2 wrong bold pair | fixed | Both inputs render the same title as `main`. 500,000 random strings: `drop_bold` equals the old pattern everywhere outside the `,**.x` shape |
+| R3-P3-3 untested half of the condition | moved, still untested | R4-P3-3 |
+| R3-P3-4 rare shapes that keep fewer fields | open | R4-P3-1 |
+
+### Acceptance Criteria
+
+| AC | Result | Run evidence |
+|----|--------|--------------|
+| 1 | pass (see R4-P3-1) | Named shapes in the 93. One backtick at every insert point of 1,372 historical rows: `lost 0 of 1226470` boundaries that `main` showed. Random rows of single-tick fragments with one or two strays and no `\``: 0 of 400,000 with fewer fields than `main` |
+| 2 | pass | Fallback off: `7 failed, 86 passed`, `test_ac2_backticks_double_and_unpaired` among them |
+| 3 | pass (see R4-P3-4) | Row-shape and negative cases in the 93 and on the command line |
+| 4 | pass | Glob and bold cases in the 93; glob rule off: `1 failed, 92 passed` |
+| 5 | pass | Twelve opener and backtick shapes, 20,000 repeats each, command-line run: at most 0.19 s |
+| 6 | pass (see R4-P3-2) | Linked ID, dash rows, second header with `---` and `:---:` rules |
+| 7 | pass | Watch test in the 93; blank and tab-only `Last updated` show no note on the command line |
+| 8 | pass | `render` of old and new script equal on both current boards (349 and 346 `<article`). 897 boards: `parse differs 0`; the rendered cards of one task ID differ; in the sampled card the branch now reads the code span correctly |
+
+(Boards: 895 historical versions from `git cat-file --batch` plus the two current ones.)
+
+### P0 — Must Fix
+
+None.
+
+### P1 — Should Fix
+
+None.
+
+### P2 — Recommended
+
+None.
+
+### P3 — Optional
+
+| # | File:line | Finding | Failing input (fields on `main` to branch) | Conf. |
+|---|-----------|---------|---------------------------------------------|-------|
+| R4-P3-1 | `scripts/board_view.py:31,52-55` | AC1, contrived shapes that keep fewer fields than `main`; each needs two or more typing slips, or one slip plus an escaped `\``. One stray plus a later `\``; two extra backticks next to an existing one; an `n`t` slip plus two more strays | ``Quote the `name field \| C2 \| Risk: High \| P0 \| the \` char``: 5 to 1. ``isn`t it \| an \` escaped``: 2 to 1. ``Split into ```docs/*.md` \| C2 \| Done: `CLAUDE.md` now``: 3 to 1 (two adjacent extra ticks: 22804 of 1226470 insert points, none away from a tick). ``don`t use the ` char \| C2 \| Risk: High \| P0 \| a 5` disk``: 5 to 1 | 100 |
+| R4-P3-2 | `scripts/board_view.py:149-151` | AC6, a second table whose rule has only single dashes shows its header as a task, as on `main` | Second table with rule `\| - \| - \|`: a card `Task` | 100 |
+| R4-P3-3 | `scripts/board_view.py:52` | The even-count half of the condition has no test | `len(...) % 2 == 0 or` removed: `93 passed` | 100 |
+| R4-P3-4 | `scripts/board_view.py:28` | AC3, a bare ID before a two-hyphen dash is not shown, as on `main` | `- [x] T5 -- two`: no card | 100 |
 
 ### Needs validation
 
