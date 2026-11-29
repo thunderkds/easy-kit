@@ -11,8 +11,10 @@
 #   - "!pattern" un-marks a path an earlier line marked; the last matching line wins
 # Lines starting with "#" and blank lines are ignored. Edit this file to change the list.
 # Only this file decides which paths ask (T398). A line that reads exactly
-# "sensitive-paths.txt", "sensitive-approvals.json", "sensitive-approvals.json.*" or
-# ".claude/state/**" guards the hook itself: no guide or approval exempts its paths. Delete
+# "sensitive-paths.txt", "sensitive-approvals.json", "sensitive-approvals.json.*",
+# ".claude/state" or ".claude/state/**" guards the hook itself: no guide or approval exempts
+# its paths. ".claude/state" marks the folder only: a folder-level write into it asks
+# (cp -r x/. .claude/state/), a named file in it does not. Delete
 # one and an agent can change what it guards with no prompt. Keep these lines last.
 
 .env
@@ -28,3 +30,4 @@
 sensitive-paths.txt
 sensitive-approvals.json
 sensitive-approvals.json.*
+.claude/state

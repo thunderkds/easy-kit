@@ -122,6 +122,7 @@ class SensitivePathHookTest(unittest.TestCase):
             "{prod,production}.env", "**/prod*.{yml,yaml,json,tf,tfvars}",
             "**/*{.,-,_}{prod,production}.{yml,yaml,json,tf,tfvars,toml,properties}",
             "sensitive-paths.txt", "sensitive-approvals.json", "sensitive-approvals.json.*",
+            ".claude/state",
         ])
 
     # --- SC1 / SC2 / AC2: Edit and Write ----------------------------------

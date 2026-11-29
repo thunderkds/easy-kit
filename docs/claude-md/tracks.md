@@ -169,9 +169,11 @@ task, every call asks. To withdraw all approvals, delete the file. Board mode `l
 any of it.
 
 Only the list decides (T398). A path is sensitive only when a line of `.claude/sensitive-paths.txt` marks it.
-The shipped list guards the hook's own files with three lines: `sensitive-paths.txt`,
-`sensitive-approvals.json` and `sensitive-approvals.json.*`. No guide or approval exempts a path that such a
-line, or a `.claude/state/**` line, marks. A `!` line or deleting the line removes the guard. A project whose
+The shipped list guards the hook's own files with four lines: `sensitive-paths.txt`,
+`sensitive-approvals.json`, `sensitive-approvals.json.*` and `.claude/state`. The `.claude/state` line marks
+the folder only: a folder-level write into it asks (`cp -r x/. .claude/state/`, or `cd .claude` first), and a
+named file in it does not. No guide or approval exempts a path that such a line, or a `.claude/state/**`
+line, marks. A `!` line or deleting the line removes the guard. A project whose
 own list lacks the lines, for example one edited before an update, has no guard: an agent can then change the
 list, or in online mode write an approval, with no prompt. Add the lines to keep the guard.
 

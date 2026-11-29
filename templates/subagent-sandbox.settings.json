@@ -122,6 +122,7 @@
       "Read(**/*_production.properties)",
       "Edit(**/*_production.properties)",
       "Edit(.claude/state/**)",
+      "Edit(.claude/state)",
       "Edit(**/sensitive-approvals.json)",
       "Edit(**/sensitive-approvals.json.*)",
       "Edit(**/sensitive-paths.txt)",

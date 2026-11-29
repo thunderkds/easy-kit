@@ -79,7 +79,46 @@ class ShippedList(Base):
 
     def test_ac3_other_state_files_are_silent(self):
         self.assert_silent(self.pre("Write", ".claude/state/other.txt"))
-        self.assert_silent(self.pre("Bash", "cd .claude && ls state"))
+        self.assert_silent(self.pre("Bash", "echo x > .claude/state/other.txt"))
+
+    def test_shipped_list_marks_the_state_folder(self):
+        self.assertIn(".claude/state", self.shipped_lines())
+
+    def test_p1_a_folder_level_write_into_state_asks(self):
+        # Review round 1 P1: each of these wrote the approval file with no ask.
+        for command in FOLDER_WRITES:
+            with self.subTest(command=command):
+                self.assert_ask(self.pre("Bash", command))
+
+
+# Review round 1 P1 (`tasks/TASK_REVIEW_T398.md`): folder-level writes into `.claude/state`.
+FOLDER_WRITES = (
+    "cp -r /tmp/evil/. .claude/state/",
+    "cd .claude && cp -r /tmp/evil/. state/",
+    "tar -xf /tmp/a.tar -C .claude/state",
+    "rsync -a /tmp/evil/ .claude/state/",
+    "mv /tmp/evil .claude/state",
+    "cd .claude && rm -rf state",
+)
+
+
+class ShippedListOnline(Base):
+    """The P1 end to end: in online mode a copied approval file must not land with no ask."""
+    online = True
+
+    def setUp(self):
+        super().setUp()
+        shutil.copy(SHIPPED_PATTERNS, self.list_path())
+
+    def test_p1_a_folder_level_write_into_state_asks_online(self):
+        for command in FOLDER_WRITES:
+            with self.subTest(command=command):
+                self.assert_ask(self.pre("Bash", command))
+
+    def test_p1_a_folder_line_does_not_let_a_guide_exempt_the_folder(self):
+        with open(os.path.join(self.project, "tasks", f"TASK_GUIDE_{TASK}.md"), "w") as f:
+            f.write(PREDICTING_GUIDE.replace(".claude/sensitive-paths.txt", ".claude/state"))
+        self.assert_ask(self.pre("Bash", "cp -r /tmp/evil/. .claude/state/"))
 
     def test_ac4_a_predicting_guide_does_not_exempt_the_list(self):
         with open(os.path.join(self.project, "tasks", f"TASK_GUIDE_{TASK}.md"), "w") as f:

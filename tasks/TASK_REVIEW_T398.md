@@ -148,6 +148,44 @@ All 11 failures are in the groups the spawn prompt names as failing without this
 parity, memory budget, merge gate allowlist); none is in a file this diff touches. The tests pass, but they
 do not cover the P1: no test writes into `.claude/state` at folder level with the shipped list.
 
+## Fix round 1 (2026-11-29, after the round 1 FAIL)
+
+Owner's choice for the P1: option (a), typed in the session window: "Add a line to .claude/sensitive-paths.txt
+that marks the .claude/state folder (so a folder-level write into it, e.g. cp -r x/. .claude/state/, asks
+again), add a test for that case, fix the P3 stale docstring, and send T398 for re-review."
+
+What changed:
+- `.claude/sensitive-paths.txt`: new control line `.claude/state` (the folder itself, not the files in it, so
+  AC 3 holds: `.claude/state/other.txt` stays silent); header names it.
+- `.claude/hooks/pre_tool_sensitive_path.py`: `STATE_DIR_PATTERN = ".claude/state"`, `STATE_LINES`; the
+  folder line is a control line (`PROTECTED_PATTERNS`), turns on the `cd .claude` rule (`sensitive_hits`
+  uses whichever state line the list holds) and the `[admin]` state-write rule (`admin_must_ask`).
+  Docstring: the P3 fix (the pending clause holds only with a `.claude/state/**` line) and the folder line.
+- `docs/claude-md/tracks.md`: four shipped control lines; the folder line; pending needs `.claude/state/**`.
+- `templates/subagent-sandbox.settings.json`: regenerated (`Edit(.claude/state)` added; no Read deny).
+- Tests: `test_t398_config_only.py` gains `test_shipped_list_marks_the_state_folder`,
+  `test_p1_a_folder_level_write_into_state_asks` (local) and `ShippedListOnline` (online, the six probe
+  commands, and a guide that predicts `.claude/state` does not exempt it); pins updated in
+  `test_pre_tool_sensitive_path.py` (shipped lines) and `tests/test_subagent_sandbox_profile.py`
+  (`CONTROL_LINES`, a control line with `/` is denied as written).
+
+Decisions (Supervisor, reported to the owner):
+1. The line is `.claude/state`, not `.claude/state/**`: the latter reverses AC 3, which the user asked for.
+2. With the shipped list, `cd .claude && <anything>` asks again, as on `main`; the AC 3 test's second
+   check (`cd .claude && ls state` silent) became `echo x > .claude/state/other.txt` silent.
+3. Known limit, unchanged by the owner's choice: a named file under `.claude/state/pending/` is silent with
+   the shipped list (`Write .claude/state/pending/x.json`), as at round 1.
+
+Checks (worktree, before commit):
+```
+$ python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t398_config_only.py
+16 passed, 32 subtests passed in 2.27s
+# mutation: shipped list without the `.claude/state` line
+14 failed, 14 passed, 20 subtests passed in 2.28s
+$ python3 -m pytest -q -p no:cacheprovider <21 sensitive-path, T314-T398 and sandbox-profile files>
+448 passed, 442 subtests passed in 45.29s
+```
+
 ## Evidence
 
 | Check | Result | Notes / output snippet |
