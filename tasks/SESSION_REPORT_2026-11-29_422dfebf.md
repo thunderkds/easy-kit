@@ -65,3 +65,9 @@ Choices made for you, please review: agent-ws ignores 8 git variables for its ow
 - Left over from a verify run: `/tmp/verify-t392.cLE0HK` and `/dev/shm/agent-ws-1000/main-e2bfe43e`.
 - Skipped: the HTML report pages for the review and question skills, and the `memory/MEMORY.md` index lines (the hot tier is already over its test budget).
 - Nothing was pushed: pushing `main` is the release deploy.
+
+## Second request (same words, later on 2026-11-29)
+
+- No ticket was started: every ready ticket is held by another session, or needs you.
+- T315 (a setup choice that makes the sensitive-path hook warn instead of ask): released by the session that planned it, left in Todo. Needs from you: do you still want it, given the report that you asked for the hook to be removed, and that T382 (same hook) is parked with an unmerged branch?
+- T394 is held by `-09`. T396 waits for T117. T386 waits for T385. T237 stays parked: no answer yet.
