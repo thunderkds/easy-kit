@@ -604,14 +604,20 @@ When the Supervisor cannot tell, it counts. These do not count, and are decided 
     fix of a finding), and a fix that restores what a requirement already says;
   * the first requirements or direction of a new project, where nothing is approved yet (rows 1–4);
     `Approved by` still waits for you;
-  * a proposal only: a `Not done:` line or a Todo row that names the change, with nothing changed.
+  * a proposal only: a `Not done:` line or a Todo row that names an extra change, while the work still
+    delivers all you asked for. Leaving out something you asked for counts, also when a `Not done:` line
+    or a cut list names it. A cut that keeps every asked item and every Acceptance Criterion is a
+    technical choice.
 
 No rule, Citation, tie-breaker or Debate decides such a change, and it does not count toward the
-4-Debate cap. This stop wins over `### Every user stop and its auto rule`, `### Debate size by Risk` and
-`### Edge cases`. Before it makes the change, the Supervisor writes
+4-Debate cap. This stop wins over every other rule in this file: where another section says the
+Supervisor decides, gives an approval itself, takes the recommended direction or asks you nothing
+(`## Auto mode`, `### Debate size by Risk`, `### Admin tag`, `### Session tags`, `### Edge cases`, the
+minimal track), that does not cover such a change. Before it makes the change, the Supervisor writes
 `Paused: unsure — direction change: <what would change>; options: <make the change> / <keep the approved text>`,
-logs no decision line for it, keeps the row In Progress, sends one `PushNotification` (as above) and ends
-the run. In the session loop only that ticket stops; under `[admin]` the ticket is parked, with the
+logs no decision line for it, puts the row in `### In Progress` (it moves it back from any other section;
+on the minimal track it adds the record and the row first), sends one `PushNotification` (as above) and
+ends the run. In the session loop only that ticket stops; under `[admin]` the ticket is parked, with the
 `Paused: parked — …` line too (`### Session tags`, **Parking (T380)**). No hook sees such a change: this
 stop is a rule, not a gate.
 

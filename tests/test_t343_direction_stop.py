@@ -41,14 +41,17 @@ def test_ac1_the_stop_says_what_counts_and_what_does_not():
                    "replace the approved direction", "drop, shrink or replace something you asked for",
                    "When the Supervisor cannot tell, it counts.", "These do not count",
                    "your own words on the task's row", "asks for nothing", "spelling",
-                   "a technical choice", "new project", "a proposal only"):
+                   "a technical choice", "new project", "a proposal only",
+                   "Leaving out something you asked for counts",
+                   "This stop wins over every other rule in this file", "`### Admin tag`"):
         assert phrase in block, phrase
 
 
 def test_ac2_the_definition_says_how_it_pauses():
     block = _definition()
     for phrase in ("No rule, Citation, tie-breaker or Debate decides such a change",
-                   "`Paused: unsure — direction change:", "In Progress", "PushNotification",
+                   "`Paused: unsure — direction change:", "puts the row in `### In Progress`",
+                   "on the minimal track it adds the record and the row first", "PushNotification",
                    "`Paused: parked — …`", "No hook sees such a change"):
         assert phrase in block, phrase
 
@@ -67,7 +70,8 @@ def test_ac2_the_admin_stops_paragraph_names_it():
 
 
 def test_ac3_the_resolve_question_skill_does_not_decide_it():
-    assert "business or direction change" in " ".join(SKILL.read_text(encoding="utf-8").split())
+    skill = " ".join(SKILL.read_text(encoding="utf-8").split())
+    assert "or it is a business or direction change (`tracks.md`), pause and ask." in skill
 
 
 def test_ac4_the_earlier_stops_and_hand_backs_stay():

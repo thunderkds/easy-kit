@@ -1328,7 +1328,7 @@ def test_ac8_glossary_auto_verify_covers_both_tracks():
 MEMORY = "Memory: nothing new"
 COMPLETE = _review(memory=MEMORY)
 DONE_ROW_BEFORE = "- [x] **T900** — An older task | Supervisor | C1 | Risk: Low | P2"
-STOPS_THAT_STAY_SHA256 = "fb66cd5d80c80899a87a2d3aa5d463c928aad6410e22d62e38003e0f094c3cd3"  # T343: repointed, new business or direction change stop
+STOPS_THAT_STAY_SHA256 = "34e18fc15b5ddcebdb98f79bd3bb05ca8db476988359cc26ddf42aaaa30c5ea7"  # T343: repointed, new business or direction change stop
 CLOSE_TERMINAL = ("moved to Done", "done not moved", "report incomplete", "nothing moved")
 WRITING_GIT = {"merge", "push", "commit", "checkout", "switch", "reset", "rebase", "pull", "add",
                "rm", "mv", "tag", "stash", "branch", "cherry-pick", "revert", "restore", "apply",
