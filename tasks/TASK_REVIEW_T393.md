@@ -13,9 +13,10 @@ Mode: auto
 4. The security review was done by hand on `main...34843c60`: the built-in skill read the wrong range — RULE: `docs/claude-md/pipeline-stages.md` § Stage 4: Review
 Checks: tests — at `34843c60`: the new tests were red before the code (`30 failed, 1 passed`); `tests/test_t393_board_key_echo.py`, `tests/test_t383_mcp_team.py`, `tests/test_board_*.py`, `tests/test_pull_moments.py` `301 passed, 6 subtests passed in 29.81s`; reviews — `code-review` by the Supervisor: no P0-P2, lane check `EXCEEDS (lines 273 > 250)` (warn only); security review by hand: no finding; `Reviewer: T393` PASS at `34843c60` (no P0, P1 or P2; two P3, below); real run — `init` with a fake key at the team-key prompt (Demonstration) (auto-checked, not /verify)
 Memory: `memory/learnings.md` — "T393: never echo a typed setup answer"
-Not done: the two P3 review notes, change log line, merge (admin: after the auto verify pass); auto verify: running (T182)
+Not done: the two P3 review notes, change log line, merge (admin: after the auto verify pass); auto verify: ☑ pass (session 2b412195-848b-401c-88fa-763648491576, commit d7a2882f751fec28a2c1629e8ed850c5b1398df5, log .claude/verify-runs/T393-d7a2882f751f.log)
 
 ---
+Closed: row moved to Done 2026-11-29 — auto verify pass (session 2b412195-848b-401c-88fa-763648491576, commit d7a2882f751fec28a2c1629e8ed850c5b1398df5); Gates 5 and 6 checked
 
 ## Review
 
@@ -40,7 +41,7 @@ Left open (P3, not fixed, so the reviewed code stays as it is):
 | **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_t393_board_key_echo.py` (AC 1-4), `tests/test_t383_mcp_team.py` (AC 5): `301 passed, 6 subtests passed in 29.81s` |
 | Verification command run | ☑ pass | part of the same run: `301 passed, 6 subtests passed in 29.81s` |
 | Negative cases hold | ☑ pass | before the code: `30 failed, 1 passed in 1.04s` |
-| verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
+| verify | ☑ pass | auto-run by hook, session 2b412195-848b-401c-88fa-763648491576, commit d7a2882f751fec28a2c1629e8ed850c5b1398df5, log .claude/verify-runs/T393-d7a2882f751f.log — pass |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | `scripts/board_sync.py` `init` and `resolve_team`, `linear.py` `_list_teams` and its two callers, the board tests |
 | Full smoke suite still green (no regression) | ☐ N/A | the full suite was not run: about 100 tests fail on unchanged `main` (T385, parked); the board suites above are green |
 | **Companion score (easy-verifier)** | ☐ N/A | no companion tool was run |
