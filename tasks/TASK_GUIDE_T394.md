@@ -44,7 +44,7 @@ removed; also open from the T362 review: two row shapes are dropped with no warn
 
 | # | Criterion (testable) | Traces to |
 |---|----------------------|-----------|
-| 1 | A `\|` inside a closed code span does not split a field when a span ends in a backslash, or when the stray backtick elsewhere stands alone between spaces or is the apostrophe of `n't`. Any other stray backtick splits as before this task | R2-P2-1 |
+| 1 | A `\|` inside a closed code span does not split a field when the backtick count is odd only because a span ends in a backslash, or because of the apostrophe of `n't`. Any other stray backtick splits as before this task | R2-P2-1 |
 | 2 | The stray-backtick test fails when the fields are not split | R2-P2-2 |
 | 3 | A `*` bullet row and a row with an unbolded task or tracker ID before a dash, a `\|` or the end of the line are shown; a plain checklist line, such as `UTF-8 handling`, is not a task | P3-1 |
 | 4 | `**.py,**.js` globs keep their stars; bold marks around text are still dropped | P3-3 |
@@ -89,9 +89,8 @@ N/A with that reason, provided AC 8 holds (same cards for the real board).
 
 ## Approach
 
-Set a stray backtick aside (alone between spaces, or between two letters) before reading code spans; keep
-the split-everything fallback for text that stays unclear. Narrow the bold pattern so a pair holds no
-further `**`.
+Set aside only the apostrophe backtick of `n't`; keep the split-everything fallback for any other unclear
+text. Pair bold marks in one pass, as the old pattern did, except at a `,**.x` glob list.
 
 ---
 

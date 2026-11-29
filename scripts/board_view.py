@@ -30,13 +30,10 @@ ROW = re.compile(r"[-*] \[[ xX~]\] (?:\*\*(?P<id>[^*]+)\*\*|(?P<bare>T\d+|[A-Z][
 # A code span closes at the next run of as many backticks as opened it.
 TOKEN = re.compile(r"(?P<code>(?<!(?<!\\)`)(?P<ticks>`+)(?!`)(?P<body>.*?)(?<!`)(?P=ticks)(?!`))"
                    r"|\\(?P<escaped>[\\`*#|()<>])|(?P<sep>\|)|(?P<text>[^`\\|]+|.)")
-# A `**bold**` pair. A lone `**` (a glob such as `src/**/x` or `**.py,**.js`) is not one: a pair
-# does not close on a `,**.x` glob list, and holds no further opener that starts a word, so many openers are read once.
-OPENER = r"(?<![\w/])\*\*(?=[^\s/])"
-BOLD = re.compile(OPENER + r"((?:(?!(?<!\S)\*\*(?=[^\s/])).)+?)(?<=[^\s/])\*\*(?![\w/])(?!(?<=,\*\*)\.\w)")
-# A backtick alone between spaces, or standing for the apostrophe in `don`t`, bounds no code span.
-STRAY = re.compile(r"(?<!\S)`(?!\S)|(?<=n)`(?=t(?!\w))")
-HELD = "\x01"  # stands for a stray backtick while the text is read
+# `don`t`: a backtick standing for the apostrophe bounds no code span.
+APOSTROPHE = re.compile(r"(?<=n)`(?=t(?!\w))")
+HELD = "\x01"  # stands for that backtick while the text is read
+OPENER = re.compile(r"(?<![\w/])\*\*(?=[^\s/])")
 LINK = re.compile(r"\[([^\[\]]*)\]\((?:[^()]|\([^()]*\))*\)")
 LABELS = (("complexity", re.compile(r"C[0-3]")),
           ("risk", re.compile(r"Risk: (?:Low|Med|Medium|High)")),
@@ -47,21 +44,22 @@ def unpaired(text):
     return any(token.group("text") == "`" for token in TOKEN.finditer(text))
 
 
-def hold_strays(text):
-    """`(text, True)` when every backtick left in it bounds a code span, after the stray ones are
-    set aside if that is needed. `(text, False)` when the spans still cannot be told apart."""
+def read_spans(text):
+    """`(text, True)` when its code spans can be told apart: the number of backticks is even, or
+    every one of them bounds a span (one that ends in a backslash included), or the only one that
+    does not is an apostrophe, which is then set aside. Otherwise `(text, False)`."""
     text = text.replace(HELD, "")
-    if not unpaired(text):
+    if len(re.findall(r"(?<!\\)`", text)) % 2 == 0 or not unpaired(text):
         return text, True
-    held = STRAY.sub(HELD, text)
+    held = APOSTROPHE.sub(HELD, text)
     return (text, False) if unpaired(held) else (held, True)
 
 
 def split_fields(text):
     """`text` split at each `|` that is not escaped and not inside a code span. When the spans
-    cannot be told apart and the number of backticks is odd, every unescaped `|` splits."""
-    marked, clear = hold_strays(text)
-    if not clear and len(re.findall(r"(?<!\\)`", text)) % 2:
+    cannot be told apart, every unescaped `|` splits."""
+    marked, clear = read_spans(text)
+    if not clear:
         return [field.strip() for field in re.split(r"(?<!\\)\|", marked)]
     fields = [""]
     for token in TOKEN.finditer(marked):
@@ -72,10 +70,37 @@ def split_fields(text):
     return [field.strip().replace(HELD, "`") for field in fields]
 
 
+def closes_bold(text, at):
+    """Can the `**` at `at` end a pair? Not the second one of a glob list such as `**.py,**.js`."""
+    before, after = text[at - 1:at], text[at + 2:at + 4]
+    if before.isspace() or before in ("", "/") or re.match(r"[\w/]", after):
+        return False
+    return not (before == "," and re.match(r"\.\w", after))
+
+
+def drop_bold(text):
+    """`text` without the marks of each `**bold**` pair. A lone `**` (a glob such as `src/**/x`)
+    stays. Each opener takes the first closer after it; the text is read once."""
+    marks = [hit.start() for hit in re.finditer(r"(?=\*\*)", text)]
+    closers = [at for at in marks if closes_bold(text, at)]
+    parts, done, next_closer = [], 0, 0
+    for at in marks:
+        if at < done or not OPENER.match(text, at):
+            continue
+        while next_closer < len(closers) and closers[next_closer] < at + 3:
+            next_closer += 1
+        if next_closer == len(closers):
+            break
+        end = closers[next_closer]
+        parts += [text[done:at], text[at + 2:end]]
+        done = end + 2
+    return "".join(parts) + text[done:]
+
+
 def inline(text):
     """Board text as safe HTML: escaped, code spans as `<code>`, bold marks dropped."""
     parts, kept = [], []  # `kept`: pieces the bold rule must not read, put back after it
-    for token in TOKEN.finditer(hold_strays(text.replace("\0", ""))[0]):
+    for token in TOKEN.finditer(read_spans(text.replace("\0", ""))[0]):
         code, escaped = token.group("code"), token.group("escaped")
         if code:
             ticks = len(token.group("ticks"))
@@ -86,7 +111,7 @@ def inline(text):
             parts.append(html.escape(token.group(0)))
             continue
         parts.append(f"\0{len(kept) - 1}\0")
-    plain = BOLD.sub(r"\1", "".join(parts))
+    plain = drop_bold("".join(parts))
     return re.sub("\0(\\d+)\0", lambda hit: kept[int(hit[1])], plain).replace(HELD, "`")
 
 

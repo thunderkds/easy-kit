@@ -9,7 +9,7 @@ Mode: auto
 2. R2-P3-3 (watch note wording) and P3-9 (card height) stay open: the board row does not name them — RULE: `tasks/TASK_GUIDE_T394.md` § Requirement
 3. Round 1 findings are all fixed on the branch, then reviewed again — RULE: `docs/claude-md/pipeline-stages.md` § Stage 4
 4. Sensitive-path hook, not asked under `[admin]`: some Bash calls named a dotenv file only as test text; no such file was read or written — RULE: `docs/claude-md/tracks.md` § Admin tag
-5. Any stray backtick other than the two shapes of criterion 1 still splits a closed span, as `main` does: two wider guesses each hid fields that `main` showed (review rounds 1 and 2) — SAFER OPTION: never lose a field the old script showed ⚠ decided for you — please review
+5. Only the apostrophe of `n't` is set aside; every other stray backtick splits a closed span, as `main` does: three wider guesses each hid fields that `main` showed (review rounds 1 to 3) — SAFER OPTION: never lose a field the old script showed ⚠ decided for you — please review
 Checks: tests `python3 -m pytest -q -p no:cacheprovider tests/test_t394_board_view_cases.py tests/test_t362_board_view.py` — `45 passed`; reviews — pending; real run — old and new script rendered the same cards for the main checkout's board (350 pieces, 0 differ) (auto-checked, not /verify)
 Memory: pending
 Not done: merge (admin: after the auto verify pass); auto verify: running (T182)
@@ -20,14 +20,14 @@ Not done: merge (admin: after the auto verify pass); auto verify: running (T182)
 
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
-| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_t394_board_view_cases.py`, `tests/test_t362_board_view.py`: `45 passed in 7.51s`. Reviewer round 1 at `8effe876`: `45 passed in 6.59s`; gaps in R1-P2-3 and R1-P3-1. Reviewer round 2 at `812d2506`: `75 passed in 3.54s`; gap in R2-P1-1 |
-| Verification command run | ☑ pass | `45 passed in 7.51s`. Reviewer round 1 at `8effe876`: `45 passed in 6.59s`. Reviewer round 2 at `812d2506`: `75 passed in 3.54s` |
-| Negative cases hold | ☐ pass / ☑ fail | Reviewer round 1: R1-P1-1 (Blocked rows dropped), R1-P1-2 (bold marks kept), R1-P2-1, R1-P2-2. BEFORE reproduced (new tests, old script): `13 failed, 32 passed in 24.14s`. Reviewer round 2 at `812d2506`: round 1 inputs now hold; R2-P1-1 fails (a stray backtick before a `(`x`)` span drops the chips that `main` shows) |
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_t394_board_view_cases.py`, `tests/test_t362_board_view.py`: `45 passed in 7.51s`. Reviewer round 1 at `8effe876`: `45 passed in 6.59s`; gaps in R1-P2-3 and R1-P3-1. Reviewer round 2 at `812d2506`: `75 passed in 3.54s`; gap in R2-P1-1. Reviewer round 3 at `1f3987b3`: `82 passed in 3.77s`; gaps in R3-P1-1, R3-P1-2 and R3-P3-3 |
+| Verification command run | ☑ pass | `45 passed in 7.51s`. Reviewer round 1 at `8effe876`: `45 passed in 6.59s`. Reviewer round 2 at `812d2506`: `75 passed in 3.54s`. Reviewer round 3 at `1f3987b3`: `82 passed in 3.77s` |
+| Negative cases hold | ☐ pass / ☑ fail | Reviewer round 1: R1-P1-1 (Blocked rows dropped), R1-P1-2 (bold marks kept), R1-P2-1, R1-P2-2. BEFORE reproduced (new tests, old script): `13 failed, 32 passed in 24.14s`. Reviewer round 2 at `812d2506`: round 1 inputs now hold; R2-P1-1 fails (a stray backtick before a `(`x`)` span drops the chips that `main` shows). Reviewer round 3 at `1f3987b3`: the round 2 P1 and P2 inputs now hold; R3-P1-1 fails (a `` `- ` `` span plus one stray backtick: `main` shows 3 chips, branch 0, command-line run) and R3-P1-2 fails (20,000 `(**a ` openers: 40.5 s, AC 5 limit 5 s) |
 | verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
-| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass / ☐ fail | The 5 files of `main...8effe876`, the board template, the two current boards and 876 board revisions in git history. Round 2: `main...812d2506`, the round 1 inputs, the current boards and 887 boards from history files |
-| Full smoke suite still green (no regression) | ☐ pass / ☐ fail | Reviewer round 1: full suite not run (run limited to touched tests). The two task files: `45 passed`; `tests/test_companion_doctrine.py tests/test_board_triage.py` (they read every task guide): `33 passed in 1.56s`. Reviewer round 2: full suite not run (run limited to touched tests). The two task files: `75 passed`; the same two guide-reading files: `33 passed in 0.89s` |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass / ☐ fail | The 5 files of `main...8effe876`, the board template, the two current boards and 876 board revisions in git history. Round 2: `main...812d2506`, the round 1 inputs, the current boards and 887 boards from history files. Round 3: `main...1f3987b3`, the round 2 inputs, the two current boards, 894 boards from history files and one-stray / two-stray insert runs on their rows |
+| Full smoke suite still green (no regression) | ☐ pass / ☐ fail | Reviewer round 1: full suite not run (run limited to touched tests). The two task files: `45 passed`; `tests/test_companion_doctrine.py tests/test_board_triage.py` (they read every task guide): `33 passed in 1.56s`. Reviewer round 2: full suite not run (run limited to touched tests). The two task files: `75 passed`; the same two guide-reading files: `33 passed in 0.89s`. Reviewer round 3: full suite not run (run limited to touched tests). The two task files: `82 passed in 3.77s`; the same two guide-reading files: `33 passed in 0.86s` |
 | **Companion score (easy-verifier)** | ☑ N/A | no companion tool was run |
-| **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | No CSS or markup structure changed. Old and new script on the current board: 350 `<article` pieces each, 0 differ. Round 2 at `812d2506`: old and new pages equal on the main checkout board (349 `<article`) and the worktree board (346) |
+| **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | No CSS or markup structure changed. Old and new script on the current board: 350 `<article` pieces each, 0 differ. Round 2 at `812d2506`: old and new pages equal on the main checkout board (349 `<article`) and the worktree board (346). Round 3 at `1f3987b3`: old and new pages equal on the same two boards (349 and 346 `<article`) |
 | **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | `PAGE` and its style block are not touched by the diff |
 | **UI: Responsiveness at target viewports** | ☑ N/A | `PAGE` and its style block are not touched by the diff; the T362 run covered 375, 768 and 1280 |
 
@@ -160,6 +160,68 @@ None.
 |---|-----------|---------|---------------|-------|
 | R2-P3-1 | `scripts/board_view.py:129-132` | A Blocked data row that starts a block and sits right above a dash-only or empty row is read as a header and dropped; `main` shows it | After header, rule, `\| T1 \| a \|`: blank line, `\| T2 \| b \|`, `\| - \| - \|` (or an empty `\|`-row): `main` `T1, T2`, branch `T1` | 100 |
 | R2-P3-2 | `scripts/board_view.py:35-36` | A bold text that holds an unquoted `**word` now loses the wrong pair | `**Fix (**kwargs) handling**`: `main` `Fix (**kwargs) handling`, branch `**Fix (kwargs) handling`; same shape with `**Match **.py files** now` | 100 |
+
+### Needs validation
+
+None.
+
+---
+
+## Review: round 3
+
+Reviewer: independent QA reviewer, fresh context. Commit `1f3987b3f3f9c581371043230b7734dbef4a734d`, diff `main...1f3987b3`. Baseline: `git show main:scripts/board_view.py`.
+
+**Verdict: FAIL** (2 P1, 0 P2, 4 P3).
+
+Tests: the two task files `82 passed in 3.77s`; `tests/test_companion_doctrine.py tests/test_board_triage.py` `33 passed in 0.86s`. Full suite not run. Security review skipped (Risk Low). No code fix applied.
+
+### Round 2 findings on this commit
+
+| Finding | Status | Run evidence |
+|---------|--------|--------------|
+| R2-P1-1 stray before a later span | listed inputs fixed; fields are still lost in another shape (R3-P1-1) | `(`x`)`, `**`x`**`, `path:`x``, `"`x`"` and the Blocked row: same fields as `main`; the `(`)` input: same as `main` |
+| R2-P2-1 `` `id`s `` | fixed | Same five fields as `main` |
+| R2-P3-1 data row above a placeholder row | fixed | `\| - \| - \|` and an empty row: `T1, T2, T3`, as on `main`. A `--` or `---` rule right below still makes the row a header, which is what Markdown means (not a finding). Side effect: R3-P3-1 |
+| R2-P3-2 bold and `**word` | half fixed | The first input matches `main`; the second is still open (R3-P3-2) |
+
+### Acceptance Criteria
+
+| AC | Result | Run evidence |
+|----|--------|--------------|
+| 1 | **fail** | The named shapes pass in the 82. "Any other stray backtick splits as before" does not hold (R3-P1-1, R3-P3-4) |
+| 2 | pass | Stray holding and fallback both removed in a scratch copy: `test_ac2_backticks_double_and_unpaired` fails (`1 failed`). Holding removed alone: 2 cases of `test_a_pipe_inside_a_closed_code_span_does_not_split` fail |
+| 3 | pass | Row-shape and negative cases in the 82; row code unchanged since round 2 |
+| 4 | pass (see R3-P3-2) | Glob and bold cases in the 82 |
+| 5 | **fail** | R3-P1-2 |
+| 6 | pass for `---` and `--` rules (see R3-P3-1) | Linked ID, dash rows, second header |
+| 7 | pass | Watch test in the 82; watch code unchanged since round 2 |
+| 8 | pass | `render` of old and new script equal on both current boards (349 and 346 `<article`); `parse` equal on 894 boards |
+
+(The mutation copies had no `MANIFEST`, so `test_ac8_manifest_and_docs_name_the_script` also failed there; it is not counted.)
+
+### P0 — Must Fix
+
+None.
+
+### P1 — Should Fix
+
+| # | File:line | Finding | Failing input | Conf. | Action |
+|---|-----------|---------|---------------|-------|--------|
+| R3-P1-1 | `scripts/board_view.py:38,50-57` | Regression against `main`, breaks AC1 (also on `812d2506`; missed in rounds 1 and 2). `STRAY` takes the closing backtick of a code span that ends in a space for a lone stray. When one real stray is elsewhere in the row, that closer is set aside, the opener pairs with the stray, the text counts as clear, and every `\|` between them is lost. A span that starts with a space (`` ` --watch` ``) fails the same way | Command-line run: ``- [ ] **T1** — Rows start with `- ` here \| C2 \| Risk: High \| P0 \| a 5` disk``. `main`: chips `C2`, `Risk: High`, `P0`, title ``Rows start with <code>- </code> here``, one detail. Branch: no chip, no detail, the whole row in the title. Blocked row ``\| T7 \| rows start with `- ` here \| a 5` disk \|``: `main` two cells, branch one. The stray before the span fails too. Board history holds 3 row texts with such a span (`` `- ` ``, `` `^## ` ``): one stray inserted in them gives fewer fields than `main` at 9654 of 13299 points; 0 of 137292 points in 250 other rows | 100 | Do not set aside a backtick that can be the closer of such a span, or drop the "alone between spaces" shape (that changes AC1, so the Supervisor decides). Add the input above, with the stray before and after the span (suggestion, not run) |
+| R3-P1-2 | `scripts/board_view.py:36` | Breaks AC5, slower than `main`, new in `1f3987b3`. A pair now stops only at an opener after a space, so openers after `(`, `"` or `.` are each scanned to the end of the field (quadratic) | `(**a ` × 20000 in a title: command-line run 40.5 s (`inline` alone: branch 40.7 s, `main` 18.8 s, `812d2506` 0.005 s). `.**a `: 42.0 s. `"**a `: 84.2 s. The input is the stress size that AC5 itself names; no board in history is near it | 100 | The `812d2506` pattern `(?!OPENER).` is fast but brings back R2-P3-2 (a P3). Keep that, or find a stop rule that covers punctuation. Add `(**a ` × 20000 to the AC5 test (suggestion, not run) |
+
+### P2 — Recommended
+
+None.
+
+### P3 — Optional
+
+| # | File:line | Finding | Failing input | Conf. |
+|---|-----------|---------|---------------|-------|
+| R3-P3-1 | `scripts/board_view.py:124` | AC6 partly: a second table whose rule has single dashes shows its header as a task. `main` does the same; `812d2506` did not | Second table with rule `\| - \| - \|`, `\|:-:\|:-:\|` or `\|:-\|:-\|`: a card `Task` | 100 |
+| R3-P3-2 | `scripts/board_view.py:35-36` | Rest of R2-P3-2: the wrong pair is dropped | `**Match **.py files** now`: `main` `Match **.py files now`, branch `**Match .py files now`. `**Pass **kwargs through** here`: `main` `Pass **kwargs through here`, branch `**Pass kwargs through here` | 100 |
+| R3-P3-3 | `scripts/board_view.py:64` | The new odd-count half of the fallback condition has no test | `if not clear:` in place of the condition: no behaviour test fails | 100 |
+| R3-P3-4 | `scripts/board_view.py:31,63-71` | AC1, rare shapes that keep fewer fields than `main`: one stray plus a later escaped `` \` ``; two typed strays (even count) | ``Quote the `name field \| C2 \| Risk: High \| P0 \| the \` char``: `main` 5 fields, branch 1 (Markdown also reads this as one span). ``…into `docs/claude-md/*.md``` with short pointers \| C2 \| Done …: `CLAUDE.md` …``: `main` 3, branch 1. Random two-stray inserts on real rows: real field boundaries lost against `main` in 364 of 150000. One stray in the 10 rows that hold `` \` ``: 0 of 7772 | 100 |
 
 ### Needs validation
 

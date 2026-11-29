@@ -24,9 +24,6 @@ def title_of(html, task_id="T1"):
     # a stray backtick inside a word, after a closed span
     ("- [ ] **T1** — Run `ps aux | grep x`, don`t stop | dev | C1",
      "Run <code>ps aux | grep x</code>, don`t stop"),
-    # a stray backtick alone, before a later span
-    ("- [ ] **T1** — Handle the ` char `a|b` | dev | C1",
-     "Handle the ` char <code>a|b</code>"),
 ])
 def test_a_pipe_inside_a_closed_code_span_does_not_split(tmp_path, row, title):
     html, _ = render(tmp_path, todo(row))
@@ -196,3 +193,35 @@ def test_a_placeholder_row_after_a_blank_line_hides_no_row(tmp_path, between):
 def test_bold_around_a_double_star_argument(tmp_path):
     html, _ = render(tmp_path, todo("- [ ] **T1** \u2014 **Fix (**kwargs) handling** | C1"))
     assert title_of(html) == "Fix (**kwargs) handling"
+
+
+# ---- review round 3 ----
+
+@pytest.mark.parametrize("row", [
+    "Rows start with `- ` here | C2 | Risk: High | P0 | a 5` disk",
+    "A 5` disk | C2 | Risk: High | P0 | rows start with `- ` here",
+    "Run ` --watch` first | C2 | Risk: High | P0 | a 5` disk",
+    "Handle the ` char `a` | C2 | Risk: High | P0",
+])
+def test_a_span_that_ends_in_a_space_loses_no_field(tmp_path, row):
+    card = card_of(render(tmp_path, todo("- [ ] **T1** \u2014 " + row))[0], "T1")
+    for chip in (">C2</span>", ">Risk: High</span>", ">P0</span>"):
+        assert chip in card, chip
+
+
+@pytest.mark.parametrize("opener", ["(**a ", '"**a ', ".**a ", "**a "])
+def test_openers_after_punctuation_render_fast(tmp_path, opener):
+    start = time.monotonic()
+    render(tmp_path, todo("- [ ] **T1** \u2014 " + opener * 20000 + "| C1"))
+    assert time.monotonic() - start < 5
+
+
+@pytest.mark.parametrize("text,shown", [
+    ("**Match **.py files** now", "Match **.py files now"),
+    ("**Match **.py files now", "**Match **.py files now"),
+    ("**a** x **b** y **c", "a x b y **c"),
+    ("a**b** c ** d**", "a**b** c ** d**"),
+])
+def test_bold_pairs_as_before(tmp_path, text, shown):
+    html, _ = render(tmp_path, todo("- [ ] **T1** \u2014 %s | C1" % text))
+    assert title_of(html) == shown
