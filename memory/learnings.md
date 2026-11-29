@@ -3261,3 +3261,9 @@ pytest names `tmp_path` after the test, and the gate's refusal quotes file paths
 - `pre_agent_validate_guide.py` looks for the guide in the main checkout: commit a new `TASK_GUIDE` on `main` before the first spawn, and do not edit it on the branch afterwards (the merge would add/add conflict).
 
 **Files**: scripts/agent_ws.py, .claude/hooks/pre_agent_validate_guide.py
+
+## A lookup added to a shared factory broke the offline queue (T383, 2026-11-29)
+
+`make_board` serves every board command. A team lookup added inside it made `push` and `decide` fail when Linear was unreachable, before their code could queue the write. The tests passed because they only built the board. Keep a shared factory offline: do a network call in the commands that need its result, and test one queued write with the network down.
+
+**Files**: scripts/board_sync.py, tests/test_t383_mcp_team.py
