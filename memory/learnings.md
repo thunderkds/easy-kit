@@ -3295,3 +3295,8 @@ A test read the sections in DOM order and passed, while one CSS rule (`order: 1`
 ## T325: parallel `[admin]` sessions on one repo (2026-11-29)
 **Learning**: 8 sessions got the same board request at once. What worked: a claim per ticket (`mkdir .claude/hooks/.state/claims/<ID>`) and one lock for main-checkout writes. Two traps: the reviewer spawn hook reads the guide from the main checkout, so copy it there untracked and delete it before the merge; a merge waits while another session's task sits in Ready for Review with no verify row (`pre_bash_block_unsafe_merge.py` board check).
 **Files**: .claude/hooks/pre_agent_validate_guide.py, .claude/hooks/pre_bash_block_unsafe_merge.py
+
+## T382: an exemption needs proof, a reading that only adds asks does not (2026-11-29)
+The sensitive-path hook splits and dequotes words to find more paths. The same pieces were also trusted to silence a predicted file, so `infra/main.tf:evil` passed. Add readings freely to find hits; grant an exemption only when the whole shell word is the predicted path. Also: in auto mode the merge gate reads a command that holds `git` and `$(` inside an edit script as a hidden push, so edit files with the editor and keep git commands plain.
+
+**Files**: .claude/hooks/pre_tool_sensitive_path.py, .claude/hooks/pre_bash_block_unsafe_merge.py

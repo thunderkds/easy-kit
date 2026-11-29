@@ -393,3 +393,4 @@
 - [Dead verify run; many sessions on one board](learnings.md) — T384: new report commit restarts it; claim a ticket with `mkdir`
 - [Gate change needs a guard-list entry](learnings.md) — T162: the permission check can refuse it; get it approved before review
 - [Never echo a typed setup answer](learnings.md) — T393: an error message and `board.json` both took a key typed at the wrong prompt
+- [Exemption needs whole-word proof](learnings.md) — T382: split words may only add asks; keep git commands plain in auto mode
