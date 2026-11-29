@@ -106,6 +106,7 @@ class SensitivePathHookTest(unittest.TestCase):
         self.assertEqual(lines, [
             ".env", ".env.*", "!.env.example", "**/secrets/**", "**/*.pem", "**/*.key",
             "**/prod*.{yml,yaml,json,tf}", "infra/**", "terraform/**",
+            "sensitive-paths.txt", "sensitive-approvals.json", "sensitive-approvals.json.*",
         ])
 
     # --- SC1 / SC2 / AC2: Edit and Write ----------------------------------

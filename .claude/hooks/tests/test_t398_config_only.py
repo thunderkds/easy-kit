@@ -30,6 +30,7 @@ class Base(ListTest):
 
 class UnlistedPaths(Base):
     online = False
+    extra_lines = ()
 
     def test_ac1_unlisted_controls_are_silent(self):
         self.set_list(".env\n")
@@ -60,6 +61,7 @@ class UnlistedPaths(Base):
 
 class ShippedList(Base):
     online = False
+    extra_lines = ()
 
     def test_ac2_shipped_list_names_the_controls(self):
         for line in ("sensitive-paths.txt", "sensitive-approvals.json", "sensitive-approvals.json.*"):
@@ -80,8 +82,25 @@ class ShippedList(Base):
         self.assert_ask(self.pre("Edit", LIST), "sensitive-paths.txt")
 
 
+class LaterBroaderLine(Base):
+    """A later line that also matches a control path does not lower its treatment."""
+    online = False
+    extra_lines = (".claude/state/**", ".claude/**")
+
+    def test_ac4_the_control_name_still_wins(self):
+        for target, line in ((APPROVALS, "sensitive-approvals.json"), (LIST, "sensitive-paths.txt")):
+            with self.subTest(target=target):
+                self.assert_ask(self.pre("Write", target), f"pattern `{line}`")
+
+    def test_ac4_a_predicting_guide_still_does_not_exempt_it(self):
+        with open(os.path.join(self.project, "tasks", f"TASK_GUIDE_{TASK}.md"), "w") as f:
+            f.write(PREDICTING_GUIDE)
+        self.assert_ask(self.pre("Edit", LIST), "pattern `sensitive-paths.txt`")
+
+
 class OnlineApproval(Base):
     online = True
+    extra_lines = ()
 
     def test_ac4_a_yes_records_no_approval_for_a_listed_control(self):
         self.approve("Write", LIST)

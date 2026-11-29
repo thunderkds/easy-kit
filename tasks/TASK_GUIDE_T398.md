@@ -61,7 +61,7 @@ list silently; the user may delete that line later.
 | 1 | With a list that names none of them, an Edit, Write or Bash call on `.claude/state/**`, `sensitive-approvals.json*` or `sensitive-paths.txt` gets no ask. This holds for the `cd .claude` form too. | "config only" |
 | 2 | The shipped list holds `sensitive-paths.txt`, `sensitive-approvals.json` and `sensitive-approvals.json.*`. With it, an edit of the list or of the approval file asks. | "add a line", so an agent cannot edit the list silently |
 | 3 | With the shipped list, `.claude/state/other.txt` gets no ask. | user: "why it block with another one like .claude/state" |
-| 4 | A listed control line keeps its old treatment: a guide prediction or an online approval never exempts it, and `[admin]`/`[ticket]` still ask. A listed `.claude/state/**` keeps the `cd .claude` rule. | the proposal keeps the prompt on the list |
+| 4 | A listed control line keeps its old treatment: a guide prediction or an online approval never exempts it, and `[admin]`/`[ticket]` still ask. A listed `.claude/state/**` keeps the `cd .claude` rule. A later, broader line does not lower this treatment. | the proposal keeps the prompt on the list |
 | 5 | A `!` line can un-mark each of these paths. | "config only" |
 | 6 | The sandbox profile still denies Edit on the controls and adds no Read deny for them. | boundary: no change outside the prompt |
 
@@ -99,6 +99,7 @@ verdict path; change only where patterns come from.
 **Cut list**:
 - No warning on update for a project whose own list lacks the new lines.
 - No `.claude/state/pending/**` line: a forged pending entry needs a future tool-use id.
+- No change-log line: the site change log is written per release.
 
 `PROTECTED_PATTERNS` and `ADMIN_ASK_PATTERNS` stay. They now say how a listed line is treated, not which
 paths are marked. `scripts/gen_sandbox_profile.py` reads `PROTECTED_PATTERNS` and must skip those list
@@ -110,7 +111,7 @@ lines in its Read/Edit loop.
 
 - [ ] A project whose list lacks the new lines loses self-protection after an update: say so in docs and the report
 - [ ] Online board mode with no approval-file line: an agent could write an approval with no ask: say so in docs
-- [ ] A later, broader line that also matches the list (`.claude/**`) wins and gets ordinary treatment
+- [ ] A later, broader line that also matches a control path (`.claude/**`) must not lower its treatment
 - [ ] An unreadable list still asks
 - [ ] Pin-test pre-flight
 - [ ] Stale references: grep for "always sensitive", "hard-coded", `PROTECTED_PATTERNS`
@@ -127,7 +128,7 @@ lines in its Read/Edit loop.
 | `docs/claude-md/tracks.md` | the "always sensitive" sentences |
 | `skills/craft-spawn-prompt/references/sandbox.md` | wording |
 | `.claude/hooks/tests/test_t398_config_only.py` | new tests |
-| Pre-existing pin tests | `test_t314_*`, `test_t316_*`, `test_t371_*`, `test_t376_*`, `test_t377_*`: a test that expects a prompt for a control adds the line to its fixture list. No assertion is weakened. |
+| Pre-existing pin tests | `test_t314_*`, `test_t316_*`, `test_t371_*`, `test_t376_*`, `test_t377_*`: also `test_t319_*`, `test_t342_*`, `test_pre_tool_sensitive_path.py`, `tests/test_subagent_sandbox_profile.py`: a test that expects a prompt for a control adds the line to its fixture list. One assertion is reversed on purpose (AC 5): T316 `a negation does not unmark the list`. |
 
 ## Files Must NOT Touch
 
