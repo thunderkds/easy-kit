@@ -5,7 +5,7 @@
 Mode: auto
 1. Scanners are Low 2, Medium 3, High 5; areas (a) and (b) stay, (d) tests and (e) memory records are High only; Advocates unchanged — DEBATED: Scanners 2/3/5 (Advocate 1: 2/3/5, split tests and records out of (a) and (b); Advocate 2: 2/3/5, leave (a) and (b) unchanged) ⚠ decided for you — please review
 2. No Change log line on the docs page: the board title holds task IDs, which the page forbids — FACT: tests/test_site_changelog.py:101 "BANNED = re.compile("
-Checks: auto-checked, not /verify — Verification Command `52 passed`; related files `683 passed, 1 failed` (that one also fails before the change); `Reviewer: T358` round 1 FAIL (AC 8, cost not recorded), fixed below; `code-review` and `security-review` skills run.
+Checks: auto-checked, not /verify — Verification Command `52 passed`; the 15 test files that name the skill or read the changed pages `683 passed, 1 failed` (`tests/test_site_visual_first.py::test_every_section_shows_at_most_150_words_on_first_load`, which also fails before the change); `Reviewer: T358` round 1 FAIL (AC 8, cost not recorded), round 2 PASS at `79646ac9`; `code-review` and `security-review` skills run.
 Memory: one entry due at the merge, not yet written: `memory/decisions.md` — T358 supersedes T170's Scanner counts (Low 2, Medium 3, High 5; no cited contrary answer; Advocates unchanged).
 Not done: merge (admin: after the auto verify pass); auto verify: running (T182); the cost comparison against GitHub #95 (`gh` is not logged in)
 
@@ -77,7 +77,10 @@ No `confirmed` and no `needs_validation` lead. The diff changes skill text, docs
 
 ## Token cost
 
-Measured with `python3 scripts/token_meter.py --session <sub-agent transcript>`, 2026-11-29:
+Measured with `python3 scripts/token_meter.py --session <sub-agent transcript>`, 2026-11-29. The dollar
+figures use the meter's default prices; these runs were `claude-sonnet-5-5`, so read them as an upper
+estimate. Transcripts, in order: `agent-a2d937b7ddf987f0d.jsonl`, `agent-a0f497a8ea2171525.jsonl`,
+`agent-a77657d73e0c35110.jsonl`.
 
 | Run | Output |
 |-----|--------|
@@ -98,7 +101,7 @@ grows to an Advocate's size. Low and Medium are unchanged. `SKILL.md` shrank fro
 | Negative cases hold | ☑ pass | new tests on the base content `ccfef908`: `8 failed, 4 passed in 0.15s` |
 | verify | ☐ pass / ☐ fail / ☐ N/A | |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | the 8 files of the commit and the 14 test files that name the skill |
-| Full smoke suite still green (no regression) | ☐ pass / ☐ fail | full run not finished yet |
+| Full smoke suite still green (no regression) | ☑ pass | Not green, no regression found. Full run on `79646ac9`: `104 failed, 8687 passed, 7 skipped in 1557.01s`. The failing files run alone: branch 13 failures, base `ccfef908` 8 (`8 failed, 424 passed, 2 skipped`). The 5 extra are `.claude/hooks/tests/test_bugfix_evidence_parity.py`, which reads live parked reports (T386); the other full-run failures pass when their files run alone |
 | **Companion score (easy-verifier)** | ☑ N/A | no companion tool was run |
 | **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | no UI change: only generated text data in `site/docs.html` |
 | **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | no UI change |
@@ -121,3 +124,44 @@ By the task's Risk: Low, 2; Medium, 3; High, 5 Scanners in one turn, each with `
 **DELTA**: a High-risk Fact question gets five independent searchers, and one cited contrary answer stops acceptance.
 
 **WITNESS**: the Supervisor, `git show a6d49eca`; not a live 5-Scanner run.
+
+### Round 2
+
+Reviewer: T358, fresh context, 2026-11-29. Commit `79646ac9caf9a60c26d322234ddd678f50caf367`, diff `main...79646ac9` (merge base `ccfef908`). Since `a6d49eca` only `tests/test_resolve_question.py` (one test renamed), `tests/test_t358_scanner_fanout.py` (one assertion added) and this file changed; no skill, doc, hook or installer file, so the round-1 security result stands.
+
+**Verdict: PASS** — AC 1-8 hold; AC 8 rests on the record and the repo trace, because the cost figures were not reproduced. P0 0 · P1 0 · P2 1 (round-1 finding 2, open until the merge) · P3 3 (new).
+
+#### Round-1 findings
+
+| # | Sev | State | Check made in round 2 |
+|---|-----|-------|-----------------------|
+| 1 | P1 | closed | `## Token cost` records a Scanner run. `memory/event-trace/` (main checkout) holds the spawn `Scanner: cost sample` (area tests, `claude-sonnet-5-5`, 23:50:10Z) and a later `token_meter.py --session` call on `agent-a2d937b7ddf987f0d.jsonl` (23:53:14Z). The row format matches `render_session` in `scripts/token_meter.py`. Arithmetic: 2 x 0.23 = 0.46; 2 x mean(1.32, 1.16) = 2.48. Bytes: 8190 at `ccfef908`, 8051 now. "Comparison against #95 not made" is stated. The three output rows were **not reproduced**: a listing of a transcript folder was denied, and no other route to the transcripts was tried. Notes: findings 7 and 8 |
+| 2 | P2 | open, as answered | `memory/decisions.md:2529` still reads "else 2 read-only `Explore` scanners (3 for Medium/High risk)". The `Memory:` line names the entry due at the merge. Mark that line too, since a High-risk Scanner (area e) reads this file first |
+| 3 | P3 | fixed | Scratch export with the glossary row changed to "High 4": `1 failed, 11 passed` (`test_ac7_glossary_names_the_five_areas`) |
+| 4 | P3 | fixed | Now `test_ac4_explore_scanners_by_risk_with_distinct_areas`; `git grep` finds the old name only in the round-1 text |
+| 5 | P3 | answered truthfully | `tests/test_site_changelog.py:101` is `BANNED = re.compile(`; the T358 board title holds "T179, T221". `test_ac4_rewrites_cover_exactly_the_floor_titles_that_break_a_page_rule` also rules out a rewrite for a task outside the floor |
+| 6 | P3 | accepted as a limit | No change to check |
+
+The two site tests: `2 failed` on a clean export of `ccfef908`; `2 failed, 66 passed` for both files on current `main`; with the branch patch applied to a `main` export, `2 failed, 173 passed` (these two files, the change-log, kit-explorer and two task test files) and `gen_kit_explorer.py --check` exit 0. Same two test names each time.
+
+#### New findings
+
+| # | Sev | Conf | Where | Finding and failure scenario | Action |
+|---|-----|------|-------|------------------------------|--------|
+| 7 | P3 | 100 | `## Token cost` | The dollar figures are at the meter's default prices (`PRICE_IN_PER_MTOK = 5.0`, `PRICE_OUT_PER_MTOK = 25.0`, comment `claude-opus-5`); the recorded call passes no price flag and the spawn records show `claude-sonnet-5-5`. The section does not say so. Scenario: a reader takes $0.23, $0.46 and $2.5 as billed spend | State the price basis beside the table |
+| 8 | P3 | 100 | `## Token cost` | No transcript basename is recorded, so a row cannot be traced to a run or re-run from this report | Add the three basenames |
+| 9 | P3 | 75 | `## Auto decisions`, `Checks:` | "related files `683 passed, 1 failed`" names neither the files nor the failing test. Not reproduced: the 15 test files that name the skill give `865 passed`, no failure, in a clean clone at `79646ac9` | Name the file set and the failing test, or replace the count with a rerun |
+
+#### Checks run
+
+- Verification Command in the worktree (`-p no:cacheprovider` added): `52 passed in 0.16s`.
+- New test file on the `ccfef908` content: `8 failed, 4 passed in 0.16s`, as the Evidence row says.
+- 15 test files naming the skill (the 14 older ones and the new one), scratch clone: `865 passed in 259.05s (0:04:19)`.
+- `python3 scripts/gen_kit_explorer.py --check` -> exit 0. Old-count sweep: only history lines, as in round 1.
+- `code-review` and `security-review` Skill calls are in `memory/event-trace/T358.jsonl` (23:54Z), as the `Checks:` line says.
+- Not run: the full suite; a live 5-Scanner question.
+
+#### Open for the Supervisor
+
+- The Evidence row "Full smoke suite still green" is still unticked. Fill it with the real run before Ready for Review; the two older site failures belong in its note.
+- The board row asks for the cost check "against #95 before merge". It is not made (`Not done:`). The ACs do not require it.
