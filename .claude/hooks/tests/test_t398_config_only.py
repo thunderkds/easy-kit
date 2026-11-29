@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""T398 — only the project's `.claude/sensitive-paths.txt` decides which paths ask
+(`tasks/TASK_GUIDE_T398.md`, AC 1-5).
+
+Run with:
+    python3 -m pytest .claude/hooks/tests/test_t398_config_only.py -q -p no:cacheprovider
+"""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from test_t316_list_self_protect import ListTest, PREDICTING_GUIDE, TASK  # noqa: E402
+
+LIST = ".claude/sensitive-paths.txt"
+APPROVALS = ".claude/state/sensitive-approvals.json"
+CONTROLS = (LIST, APPROVALS, APPROVALS + ".bak", ".claude/state/other.txt",
+            ".claude/state/pending/x.json")
+
+
+class Base(ListTest):
+    def set_list(self, text):
+        with open(self.list_path(), "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def shipped_lines(self):
+        with open(self.list_path(), encoding="utf-8") as f:
+            return [line.strip() for line in f]
+
+
+class UnlistedPaths(Base):
+    online = False
+
+    def test_ac1_unlisted_controls_are_silent(self):
+        self.set_list(".env\n")
+        for target in CONTROLS:
+            for tool in ("Edit", "Write"):
+                with self.subTest(tool=tool, target=target):
+                    self.assert_silent(self.pre(tool, target))
+            with self.subTest(tool="Bash", target=target):
+                self.assert_silent(self.pre("Bash", f"rm {target}"))
+
+    def test_ac1_cd_claude_is_silent(self):
+        self.set_list(".env\n")
+        self.assert_silent(self.pre("Bash", "cd .claude && ls state"))
+        self.assert_silent(self.pre("Bash", "git -C .claude status"))
+
+    def test_ac1_a_listed_path_still_asks(self):
+        self.set_list(".env\n")
+        self.assert_ask(self.pre("Edit", ".env"), ".env")
+
+    def test_ac4_listed_state_folder_keeps_the_cd_rule(self):
+        self.set_list(".claude/state/**\n")
+        self.assert_ask(self.pre("Bash", "cd .claude && rm -rf state"))
+
+    def test_ac5_a_negation_unmarks_a_control(self):
+        self.set_list("sensitive-paths.txt\n!sensitive-paths.txt\n")
+        self.assert_silent(self.pre("Edit", LIST))
+
+
+class ShippedList(Base):
+    online = False
+
+    def test_ac2_shipped_list_names_the_controls(self):
+        for line in ("sensitive-paths.txt", "sensitive-approvals.json", "sensitive-approvals.json.*"):
+            self.assertIn(line, self.shipped_lines())
+
+    def test_ac2_list_and_approvals_ask(self):
+        for target in (LIST, APPROVALS, APPROVALS + ".bak"):
+            with self.subTest(target=target):
+                self.assert_ask(self.pre("Edit", target))
+
+    def test_ac3_other_state_files_are_silent(self):
+        self.assert_silent(self.pre("Write", ".claude/state/other.txt"))
+        self.assert_silent(self.pre("Bash", "cd .claude && ls state"))
+
+    def test_ac4_a_predicting_guide_does_not_exempt_the_list(self):
+        with open(os.path.join(self.project, "tasks", f"TASK_GUIDE_{TASK}.md"), "w") as f:
+            f.write(PREDICTING_GUIDE)
+        self.assert_ask(self.pre("Edit", LIST), "sensitive-paths.txt")
+
+
+class OnlineApproval(Base):
+    online = True
+
+    def test_ac4_a_yes_records_no_approval_for_a_listed_control(self):
+        self.approve("Write", LIST)
+        self.assertEqual(self.all_approved_keys(), [])
+        self.assert_ask(self.pre("Write", LIST), "sensitive-paths.txt")
+
+
+if __name__ == "__main__":
+    unittest.main()
