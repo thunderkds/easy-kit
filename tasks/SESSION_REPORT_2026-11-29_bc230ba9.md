@@ -11,7 +11,8 @@ These tickets are In Progress and wait on the owner (their rows name the questio
 
 | Ticket | Reason | Needs from you |
 |--------|--------|----------------|
-| T398 | auto verify pass at `22e5fece`; the merge gate refused the branch push under `[ticket]` | merge and push it yourself (commands in the chat), or type `[admin]` |
+| T398 | Ready for Review; auto verify pass at `22e5fece`; it changes `.claude/hooks/` | the owner's merge (not to `origin`: that is the public easy-kit repo) |
+| T401 | Ready for Review; review and verify passed; two `Paused:` lines from the auto-mode check; it changes `.claude/hooks/` | the owner's merge |
 | T343 | `--start T343` refuses a rerun: the verify row is already filled for `eb6c63bd` | run `/verify T343` |
 | T394 | verify on `fc2c8e62` blocked; the one retry was refused by the permission check | run `/verify T394` |
 | T382 | auto verify failed; the step-limit hook stopped fix round 1 | `resume T382` |
@@ -38,10 +39,22 @@ Todo tickets T400, T397, T396, T386 are not ready: each depends on a ticket that
 
 ## T398 — Only the sensitive-path list decides which paths ask
 
-**Outcome:** verify `pass` at `22e5fece` (branch head `0ebe3fb3`); not merged — push and merge refused under `[ticket]`
+**Outcome:** verify `pass` at `22e5fece` (branch head `0ebe3fb3`); not merged — stays Ready for Review for the owner's merge
 
 | # | Acceptance Criteria | met / not met | Evidence |
 |---|---------------------|---------------|----------|
 | P1 | Owner's option (a): a folder-level write into `.claude/state` asks again | met | `test_t398_config_only.py` `test_p1_*`; reviewer round 2 PASS at `1f133ba0` |
 | P3 | Stale docstring fixed | met | `.claude/hooks/pre_tool_sensitive_path.py:75-78` |
 | 1-6 | Guide AC 1-6 | met | `tasks/TASK_REVIEW_T398.md` round 2 "Checked and fine"; 448 passed |
+
+## T385 — Tests no longer fail from a removed working directory
+
+**Outcome:** merged at `43e3aa59` (by the brain, on `main`); moved to Done by this session.
+
+| # | Acceptance Criteria | met / not met | Evidence |
+|---|---------------------|---------------|----------|
+| 1-n | Guide ACs | met | `tasks/TASK_REVIEW_T385.md`: Reviewer round 3 PASS at `b72c8eda`; `/verify` by the user pass at `3e8ab0ed`; tests row `tests/test_cwd_guard_t385.py` |
+
+## End
+
+Nothing else is ready: the Todo tickets depend on tickets that are not Done, and every In Progress ticket waits on the owner. Session report ends here.
