@@ -101,3 +101,38 @@ No finding. Test code only. Subprocesses use list arguments with no shell; all w
 
 - The review file carries the `Paused: auto-mode check failed` line from the author run; the trace has no test run under T386 until the author or the verify run fixes that. Not a code finding.
 - The Evidence table is still unfilled (this review does not fill it).
+
+---
+
+## Review findings, round 2
+
+Reviewer: fresh context, from the repo only. Diff: `main...8b67ebf3a93e8c53a88115825fa9e0aa6d663be7`; the fix round is `3cd1376d..8b67ebf3` (3 files: `tests/cwd_guard.py` docstring, `tests/test_auto_verify.py`, `tests/test_cwd_guard_t386.py`; tests and a docstring only, no `.claude/hooks/*.py`, no `settings*.json`). Skills: code-review, security-review (Risk Medium), bounded to the fix round and the files it touches.
+
+**Verdict: PASS** (no P0, P1 or P2; one P3).
+
+### Evidence I ran
+
+- Verification command (`python3 -m pytest -q -p no:cacheprovider tests/test_cwd_guard_t386.py tests/test_cwd_guard_t385.py .claude/hooks/tests/test_bugfix_evidence_parity.py .claude/hooks/tests/test_auto_verify_skip_pass.py tests/test_auto_verify.py`): `494 passed in 113.54s`.
+- Mutation: I put the two-read `_wait_row` back in `tests/test_auto_verify.py` (`git diff --stat`: 1 file, 4 insertions, 4 deletions). The new `test_ac2_wait_row_waits_through_a_row_cut_off_mid_line` then fails (`TypeError` at `tests/test_auto_verify.py:237`; `1 failed, 11 passed`). I reverted with `git checkout`; the worktree is clean. So the new test fails without the fix.
+
+### Round 1 findings
+
+| Finding | Result | Basis |
+|---------|--------|-------|
+| P2-1 `_wait_row` race (two reads) | fixed | `_wait_row` reads once per poll (`rows = _rows(...)`) and parses that same `rows[0]` through `_cells`. `_cells` returns `None` for fewer than 3 cells, so a row cut off mid-line (`| verify | ☑ pa`) is "not written yet", not an `IndexError`. `_row` keeps its `assert len(rows) == 1` for direct callers. |
+| P2-2 guard limits not stated | fixed | The `tests/cwd_guard.py` docstring now says a class-scoped offender is caught at the end of its module, and that a session-scoped fixture that moves, and a chdir at import time, are not caught. The text matches what round 1 probed. |
+| P3-1 grep test | open, accepted | A cheap tripwire; not a defect. |
+| P3-2 `append` vs `insert(0)` in conftest | open, accepted | Note only; no duplicate basename today. |
+
+### Findings
+
+**P3-1: the cut-off-row test cuts the row before the notes cell.** `"| verify | ☑ pa"` leaves 2 cells, so it tests the "fewer than 3 cells" path only. A row cut off inside the notes cell after the text `auto-run by hook` (for example `| verify | ☑ pass | auto-run by hook, sess`) would pass the `in` check and `_wait_row` would return a shortened notes string. The callers read the result and the marker text, not the full notes, so no current test is wrong; it is a theoretical gap. Optional: require the trailing `|` of the row before it counts. No change needed to merge.
+
+### Security review (Risk Medium)
+
+No finding. The fix round changes a docstring and test code. No new subprocess, shell, network, secret, or write outside `tmp_path`. The `.claude/hooks/` code and `settings*.json` stay untouched, as the guide requires.
+
+### Notes for the Supervisor
+
+- The hook-side truncate-then-write race in `write_row` stays out of scope; the follow-up ticket the guide names must exist before this row closes (as in round 1).
+- The `Paused: auto-mode check failed` line and the unfilled Evidence table are unchanged from round 1; this review fills neither.
