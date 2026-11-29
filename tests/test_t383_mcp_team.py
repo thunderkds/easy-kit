@@ -120,7 +120,14 @@ def test_ac6_a_failed_lookup_never_prints_the_key(tmp_path, monkeypatch, capsys)
     assert "unexpected RuntimeError" in out.err and KEY not in out.out + out.err
 
 
-@pytest.mark.parametrize("command", sync.TEAM_COMMANDS)
+TEAM_COMMANDS = ("pull", "create", "triage")  # written out, so a dropped command fails (T393)
+
+
+def test_the_team_commands_are_these():
+    assert sorted(sync.TEAM_COMMANDS) == sorted(TEAM_COMMANDS)
+
+
+@pytest.mark.parametrize("command", TEAM_COMMANDS)
 def test_ac2_a_command_that_sends_the_team_resolves_it_first(tmp_path, monkeypatch, command):
     mcp_config(tmp_path)
     seen = []
