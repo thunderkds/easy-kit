@@ -3300,3 +3300,7 @@ A test read the sections in DOM order and passed, while one CSS rule (`order: 1`
 The sensitive-path hook splits and dequotes words to find more paths. The same pieces were also trusted to silence a predicted file, so `infra/main.tf:evil` passed. Add readings freely to find hits; grant an exemption only when the whole shell word is the predicted path. Also: in auto mode the merge gate reads a command that holds `git` and `$(` inside an edit script as a hidden push, so edit files with the editor and keep git commands plain.
 
 **Files**: .claude/hooks/pre_tool_sensitive_path.py, .claude/hooks/pre_bash_block_unsafe_merge.py
+
+## T358: compare a full-suite run file by file (2026-11-29)
+**Learning**: a full run failed 104 tests, but most pass when their files run alone, so the raw count says nothing. What worked: run only the failing files on the branch and on a clone at the base commit, then compare names. `test_bugfix_evidence_parity.py` fails 5 tests whenever any ticket is parked (T386).
+**Files**: .claude/hooks/tests/test_bugfix_evidence_parity.py
