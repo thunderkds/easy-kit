@@ -186,6 +186,82 @@ $ python3 -m pytest -q -p no:cacheprovider <21 sensitive-path, T314-T398 and san
 448 passed, 442 subtests passed in 45.29s
 ```
 
+## Review findings, round 2 (Stage 4: code-review + security-review, fresh-context reviewer)
+
+Reviewer: qa-expert, fresh context, did not write the code. Commit `1f133ba086a4d271780e5b780bb631cd2369c199`,
+diff `main...1f133ba0` (14 files; the round-2 delta is `cdc0ab29..1f133ba0`, 8 files). Scope: the blast radius of
+`sensitive_hits`, `admin_must_ask` and `matching_pattern` in `.claude/hooks/pre_tool_sensitive_path.py`, the new
+`.claude/state` line of the shipped list, the sandbox profile and its generator, `tracks.md`, and the changed
+tests. Not reviewed: hook wiring, other hooks, the T387 list lines (out of scope per the guide).
+
+**Verdict: PASS** - the round 1 P1 is closed with a test that fails without the fix. No P0, P1 or P2. Three P3.
+
+### Round 1 P1 closed
+
+Probe (temp online project, shipped list of each side, `CLAUDE_ACTIVE_TASK` set; scripts `p2.py`/`p3.py` in the
+reviewer scratchpad). All six round 1 commands now ask, with `online=False` and `online=True`:
+```
+ask    Bash cp -r /tmp/evil/. .claude/state/
+ask    Bash cd .claude && cp -r /tmp/evil/. state/
+ask    Bash tar -xf /tmp/a.tar -C .claude state       (also -C .claude/state)
+ask    Bash rsync -a /tmp/evil/ .claude/state/
+ask    Bash mv /tmp/evil .claude/state
+ask    Bash cd .claude && rm -rf state
+silent Write .claude/state/other.txt                   (AC 3 still holds)
+ask    Write .claude/state/sensitive-approvals.json
+```
+Extra spellings, all ask: `./.claude/state`, `$PWD/.claude/state`, `.claude/state/.`, `.claude/st*`,
+`cd .claude/state && cp -r x/. .`, `ln -sfn x .claude/state`, `cp e.json .claude/state/`, `install`/`sed -i` on the
+approval file. Compared with `main` the only differences are the two silent rows under P3.
+
+Mutation: the shipped list without the `.claude/state` line: `14 failed, 14 passed, 20 subtests passed` in
+`test_t398_config_only.py` (the new P1 tests among them). The fix is tested, not only present.
+
+AC 1-6 re-checked after the change: the control-line treatment is unchanged (`PROTECTED_PATTERNS =
+STATE_LINES + ...`; a predicting guide does not exempt `.claude/state`; `admin_must_ask` handles both state
+lines via `pat in STATE_LINES`); the generated profile adds `Edit(.claude/state)` and no Read deny;
+`gen_sandbox_profile.py --check` exits 0.
+
+### P3 - Docstring lists `.claude/state` twice
+
+`.claude/hooks/pre_tool_sensitive_path.py:43-44`: "`sensitive-approvals.json.*`, `.claude/state` (the shipped list
+holds these four), `.claude/state` or `.claude/state/**` is a control line". The second `.claude/state` is a leftover.
+Wording only.
+
+### P3 - A folder-level write into `.claude/state/pending` is silent (differs from `main`)
+
+`cp -r /tmp/evil/. .claude/state/pending` asks on `main` and is silent now; `Write .claude/state/pending/x.json`
+was already silent at round 1 (Fix round 1, decision 3). The guide's cut list names this ("a forged pending entry
+needs a future tool-use id"), and the folder line marks `.claude/state` as an exact folder, not its subfolders.
+Acceptable; stays a known limit. Recorded so the owner sees that the folder form is now open too.
+
+### P3 - Any command that names the `.claude/state` folder asks, a read included
+
+`ls .claude/state` and `cd .claude && <anything>` ask (as on `main`). This is the cost of option (a), recorded in
+decision 2 of the fix round. It does not touch AC 3 (a named file stays silent).
+
+### Checked and fine
+
+- `sensitive_hits`: `state_line` picks the first state line in the list; the `cd .claude` rule uses it. A list
+  with only `.claude/state/**` or only `.claude/state` both turn it on. Not reachable by a path with no line.
+- `tracks.md:171-178` matches the code (four lines, folder only, named file silent, no-guard warning kept).
+- `.claude/sensitive-paths.txt` header names the new line; the line is last, as the header asks.
+- Residual class on both sides, unchanged by T398: `cp -r x/. .claude/` and `python3 -c "open('.claude/state/...')"`
+  are silent on `main` and now (interpreter code and a parent-folder copy are outside what the hook reads, T378/T382).
+- Stale-reference grep (`three lines`, `always sensitive`, `hard-coded`): none left outside `tasks/` and `memory/`.
+
+### Test runs (reviewer, worktree at `1f133ba0`)
+
+```
+$ python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t398_config_only.py .claude/hooks/tests/test_t316_list_self_protect.py .claude/hooks/tests/test_t314_fix_round.py .claude/hooks/tests/test_pre_tool_sensitive_path.py .claude/hooks/tests/test_t342_quoted_glob.py tests/test_subagent_sandbox_profile.py
+107 passed, 119 subtests passed in 11.81s
+
+$ python3 scripts/gen_sandbox_profile.py --check; echo "check exit=$?"
+check exit=0
+```
+The full `.claude/hooks/tests` run was not repeated: round 1 recorded 11 failures, all in files this diff does not
+touch (bugfix evidence parity, memory budget, merge gate allowlist), and round 2 changes none of them.
+
 ## Evidence
 
 | Check | Result | Notes / output snippet |
