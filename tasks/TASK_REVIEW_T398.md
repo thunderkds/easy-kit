@@ -1,0 +1,190 @@
+# TASK_REVIEW — T398: Only the sensitive-path list decides which paths ask
+
+> Sibling of `tasks/TASK_GUIDE_T398.md`. Everything here is **filled by the reviewer at Stage
+> 4/5** — it is deliberately NOT in the guide, because the implementing agent re-reads the guide on
+> every turn and never fills these two sections.
+>
+> Consumers resolve each section **guide first, this file second** (`.claude/hooks/lib/guide_sections.py`):
+> a legacy guide that still carries these sections inline keeps working unchanged, and a stray
+> review file can never override an inline section.
+
+---
+
+<!-- Optional: the final report, only for a task run in auto mode (the user's `[auto]` or `[admin]` tag; with `[admin]`, the `Not done:` line names `merge (admin: after the auto verify pass)`,
+`docs/claude-md/tracks.md` `## Auto mode`). To use it, copy the block below out of this comment, to this
+place, and replace every <...>. Keep `Mode: auto` as its first line, exactly as written: T182's hook reads
+it. Write it to this file before the run ends; the chat message is a copy, not the report. The same
+block is the Supervisor's final chat message. It is not the `delivery-report` page and not
+Evidence. A taste decision (what the user wants) also ends with the flag. Write `DEBATED` only when ≥2
+Advocate `Agent` calls ran for that question, naming each Advocate's option. A decision with no Advocates is
+labelled `RULE`, `FACT` or `SAFER OPTION`, never `DEBATED`. A decision flagged `⚠ decided for you` is a choice, and is never labelled `FACT`. A
+safety action a rule requires (for example the backup before a delete) is `RULE` without the flag.
+At Risk Medium or High, a `RULE:` counts only when it names a written rule (`path:line`,
+`path § <heading>`, or `docs/claude-md/tracks.md` `### <section>`), and a `FACT:` needs a Citation
+(`path:line "quoted text"`); without one it is a choice and must be `DEBATED`. Good: `2. backed up the CSV
+— RULE: `docs/claude-md/tracks.md` `### Stops that stay``. Bad: `1. kept recurring.csv — RULE: Surgical Changes`.
+`Memory:` records the diff-driven memory pass you run before you stop: each entry written, or `nothing new`.
+After an auto verify pass the hook, never you, adds `Closed: row moved to Done <date> — …` and moves the row,
+or adds `Paused: done not moved — <reason>`. It moves the row only when this block holds `Mode: auto`, a
+numbered decision, `Checks:`, `Memory:`, the `Not done:` auto verify slot with its result, and `Not done:`
+naming the merge — no `<...>` left (`docs/claude-md/tracks.md` `### Auto close-out`).
+With `/verify (yours)`, your pass goes in the `verify` row below: Result `☑ pass`, Notes `/verify by the user, session <id>, commit <sha>`.
+
+## Auto decisions
+
+Mode: auto
+1. <what was decided> — RULE: <the rule>
+2. <what was decided> — FACT: <path>:<line> "<quoted text>"
+3. <what was decided> — DEBATED: <option> (Advocate 1: <its proposal>; Advocate 2: <its proposal>) ⚠ decided for you — please review
+4. <what was decided> — SAFER OPTION: <why> ⚠ decided for you — please review
+Paused: <only when a stop that stays paused the task: which one, and why>
+Checks: tests `<command>` — <result>; reviews <skill — result>; real run `<command>` — printed `<what it printed>` (auto-checked, not /verify)
+Memory: <each entry the memory pass wrote, as `file — entry` | nothing new>
+Not done: merge (yours); <auto verify: running (T182) | auto verify: <result> | /verify (yours), with [admin] only after the one retry also ended blocked>
+
+-->
+
+## Review findings (Stage 4: code-review + security-review, fresh-context reviewer)
+
+Reviewer: qa-expert, fresh context, did not write the code. Commit `cdc0ab291b67ad41befb21e1e880bab6496be166`,
+diff `main...cdc0ab29` (12 files). Scope: the blast radius of `sensitive_hits` / `matching_pattern`
+in `.claude/hooks/pre_tool_sensitive_path.py`, the shipped `.claude/sensitive-paths.txt`,
+`scripts/gen_sandbox_profile.py`, the two docs, and the changed tests. Not reviewed: hook wiring, other
+hooks, the merged T387 list lines (out of scope per the guide).
+
+**Verdict: FAIL** — one P1 (a security regression against `main` on the online approval file, with the
+shipped list). AC 1-6 themselves hold; the P1 is a hole the AC rows do not test.
+
+### P1 — With the shipped list, a folder-level write into `.claude/state` forges an online approval with no ask (regression)
+
+`main` matched the folder token `.claude/state` through the hard-coded `.claude/state/**`. The shipped list
+now guards the approval file by its *name* only (`sensitive-approvals.json`, `.claude/sensitive-paths.txt:28`),
+and `.claude/hooks/pre_tool_sensitive_path.py:960` ties the `cd .claude` rule to a `.claude/state/**` line the
+shipped list does not hold. A Bash call that writes the approval file without naming it is now silent:
+`cp -r <dir>/. .claude/state/`, `cd .claude && cp -r <dir>/. state/`, `tar -xf a.tar -C .claude/state`,
+`rsync -a <dir>/ .claude/state/`, `mv <dir> .claude/state`, `cd .claude && rm -rf state`. In board mode
+`online` the copied `sensitive-approvals.json` is then read as real approvals (`read_approvals`, line 668), so
+the agent approves any listed file for its own task.
+
+Probe (temp projects, shipped list of each side, `CLAUDE_ACTIVE_TASK` set; script
+`/tmp/claude-1000/-home-hungnguyenhuu-workspace-pets-personal-agentic-claude/d46ccdc8-9d96-4dd7-9bdd-3cda0ec898a5/scratchpad/probe.py`):
+```
+== main ==                                           == T398 ==
+online=True  ask    Bash cp -r /tmp/evil/. .claude/state/      online=True  silent Bash cp -r /tmp/evil/. .claude/state/
+online=True  ask    Bash cd .claude && cp -r /tmp/evil/. state/ online=True  silent Bash cd .claude && cp -r /tmp/evil/. state/
+online=True  ask    Bash tar -xf /tmp/a.tar -C .claude/state   online=True  silent Bash tar -xf /tmp/a.tar -C .claude/state
+online=True  ask    Bash rsync -a /tmp/evil/ .claude/state/    online=True  silent Bash rsync -a /tmp/evil/ .claude/state/
+online=True  ask    Bash mv /tmp/evil .claude/state            online=True  silent Bash mv /tmp/evil .claude/state
+online=True  ask    Write .claude/state/sensitive-approvals.json online=True ask Write .claude/state/sensitive-approvals.json
+```
+End to end (`.../scratchpad/e2e.py`: online project, `<evil>/sensitive-approvals.json` = `{"ENG-1": [".env"]}`):
+```
+== main ==
+1 Edit .env before: ask
+2 Bash cp -r <evil>/. .claude/state/ : ask
+3 Edit .env after the copy: silent
+== T398 ==
+1 Edit .env before: ask
+2 Bash cp -r <evil>/. .claude/state/ : silent
+3 Edit .env after the copy: silent
+```
+On `main` step 2 asks; on T398 the whole chain from "asks about `.env`" to "edits `.env` silently" has no prompt.
+The guide's edge case covers only a list *without* the approval-file line; here the line is present.
+`docs/claude-md/tracks.md:172` ("The shipped list guards the hook's own files with three lines") overstates
+the guard. Note: the same folder-copy class already reaches the list itself on `main`
+(`cp -r <dir>/. .claude/` is silent on both sides); T398 extends it to the approval file.
+
+Fix options (the user's choice, since "config only" is a user decision): (a) ship a line that marks the
+folder token `.claude/state` (or the `.claude/state/**` line, which reverses AC 3); (b) keep the list as is
+and write the limit in `tracks.md` and the shipped list's header, so the user decides with it known; (c)
+have `read_approvals` accept only a file the PostToolUse recorder wrote (out of "config only").
+A re-review needs a test for the chosen option.
+
+### P2 — none.
+
+### P3 — Stale docstring: `[admin]` paragraph still says `.claude/state/pending/**` always asks
+
+`.claude/hooks/pre_tool_sensitive_path.py:73-74`: "A call that touches the guard's controls
+(`ADMIN_ASK_PATTERNS`: the approval file and the list; and `.claude/state/pending/**`) still asks". Since T398
+the pending clause holds only when the list has a `.claude/state/**` line (the probe shows
+`Write .claude/state/pending/toolu_x.json` silent with the shipped list). `tracks.md:672-673` was updated;
+the docstring was not.
+
+### P3 — A control line counts only when it reads exactly the bare name
+
+`matching_pattern` (line 415) and `changes_dir` (line 960) compare `entry[0] == name`. A user line
+`.claude/sensitive-paths.txt` or `/sensitive-paths.txt` marks the list but is not a control line, so a
+predicting guide exempts it. The shipped list header documents "reads exactly"; acceptable, noted for users
+who write the path form.
+
+### Checked and fine
+
+- AC 1/3/5: unlisted controls are silent, a `!` line unmarks (`test_t398_config_only.py`, probe rows above).
+- AC 2/4: shipped list asks for the list and the approval file; guide prediction and a later `.claude/**`
+  line do not lower the treatment (`stricter` over control lines, lines 408-417); `[admin]` still asks for
+  `ADMIN_ASK_PATTERNS` hits (line 867).
+- An unreadable list still asks (`main`, lines 1049-1053, unchanged).
+- `gen_sandbox_profile.py:82` drops control lines from the Read/Edit loop, so they get only the Edit deny.
+- Stale-reference grep (`always sensitive`, `hard-coded`, `PROTECTED_PATTERNS`) outside `tasks/`, `memory/`
+  and the board: only the P3 docstring above.
+
+### Test runs (reviewer, worktree at `cdc0ab29`)
+
+```
+$ python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t398_config_only.py .claude/hooks/tests/test_t316_list_self_protect.py .claude/hooks/tests/test_t314_fix_round.py .claude/hooks/tests/test_pre_tool_sensitive_path.py tests/test_subagent_sandbox_profile.py
+93 passed, 68 subtests passed in 9.92s
+
+$ python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests tests/test_subagent_sandbox_profile.py
+FAILED .claude/hooks/tests/test_bugfix_evidence_parity.py (5 tests)
+FAILED .claude/hooks/tests/test_memory_channel_and_budget.py (4 tests)
+FAILED .claude/hooks/tests/test_merge_gate_guard.py::test_the_allowlist_names_the_tasks_that_own_rules_in_the_gate
+FAILED .claude/hooks/tests/test_token_audit_format.py::test_memory_md_hot_tier_stays_within_char_budget
+11 failed, 6434 passed, 7 skipped, 478 subtests passed in 360.10s (0:06:00)
+
+$ python3 scripts/gen_sandbox_profile.py --check; echo "check exit=$?"
+check exit=0
+```
+All 11 failures are in the groups the spawn prompt names as failing without this change (bugfix evidence
+parity, memory budget, merge gate allowlist); none is in a file this diff touches. The tests pass, but they
+do not cover the P1: no test writes into `.claude/state` at folder level with the shipped list.
+
+## Evidence
+
+| Check | Result | Notes / output snippet |
+|-------|--------|------------------------|
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☐ pass / ☐ fail | [test file path(s) — required before Done] |
+| Verification command run | ☐ pass / ☐ fail | [paste actual output] |
+| Negative cases hold | ☐ pass / ☐ fail | [paste the red run against the prior content, or the mutation diff (`git diff --stat`, non-empty) before each verdict] |
+| verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☐ pass / ☐ fail | [what was reviewed vs. skipped, and why] |
+| Full smoke suite still green (no regression) | ☐ pass / ☐ fail | |
+| **Companion score (easy-verifier)** | ☐ pass / ☐ fail / ☐ N/A | [`overall` and `change_risk` as the tool returned them, the scope, the ref, and the absolute path of the verifier report after a literal `report:` label — e.g. "overall 86 (>= 80), change_risk pass, scope changes, ref `main...HEAD`, report: `/home/me/.easy-verifier-reports/kit/score_changes_20261028T0530Z.html`". The gate reads the path that follows `report:` and nothing else, so with no label, or a path that is absent, the row is unscored — write ☑ N/A instead. ☑ N/A with a reason when neither companion tool was run: the merge gate blocks on ☑ fail only, never on an absent or N/A row] |
+| **UI: Visual regression (diff or verdict pasted)** | ☐ pass / ☐ fail / ☐ N/A | [screenshot path or LLM verdict — required for UI tasks, Hard-Stop Gate 6] |
+| **UI: Design-system compliance (tokens/colors/typography verified)** | ☐ pass / ☐ fail / ☐ N/A | [method used + output] |
+| **UI: Responsiveness at target viewports** | ☐ pass / ☐ fail / ☐ N/A | [viewports tested, any overflow findings] |
+
+---
+
+## Demonstration
+
+> Anchors what this task delivered to an observable before/after pair. BEFORE has no `N/A` path:
+> if the task changes executable code, BEFORE is a pasted, timestamped terminal capture taken
+> **before any implementation commit exists**; if it does not (docs, templates, skill-instruction
+> text), BEFORE is the **verbatim prior content** of what changed — a quoted excerpt, not a command.
+
+**BEFORE**: red run of the new tests before the implementation commit (they were committed alone in `68c04b0f`; no timestamp was saved with the output):
+```
+$ python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t398_config_only.py
+FAILED .claude/hooks/tests/test_t398_config_only.py::UnlistedPaths::test_ac1_cd_claude_is_silent
+FAILED .claude/hooks/tests/test_t398_config_only.py::UnlistedPaths::test_ac5_a_negation_unmarks_a_control
+FAILED .claude/hooks/tests/test_t398_config_only.py::ShippedList::test_ac2_shipped_list_names_the_controls
+FAILED .claude/hooks/tests/test_t398_config_only.py::ShippedList::test_ac3_other_state_files_are_silent
+19 failed, 6 passed, 3 subtests passed in 1.77s
+```
+
+**AFTER**: [same command, post-change] OR [verbatim excerpt of the new content]
+
+**DELTA**: [one sentence — what a user can now do that they could not before]
+
+**WITNESS**: [who ran it and when — derived from `memory/event-trace/Txxx.jsonl`, never the
+implementing agent alone]
