@@ -33,7 +33,8 @@ HOOKS = os.path.join(ROOT, ".claude", "hooks")
 ROW = re.compile(r"^- \[([ x~])\] \*\*(T\d+)\*\*", re.M)
 MOVED_NAME = re.compile(r"(?<![\w/.-])((?:BRAINSTORMING_LOG|PRD)_[A-Za-z0-9-]+\.md)")
 DONE_TITLE = "Done"
-CLOSED_TITLE = "Closed (investigated, will not do)"
+CLOSED_TITLE = "Closed (investigated, will not do)"  # the fixture's key, frozen at T215
+CLOSED_HEADING = "Closed (will not do)"  # the live heading, the one board/render.py writes
 
 sys.path.insert(0, os.path.join(HOOKS, "lib"))
 import auto_mode as am  # noqa: E402
@@ -172,11 +173,13 @@ def test_hook_parsers_still_place_every_frozen_task():
     board = _board()
     find = _validate_guide().find_kanban_section
     done_now = {tid for tid, _ in am.board_rows(board, (DONE_TITLE,))}
-    closed_now = {tid for tid, _ in am.board_rows(board, (CLOSED_TITLE,))}
+    closed_now = {tid for tid, _ in am.board_rows(board, (CLOSED_HEADING,))}
     for tid in sections["Done"]:
         assert tid in done_now, f"{tid} left Done (auto_mode.board_rows)"
         assert find(tid) == "Done", f"{tid}: find_kanban_section -> {find(tid)}"
-    for tid in sections[CLOSED_TITLE]:
+    # The T215 reader ran past `## Blocked`, so the fixture also counts its Blocked IDs as
+    # Closed; those are checked below, wherever their rows now are.
+    for tid in set(sections[CLOSED_TITLE]) - set(sections["Blocked"]):
         assert tid in closed_now, f"{tid} left Closed (auto_mode.board_rows)"
     on_board = {m.group(2) for m in ROW.finditer(board)}
     for title in ("Todo", "In Progress", "Ready for Review", "Blocked"):
