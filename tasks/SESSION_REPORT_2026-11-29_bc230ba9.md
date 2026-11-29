@@ -55,6 +55,20 @@ Todo tickets T400, T397, T396, T386 are not ready: each depends on a ticket that
 |---|---------------------|---------------|----------|
 | 1-n | Guide ACs | met | `tasks/TASK_REVIEW_T385.md`: Reviewer round 3 PASS at `b72c8eda`; `/verify` by the user pass at `3e8ab0ed`; tests row `tests/test_cwd_guard_t385.py` |
 
+## T386 — Tests that read live state, or race the hook, fail now and then
+
+**Outcome:** verify `blocked` on `ef2dcd8f` (SKIP on a test-only diff); Reviewer: T386 round 2 PASS at `8b67ebf3`; not merged
+
+| # | Acceptance Criteria | met / not met | Evidence |
+|---|---------------------|---------------|----------|
+| 1 | Parity tests read only their sandbox | met | `test_t386_ac1_a_parked_worktree_report_is_not_read_by_the_sandbox`; mutation `6 failed` |
+| 2 | `_wait_row` waits through a half-written file | met | `test_ac2_*` (3 tests); mutations `2 failed`, `1 failed` |
+| 3 | Wider scopes caught | met | `test_ac3_a_wider_scope_*` (5 cases); mutation `5 failed` |
+| 4 | Guard runs for `.claude/hooks/tests` | met | `test_ac4_*`; mutation `2 failed` |
+| 5 | Deleted directory restored | met | `test_ac5_*` |
+
+Follow-up: T402 (the hook's `write_row` truncates before it writes).
+
 ## End
 
-Nothing else is ready: the Todo tickets depend on tickets that are not Done, and every In Progress ticket waits on the owner. Session report ends here.
+T386 waits for your `/verify T386`, then `merge T386?`. Nothing else is ready: the Todo tickets depend on tickets that are not Done, and every In Progress ticket waits on the owner. Session report ends here.
