@@ -10,9 +10,8 @@ T315 is closed. These rows cannot move without you or another session
 
 | Ticket | Reason | Needs from you |
 |--------|--------|----------------|
-| T315 | Its AC 5 contradicts the merged T377 rule, which already answers the request behind it | `T315: drop` (recommended) or `T315: build` |
 | T398 | Its branch needs `main` merged in, which the merge gate refuses to agents | Merge `main` into `fix/t398-config-only` (session `-ae`); its Stage 4 has not started |
-| T343, T385, T394 | Waiting for your own verify run | Type `/verify T343`, `/verify T385`, `/verify T394` (T343 also needs a new reviewer before a merge) |
+| T343, T394 | Waiting for your own verify run | Type `/verify T343`, `/verify T394` (T343 also needs a new reviewer before a merge) |
 | T117 | Review of the sample run | `T117: ok` or `T117: Codex required` |
 | T395 | Key-check thresholds | `T395: A`, `T395: B` or `T395: limit` |
 | T351 | Release repo choice, then a push-token secret | `T351: yes` or another repo |
@@ -42,8 +41,6 @@ unmerged, last commit `4edae644`)
   (claim folder, board row). This session wrote no record, test run, Debate or review for it.
 - Commits: this report, the first T315 board note on `main`, and the T315 parking report on its branch.
   Nothing was merged or pushed.
-- The T315 parking row in `PROJECT_KANBAN.md` is **not committed**: the file also holds another session's
-  uncommitted T398 row, and the merge/push gate refused the command that would have committed only my change
-  (`cannot tell: the command may run git push, merge or pull in a hidden form`). The next board commit
-  carries it.
+- T385: your `/verify` passed at `3e8ab0ed`; session `-1e` holds it (claim folder). T386 is ready once T385
+  is Done.
 - T382: session `-93` began to resume it, then reported that it parked it again (it still needs `resume T382`).
