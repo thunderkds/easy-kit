@@ -7,7 +7,9 @@ Use `monkeypatch.chdir`, which undoes itself.
 
 Two autouse fixtures: one per test (T385), one per module (T386), so a module-scoped fixture,
 `setup_module`, `teardown_module` or `setUpClass` that moves is caught too. `tests/conftest.py` and
-`.claude/hooks/tests/conftest.py` both load them. A chdir at import time is not caught.
+`.claude/hooks/tests/conftest.py` both load them. A class-scoped offender is caught at the end of
+its module, not of its class. Not caught: a chdir at import time, and a session-scoped fixture that
+moves (its directory becomes every guard's starting point).
 """
 import os
 

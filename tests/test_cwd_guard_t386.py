@@ -157,3 +157,21 @@ def test_ac2_wait_row_still_fails_when_the_row_never_comes(tmp_path, monkeypatch
     monkeypatch.setattr(tav, "WAIT_S", 0.3)
     with pytest.raises(AssertionError, match="never wrote the verify row"):
         tav._wait_row(tmp_path)
+
+
+def test_ac2_wait_row_waits_through_a_row_cut_off_mid_line(tmp_path):
+    review = tmp_path / "tasks" / f"TASK_REVIEW_{tav.TASK}.md"
+    review.parent.mkdir()
+    review.write_text("# r\n\n| verify | ☑ pa")  # the hook's write is half done
+
+    def finish():
+        time.sleep(0.3)
+        review.write_text("# r\n\n" + ROW)
+
+    t = threading.Thread(target=finish)
+    t.start()
+    try:
+        result, notes = tav._wait_row(tmp_path)
+    finally:
+        t.join()
+    assert result == "☑ pass" and "auto-run by hook" in notes
