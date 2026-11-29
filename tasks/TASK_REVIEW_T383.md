@@ -13,9 +13,10 @@ Mode: auto
 4. Round 2 open findings (one P2 test weakness, three P3) are not fixed on this branch; they are registered in T393, because a code change after the review pass needs a third review round — SAFER OPTION: merge the reviewed code as it is ⚠ decided for you — please review
 Checks: tests `python3 -m pytest -q -p no:cacheprovider tests/test_t383_mcp_team.py tests/test_board_init.py tests/test_board_missing_key.py tests/test_pull_moments.py` — `59 passed, 6 subtests passed`; reviews — `Reviewer: T383` round 1 FAIL at `0d5be3d8`, round 2 PASS at `695c0dfe`; `code-review` Skill by the Supervisor over both rounds: no P0 or P1 left; real run — reviewer's probe with a replaced network: `pull` exit 0, offline `push comment` queued; full smoke suite not run (auto-checked, not /verify)
 Memory: `memory/learnings.md` — "A lookup added to a shared factory broke the offline queue (T383, 2026-11-29)" (committed on main)
-Not done: merge (admin: after the auto verify pass); auto verify: running (T182)
+Not done: merge (admin: after the auto verify pass); auto verify: ☑ pass (session a96bda18-dad5-4cf4-9813-fc8c861ca4f1, commit b5e1731d21c96321ac34453d91b1e6863d79720a, log .claude/verify-runs/T383-b5e1731d21c9.log)
 
 ---
+Closed: row moved to Done 2026-11-29 — auto verify pass (session a96bda18-dad5-4cf4-9813-fc8c861ca4f1, commit b5e1731d21c96321ac34453d91b1e6863d79720a); Gates 5 and 6 checked
 
 ## Reviewer findings
 
@@ -139,7 +140,7 @@ None.
 | **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass / ☐ fail | Round 2 (`695c0dfe`): `tests/test_t383_mcp_team.py` (AC 1-6, 20 tests). On a scratch copy, `TEAM_COMMANDS` added so the file collects: `main`'s `board_sync.py` → `20 failed` (some, such as AC 5, only because `resolve_team` is absent there); round 1 code `0d5be3d8` → `9 failed, 11 passed`. Gap: finding 5 |
 | Verification command run | ☑ pass / ☐ fail | Round 2: `python3 -m pytest -q -p no:cacheprovider tests/test_t383_mcp_team.py tests/test_board_init.py tests/test_board_missing_key.py tests/test_pull_moments.py` → `59 passed, 6 subtests passed in 14.72s` |
 | Negative cases hold | ☑ pass / ☐ fail | Round 2, mutations on a scratch copy: drop `pull` `2 failed`; add `push` `3 failed`, `decide` `2 failed`, `flush` `1 failed`, `update` `1 failed`; no `resolve_team` call `5 failed`; resolve for every command `3 failed`; no casefold `6 failed`; no id guard `1 failed`; no early return `1 failed`; no redaction `1 failed`; empty tuple `2 failed`; restored `20 passed`. **Survived**: drop `create` `19 passed`, drop `triage` `19 passed` (finding 5, P2). Offline probes of round 1 findings 1 and 3 now hold |
-| verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
+| verify | ☑ pass | auto-run by hook, session a96bda18-dad5-4cf4-9813-fc8c861ca4f1, commit b5e1731d21c96321ac34453d91b1e6863d79720a, log .claude/verify-runs/T383-b5e1731d21c9.log — pass |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass / ☐ fail | Reviewed the 3 changed files, the Linear adapter, pull moments. Other modules skipped: unchanged and not callers |
 | Full smoke suite still green (no regression) | ☐ pass / ☐ fail | Not run in full (caller: only tests that touch the change). Round 2: every `tests/*.py` that names `board_sync`: `448 passed, 6 subtests passed in 178.57s`; `.claude/hooks/tests/test_merge_gate_my_tasks.py` and `test_merge_gate_push_scope.py`: `144 passed in 33.08s` |
 | **Companion score (easy-verifier)** | ☐ pass / ☐ fail / ☑ N/A | Not run by this reviewer |
