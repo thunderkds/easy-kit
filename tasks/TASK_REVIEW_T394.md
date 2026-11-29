@@ -8,7 +8,7 @@ Mode: auto
 1. Code and tests were written before this task guide, against Hard-Stop Gate 1; the guide was written next, before any review — RULE: `AGENTS.md` § Permanent Rules ⚠ decided for you — please review
 2. R2-P3-3 (watch note wording) and P3-9 (card height) stay open: the board row does not name them — RULE: `tasks/TASK_GUIDE_T394.md` § Requirement
 3. Round 1 findings are all fixed on the branch, then reviewed again — RULE: `docs/claude-md/pipeline-stages.md` § Stage 4
-4. Sensitive-path hook, not asked under `[admin]`: one Bash call named `.env` as test text (`**.env** is secret`); no such file was read or written — RULE: `docs/claude-md/tracks.md` § Admin tag
+4. Sensitive-path hook, not asked under `[admin]`: two Bash calls named a dotenv file only as test text; no such file was read or written — RULE: `docs/claude-md/tracks.md` § Admin tag
 Checks: tests `python3 -m pytest -q -p no:cacheprovider tests/test_t394_board_view_cases.py tests/test_t362_board_view.py` — `45 passed`; reviews — pending; real run — old and new script rendered the same cards for the main checkout's board (350 pieces, 0 differ) (auto-checked, not /verify)
 Memory: pending
 Not done: merge (admin: after the auto verify pass); auto verify: running (T182)
