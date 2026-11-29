@@ -23,18 +23,21 @@ RELOAD_S = 15  # watch mode: how often the open page reloads itself
 FOLDED = ("Done", "Closed")
 
 # A task row: `- [ ] **T001** — …`; a `*` bullet and an unbolded task or tracker ID count too.
-ROW = re.compile(r"[-*] \[[ xX~]\] (?:\*\*(?P<id>[^*]+)\*\*|(?P<bare>(?:T\d+|[A-Z][A-Z0-9]*-\d+)(?![\w-])))"
-                 r"\s*(?:[—–-]\s*)?(?P<rest>.*)")
+# An unbolded ID counts only before a dash, a `|` or the end of the line (`UTF-8 handling` is prose).
+ROW = re.compile(r"[-*] \[[ xX~]\] (?:\*\*(?P<id>[^*]+)\*\*|(?P<bare>T\d+|[A-Z][A-Z0-9]*-\d+)"
+                 r"(?=\s*(?:[—–|]|-\s|$)))\s*(?:[—–-]\s*)?(?P<rest>.*)")
 # A code span, an escaped character (online board rows escape `|` and friends), a separator, or text.
-TOKEN = re.compile(r"(?P<code>``(?:[^`]|`(?!`))*``|`[^`]*`)|\\(?P<escaped>[\\`*#|()<>])"
-                   r"|(?P<sep>\|)|(?P<text>[^`\\|]+|.)")
-# A `**bold**` pair. A lone `**` (a glob such as `src/**/x` or `**.py,**.js`) is not one. A pair
-# holds no further `**`, so a field full of openers is read once, not once per opener.
-BOLD = re.compile(r"(?<![\w/])\*\*(?=[^\s/.])((?:(?!\*\*).)+?)(?<=[^\s/,])\*\*(?![\w/])")
+# A code span closes at the next run of as many backticks as opened it.
+TOKEN = re.compile(r"(?P<code>(?<!(?<!\\)`)(?P<ticks>`+)(?!`)(?P<body>.*?)(?<!`)(?P=ticks)(?!`))"
+                   r"|\\(?P<escaped>[\\`*#|()<>])|(?P<sep>\|)|(?P<text>[^`\\|]+|.)")
+# A `**bold**` pair. A lone `**` (a glob such as `src/**/x` or `**.py,**.js`) is not one: a pair
+# does not close on a `,**.x` glob list, and holds no further opener, so many openers are read once.
+OPENER = r"(?<![\w/])\*\*(?=[^\s/])"
+BOLD = re.compile(OPENER + r"((?:(?!" + OPENER + r").)+?)(?<=[^\s/])\*\*(?![\w/])(?!(?<=,\*\*)\.\w)")
 # A backtick alone between spaces, or between two letters (`don`t`), bounds no code span.
 STRAY = re.compile(r"(?<!\S)`(?!\S)|(?<=[^\W\d_])`(?=[^\W\d_])")
 HELD = "\x01"  # stands for a stray backtick while the text is read
-LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
+LINK = re.compile(r"\[([^\[\]]*)\]\((?:[^()]|\([^()]*\))*\)")
 LABELS = (("complexity", re.compile(r"C[0-3]")),
           ("risk", re.compile(r"Risk: (?:Low|Med|Medium|High)")),
           ("priority", re.compile(r"P[0-3]")))
@@ -42,6 +45,13 @@ LABELS = (("complexity", re.compile(r"C[0-3]")),
 
 def unpaired(text):
     return any(token.group("text") == "`" for token in TOKEN.finditer(text))
+
+
+def spans_look_right(text):
+    """False when a code span ends in a space it does not start with: its "closing" backtick is
+    most likely the opener of the next span."""
+    return all(not (body.endswith(" ") and not body.startswith(" "))
+               for body in (token.group("body") or "" for token in TOKEN.finditer(text)))
 
 
 def hold_strays(text):
@@ -58,7 +68,7 @@ def split_fields(text):
     """`text` split at each `|` that is not escaped and not inside a code span. When the spans
     cannot be told apart, every unescaped `|` splits."""
     marked, clear = hold_strays(text)
-    if not clear:
+    if not clear and not spans_look_right(marked):
         return [field.strip() for field in re.split(r"(?<!\\)\|", marked)]
     fields = [""]
     for token in TOKEN.finditer(marked):
@@ -75,7 +85,7 @@ def inline(text):
     for token in TOKEN.finditer(hold_strays(text.replace("\0", ""))[0]):
         code, escaped = token.group("code"), token.group("escaped")
         if code:
-            ticks = 2 if code.startswith("``") else 1
+            ticks = len(token.group("ticks"))
             kept.append(f"<code>{html.escape(code[ticks:-ticks])}</code>")
         elif escaped:
             kept.append(html.escape(escaped))
@@ -87,11 +97,17 @@ def inline(text):
     return re.sub("\0(\\d+)\0", lambda hit: kept[int(hit[1])], plain).replace(HELD, "`")
 
 
+def is_rule(line):
+    """The `|---|---|` line under a table header."""
+    return line.startswith("|") and set(line.strip()) <= set("|-: ")
+
+
 def parse(board):
     """`[(section name, [(task id, fields)])]` in board order: each `###` section under `## Board`,
     and `## Blocked`. A row is a checkbox line, or a table line under Blocked."""
     sections, area, rows, table_head = [], None, None, False
-    for line in board.splitlines():
+    lines = board.splitlines()
+    for number, line in enumerate(lines):
         if line.startswith("## "):
             area, rows = line[3:].strip(), None
             if area == "Blocked":
@@ -107,12 +123,14 @@ def parse(board):
         elif area == "Blocked" and line.startswith("|"):
             cells = split_fields(line.strip().strip("|"))
             task_id = LINK.sub(r"\1", cells[0]).strip("* ")
-            if set(line.strip()) <= set("|-: "):
+            if is_rule(line):
                 table_head = False
-            elif not table_head and task_id.strip("—–- ") and "[NNN]" not in task_id:  # template row
+                continue
+            # A later table's header: the first line of its block, with a rule under it.
+            header = (number + 1 < len(lines) and is_rule(lines[number + 1])
+                      and not lines[number - 1].startswith("|"))
+            if not (table_head or header) and task_id.strip("—–- ") and "[NNN]" not in task_id:
                 rows.append((task_id, cells[1:] or [""]))
-        elif area == "Blocked":
-            table_head = True  # a line outside a table ends it; the next table has its own header
     return sections
 
 

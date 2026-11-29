@@ -1,4 +1,5 @@
 """T394: the cases the T362 review round 2 left open in `scripts/board_view.py`."""
+import select
 import subprocess
 import sys
 import time
@@ -97,8 +98,77 @@ def test_watch_names_the_page_it_could_not_rewrite(tmp_path):
         out.unlink()
         out.mkdir()
         board.write_text(todo("- [ ] **T1** — one, renamed"), encoding="utf-8")
+        assert select.select([proc.stderr], [], [], 20)[0], "no message about the failed write"
         line = proc.stderr.readline()
     finally:
         proc.kill()
         proc.communicate(timeout=20)
     assert "page.html" in line and ".tmp" not in line, line
+
+
+# ---- review round 1 ----
+
+@pytest.mark.parametrize("between", ["", "<!-- rows below -->", " | T2 | indented |", "T9 | no leading pipe"])
+@pytest.mark.parametrize("after", [0, 1])
+def test_a_line_between_blocked_rows_hides_no_row(tmp_path, between, after):
+    rows = ["| T1 | a |", "| T3 | c |"]
+    rows.insert(after, between)
+    board = "## Blocked\n\n| Task | Reason |\n|---|---|\n" + "\n".join(rows) + "\n"
+    ids = Page(render(tmp_path, board)[0]).section("Blocked")["ids"]
+    assert ids == ["T1", "T3"]
+
+
+def test_a_dash_placeholder_row_hides_no_row_above_it(tmp_path):
+    board = "## Blocked\n\n| Task | Reason |\n|---|---|\n| T1 | a |\n| - | - |\n| T3 | c |\n"
+    assert Page(render(tmp_path, board)[0]).section("Blocked")["ids"] == ["T1", "T3"]
+
+
+@pytest.mark.parametrize("text,shown", [
+    ("**.env** is secret", ".env is secret"),
+    ("**.claude/settings.json** changed", ".claude/settings.json changed"),
+    ("**.NET** port", ".NET port"),
+    ("**...and** more", "...and more"),
+    ("**Fixed,** then", "Fixed, then"),
+    ("**guard src/**/x** now", "guard src/**/x now"),
+])
+def test_bold_around_dots_commas_and_globs(tmp_path, text, shown):
+    html, _ = render(tmp_path, todo("- [ ] **T1** — %s | C1" % text))
+    assert title_of(html) == shown
+
+
+def test_a_triple_backtick_span_keeps_its_pipe(tmp_path):
+    html, _ = render(tmp_path, todo("- [ ] **T1** — Use ```a | b``` here | C1"))
+    assert title_of(html) == "Use <code>a | b</code> here"
+
+
+@pytest.mark.parametrize("line", ["- [ ] UTF-8 handling in the reader", "- [ ] SHA-256 check", "- [ ] GPT-4 trial",
+                                  "- [ ] ISO-8601 dates", "- [ ] T394's follow-up", "- [ ] T5: colon"])
+def test_a_word_that_looks_like_an_id_is_not_a_task(tmp_path, line):
+    assert Page(render(tmp_path, todo(line))[0]).section("Todo")["ids"] == []
+
+
+@pytest.mark.parametrize("line", ["- [ ] T5", "- [ ] T5 - hyphen", "- [ ] T5 | C1", "- [ ] T5—tight"])
+def test_a_bare_id_before_a_dash_pipe_or_end_is_a_task(tmp_path, line):
+    assert Page(render(tmp_path, todo(line))[0]).section("Todo")["ids"] == ["T5"]
+
+
+def test_a_stray_tick_after_a_closed_span_keeps_the_span(tmp_path):
+    html, _ = render(tmp_path, todo("- [ ] **T1** — Run `a | b`, the tick` mark | C1"))
+    assert title_of(html) == "Run <code>a | b</code>, the tick` mark"
+
+
+def test_spans_that_cannot_be_told_apart_split_at_every_pipe(tmp_path):
+    card = card_of(render(tmp_path, todo("- [ ] **T1** — A `tick | C1 | see `x`"))[0], "T1")
+    assert ">C1</span>" in card and "<li>see <code>x</code></li>" in card
+
+
+def test_a_blocked_cell_full_of_brackets_renders_fast(tmp_path):
+    board = "## Blocked\n\n| Task | Why |\n|---|---|\n| " + "[" * 40000 + " | x |\n"
+    start = time.monotonic()
+    render(tmp_path, board)
+    assert time.monotonic() - start < 5
+
+
+def test_a_link_with_parentheses_shows_its_text(tmp_path):
+    board = "## Blocked\n\n| Task | Why |\n|---|---|\n| [T7](http://x/a_(b)) | y |\n"
+    assert Page(render(tmp_path, board)[0]).section("Blocked")["ids"] == ["T7"]
