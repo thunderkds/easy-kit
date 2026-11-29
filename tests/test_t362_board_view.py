@@ -4,6 +4,7 @@ Each test names the Acceptance Criterion of `tasks/TASK_GUIDE_T362.md` it covers
 """
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -170,10 +171,12 @@ def test_ac6_board_text_is_escaped_and_pipes_in_code_do_not_split(tmp_path):
 
 
 def test_ac6_hostile_id_and_heading_stay_text(tmp_path):
-    board = '## Board\n\n### Todo "><img src=x>\n- [ ] **T009** — "><img src=x onerror=1> | C1\n'
+    board = ('## Board\n\n### Todo "><img src=x>\n- [ ] **T009** — "><img src=x onerror=1> | C1\n'
+             '- [ ] **"><img src=y>** — t | "><img src=z>\n')
     html, _ = render(tmp_path, board)
-    assert "<img" not in html
-    assert Page(html).sections[0]["ids"] == ["T009"]
+    page = Page(html)
+    assert "<img" not in html and "img" not in page.tags
+    assert page.sections[0]["ids"] == ["T009", '"><img src=y>']
 
 
 def test_ac6_no_script_and_no_network_policy(tmp_path):
@@ -258,3 +261,86 @@ def test_ac8_manifest_and_docs_name_the_script():
     assert "scripts/board_view.py" in manifest
     docs = (ROOT / "site" / "docs.html").read_text(encoding="utf-8")
     assert "python3 scripts/board_view.py --watch" in docs
+
+
+def card_of(html, task_id):
+    return re.search(rf'<article[^>]*data-task="{task_id}".*?</article>', html, re.S).group(0)
+
+
+def test_ac2_the_screen_order_is_the_board_order(tmp_path):
+    html, _ = render(tmp_path)
+    css = re.search(r"<style>.*?</style>", html, re.S).group(0)
+    assert not re.search(r"(?<![-\w])order\s*:|grid-row|column-reverse|row-reverse", css), css
+
+
+def test_ac2_a_title_is_cut_only_where_details_can_open_it(tmp_path):
+    css = re.search(r"<style>.*?</style>", render(tmp_path)[0], re.S).group(0)
+    clamps = [rule for rule in css.split("}") if "line-clamp" in rule]
+    assert len(clamps) == 1 and ".card:has(details:not([open])) .title" in clamps[0]
+
+
+def test_ac2_rows_in_other_shapes_still_show(tmp_path):
+    board = ("## Board\n\n### Done\n- [X] **T4** — upper\n\n## Blocked\n\n"
+             "  | Task | Reason | Waiting on |\n| Task | Reason | Waiting on |\n|---|---|---|\n"
+             "| [T7](tasks/x.md) | vendor | them |\n| **T008** | vendor | them |\n| T[NNN] | x | y |\n")
+    page = Page(render(tmp_path, board)[0])
+    assert page.section("Done")["ids"] == ["T4"]
+    assert page.section("Blocked")["ids"] == ["[T7](tasks/x.md)", "T008"]
+
+
+def test_ac2_backticks_double_and_unpaired(tmp_path):
+    board = ("## Board\n\n### Todo\n- [ ] **T1** — Handle the ` char | dev | C2 | Risk: High | P0 | see `x`\n"
+             "- [ ] **T2** — Use ``a|b`` here | C1\n")
+    html, _ = render(tmp_path, board)
+    assert "Risk: High" in card_of(html, "T1").split("<details>")[0]
+    assert "<code>a|b</code> here" in card_of(html, "T2") and "C1</span>" in card_of(html, "T2")
+
+
+def test_ac2_bold_marks_go_and_a_glob_stays(tmp_path):
+    board = ("## Board\n\n### Todo\n- [ ] **T1** — **Replies use `x` plainly.** guard src/**/secret | C1\n")
+    card = card_of(render(tmp_path, board)[0], "T1")
+    assert "Replies use <code>x</code> plainly. guard src/**/secret" in card
+
+
+def test_ac2_an_empty_last_updated_line_takes_no_other_line(tmp_path):
+    html, _ = render(tmp_path, "**Last updated**:\n\n## Board\n\n### Todo\n")
+    assert "Last updated" not in html
+
+
+def test_ac4_watch_page_says_that_reload_closes_details(tmp_path):
+    board = tmp_path / "PROJECT_KANBAN.md"
+    board.write_text(BOARD, encoding="utf-8")
+    proc = subprocess.Popen([sys.executable, str(SCRIPT), "--watch"], cwd=tmp_path,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        assert proc.stdout.readline().strip().endswith("board.html")
+        proc.send_signal(signal.SIGINT)
+        _, err = proc.communicate(timeout=20)
+    finally:
+        proc.kill()
+    assert proc.returncode == 0 and "Traceback" not in err, err
+    assert "closes opened details" in (tmp_path / "reports" / "board.html").read_text(encoding="utf-8")
+
+
+def test_ac4_a_bad_interval_is_refused(tmp_path):
+    (tmp_path / "PROJECT_KANBAN.md").write_text(BOARD, encoding="utf-8")
+    for bad in ("nan", "inf", "0", "-1"):
+        result = run(tmp_path, "--watch", "--interval", bad)
+        assert result.returncode == 2 and "Traceback" not in result.stderr, bad
+
+
+def test_ac5_the_page_is_as_private_as_the_board(tmp_path):
+    board = tmp_path / "PROJECT_KANBAN.md"
+    board.write_text(BOARD, encoding="utf-8")
+    board.chmod(0o600)
+    assert run(tmp_path).returncode == 0
+    assert (tmp_path / "reports" / "board.html").stat().st_mode & 0o777 == 0o600
+
+
+def test_ac7_the_error_names_what_failed(tmp_path):
+    assert "cannot read PROJECT_KANBAN.md" in run(tmp_path).stderr
+    (tmp_path / "PROJECT_KANBAN.md").write_text(BOARD, encoding="utf-8")
+    (tmp_path / "folder").mkdir()
+    result = run(tmp_path, "--out", "folder")
+    assert result.returncode == 2 and "cannot write folder:" in result.stderr
+    assert ".tmp" not in result.stderr and list(tmp_path.glob("*.tmp")) == []

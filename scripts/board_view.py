@@ -10,6 +10,7 @@ untrusted: all of it is HTML-escaped, the page has no script and loads nothing.
 """
 import argparse
 import html
+import math
 import os
 import re
 import sys
@@ -21,16 +22,22 @@ OUT = os.path.join("reports", "board.html")
 RELOAD_S = 15  # watch mode: how often the open page reloads itself
 FOLDED = ("Done", "Closed")
 
-ROW = re.compile(r"- \[[ x~]\] \*\*(?P<id>[^*]+)\*\*\s*(?:[—–-]\s*)?(?P<rest>.*)")
+ROW = re.compile(r"- \[[ xX~]\] \*\*(?P<id>[^*]+)\*\*\s*(?:[—–-]\s*)?(?P<rest>.*)")
 # A code span, an escaped character (online board rows escape `|` and friends), a separator, or text.
-TOKEN = re.compile(r"(?P<code>`[^`]*`)|\\(?P<escaped>[\\`*#|()<>])|(?P<sep>\|)|(?P<text>[^`\\|]+|.)")
+TOKEN = re.compile(r"(?P<code>``(?:[^`]|`(?!`))*``|`[^`]*`)|\\(?P<escaped>[\\`*#|()<>])"
+                   r"|(?P<sep>\|)|(?P<text>[^`\\|]+|.)")
+# A `**bold**` pair. A lone `**` (a glob such as `src/**/x`) is not one.
+BOLD = re.compile(r"(?<![\w/])\*\*(?=[^\s/])(.+?)(?<=[^\s/])\*\*(?![\w/])")
 LABELS = (("complexity", re.compile(r"C[0-3]")),
           ("risk", re.compile(r"Risk: (?:Low|Med|Medium|High)")),
           ("priority", re.compile(r"P[0-3]")))
 
 
 def split_fields(text):
-    """`text` split at each `|` that is not escaped and not inside a code span."""
+    """`text` split at each `|` that is not escaped and not inside a code span. With an odd
+    number of backticks the spans cannot be told apart, so every unescaped `|` splits."""
+    if len(re.findall(r"(?<!\\)`", text)) % 2:
+        return [field.strip() for field in re.split(r"(?<!\\)\|", text)]
     fields = [""]
     for token in TOKEN.finditer(text):
         if token.group("sep"):
@@ -42,16 +49,20 @@ def split_fields(text):
 
 def inline(text):
     """Board text as safe HTML: escaped, code spans as `<code>`, bold marks dropped."""
-    parts = []
-    for token in TOKEN.finditer(text):
-        code = token.group("code")
+    parts, kept = [], []  # `kept`: pieces the bold rule must not read, put back after it
+    for token in TOKEN.finditer(text.replace("\0", "")):
+        code, escaped = token.group("code"), token.group("escaped")
         if code:
-            parts.append(f"<code>{html.escape(code[1:-1])}</code>")
-        elif token.group("escaped"):
-            parts.append(html.escape(token.group("escaped")))
+            ticks = 2 if code.startswith("``") else 1
+            kept.append(f"<code>{html.escape(code[ticks:-ticks])}</code>")
+        elif escaped:
+            kept.append(html.escape(escaped))
         else:
-            parts.append(html.escape(token.group(0).replace("**", "")))
-    return "".join(parts)
+            parts.append(html.escape(token.group(0)))
+            continue
+        parts.append(f"\0{len(kept) - 1}\0")
+    plain = BOLD.sub(r"\1", "".join(parts))
+    return re.sub("\0(\\d+)\0", lambda hit: kept[int(hit[1])], plain)
 
 
 def parse(board):
@@ -73,10 +84,11 @@ def parse(board):
             rows.append((hit["id"].strip(), split_fields(hit["rest"])))
         elif area == "Blocked" and line.startswith("|"):
             cells = split_fields(line.strip().strip("|"))
-            if set(line) <= set("|-: "):
+            task_id = cells[0].strip("* ")
+            if set(line.strip()) <= set("|-: "):
                 table_head = False
-            elif not table_head and cells[0] and "[" not in cells[0]:
-                rows.append((cells[0], cells[1:] or [""]))
+            elif not table_head and task_id and "[NNN]" not in task_id:  # the template's row
+                rows.append((task_id, cells[1:] or [""]))
     return sections
 
 
@@ -108,9 +120,9 @@ def render(board, reload_s=None):
                           f'<div class="cards">{cards}</div></details>')
         else:
             blocks.append(f'<section class="column" {attrs}>{heading}<div class="cards">{cards}</div></section>')
-    updated = re.search(r"(?m)^\*\*Last updated\*\*:\s*(.+)$", board)
+    updated = re.search(r"(?m)^\*\*Last updated\*\*:[ \t]*(.+)$", board)
     note = f"Last updated {inline(updated[1].strip())}. " if updated else ""
-    note += (f"This page reloads every {reload_s} seconds." if reload_s
+    note += (f"This page reloads every {reload_s} seconds, which closes opened details." if reload_s
              else "Run the command again to refresh this page.")
     refresh = f'<meta http-equiv="refresh" content="{reload_s}">\n' if reload_s else ""
     body = "".join(blocks) or '<p class="empty">No board sections found in PROJECT_KANBAN.md</p>'
@@ -142,13 +154,13 @@ nav a {{ display: inline-flex; align-items: center; gap: 8px; min-height: 44px; 
 nav b {{ color: var(--text); }}
 main {{ display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }}
 @media (min-width: 700px) {{ main {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }} }}
-@media (min-width: 1100px) {{ main {{ grid-template-columns: repeat(4, minmax(0, 1fr)); }} }}
+@media (min-width: 1100px) {{ main {{ grid-template-columns: repeat(3, minmax(0, 1fr)); }} }}
 .column {{ min-width: 0; }}
-.folded {{ order: 1; grid-column: 1 / -1; }}
+.folded {{ grid-column: 1 / -1; }}
 .count {{ margin-left: 4px; color: var(--cyan); }}
 .cards {{ display: grid; gap: 8px; }}
 @media (min-width: 700px) {{ .folded .cards {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }} }}
-@media (min-width: 1100px) {{ .folded .cards {{ grid-template-columns: repeat(4, minmax(0, 1fr)); }} }}
+@media (min-width: 1100px) {{ .folded .cards {{ grid-template-columns: repeat(3, minmax(0, 1fr)); }} }}
 .card {{ min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 8px;
   background: var(--surface); overflow-wrap: anywhere; }}
 .card header {{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }}
@@ -158,9 +170,9 @@ main {{ display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-i
 .chip.high, .chip.p0 {{ color: var(--red); }}
 .chip.medium, .chip.med, .chip.p1 {{ color: var(--amber); }}
 .chip.low {{ color: var(--green); }}
-.title {{ margin: 8px 0 0; display: -webkit-box; -webkit-box-orient: vertical;
+.title {{ margin: 8px 0 0; }}
+.card:has(details:not([open])) .title {{ display: -webkit-box; -webkit-box-orient: vertical;
   -webkit-line-clamp: 4; overflow: hidden; }}
-.card:has(details[open]) .title {{ display: block; }}
 summary {{ min-height: 44px; align-content: center; cursor: pointer; color: var(--cyan); }}
 .card ul {{ margin: 0; padding-left: 20px; }}
 code {{ font-size: .9em; background: var(--surface2); border-radius: 4px; padding: 0 4px; }}
@@ -190,7 +202,7 @@ def write_page(out, page):
     try:
         with os.fdopen(handle, "w", encoding="utf-8") as stream:
             stream.write(page)
-        os.chmod(temp, 0o644)
+        os.chmod(temp, os.stat(BOARD).st_mode & 0o666)  # as private as the board
         os.replace(temp, out)
     finally:
         if os.path.exists(temp):
@@ -211,11 +223,18 @@ def is_board(out):
     return os.path.exists(out) and os.path.exists(BOARD) and os.path.samefile(out, BOARD)
 
 
+def seconds(text):
+    value = float(text)
+    if not (math.isfinite(value) and 0 < value <= 3600):
+        raise argparse.ArgumentTypeError("give a number of seconds above 0, at most 3600")
+    return value
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Show PROJECT_KANBAN.md as a read-only web page.")
     parser.add_argument("--out", default=OUT, help=f"page to write (default {OUT})")
     parser.add_argument("--watch", action="store_true", help="rewrite the page after each board edit")
-    parser.add_argument("--interval", type=float, default=2.0, help="seconds between checks in --watch")
+    parser.add_argument("--interval", type=seconds, default=2.0, help="seconds between checks in --watch")
     args = parser.parse_args(argv)
     if is_board(args.out):
         print(f"board_view: --out is the board file {BOARD}; nothing written", file=sys.stderr)
@@ -223,15 +242,19 @@ def main(argv=None):
     reload_s = RELOAD_S if args.watch else None
     try:
         stamp = board_stamp()
-        write_page(args.out, render(read_board(), reload_s))
-    except OSError as error:
-        print(f"board_view: cannot write the page: {error.strerror}: {error.filename}", file=sys.stderr)
-        return 2
-    print(os.path.abspath(args.out), flush=True)
-    if not args.watch:
-        return 0
-    try:
-        while True:
+        try:
+            board = read_board()
+        except OSError as error:
+            print(f"board_view: cannot read {BOARD}: {error.strerror}; run this in the project root",
+                  file=sys.stderr)
+            return 2
+        try:
+            write_page(args.out, render(board, reload_s))
+        except OSError as error:
+            print(f"board_view: cannot write {args.out}: {error.strerror}", file=sys.stderr)
+            return 2
+        print(os.path.abspath(args.out), flush=True)
+        while args.watch:
             time.sleep(max(args.interval, 0.1))
             now = board_stamp()
             if now is None or now == stamp:
@@ -242,7 +265,8 @@ def main(argv=None):
             except OSError as error:
                 print(f"board_view: not rewritten: {error.strerror}: {error.filename}", file=sys.stderr)
     except KeyboardInterrupt:
-        return 0
+        pass
+    return 0
 
 
 if __name__ == "__main__":
