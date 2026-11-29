@@ -44,6 +44,20 @@ Not done: merge (yours); <auto verify: running (T182) | auto verify: <result> | 
 
 -->
 
+## Auto decisions
+
+Mode: auto
+1. Ship the line `.claude/state` (folder only), not `.claude/state/**` — DEBATED: `.claude/state` (Advocate 1: keep `.claude/state` as shipped; Advocate 2: keep `.claude/state`, flag the `pending/` gap as a follow-up; Advocate 3: keep `.claude/state`, the smallest safe option, record the `pending/` gap as a known limit). All three agree; Citations opened: `.claude/sensitive-paths.txt:33 ".claude/state"`, `.claude/hooks/pre_tool_sensitive_path.py:151 "STATE_LINES = (STATE_PATTERN, STATE_DIR_PATTERN)"`, `.claude/hooks/tests/test_t398_config_only.py:81` (AC 3 stays silent). ⚠ decided for you — please review
+2. A `.claude/state` line is a control line and turns on the `cd .claude` rule, so `cd .claude && ls state` asks again, as on `main` — FACT: `tasks/TASK_REVIEW_T398.md` fix round 1, decision 2; owner's words "so a folder-level write into it, e.g. cp -r x/. .claude/state/, asks again"
+3. The round 2 P3 notes (docstring lists `.claude/state` twice; `cp -r x/. .claude/state/pending` silent; `ls .claude/state` asks) are left open: a code fix after the reviewed commit needs a new review round — RULE: `docs/claude-md/pipeline-stages.md` § Stage 4, step 0 ("A later code fix needs a new reviewer spawn on the new commit")
+4. The active-task state file was not written (the permission check refused it, and the owner said not to change `.claude/hooks/`) — SAFER OPTION: a refused write is not retried
+Checks: tests `python3 -m pytest -q -p no:cacheprovider <21 sensitive-path, T314-T398 and sandbox-profile files>` — 448 passed; reviews `Reviewer: T398` round 2 — PASS at `1f133ba0` (review commit `af3fe5ed`), code-review + security-review run by the reviewer; real run: probe of the six round 1 commands with the shipped list — all ask (auto-checked, not /verify)
+Memory: nothing new
+Not done: merge (yours); auto verify: running
+
+Questions Log (the guide is not edited after the reviewed commit):
+- 2026-11-29 DEBATE which line marks the state folder: `.claude/state` or `.claude/state/**`? → `.claude/state` (Advocate 1: `.claude/state`; Advocate 2: `.claude/state`; Advocate 3: `.claude/state`) ⚠ decided for you — please review
+
 ## Review findings (Stage 4: code-review + security-review, fresh-context reviewer)
 
 Reviewer: qa-expert, fresh context, did not write the code. Commit `cdc0ab291b67ad41befb21e1e880bab6496be166`,
