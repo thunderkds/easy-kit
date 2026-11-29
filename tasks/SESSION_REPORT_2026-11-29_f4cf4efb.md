@@ -7,7 +7,6 @@
 | Ticket | Reason | Needs from you |
 |--------|--------|----------------|
 | T388 (`agent-ws` proof in a real Rust project) | The proof needs a kit update and a settings change in `easy-note-mcp`, which holds uncommitted work | Commit or stash there, update the kit with `agent-ws` on, run one real task in a new session; or name `easy-personal-mcp` as the proof project |
-
 | T162 (online mode stops tracking the board file) | The permission check refused adding T162 to the merge gate's list of authorised tasks | Approve that entry in `.claude/hooks/tests/merge_gate_guard.py`, then say `resume T162` |
 | T395 (setup key checks) | The two advisers disagree on the thresholds | Reply `T395: A` (8 characters, team-key cap of 16, 32-run in the name), `T395: B` (16 characters, 32-run in both answers) or `T395: limit` |
 
