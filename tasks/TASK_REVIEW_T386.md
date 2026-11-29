@@ -14,7 +14,7 @@ Mode: auto
 5. Review round 1 P2-1 and P2-2 are fixed in this task, not deferred: `_wait_row` reads once per poll and parses that read; the guard docstring names what it does not catch — FACT: `tasks/TASK_REVIEW_T386.md:87 "**P2-1: `_wait_row` still has a small race (`tests/test_auto_verify.py:226-236`).**"`
 Checks: tests `python3 -m pytest -q -p no:cacheprovider tests/test_cwd_guard_t386.py tests/test_cwd_guard_t385.py .claude/hooks/tests/test_bugfix_evidence_parity.py .claude/hooks/tests/test_auto_verify_skip_pass.py tests/test_auto_verify.py` — 494 passed (fix round 1); reviews `Reviewer: T386` round 1 PASS at `1e46f6f5`, Supervisor `code-review` no P0-P3, Supervisor `security-review` no HIGH or MEDIUM; round 2 pending; real run: full suite `.claude/hooks/tests tests` — `9 failed, 8958 passed, 7 skipped` (round 1; the 8 that fail on `main` plus one caused by an edit during the run) (auto-checked, not /verify)
 Memory: nothing new
-Not done: merge (yours); auto verify: not started
+Not done: merge (yours); auto verify: running; the hook's `write_row` race is T402 (registered on `main` at `aadc3b90`)
 Note: the active-task state file was not written (the permission check refused it earlier this session), so `memory/event-trace/T386.jsonl` holds no test run.
 
 ---
@@ -24,16 +24,16 @@ Paused: auto-mode check failed — no test run in memory/event-trace/T386.jsonl 
 
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
-| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☐ pass / ☐ fail | [test file path(s) — required before Done] |
-| Verification command run | ☐ pass / ☐ fail | [paste actual output] |
-| Negative cases hold | ☐ pass / ☐ fail | [paste the red run against the prior content, or the mutation diff (`git diff --stat`, non-empty) before each verdict] |
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_cwd_guard_t386.py` (AC 2-5), `.claude/hooks/tests/test_bugfix_evidence_parity.py::test_t386_ac1_a_parked_worktree_report_is_not_read_by_the_sandbox` (AC 1); `494 passed in 113.32s` (guide verification command, fix round 1) |
+| Verification command run | ☑ pass | `python3 -m pytest -q -p no:cacheprovider tests/test_cwd_guard_t386.py tests/test_cwd_guard_t385.py .claude/hooks/tests/test_bugfix_evidence_parity.py .claude/hooks/tests/test_auto_verify_skip_pass.py tests/test_auto_verify.py` → `494 passed in 113.32s`; reviewer round 2 `494 passed in 113.54s` |
+| Negative cases hold | ☑ pass | mutations: sandbox swap removed → `6 failed`; module guard a no-op → `5 failed, 1 passed`; hooks conftest without the guard → `2 failed`; old `_wait_row` → `2 failed`; round 1 `_wait_row` against the cut-off-row test → `1 failed` |
 | verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
-| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☐ pass / ☐ fail | [what was reviewed vs. skipped, and why] |
-| Full smoke suite still green (no regression) | ☐ pass / ☐ fail | |
-| **Companion score (easy-verifier)** | ☐ pass / ☐ fail / ☐ N/A | [`overall` and `change_risk` as the tool returned them, the scope, the ref, and the absolute path of the verifier report after a literal `report:` label — e.g. "overall 86 (>= 80), change_risk pass, scope changes, ref `main...HEAD`, report: `/home/me/.easy-verifier-reports/kit/score_changes_20261028T0530Z.html`". The gate reads the path that follows `report:` and nothing else, so with no label, or a path that is absent, the row is unscored — write ☑ N/A instead. ☑ N/A with a reason when neither companion tool was run: the merge gate blocks on ☑ fail only, never on an absent or N/A row] |
-| **UI: Visual regression (diff or verdict pasted)** | ☐ pass / ☐ fail / ☐ N/A | [screenshot path or LLM verdict — required for UI tasks, Hard-Stop Gate 6] |
-| **UI: Design-system compliance (tokens/colors/typography verified)** | ☐ pass / ☐ fail / ☐ N/A | [method used + output] |
-| **UI: Responsiveness at target viewports** | ☐ pass / ☐ fail / ☐ N/A | [viewports tested, any overflow findings] |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | the 7 changed test files and their callers (`test_auto_verify_skip_pass.py` via `tav._wait_row`); `lane: C2, 7 files, 294 lines, FITS` |
+| Full smoke suite still green (no regression) | ☑ pass | `.claude/hooks/tests tests`: reviewer round 1 `8 failed, 8959 passed`; the same 8 fail on `main` (memory budget ×5, merge-gate allowlist, `test_site_story`, `test_site_visual_first`); before T386, `test_bugfix_evidence_parity.py` gave `5 failed` while any ticket was parked |
+| **Companion score (easy-verifier)** | ☑ N/A | not run: optional (`docs/claude-md/pipeline-stages.md` Stage 4, 4a) |
+| **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | no UI: test files only |
+| **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | no UI: test files only |
+| **UI: Responsiveness at target viewports** | ☑ N/A | no UI: test files only |
 
 ---
 
@@ -44,12 +44,11 @@ Paused: auto-mode check failed — no test run in memory/event-trace/T386.jsonl 
 > **before any implementation commit exists**; if it does not (docs, templates, skill-instruction
 > text), BEFORE is the **verbatim prior content** of what changed — a quoted excerpt, not a command.
 
-**BEFORE**: [pasted timestamped command output showing the thing absent/failing, captured before the
-first implementation commit] OR [verbatim excerpt of the prior content, for non-executable changes]
+**BEFORE** (main `4e98afaa`, 2026-11-29, before any T386 commit): `python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_bugfix_evidence_parity.py` → `5 failed in 4.49s`
 
-**AFTER**: [same command, post-change] OR [verbatim excerpt of the new content]
+**AFTER** (branch `8b67ebf3`): the same file → passes with tickets parked (`6 passed` in the verification run); `_wait_row` waits through an empty or cut-off review file
 
-**DELTA**: [one sentence — what a user can now do that they could not before]
+**DELTA**: the suite gives the same result whatever tickets are parked, and a test that leaves the working directory changed fails itself in both test folders.
 
 **WITNESS**: [who ran it and when — derived from `memory/event-trace/Txxx.jsonl`, never the
 implementing agent alone]
