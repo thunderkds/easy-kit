@@ -94,6 +94,7 @@ DEFAULT_BOARD_NAMES = {"Todo": "Todo", "In Progress": "In Progress",
                        "Ready for Review": "In Review", "Done": "Done"}
 
 
+API_KEY_PREFIX = "lin_api_"  # every Linear personal API key starts with it
 TEAM_COMMANDS = ("pull", "create", "triage")  # the commands that send the team id
 
 
@@ -128,7 +129,7 @@ def resolve_team(board, config):
     request, so a command that can queue its write offline never calls it."""
     if config.get("board") != "linear" or board.team:
         return
-    wanted = config["team_key"]
+    wanted = config["team_key"].strip()
     for team in board.list_teams():
         if team.get("id") and str(team.get("key", "")).casefold() == wanted.casefold():
             board.team = str(team["id"])
@@ -616,6 +617,10 @@ def init(root, ask, make_adapter, env, out, err):
             if team_key is None or name is None:
                 raise InitAbort("no answer")
             team_key = team_key.strip()
+            if API_KEY_PREFIX in name.casefold() or (key and key in name):
+                err("[board] init: the display name holds an API key; nothing written. Keep the key "
+                    "in LINEAR_API_KEY only")
+                return 1
             me = render.assignee_token(name)
             if not me:
                 err("[board] init: no usable user name; nothing written")
@@ -630,8 +635,9 @@ def init(root, ask, make_adapter, env, out, err):
             chosen, team_key = _fetch_choices(make_adapter(key), guarded)
         pattern = _id_pattern_for(team_key)
         if pattern is None:
-            err(f"[board] init: the team key {render.one_line(team_key)!r} gives a task-ID pattern "
-                f"board.json would reject; nothing written")
+            # T393: never echo the value: it is what the user typed, which can be the API key.
+            err("[board] init: the team key must be letters and digits only (for example ENG); "
+                "nothing written")
             return 2
         auto = _yes(guarded, "Does Linear's GitHub integration move issues to In Progress/Done "
                              "itself? [y/N] ")
