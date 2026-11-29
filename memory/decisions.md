@@ -11,7 +11,7 @@
 
 ### 2026-11-28 — T192: `ui-test` fills the UI rows from one desktop session; responsiveness is never passed from it
 **Decision** ([admin], extended track; Debate 2/2): easy-ui has no viewport control, so on a passing session the responsiveness Result stays unchecked (desktop-only evidence in Notes) and a failed session writes `☑ fail`; a row passes only on what the session asserted. A pass on responsiveness only when the guide's table names desktop targets alone.
-**Why**: auto close-out accepts a ticked pass as Gate 6 evidence, so one viewport would have claimed mobile and tablet. **Traps**: easy-ui saves URL query strings in its reports; `skills/ux-evaluate/SKILL.md` still offers easy-ui for 375px screenshots.
+**Why**: auto close-out accepts a ticked pass as Gate 6 evidence, so one viewport would have claimed mobile and tablet. **Traps**: easy-ui saves URL query strings in its reports; `skills/ux-evaluate/SKILL.md` offered easy-ui for 375px screenshots until T391 (2026-11-29) said it gives no 375 image.
 **Files**: skills/ui-test/SKILL.md, templates/TASK_GUIDE_template.md, tests/test_companion_scoring_skills.py
 
 ### 2026-11-25 — T368: under `[admin]` a failed verify starts a fix round (max 2); a changed shell suite is named in the `/verify` request
