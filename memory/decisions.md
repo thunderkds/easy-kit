@@ -3063,3 +3063,9 @@ Second half of the "add this one to the detail docs" request (T311 made the data
 **Why**: the user asked for it — "the .env.local or another should be approve", then "1, but adding the prod, production config". A dev-only `.env.local` or an `infra/` read asked on every write and taught the user to approve without reading.
 **Trap**: a non-production file under `infra/` or `terraform/` no longer asks, so a secret stored there is written with no prompt. T398 is the follow-up (only this list decides which paths ask).
 **Files**: .claude/sensitive-paths.txt, .claude/hooks/pre_tool_sensitive_path.py, .claude/hooks/tests/test_t387_prompt_list.py, templates/subagent-sandbox.settings.json
+
+### 2026-11-29 — T401: a commit already on `main` is not a parked ticket's work for a merge into a branch
+**Decision** (`[admin]`, extended track, Risk High, one 3-Advocate Debate in agreement, reviewer PASS at `495083dd`): for a merge or `git pull .`, `branch_carries_task_work` also counts a merge base already on local `refs/heads/<main>` as held (`held`). Push and rebase checks are unchanged. The gate was narrowed, not removed.
+**Why**: the user said "if belong to the kit safety, let remove it" after T380 refused `git merge main` into every task branch behind `main` while 9 tickets were parked; every `[admin]` session stalled. T380 AC 5 (parked work never ships) is a user decision, so only the false refusal goes.
+**Trap**: `origin/main` is not `held`; a parked commit that reaches local `main` by a route the gate does not see now flows into branches, and only the `main` push check (against the remote) stops it.
+**Files**: .claude/hooks/pre_bash_block_unsafe_merge.py, .claude/hooks/tests/test_t401_main_into_branch.py, docs/claude-md/tracks.md

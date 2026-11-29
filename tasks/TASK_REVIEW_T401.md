@@ -4,6 +4,17 @@
 **Reviewer**: fresh-context reviewer, alone, repo only. Skills run: `code-review`, `security-review` (Risk High).
 **Verdict**: PASS (no P0, P1 or P2 defect in the change; 1 process note and 4 P3 notes below)
 
+## Auto decisions
+
+Mode: auto
+1. Took T401 under the session `[admin]` loop: the user asked "if belong to the kit safety, let remove it", then "you have all right to do all the tasks, do not ask me" — RULE: `docs/claude-md/tracks.md` § Session tags
+2. DEBATED: remove the whole parked-ticket gate, or narrow it? → narrow (3 Advocates agreed; T380 AC 5 is a user decision, `memory/decisions.md:3040`) — RULE: `skills/resolve-question/SKILL.md` Decide rule 1
+3. The P3 notes of the review are left as known limits (`origin/main` not held; two edge cases checked by scratch test, not committed) — RULE: Simplicity First, vital slice
+4. `test_t324_test_run_not_work.py::test_ac3_the_merge_gate_is_byte_identical_to_main` fails on this branch by design (it compares the gate with its fork point); it passes once the branch is merged — RULE: `docs/claude-md/tracks.md` § Admin tag (the guide's Verification Command decides)
+Checks: tests — guide Verification Command `127 passed`; new tests red before the fix (2 failed, 2 passed), green after; real run — the new hook on `git merge main` in `../wt-t389` allows, the old hook refuses for 9 parked tickets; reviews — Reviewer: T401 PASS at `495083dd` (`code-review`, `security-review`)
+Memory: decision written to `memory/decisions.md` (T401) and indexed in `memory/MEMORY.md`
+Not done: nothing in scope; auto verify next
+
 ## Scope reviewed
 
 Diff `main...495083dd`: `.claude/hooks/pre_bash_block_unsafe_merge.py` (+`held` ref in

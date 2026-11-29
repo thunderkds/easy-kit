@@ -134,3 +134,4 @@ check only; other callers of `branch_carries_task_work` keep their behaviour.
 ## Questions Log
 
 - 2026-11-29 Remove T380 or narrow it? → narrow (Supervisor, under the user's "you have all right to do all the tasks, do not ask me")
+- 2026-11-29 DEBATE Remove the whole parked-ticket gate, or narrow it so a commit already on the default branch is not a parked ticket's work for a merge or `git pull .` into a branch? → narrow (Advocate 1: narrow, option 2, `tasks/TASK_GUIDE_T380.md:39` puts weakening a merge gate check out of scope; Advocate 2: narrow, option 2, and test a `main` that carries a parked report; Advocate 3: narrow, option 2, the `main` push check against the remote stays the backstop) — agreement, decided by Decide rule 1 (T380 AC 5 is a user decision, `memory/decisions.md:3040`) ⚠ decided for you — please review
