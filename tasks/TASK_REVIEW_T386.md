@@ -52,3 +52,51 @@ first implementation commit] OR [verbatim excerpt of the prior content, for non-
 
 **WITNESS**: [who ran it and when — derived from `memory/event-trace/Txxx.jsonl`, never the
 implementing agent alone]
+
+---
+
+## Review findings, round 1
+
+Reviewer: fresh context, from the repo only. Diff: `main...1e46f6f53368bf065a2427b1f3f08f0e64f0c6ed` (8 files, tests only; no `.claude/hooks/*.py`, no `settings*.json`). Skills: code-review, security-review (Risk Medium), bounded to the blast radius: `tests/cwd_guard.py`, both `conftest.py` files, `GateSandbox`, `_row`/`_wait_row` and their callers (`test_auto_verify_skip_pass.py`, `test_auto_verify_shell_suites_t368.py`).
+
+**Verdict: PASS** (no P0 or P1; two P2 and two P3, none blocks the merge).
+
+### Evidence I ran
+
+- Verification command: `493 passed in 113.02s`.
+- Whole suite (`python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests tests`): `8 failed, 8959 passed, 7 skipped`. The same 8 fail on `main` run from `git archive main` (`test_memory_channel_and_budget.py` x4, `test_merge_gate_guard.py::test_the_allowlist_names_the_tasks_that_own_rules_in_the_gate`, `test_token_audit_format.py::test_memory_md_hot_tier_stays_within_char_budget`, `test_site_story.py`, `test_site_visual_first.py`): `8 failed, 118 passed`. Not caused by T386, no regression.
+- `.claude/hooks/tests/test_bugfix_evidence_parity.py` run alone from `/tmp`: `6 passed`.
+- Mutations in a scratch copy of the commit (each turns the new tests red, so each condition has a test that fails without it):
+  - drop the `worktree_tasks_dirs = lambda: []` swap: `test_t386_ac1_...` fails (`1 failed, 5 passed`);
+  - restore the old `_wait_row`: both `test_ac2_*` fail (`2 failed`);
+  - drop the module guard from `tests/conftest.py`: `5 failed, 6 passed` (setUpClass, setup_module, teardown_module, module fixture, module fixture teardown).
+- Probe: a class-scoped autouse fixture that does `os.chdir("/")` is caught by the module guard (`this module left the working directory changed (/)`), and a fixture that restores its own directory passes.
+
+### Acceptance Criteria
+
+| AC | Result | Basis |
+|----|--------|-------|
+| 1 parity sandbox swaps and restores `worktree_tasks_dirs` | pass | `GateSandbox` saves it in `_saved`, restores in `cleanup`; the new test puts a parked report in a fake worktree and fails when the swap is removed |
+| 2 poll waits through a no-row file, still fails at deadline | pass | `test_ac2_wait_row_waits_through_a_file_with_no_row_yet` and `..._still_fails_when_the_row_never_comes` |
+| 3 wider scopes fail and the directory is put back | pass | 5 parametrized cases plus the `monkeypatch.chdir` negative case; next module runs in place |
+| 4 same guard in `.claude/hooks/tests` | pass | `test_ac4_a_hooks_test_that_leaves_the_directory_changed_fails` builds the folder layout and fails the offender |
+| 5 deleted directory read as changed and restored | pass | `test_ac5_...`: `2 passed, 1 error`, the victim runs in the root |
+
+### Findings
+
+**P2-1: `_wait_row` still has a small race (`tests/test_auto_verify.py:226-236`).** It calls `_rows()` (read 1), then `_row()` (read 2, and it asserts `len(rows) == 1`). If the hook truncates the file between the two reads, `_row` raises `assert 0 == 1` again, the exact error T386 set out to remove. The window is smaller than before but not closed. Fix: read once, e.g. `rows = _rows(...)`, and parse that same `rows[0]` (split `_row` into a parse helper). The same read can also catch a row cut off mid-line (`cells[2]` raises `IndexError`); handle with the same single read plus a cell-count check. The `test_ac2_*` tests do not cover this, because they wait on a file that is empty for the whole poll.
+
+**P2-2: the guard does not cover class-scope and session-scope setup fully.** A module-scope check catches a class-scope offender only at module end (the error lands on the last test of the module, as probed), and a session-scoped fixture that changes directory before the first module guard becomes the new baseline and is never flagged. Neither is in the AC list, and the module docstring names only module scope, so this is a note for the follow-up (T385 review case F, import-time chdir, is already on the cut list). Suggest one sentence in `tests/cwd_guard.py` stating that session-scope is out of reach.
+
+**P3-1: `test_ac4_the_hooks_tests_load_the_same_guard` is a text grep** (`"cwd_guard" in text`). The functional test next to it already proves the behaviour; this one only breaks on a rename. Drop it or keep it as a cheap tripwire.
+
+**P3-2: `.claude/hooks/tests/conftest.py` uses `sys.path.append` of `tests/`, while `tests/conftest.py` uses `insert(0, ...)`.** Both work today (the only duplicate basename is `conftest.py`, which pytest handles, and the combined run shows no import mismatch). Note only: if a future file name appears in both folders, `append` makes the hooks copy win in the hooks run.
+
+### Security review (Risk Medium)
+
+No finding. Test code only. Subprocesses use list arguments with no shell; all writes go to `tmp_path`/`tempfile.mkdtemp` (the `mkdtemp` folders the offender probes create are left in the system temp folder; harmless). No secrets, network, or privilege change. The `GateSandbox` change reduces exposure: tests no longer read real sibling worktree review files. The `.claude/hooks/` code and `settings*.json` are untouched, as the guide requires. The truncate-then-write race in `write_row` stays a hook defect and the follow-up ticket the guide names must exist before this row closes.
+
+### Notes for the Supervisor
+
+- The review file carries the `Paused: auto-mode check failed` line from the author run; the trace has no test run under T386 until the author or the verify run fixes that. Not a code finding.
+- The Evidence table is still unfilled (this review does not fill it).
