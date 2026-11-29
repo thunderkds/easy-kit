@@ -1464,13 +1464,15 @@ def _merged_refs(command, cwd):
     return sources
 
 
-def branch_carries_task_work(command, cwd, task_id, row, refs=None, head="HEAD"):
+def branch_carries_task_work(command, cwd, task_id, row, refs=None, head="HEAD", held=None):
     """False only when every merged ref is proven to bring in none of the task's own commits: for
     each merged ref M and each branch B of the task (its board row's, and each of its worktrees'),
     `git merge-base M B` is already in HEAD. True on any doubt — no branch known, no merged ref, a
     missing ref, a git error (fail closed). T348: `refs` (`[(directory, ref)]`) replaces the refs
     the command merges, and `head` replaces HEAD; for the `main` push after a loop merge they are
-    the merged task branch and the remote's real `main` (None, unread: True)."""
+    the merged task branch and the remote's real `main` (None, unread: True). T401: a merge base
+    that is already in `held` (the default branch, for a merge into a task branch) is a commit of
+    that branch, not the task's own work."""
     try:
         branches = {auto_mode.row_branch(row or "")}
         branches.update(auto_mode.branch_of(path)
@@ -1486,12 +1488,18 @@ def branch_carries_task_work(command, cwd, task_id, row, refs=None, head="HEAD")
                 base = _git(where, "merge-base", f"{ref}^{{commit}}", f"{branch}^{{commit}}")
                 if base is None or base.returncode != 0 or not base.stdout.strip():
                     return True
-                held = _git(where, "merge-base", "--is-ancestor", base.stdout.strip(), head)
-                if held is None or held.returncode != 0:
+                if not any(_is_ancestor(where, base.stdout.strip(), tip)
+                           for tip in (head, held) if tip):
                     return True
         return False
     except Exception:
         return True
+
+
+def _is_ancestor(where, commit, tip):
+    """True only when git says `commit` is in `tip` (T401: any error is False, so it refuses)."""
+    found = _git(where, "merge-base", "--is-ancestor", commit, tip)
+    return found is not None and found.returncode == 0
 
 
 def session_owned_in_progress(rows, command, cwd, transcript_path):
@@ -3401,7 +3409,7 @@ def _board_row(task_id):
     return ""
 
 
-def _parked_ref_blockers(command, cwd, parked, id_regex, directory, ref, head, base):
+def _parked_ref_blockers(command, cwd, parked, id_regex, directory, ref, head, base, held=None):
     """The block lines for one ref a command brings in. `head` is what already holds the target's
     work (None: unknown, so nothing is ruled out); `base` is where a changed report is judged from."""
     named = {m.group().upper() for m in id_regex.finditer(ref)}
@@ -3415,7 +3423,7 @@ def _parked_ref_blockers(command, cwd, parked, id_regex, directory, ref, head, b
         "be ruled out; if the ticket is no longer parked, replace its line with `Resumed: …` (T380)"
         for tid in sorted(set(parked) - hit)
         if branch_carries_task_work(command, cwd, tid, _board_row(tid),
-                                    refs=[(directory, ref)], head=head))
+                                    refs=[(directory, ref)], head=head, held=held))
     return found
 
 
@@ -3439,8 +3447,11 @@ def parked_blockers(command, cwd):
             words = [w for w in words if not w.startswith("-")]  # never a git option
             if verb in ("merge", "push") and moved:
                 found.extend(unclear)  # an earlier write may change what a ref or `HEAD` means
+            # T401: what a merge or `git pull .` brings into a branch is judged against the default
+            # branch too: a commit already on it is never a parked ticket's own work.
+            held = None
             if verb == "merge":
-                refs, head, base = _merge_sources(rest, where), "HEAD", "HEAD"
+                refs, head, base, held = _merge_sources(rest, where), "HEAD", "HEAD", default
                 if not refs and set(rest) & MERGE_CONTROL_FLAGS:
                     # Only with no branch named: `-m --abort <branch>` is a merge.
                     if "--continue" not in rest or where is None or not _rev(where, "MERGE_HEAD"):
@@ -3470,12 +3481,13 @@ def parked_blockers(command, cwd):
                     continue
                 if verb == "pull":
                     words, head, base = (words[1:] if words[:1] == ["."] else []), "HEAD", "HEAD"
+                    held = default
                 else:
                     head = base = default
                 refs = [(where, w) for w in words if _rev(where, f"{w}^{{commit}}")]
             for directory, ref in refs:
                 found.extend(_parked_ref_blockers(command, cwd, parked, id_regex, directory, ref,
-                                                  head, base))
+                                                  head, base, held))
         return list(dict.fromkeys(found))
     except ParkedUnread as exc:
         return [f"cannot read {exc} on an incoming ref without fetching, so a parked ticket cannot "

@@ -1036,7 +1036,9 @@ report holds a `Paused: unsure — …` line, or, under the `[admin]` session ta
 **A parked ticket does not ship.** While a report parks it (a working-tree copy, or one that the
 incoming ref changes), the merge gate refuses every merge and every push to the default branch that
 brings in its work, with a tag or without, whatever section its row is in. It judges `git pull . <ref>`
-and `git rebase <ref>` the same way. While a working-tree copy parks anything, it also refuses a `gh` merge, a
+and `git rebase <ref>` the same way. A commit that is already on the local default branch is never a
+parked ticket's work for a merge or `git pull .` (T401), so `git merge main` into a task branch is not
+refused only because the branch is behind `main`. While a working-tree copy parks anything, it also refuses a `gh` merge, a
 merge or push whose refs it cannot read, and a merge or push that follows another git write in one
 command. The check fetches nothing: in a partial clone, a report it cannot read locally refuses the
 command. Known limits:

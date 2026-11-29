@@ -166,10 +166,15 @@ GATE_REL = ".claude/hooks/pre_bash_block_unsafe_merge.py"
 #          task and hold the verb `merge` or `push` (`MERGE_ASK`, `_answered_task`); it only adds a
 #          refusal (`tasks/TASK_GUIDE_T325.md`, AC 1-5). Supervisor sign-off under session `[admin]`,
 #          2026-11-29, after a 3-Advocate Debate.
+#   T401 — the parked-ticket check (T380) judges a merge or `git pull .` into a branch against the
+#          default branch too (`branch_carries_task_work` `held`): a commit already on `main` is not
+#          a parked ticket's own work. It removes one false refusal; the push check is unchanged
+#          (`tasks/TASK_GUIDE_T401.md`, AC 1-4). Requested by the user, 2026-11-29: "if belong to
+#          the kit safety, let remove it" (narrowed by the Supervisor to this one refusal).
 AUTHORISED_TASKS = ("T182", "T188", "T190", "T197", "T196", "T210", "T211", "T232", "T250", "T284",
                     "T289", "T291", "T296", "T295", "T308", "T309", "T317", "T323", "T326", "T341",
                     "T320", "T354", "T321", "T372", "T370", "T365", "T346", "T348", "T380", "T379",
-                    "T205", "T325")
+                    "T205", "T325", "T401")
 
 
 def _git(root, *args):
