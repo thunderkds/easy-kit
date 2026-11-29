@@ -211,22 +211,34 @@ def _calls(calls):
     return [json.loads(l) for l in calls.read_text().splitlines()] if calls.exists() else []
 
 
-def _row(checkout, task=TASK):
+def _rows(checkout, task=TASK):
     text = (checkout / "tasks" / f"TASK_REVIEW_{task}.md").read_text(encoding="utf-8")
-    rows = [l for l in text.splitlines() if re.match(r"\|\s*verify\s*\|", l)]
+    return [l for l in text.splitlines() if re.match(r"\|\s*verify\s*\|", l)]
+
+
+def _cells(row):
+    cells = [c.strip() for c in row.strip().strip("|").split("|")]
+    return (cells[1], cells[2]) if len(cells) >= 3 else None
+
+
+def _row(checkout, task=TASK):
+    rows = _rows(checkout, task)
     assert len(rows) == 1, rows
-    cells = [c.strip() for c in rows[0].strip().strip("|").split("|")]
-    return cells[1], cells[2]
+    return _cells(rows[0])
 
 
 def _wait_row(checkout, task=TASK):
+    """T386: the hook's `write_row` truncates the file before it writes, so a poll can read a file
+    with no `verify` row, or one cut off mid-row; that is "not written yet", not a failure, until
+    the deadline. Each poll reads the file once and parses that same read."""
     deadline = time.monotonic() + WAIT_S
     while time.monotonic() < deadline:
-        result, notes = _row(checkout, task)
-        if "auto-run by hook" in notes:
-            return result, notes
+        rows = _rows(checkout, task)
+        cells = _cells(rows[0]) if len(rows) == 1 else None
+        if cells and "auto-run by hook" in cells[1]:
+            return cells
         time.sleep(0.1)
-    raise AssertionError(f"the hook never wrote the verify row: {_row(checkout, task)}")
+    raise AssertionError(f"the hook never wrote the verify row: {_rows(checkout, task)}")
 
 
 def _settle(seconds=1.0):

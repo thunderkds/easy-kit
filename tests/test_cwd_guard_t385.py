@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 GUARD = Path(__file__).resolve().parent / "conftest.py"
+SHARED = Path(__file__).resolve().parent / "cwd_guard.py"  # T386: the fixtures it loads
 
 OFFENDER = """import os
 
@@ -21,6 +22,7 @@ def test_next(request):
 
 def test_a_test_that_leaves_the_directory_changed_fails_and_the_next_one_runs_in_place(tmp_path):
     shutil.copy(GUARD, tmp_path / "conftest.py")
+    shutil.copy(SHARED, tmp_path / "cwd_guard.py")
     (tmp_path / "test_offender.py").write_text(OFFENDER)
     r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
                         "--rootdir", str(tmp_path), "test_offender.py"],
