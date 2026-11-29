@@ -3311,3 +3311,9 @@ The sensitive-path hook splits and dequotes words to find more paths. The same p
 - Do not put a `memory/*.md` note on a task branch while other sessions run: they append to the same file end, the merge conflicts, and removing the note costs a new verify run (T394). Write it on `main` after the merge.
 - Do not plan on the one `[admin]` verify retry: Claude Code's permission check refused the reset of the blocked row ("Undermining Oversight") for T385 and again for T394. Park the ticket; the user types `/verify <ID>`.
 - `.codex/skills` is built from the fetched kit, so a skill copied into the project's `skills/` after install never reaches Codex (T117, T396).
+
+## A gate that parses shell commands has no natural end (T390, 2026-11-29)
+
+An acceptance criterion such as "a push of that branch is blocked" cannot be met by reading command text: three review or verify rounds each found another ordinary form (a refspec, a prefix, a redirect, `switch`). Word such a criterion as the exact forms read, and list the rest as unread, before the first line of code.
+
+**Files**: .claude/hooks/pre_bash_block_unsafe_merge.py
