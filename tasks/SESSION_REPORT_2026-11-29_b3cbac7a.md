@@ -22,7 +22,8 @@ Nothing was parked by this session. These tickets cannot move without you or ano
 | T399 | Your choice of which `[admin]` hand-backs go | Choose; depends on T343 |
 
 Not ready because a ticket they depend on is not Done: T396 (T117), T397 (T382), T386 (T385), T400 (T390).
-T398 is in progress in session `-ae`. Rows in `## Blocked` were not picked.
+T398 is in progress in session `-ae`; its board row (not yet committed when read) says the merge waits for
+you. Rows in `## Blocked` were not picked.
 
 ## T315 — a setup choice makes the sensitive-path hook warn instead of ask
 
@@ -36,4 +37,7 @@ T398 is in progress in session `-ae`. Rows in `## Blocked` were not picked.
 
 - One Bash read of another session's transcript (`-21`) was refused by the permission classifier
   (`Unauthorized Access`). It was not retried.
+- The auto-mode stop check asked this session to complete T398's records. T398 belongs to session `-ae`
+  (claim folder, board row). This session wrote no record, test run, Debate or review for it.
 - The only commits are this report and the T315 board note. Nothing was merged or pushed.
+- T382: session `-93` began to resume it, then reported that it parked it again (it still needs `resume T382`).
