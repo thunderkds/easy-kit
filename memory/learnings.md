@@ -3267,3 +3267,16 @@ pytest names `tmp_path` after the test, and the gate's refusal quotes file paths
 `make_board` serves every board command. A team lookup added inside it made `push` and `decide` fail when Linear was unreachable, before their code could queue the write. The tests passed because they only built the board. Keep a shared factory offline: do a network call in the commands that need its result, and test one queued write with the network down.
 
 **Files**: scripts/board_sync.py, tests/test_t383_mcp_team.py
+
+### 2026-11-29 — T237: the auto mode check refuses a merge-gate guard entry
+- Under `[admin]`, adding a task ID to `AUTHORISED_TASKS` in `.claude/hooks/tests/merge_gate_guard.py` was refused by the Claude Code auto mode classifier ("Undermining Oversight"). Do not work around it: park the ticket and ask the user. A task that changes the merge gate needs that entry first.
+- The parked-ticket gate reads a Bash command whose heredoc text names a push or a merge as such a command. Edit with the Edit tool, or put the script in a file first.
+- Run a new test file once after the change, not only red before it: three of T237's new tests were still red until the full run showed it.
+
+**Files**: .claude/hooks/tests/merge_gate_guard.py, .claude/hooks/pre_bash_block_unsafe_merge.py
+
+### 2026-11-29 — T392: a "known limit" inside an Acceptance Criterion fails auto verify
+- Leaving a quoted TOML key unhandled and calling it a known limit made `/verify` answer FAIL: a cut never narrows an Acceptance Criterion. Fix the gap, or change the criterion before the review.
+- The Stop hook starts the auto verify run by itself when a Ready for Review row holds a result for older code, even while a new reviewer still runs.
+
+**Files**: scripts/agent_ws.py, .claude/hooks/stop_auto_verify.py
