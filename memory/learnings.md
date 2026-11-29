@@ -3180,7 +3180,7 @@ Three review rounds on one small hook change. Round 1: a `..` removed the part t
 
 ## A "network failure" test can pass without reaching the network (T163, 2026-11-27)
 
-The test board had no `team`, so the pull stopped on the config error and the warning still read `board unreachable`. The assertion passed for the wrong reason; the reviewer found it. A test of one failure kind asserts the reason too (`cannot reach Linear` from `board_sync.py pull`), not only the shared warning line. Also open: `init` with `mcp` writes no `team` (T383).
+The test board had no `team`, so the pull stopped on the config error and the warning still read `board unreachable`. The assertion passed for the wrong reason; the reviewer found it. A test of one failure kind asserts the reason too (`cannot reach Linear` from `board_sync.py pull`), not only the shared warning line. `init` with `mcp` wrote no `team`; T383 fixed it (it stores `team_key`, and `pull`, `create` and `triage` look the id up).
 
 **Files**: tests/test_board_missing_key.py, .claude/hooks/lib/board/moments.py, scripts/board_sync.py
 
