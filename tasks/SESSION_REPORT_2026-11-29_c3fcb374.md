@@ -48,6 +48,10 @@ Other `[admin]` sessions hold the remaining open tickets; their own reports cove
 - **`.claude/settings.json` in the main checkout:** since 06:36:27 the uncommitted copy no longer runs
   the sensitive-path hook. This session did not edit it and did not commit or restore it. A peer relays
   that session `-ae` says its user asked for the removal; this session cannot verify that.
+  Update 07:38:25: the hook is wired again, and the uncommitted `.claude/sensitive-paths.txt` now lists
+  only `.env`, `**/secrets/**`, `**/*.pem` and `**/*.key` (`.env.*`, `prod*`, `infra/**` and
+  `terraform/**` removed). Not edited, committed or restored by this session. T382's tests and report
+  use the committed list, so re-check them if that change lands.
 - Nothing was pushed: `RUNBOOK.md:19` says "Pushing `main` IS the deploy."
 - The merge gate refused five commands that publish nothing (three here, two reported by a reviewer):
   git words or a `$` in a script or a read-only command. T381 covers this class.
