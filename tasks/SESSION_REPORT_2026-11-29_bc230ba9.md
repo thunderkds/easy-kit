@@ -1,0 +1,47 @@
+# Session report — 2026-11-29 · session bc230ba9
+
+> One file per session loop run under a session tag (`docs/claude-md/tracks.md` `### Session tags`,
+> **Session report**). No hook writes or reads this file. Each ticket keeps its own final report.
+
+**Tag:** `[ticket]` · **Ended:** no ticket ready and none runs
+
+## Parked
+
+These tickets are In Progress and wait on the owner (their rows name the question). This session did not start them.
+
+| Ticket | Reason | Needs from you |
+|--------|--------|----------------|
+| T398 | auto verify pass at `22e5fece`; the merge gate refused the branch push under `[ticket]` | merge and push it yourself (commands in the chat), or type `[admin]` |
+| T343 | `--start T343` refuses a rerun: the verify row is already filled for `eb6c63bd` | run `/verify T343` |
+| T394 | verify on `fc2c8e62` blocked; the one retry was refused by the permission check | run `/verify T394` |
+| T382 | auto verify failed; the step-limit hook stopped fix round 1 | `resume T382` |
+| T117 | built and reviewed (round 2 PASS at `0e2e60a7`) | review the sample run: `T117: ok` or `T117: Codex required` |
+| T395 | key-check thresholds | `T395: A`, `T395: B` or `T395: limit` |
+| T237 | two pins over gate code (`merge_gate_guard.py`, `tests/test_stage_names.py`) | your say, then `resume T237` |
+| T162 | add T162 to `.claude/hooks/tests/merge_gate_guard.py` (refused by the permission check) | approval |
+| T351 | release repo | `T351: yes` (keep `easy-kit`) or another repo, then a push-token secret |
+| T381 | it loosens three safety gates | do you want it done, in a session you watch? |
+| T389 | merge-gate rule | choice A (recommended), B or C |
+| T390 | taken over by session 6d7c6d53 | nothing from this session |
+
+Todo tickets T400, T397, T396, T386 are not ready: each depends on a ticket that is not Done (T390, T382, T117, T385).
+
+## Board — one row per ticket, one heading each
+
+**Outcome:** committed on `main` at `ec078bbe`.
+
+| # | Acceptance Criteria | met / not met | Evidence |
+|---|---------------------|---------------|----------|
+| 1 | Every ticket appears once under one heading (T109, T095 twice; T315, T121, T139, T184, T142, T081, T074, T072 under the wrong heading) | met | `easy-brain next`: no "appears twice", "under another heading" or "cannot be read" line |
+| 2 | `## Blocked` lines readable by easy-brain | met | `## Blocked` is the `Task | Reason | Waiting on` table; each ticket keeps its row in a board section |
+| 3 | T399 closed with the owner's reason | met | `### Closed (will not do)` row, `ec078bbe` |
+
+## T398 — Only the sensitive-path list decides which paths ask
+
+**Outcome:** verify `pass` at `22e5fece` (branch head `0ebe3fb3`); not merged — push and merge refused under `[ticket]`
+
+| # | Acceptance Criteria | met / not met | Evidence |
+|---|---------------------|---------------|----------|
+| P1 | Owner's option (a): a folder-level write into `.claude/state` asks again | met | `test_t398_config_only.py` `test_p1_*`; reviewer round 2 PASS at `1f133ba0` |
+| P3 | Stale docstring fixed | met | `.claude/hooks/pre_tool_sensitive_path.py:75-78` |
+| 1-6 | Guide AC 1-6 | met | `tasks/TASK_REVIEW_T398.md` round 2 "Checked and fine"; 448 passed |
