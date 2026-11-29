@@ -14,11 +14,11 @@
 # asks, and no line here, guide or approval can change that.
 
 .env
-.env.*
-!.env.example
 **/secrets/**
 **/*.pem
 **/*.key
-**/prod*.{yml,yaml,json,tf}
-infra/**
-terraform/**
+# Production configs (T387). Other `.env.*` files, `infra/` and `terraform/` are not listed.
+.env.prod*
+{prod,production}.env
+**/prod*.{yml,yaml,json,tf,tfvars}
+**/*{.,-,_}{prod,production}.{yml,yaml,json,tf,tfvars,toml,properties}

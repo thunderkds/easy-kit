@@ -429,6 +429,8 @@ DUPLICATES_OF_A_VISUAL_LABEL = {
     "d3c9027831fe": "the strip says 6 blocking hooks (of 12) (T290)",
     # T341 (DDR-0011): the lead's Pipeline item names the worktree code and the one fresh reviewer.
     "766f417cb3d1": "the lead's Pipeline item: code in worktrees, one fresh reviewer sub-agent (T341)",
+    # T387: the shipped sensitive list is narrower.
+    "26fa89d6f34a": "the hook row names `.env`, secrets, keys and production configs (T387)",
 }
 
 

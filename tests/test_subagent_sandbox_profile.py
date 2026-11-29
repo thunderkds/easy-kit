@@ -261,7 +261,7 @@ def test_t364_hook_protected_patterns_are_denied_for_edit():
         assert f"Edit({glob})" in deny, glob
     # the new denies sit after the list's own and before the memory deny (AC3)
     assert deny.index("Edit(**/sensitive-paths.txt)") < deny.index("Edit(memory/**)")
-    assert deny.index("Edit(terraform/**)") < deny.index("Edit(.claude/state/**)")
+    assert deny.index("Edit(**/*_production.properties)") < deny.index("Edit(.claude/state/**)")
 
 
 def test_t364_generator_reads_protected_patterns_from_the_hook():
