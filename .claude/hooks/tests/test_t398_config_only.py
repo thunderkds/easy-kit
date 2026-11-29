@@ -6,10 +6,12 @@ Run with:
     python3 -m pytest .claude/hooks/tests/test_t398_config_only.py -q -p no:cacheprovider
 """
 import os
+import shutil
 import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from test_pre_tool_sensitive_path import SHIPPED_PATTERNS  # noqa: E402
 from test_t316_list_self_protect import ListTest, PREDICTING_GUIDE, TASK  # noqa: E402
 
 LIST = ".claude/sensitive-paths.txt"
@@ -61,7 +63,10 @@ class UnlistedPaths(Base):
 
 class ShippedList(Base):
     online = False
-    extra_lines = ()
+
+    def setUp(self):
+        super().setUp()
+        shutil.copy(SHIPPED_PATTERNS, self.list_path())
 
     def test_ac2_shipped_list_names_the_controls(self):
         for line in ("sensitive-paths.txt", "sensitive-approvals.json", "sensitive-approvals.json.*"):

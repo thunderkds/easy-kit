@@ -18,8 +18,8 @@ What the profile does, and why each piece is there:
 * One `Read(...)` and one `Edit(...)` deny per sensitive pattern, generated, never
   hand-copied. Patterns stay cwd-relative (gitignore depth rules); `{a,b}` is expanded
   because permission rules have no braces. A `!` negation cannot be expressed — an allow
-  rule never carves an exception out of a deny — so the profile is stricter there
-  (`.env.example` is denied too).
+  rule never carves an exception out of a deny — so the profile is stricter than a list
+  that has such a line.
 * One `Edit(...)` deny per control pattern of the hook (`PROTECTED_PATTERNS`: its state
   folder, the approval file, the list itself; T314, T316), read from the hook, never copied. A
   name with no `/` gets `**/`, as the hook matches it in any directory. No `Read` deny: they

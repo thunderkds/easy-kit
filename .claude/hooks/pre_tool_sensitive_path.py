@@ -3,7 +3,7 @@
 PreToolUse hook (T146) — fires before every Edit, Write and Bash tool call.
 
 Asks the human first when the call touches a path listed in
-`.claude/sensitive-paths.txt` (`.env*`, secrets, production configs, infra),
+`.claude/sensitive-paths.txt` (`.env`, secrets, keys, production configs),
 unless the active task's guide predicted that exact path under
 `## Files to Change (Predicted)`.
 

@@ -52,8 +52,8 @@ let the Stage 4 doctrine say never to merge while it reads fail."
 | 3 | With the row absent, blank, `☐ N/A`, `☑ N/A` or `☑ pass`, the close-out moves the row as before | FR-006, FR-014 |
 | 4 | `docs/claude-md/pipeline-stages.md` says never to merge while the row reads `fail`, and no longer says close-out skips the row | "let the Stage 4 doctrine say never to merge" |
 | 5 | `docs/claude-md/tracks.md` `### Auto close-out` names the Companion score check | the same behaviour, in the track doctrine |
-| 6 | A `git merge <task branch>` or a push of that branch is blocked when a bound row reads a ticked `fail` at the branch tip, with the task's row in Done, Todo or on no row at all | "the merge is allowed" (Debate: any lane) |
-| 7 | AC 6's check allows: row absent, blank, `N/A` or `pass`; a command that brings in no task branch; any error while reading. A ticked `pass` at the tip wins over a stale `fail` in another checkout | FR-006, FR-014 |
+
+AC 6 and AC 7 (a merge gate check on merged or pushed task branches) moved to T400 on 2026-11-29: the user answered "A" to the parked question.
 
 ---
 
@@ -71,7 +71,7 @@ let the Stage 4 doctrine say never to merge while it reads fail."
 ### Verification Command (exact, runnable)
 
 ```bash
-python3 -m pytest .claude/hooks/tests/test_t390_failed_score_closeout.py .claude/hooks/tests/test_t390_failed_score_gate.py tests/test_companion_doctrine.py tests/test_auto_verify.py .claude/hooks/tests/test_merge_gate_companion_rows.py -q
+python3 -m pytest .claude/hooks/tests/test_t390_failed_score_closeout.py tests/test_companion_doctrine.py tests/test_auto_verify.py .claude/hooks/tests/test_merge_gate_companion_rows.py -q
 ```
 
 ### Evidence (filled by reviewer at Stage 4/5)
@@ -90,10 +90,8 @@ python3 -m pytest .claude/hooks/tests/test_t390_failed_score_closeout.py .claude
 
 **Pattern reference**: `.claude/hooks/lib/auto_closeout.py` `evidence_gaps` — the `Gate 6: the … row is ☑ fail` branch.
 
-**Vital slice**: the close-out refuses the move; the gate refuses to bring in a branch with a failed row.
-**Cut list** (not covered, stated as limits): `gh pr merge`, `git pull`, `git rebase`, a merge by commit hash or
-by a branch that names no single task, a later push of `main` alone, a command the resolver cannot read, and your
-own terminal. The PRD text is not edited.
+**Vital slice**: the close-out refuses the move.
+**Cut list** (not covered, stated as limits): the merge gate reads the row only in Ready for Review (T400 holds the check on merged or pushed task branches). The PRD text is not edited.
 
 ---
 
@@ -112,9 +110,6 @@ own terminal. The PRD text is not edited.
 | File | Change |
 |------|--------|
 | `.claude/hooks/lib/auto_closeout.py` | a ticked `fail` in the Companion score row is a gap |
-| `.claude/hooks/pre_bash_block_unsafe_merge.py` | new fail-open `companion_blockers`, called beside `review_blockers` |
-| `.claude/hooks/tests/merge_gate_guard.py` | add T390 to `AUTHORISED_TASKS` (T379 precedent: sign-off after a Debate) |
-| `.claude/hooks/tests/test_t390_failed_score_gate.py` | new tests |
 | `docs/claude-md/pipeline-stages.md` | "never merge" sentence |
 | `docs/claude-md/tracks.md` | `### Auto close-out` check 2 |
 | `.claude/hooks/tests/test_t390_failed_score_closeout.py` | new tests |

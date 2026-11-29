@@ -30,7 +30,7 @@ list silently; the user may delete that line later.
 > The sensitive-path hook asks about a path only when a line of `.claude/sensitive-paths.txt` marks it.
 
 **Out of scope**:
-- The other lines of the shipped list (T387 changes them).
+- The other lines of the shipped list (T387 changed them; merged into this branch).
 - Which shell spellings and folder commands the hook reads (T378, T382, T397).
 - The sandbox profile's denies (`templates/subagent-sandbox.settings.json`): it is not a prompt.
 - Hook wiring in any `settings.json`.

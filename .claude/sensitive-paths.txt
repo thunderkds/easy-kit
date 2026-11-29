@@ -16,14 +16,14 @@
 # one and an agent can change what it guards with no prompt. Keep these lines last.
 
 .env
-.env.*
-!.env.example
 **/secrets/**
 **/*.pem
 **/*.key
-**/prod*.{yml,yaml,json,tf}
-infra/**
-terraform/**
+# Production configs (T387). Other `.env.*` files, `infra/` and `terraform/` are not listed.
+.env.prod*
+{prod,production}.env
+**/prod*.{yml,yaml,json,tf,tfvars}
+**/*{.,-,_}{prod,production}.{yml,yaml,json,tf,tfvars,toml,properties}
 # The hook's own files: this list, and the approvals recorded in board mode "online".
 sensitive-paths.txt
 sensitive-approvals.json

@@ -3057,3 +3057,9 @@ Second half of the "add this one to the detail docs" request (T311 made the data
 **Why**: a genuine pass in an unrelated worktree cleared a merge by another name, by hash, by `pull .` and the later `main` push. Live branch tips need no record format change.
 **Trap**: a kept, diverged old branch of a rebuilt task now refuses while that task is not Done: rename it so it no longer names the task, or delete it (the user's call). The merged ref is still not compared (T389).
 **Files**: .claude/hooks/pre_bash_block_unsafe_merge.py, .claude/hooks/tests/test_t205_verify_row_branch.py, docs/claude-md/tracks.md
+
+### 2026-11-29 — T387: the shipped sensitive list asks for `.env`, secrets, keys and production configs only
+**Decision** (extended track, Risk High, reviewer round 2 PASS at `6e73c7cc`, merged `93ca3658`): `.claude/sensitive-paths.txt` drops `.env.*`, `!.env.example`, `infra/**` and `terraform/**`. It keeps `.env`, `**/secrets/**`, `**/*.pem`, `**/*.key`, and adds four production-config patterns: `.env.prod*`, `{prod,production}.env`, `**/prod*.{yml,yaml,json,tf,tfvars}` and `**/*{.,-,_}{prod,production}.{yml,yaml,json,tf,tfvars,toml,properties}`.
+**Why**: the user asked for it — "the .env.local or another should be approve", then "1, but adding the prod, production config". A dev-only `.env.local` or an `infra/` read asked on every write and taught the user to approve without reading.
+**Trap**: a non-production file under `infra/` or `terraform/` no longer asks, so a secret stored there is written with no prompt. T398 is the follow-up (only this list decides which paths ask).
+**Files**: .claude/sensitive-paths.txt, .claude/hooks/pre_tool_sensitive_path.py, .claude/hooks/tests/test_t387_prompt_list.py, templates/subagent-sandbox.settings.json
