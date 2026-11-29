@@ -3317,3 +3317,8 @@ The sensitive-path hook splits and dequotes words to find more paths. The same p
 An acceptance criterion such as "a push of that branch is blocked" cannot be met by reading command text: three review or verify rounds each found another ordinary form (a refspec, a prefix, a redirect, `switch`). Word such a criterion as the exact forms read, and list the rest as unread, before the first line of code.
 
 **Files**: .claude/hooks/pre_bash_block_unsafe_merge.py
+## A hook that changes directory, run inside a test, breaks the tests after it (T385, 2026-11-27)
+
+About 90 tests failed only in a full run (`The current directory no longer exists`). One test called `agent_ws.cmd_hook_create` in-process; the hook does `os.chdir` into the test's temp folder, which is later deleted. A test that calls a hook in-process takes `monkeypatch.chdir` first. `tests/conftest.py` now fails an offender; wider-scope fixtures and `.claude/hooks/tests` are not guarded. To find such a test: a plugin that checks `os.getcwd()` after each test and stops at the first change.
+
+**Files**: tests/conftest.py, tests/test_agent_ws_no_proc_t353.py, tests/test_cwd_guard_t385.py, scripts/agent_ws.py

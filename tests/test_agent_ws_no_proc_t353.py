@@ -42,6 +42,7 @@ def test_hook_create_without_proc_makes_the_worktree_and_prints_its_path(tmp_pat
     monkeypatch.setattr(os, "readlink", lambda p: (_ for _ in ()).throw(FileNotFoundError(p))
                         if str(p).startswith("/proc/") else real_readlink(p))
     monkeypatch.delenv("AGENT_WS_TMPFS_CANDIDATES", raising=False)
+    monkeypatch.chdir(tmp_path)  # the hooks chdir in-process (T385): undone after the test
     monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({"name": "mac1", "cwd": str(repo)})))
 
     assert mod.cmd_hook_create([]) == 0
