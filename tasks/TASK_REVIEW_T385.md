@@ -10,7 +10,7 @@ Mode: auto
 1. T385 picked after T379 was parked: first ready ticket by priority and board order; one live session claims T319, T163 and T378 only, another claims none — RULE: `docs/claude-md/tracks.md` § Session tags
 2. The guard fails the offending test (and puts the directory back) instead of restoring in silence — RULE: `tasks/TASK_GUIDE_T385.md` § Acceptance Criteria (AC 2, "a new test fails if it does not")
 3. Round 1's P2 findings (a wider-scope fixture or `setup_module` can still leave the directory changed; `.claude/hooks/tests` has no guard) and P3 findings 5 and 6 are not fixed: the offender and AC 1-4 do not need them — RULE: `skills/code-review/SKILL.md` § Phase 4 — Apply Safe Fixes ("Present P2/P3 fixes as suggestions only.")
-Paused: parked — auto verify answered blocked (SKIP, and the hook does not count these files as docs-only); the one retry was not run, because the permission check refused the reset of that result ("Undermining Oversight") — needs: you run `/verify T385`
+Resumed: 2026-11-29 — the user typed `/verify T385` in session b69d4b89
 Checks: tests — see Evidence; reviews — `Reviewer: T385` round 1 FAIL on `c3e1fee2` (2 P1: AC 3 and AC 4 not recorded; code clean), recorded below; round 2 on `70a8e83c` FAIL (1 P1: one recorded cause was wrong), corrected; round 3 on `b72c8eda` PASS (P2 and P3 on the records, both fixed); security-review — built-in skill took the wrong range, and its exclusion 11 covers this test-only diff: no finding; real run — the full suite itself (auto-checked, not /verify)
 Memory: `memory/learnings.md` — "A hook that changes directory, run inside a test, breaks the tests after it"
 Not done: merge (admin: after the auto verify pass); auto verify: ☐ blocked (session cff743f6-90b4-49b1-bb57-51af8abd785b, commit 5ac16bcbc26aa41ae77c2e517cd9af23b2f3c898, log .claude/verify-runs/T385-5ac16bcbc26a.log); push (`origin` is far behind and `EASY_KIT_ADMIN_REMOTE` is not set); guard gaps of round 1 (suggestions); 13 tests that also fail alone (below)
@@ -139,7 +139,7 @@ Run here (`TMPDIR=/var/tmp/t385-review`, removed afterwards):
 | **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_cwd_guard_t385.py` (new), with the guard in `tests/conftest.py`. After the fix: `2 passed in 0.32s` with the former offender |
 | Verification command run | ☑ pass | Full run on `c3e1fee2`: `13 failed, 8490 passed, 5 skipped` — the 13 also fail alone (AC 3, AC 4 above) |
 | Negative cases hold | ☑ pass | New test beside an empty `conftest.py` (no guard): `1 failed`, run again after round 2. Guard in place, offender unfixed: `2 passed, 1 error` on the offender. Reviewer: the old offender with no guard makes the next test fail with `FileNotFoundError` |
-| verify | ☐ blocked | auto-run by hook, session cff743f6-90b4-49b1-bb57-51af8abd785b, commit 5ac16bcbc26aa41ae77c2e517cd9af23b2f3c898, log .claude/verify-runs/T385-5ac16bcbc26a.log — blocked (SKIP, and git does not show a change of docs-only files) |
+| verify | ☑ pass | /verify by the user, session b69d4b89-9c88-4c1f-b038-b4332acabb2b, commit 3e8ab0edad9b33c216f805bd68877f638b65c92a |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | The 3 test files and both test folders that the guard or the offender can touch |
 | Full smoke suite still green (no regression) | ☑ pass | No regression, which is what this row asks; the suite is not fully green. Full run on `c3e1fee2` (no test code changed since) against base `0e231a32`: 99 failures fell to 13, and each of the 13 fails alone too. Not compared with a full run of current `main` |
 | **Companion score (easy-verifier)** | ☑ N/A | not run yet |
@@ -148,6 +148,15 @@ Run here (`TMPDIR=/var/tmp/t385-review`, removed afterwards):
 | **UI: Responsiveness at target viewports** | ☑ N/A | test code only |
 
 ---
+
+## User verify, 2026-11-29
+
+PASS for the guard and the fix, driven through `pytest` in a scratch export of `3e8ab0ed` with new probe tests.
+As shipped, the former offender and a following test: `2 passed`. Offender un-fixed, guard on: `2 passed, 1 error`, the error on the offender.
+Guard removed too: the following test fails with `FileNotFoundError`. Well-behaved `chdir` tests pass; an offender that also fails its own assert shows both.
+Still open, seen again (round 1 findings 3 and 4): a module-scoped fixture, or a test in `.claude/hooks/tests`, still leaves the directory deleted and the next test errors.
+Not exercised: the full suite (AC 3), on this commit or on current `main`.
+The auto verify run of 2026-11-27 stays recorded in `Not done:` above.
 
 ## Demonstration
 
