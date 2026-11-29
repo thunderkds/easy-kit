@@ -3295,11 +3295,3 @@ A test read the sections in DOM order and passed, while one CSS rule (`order: 1`
 ## T325: parallel `[admin]` sessions on one repo (2026-11-29)
 **Learning**: 8 sessions got the same board request at once. What worked: a claim per ticket (`mkdir .claude/hooks/.state/claims/<ID>`) and one lock for main-checkout writes. Two traps: the reviewer spawn hook reads the guide from the main checkout, so copy it there untracked and delete it before the merge; a merge waits while another session's task sits in Ready for Review with no verify row (`pre_bash_block_unsafe_merge.py` board check).
 **Files**: .claude/hooks/pre_agent_validate_guide.py, .claude/hooks/pre_bash_block_unsafe_merge.py
-
-## A guess about what the writer meant can hide what a strict reader showed (T394, 2026-11-29)
-
-- Three review rounds failed `scripts/board_view.py` on one cause: each wider rule for a "stray" backtick hid card fields that the old, strict code showed.
-- Check this invariant first: type one stray character at every point of every real row, and compare the field count with the old script. Fewer fields is a regression.
-- When a lenient rule cannot hold that invariant, keep the old behaviour and state the limit in the Acceptance Criterion.
-- A pattern replacement (bold marks) is safer as a one-pass copy of the old rule plus one named exception; fuzz old against new.
-
