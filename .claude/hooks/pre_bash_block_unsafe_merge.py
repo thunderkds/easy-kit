@@ -1544,7 +1544,8 @@ def session_owned_in_progress(rows, command, cwd, transcript_path):
 #   * every branch names the same one task, and that task is the request's: the request names it
 #     with no negation in its clause, or it is the one task whose guide was first added after the
 #     request (`_named_tasks`, `_guides_added_since`), or (T323) the latest request is a short yes
-#     to the Supervisor's question directly before it, which named that one task (`_answered_task`);
+#     to the Supervisor's question directly before it, which named that one task and (T325) whose
+#     last clause names it and says `merge` or `push` (`_answered_task`);
 #   * a push of `main` (round 2): the remote's real `main` comes from `git ls-remote origin`, the
 #     local `main` is that sha plus only this session's merge of the task branch (run with `main`
 #     checked out), and the merge commit's tree is `git merge-tree --write-tree`'s result;
@@ -2518,8 +2519,15 @@ def _named_tasks(text, id_regex):
 # T323: a reply that is only a short yes (AC 2), and the hint every unbound `[admin]` refusal carries.
 SHORT_YES = re.compile(r"\s*(?:yes|y|ok|okay|sure|go(?: ahead)?|do it|merge(?: it)?)\W*", re.I)
 SHORT_YES_MAX = 40
+# T325: the verb as a word of its own, so `fix/t900-merge-gate`, `pre-push` and `merged` do not count.
+MERGE_ASK = re.compile(r"(?<![\w/-])(?:merge|push)(?![\w/-])", re.I)
+# T325: what ends a clause of the question: `CLAUSE_END`'s marks, and the colon, brackets, pipe,
+# long dashes, ellipsis, spaced hyphens and arrows that also join a status sentence to another question.
+ASK_SPLIT = re.compile(CLAUSE_END.pattern
+                       + r"|[:()\[\]{}|—–―…→←⇒⟶➡]|\s-{1,3}\s|[-=]+>|<[-=]+")
 ANSWER_HINT = ("a bare yes binds only when the Supervisor's last message asked about exactly one "
-               "task; else reply with the task ID and `[admin]`")
+               "task; else reply with the task ID and `[admin]`. The question's last clause must "
+               "name that task and say `merge` or `push`")
 
 
 def _short_yes(text):
@@ -2535,8 +2543,11 @@ def _answered_task(transcript_path, request_entry, id_regex):
     session's latest human request, a short yes) named, or None. The question is the newest
     non-sidechain assistant entry with a `text` block after the previous human request; only its
     `text` blocks are read. It names exactly one task (`_named_tasks`, so a negated ID drops out) and
-    its last non-empty line ends with `?`. A compact summary, an unreadable line or a malformed
-    assistant entry after the previous request leaves no question. Never raises: any doubt is None."""
+    its last non-empty line ends with `?`. T325: the last clause of that line (after the final
+    `ASK_SPLIT` mark before the `?`) names the same task and holds `MERGE_ASK`. A plain reading of
+    words: "Should I revert the merge of T900?" still binds (documented limit). A compact summary,
+    an unreadable line or a malformed assistant entry after the previous request leaves no question.
+    Never raises: any doubt is None."""
     try:
         if (not isinstance(transcript_path, str) or not os.path.isabs(transcript_path)
                 or not isinstance(request_entry, dict)
@@ -2578,7 +2589,12 @@ def _answered_task(transcript_path, request_entry, id_regex):
         if not lines or not lines[-1].endswith("?"):
             return None
         named = _named_tasks(answered, id_regex)
-        return named.pop() if len(named) == 1 else None
+        ask = ASK_SPLIT.split(lines[-1][:-1])[-1]
+        # `_named_tasks` on the clause too: an earlier clean mention must not carry a negated ask.
+        if (len(named) != 1 or _named_tasks(ask, id_regex) != named
+                or not MERGE_ASK.search(ask)):
+            return None
+        return named.pop()
     except Exception:
         return None
 
