@@ -5,7 +5,7 @@ Session name `personal-agentic-claude-09`; other sessions work the same board an
 
 ## Parked
 
-This session parked T315. The other rows cannot move without you or another session
+T315 is closed. These rows cannot move without you or another session
 (read from the board rows and claim folders; their code was not re-checked):
 
 | Ticket | Reason | Needs from you |
@@ -27,11 +27,12 @@ T390 was taken by session `-47` on your yes (claim folder). Rows in `## Blocked`
 
 ## T315 — a setup choice makes the sensitive-path hook warn instead of ask
 
-**Outcome:** paused: parked (branch `feat/t315-warn-mode`, worktree `../wt-T315`, report commit `35a21608`)
+**Outcome:** closed on your answer `T315: drop` (board column `Closed`; branch `feat/t315-warn-mode` kept,
+unmerged, last commit `4edae644`)
 
 | # | Acceptance Criteria | met / not met | Evidence |
 |---|---------------------|---------------|----------|
-| 1-7 | `tasks/TASK_GUIDE_T315.md` | not met: no code written | `tasks/TASK_REVIEW_T315.md` on the branch |
+| 1-7 | `tasks/TASK_GUIDE_T315.md` | not met: no code written, ticket dropped | `tasks/TASK_REVIEW_T315.md` |
 
 ## Not done and side effects
 
