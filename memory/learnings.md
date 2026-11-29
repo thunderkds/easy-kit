@@ -3304,3 +3304,10 @@ The sensitive-path hook splits and dequotes words to find more paths. The same p
 ## T358: compare a full-suite run file by file (2026-11-29)
 **Learning**: a full run failed 104 tests, but most pass when their files run alone, so the raw count says nothing. What worked: run only the failing files on the branch and on a clone at the base commit, then compare names. `test_bugfix_evidence_parity.py` fails 5 tests whenever any ticket is parked (T386).
 **Files**: .claude/hooks/tests/test_bugfix_evidence_parity.py
+
+## Session 1d168828: parallel `[admin]` runs, T117 and T394 (2026-11-29)
+
+- A guess about what the writer meant can hide what a strict reader showed (T394, `scripts/board_view.py`): three review rounds failed on wider "stray backtick" rules. Check the invariant first: type one stray character at every point of every real row and compare the field count with the old script; if a lenient rule cannot hold it, keep the old behaviour and state the limit.
+- Do not put a `memory/*.md` note on a task branch while other sessions run: they append to the same file end, the merge conflicts, and removing the note costs a new verify run (T394). Write it on `main` after the merge.
+- Do not plan on the one `[admin]` verify retry: Claude Code's permission check refused the reset of the blocked row ("Undermining Oversight") for T385 and again for T394. Park the ticket; the user types `/verify <ID>`.
+- `.codex/skills` is built from the fetched kit, so a skill copied into the project's `skills/` after install never reaches Codex (T117, T396).
