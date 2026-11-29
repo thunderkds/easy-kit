@@ -5,6 +5,25 @@
 > this template and deletes the example comment. The same block is the Supervisor's final chat message.
 
 
+## T391 — ux-evaluate never takes the 375px screenshot with easy-ui · minimal
+Mode: auto
+**Asked:** "continue your work, automatically to end all the task, with block session let note and continous another one, start parallel if possible [admin]"
+**Decisions:**
+1. Took T391 under the session loop: it was in Todo, its dependency T192 is Done, and no other session claimed it — RULE: docs/claude-md/tracks.md `### Session tags`
+2. Track minimal — RULE: docs/claude-md/tracks.md `## Track rule` (C0, Risk Low, one line in one skill, no user data)
+3. The easy-ui method line now says it gives one desktop viewport and no 375 image, and that its image counts as 1280 only at that width; the skill is 15 bytes under its 8192-byte cap, so no other line changed — SAFER OPTION: keep the method for desktop and do not claim what it cannot do ⚠ decided for you — please review
+4. No change-log line on the site: its entry counts would conflict between the sessions that run in parallel — SAFER OPTION: leave the log to a later release pass ⚠ decided for you — please review
+**Checked:**
+- New test `tests/test_t391_easy_ui_viewport.py` (2 tests) — 2 failed before the change, 2 pass after
+- Suite: `python3 -m pytest -q -p no:cacheprovider -rf tests .claude/hooks/tests` — `106 failed, 8611 passed, 7 skipped, 427 subtests passed in 2427.78s`; the 15 files that failed, run alone, give `13 failed, 488 passed, 2 skipped` both with the new skill text and with the base text, with the same 13 names
+- Real run: `sh scripts/validate.sh` — printed `[ok]   skills/ux-evaluate/SKILL.md` and `validate.sh: PASS` (auto-checked, not /verify)
+- Simplify: skipped: under 20 lines
+- verify: ☑ pass — auto-run by hook, session f54d6f59-89c9-4c19-b886-99769ff4eee2, commit 7a8a6130445106bed75344f98e8eb87227405d6d, log .claude/verify-runs/T391-7a8a61304451.log
+**Files:** `skills/ux-evaluate/SKILL.md`, `tests/test_t391_easy_ui_viewport.py`, `tasks/MINIMAL_LOG.md`
+**Memory:** nothing new
+**Not done:** merge (admin: after the auto verify pass); auto verify: ☑ pass (session f54d6f59-89c9-4c19-b886-99769ff4eee2, commit 7a8a6130445106bed75344f98e8eb87227405d6d, log .claude/verify-runs/T391-7a8a61304451.log)
+Closed: row moved to Done 2026-11-29 — auto verify pass (session f54d6f59-89c9-4c19-b886-99769ff4eee2, commit 7a8a6130445106bed75344f98e8eb87227405d6d); Gates 5 and 6 checked
+
 ## T141 — Docs say whose kit version names a backup · minimal
 Mode: auto
 **Asked:** "let pick the tasks that does not conflict and start doing continous by picking task and continous [admin]"
