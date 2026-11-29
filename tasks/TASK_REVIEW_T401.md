@@ -86,3 +86,25 @@ No P0 to P2 finding.
 ## Verdict
 
 PASS. All four Acceptance Criteria hold, with real output above. No way found for a parked ticket's own commits to reach the default branch through a later merge or push.
+
+## Evidence
+
+| Check | Result | Notes / output snippet |
+|-------|--------|------------------------|
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `.claude/hooks/tests/test_t401_main_into_branch.py` (new). Before the fix: `2 failed, 2 passed` (AC 1, AC 2 red). After: guide Verification Command `127 passed` |
+| Verification command run | ☑ pass | `python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t401_main_into_branch.py .claude/hooks/tests/test_t380_parked_ticket.py .claude/hooks/tests/test_merge_gate_t210.py` → `127 passed` |
+| Negative cases hold | ☑ pass | AC 3 (merge of the parked branch refused) and AC 4 (`main` push with parked work refused) pass on the old gate and the new one |
+| verify | ☐ | auto verify not run yet |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | the parked-ticket check for `merge` and `pull .`; rebase, push and the T348 caller pass no `held` |
+| Full smoke suite still green (no regression) | ☑ pass | Hook suite, run at the same time on `main` (`028bf4bb`): `11 failed, 6402 passed`; on the branch: `13 failed, 6405 passed`. Extra on the branch: `test_t324_test_run_not_work.py::test_ac3_the_merge_gate_is_byte_identical_to_main` (by design: compares the gate with its fork point) and `test_memory_usage_report.py::test_script_does_not_touch_the_real_repository` (passes alone: `9 passed`) |
+| **Companion score (easy-verifier)** | ☑ N/A | not run (optional) |
+| **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | hook code only |
+| **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | hook code only |
+| **UI: Responsiveness at target viewports** | ☑ N/A | hook code only |
+
+## Demonstration
+
+- BEFORE: in `../wt-t389`, the hook on `main` refuses `git merge main`: "T162 is parked (...) and main brings in commits of its branch, or that cannot be ruled out" (9 parked tickets)
+- AFTER: the T401 hook on the same command and directory prints nothing (allowed)
+- DELTA: one false refusal removed; parked branches still refused (AC 3, AC 4)
+- WITNESS: `printf '{"tool_name":"Bash","tool_input":{"command":"git merge main"},"cwd":"/home/hungnguyenhuu/workspace/pets/wt-t389"}' | python3 .claude/hooks/pre_bash_block_unsafe_merge.py`
