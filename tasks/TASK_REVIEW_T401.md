@@ -110,3 +110,19 @@ PASS. All four Acceptance Criteria hold, with real output above. No way found fo
 - AFTER: the T401 hook on the same command and directory prints nothing (allowed)
 - DELTA: one false refusal removed; parked branches still refused (AC 3, AC 4)
 - WITNESS: `printf '{"tool_name":"Bash","tool_input":{"command":"git merge main"},"cwd":"/home/hungnguyenhuu/workspace/pets/wt-t389"}' | python3 .claude/hooks/pre_bash_block_unsafe_merge.py`
+
+## Review round 2
+
+**Reviewed commit**: 5605212f914565b6cdf6adcd1f95ca4e280f4b21 (diff `main...5605212f`). Reviewer: fresh context, alone, repo only. Skills run: `code-review`, `security-review` (Risk High).
+**Verdict**: PASS (no P0, P1 or P2; 2 P3 notes)
+
+- No code change since round 1: `git diff 495083dd..5605212f --name-only` lists only `memory/MEMORY.md`, `memory/decisions.md`, `tasks/TASK_GUIDE_T401.md`, `tasks/TASK_REVIEW_T401.md`. The code diff of `main...5605212f` (gate, new test, `merge_gate_guard.py`, one `tracks.md` sentence) is the one round 1 judged.
+- Code re-read: `held` reaches only `merge` and `pull .`; push and rebase pass `held=None`; `_is_ancestor` returns False on any git error (fail closed); `held` is `refs/heads/<main>`. Security review: the change only removes one refusal, no new input reaches a shell, `settings.json` untouched. No finding.
+- Records match the code and tests: `memory/decisions.md` (narrowed, push check unchanged, `origin/main` not held), the `MEMORY.md` index line, the guide's DEBATE line, and the Evidence table (127 passed; AC 1 and 2 red before the fix, AC 3 and 4 negative).
+- Verification Command, run in `/home/hungnguyenhuu/workspace/pets/wt-T401`: `127 passed in 6.47s`.
+- `test_t324_test_run_not_work.py::test_ac3_the_merge_gate_is_byte_identical_to_main` still fails (`1 failed, 148 passed`), as round 1 recorded: it compares the gate with its fork point. Not in the guide's Verification Command; the Supervisor decides it at merge.
+
+| Sev | Finding |
+|-----|---------|
+| P3 | The `Paused:` lines in "Auto decisions" (no `code-review` or `security-review` Skill call; done not moved) are a hook snapshot taken before the reviews and the auto verify run were recorded. They now contradict the `Checks`, `Not done` and Evidence lines. Refresh or drop them at close. |
+| P3 | The round 1 P3 notes stand (`origin/main` not held; edge-case tests for "`main` holds a parked commit" and "a failing git read still refuses" are not committed). Documented in `memory/decisions.md` as a trap. |
