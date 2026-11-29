@@ -18,9 +18,11 @@ Mode: auto
 - Suite: `python3 -m pytest -q -p no:cacheprovider -rf tests .claude/hooks/tests` — `106 failed, 8611 passed, 7 skipped, 427 subtests passed in 2427.78s`; the 15 files that failed, run alone, give `13 failed, 488 passed, 2 skipped` both with the new skill text and with the base text, with the same 13 names
 - Real run: `sh scripts/validate.sh` — printed `[ok]   skills/ux-evaluate/SKILL.md` and `validate.sh: PASS` (auto-checked, not /verify)
 - Simplify: skipped: under 20 lines
+- verify: ☑ pass — auto-run by hook, session f54d6f59-89c9-4c19-b886-99769ff4eee2, commit 7a8a6130445106bed75344f98e8eb87227405d6d, log .claude/verify-runs/T391-7a8a61304451.log
 **Files:** `skills/ux-evaluate/SKILL.md`, `tests/test_t391_easy_ui_viewport.py`, `tasks/MINIMAL_LOG.md`
 **Memory:** nothing new
-**Not done:** merge (admin: after the auto verify pass); auto verify: running (T182)
+**Not done:** merge (admin: after the auto verify pass); auto verify: ☑ pass (session f54d6f59-89c9-4c19-b886-99769ff4eee2, commit 7a8a6130445106bed75344f98e8eb87227405d6d, log .claude/verify-runs/T391-7a8a61304451.log)
+Closed: row moved to Done 2026-11-29 — auto verify pass (session f54d6f59-89c9-4c19-b886-99769ff4eee2, commit 7a8a6130445106bed75344f98e8eb87227405d6d); Gates 5 and 6 checked
 
 ## T141 — Docs say whose kit version names a backup · minimal
 Mode: auto
