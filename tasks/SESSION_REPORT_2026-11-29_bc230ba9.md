@@ -67,8 +67,8 @@ Todo tickets T400, T397, T396, T386 are not ready: each depends on a ticket that
 | 4 | Guard runs for `.claude/hooks/tests` | met | `test_ac4_*`; mutation `2 failed` |
 | 5 | Deleted directory restored | met | `test_ac5_*` |
 
-Follow-up: T402 (the hook's `write_row` truncates before it writes).
+Follow-ups: T402 (the hook's `write_row` truncates before it writes); T403 (a test-only task cannot pass auto verify).
 
 ## End
 
-T386 waits for your `/verify T386`, then `merge T386?`. Nothing else is ready: the Todo tickets depend on tickets that are not Done, and every In Progress ticket waits on the owner. Session report ends here.
+T386 stays Ready for Review (`/verify T386` answered SKIP; row unticked; the owner's merge); the verify gap is T403. Nothing else is ready: the Todo tickets depend on tickets that are not Done, and every In Progress ticket waits on the owner. Session report ends here.
