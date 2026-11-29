@@ -12,7 +12,6 @@ These tickets are In Progress and wait on the owner (their rows name the questio
 | Ticket | Reason | Needs from you |
 |--------|--------|----------------|
 | T398 | Ready for Review; auto verify pass at `22e5fece`; it changes `.claude/hooks/` | the owner's merge (not to `origin`: that is the public easy-kit repo) |
-| T401 | Ready for Review; review and verify passed; two `Paused:` lines from the auto-mode check; it changes `.claude/hooks/` | the owner's merge |
 | T343 | `--start T343` refuses a rerun: the verify row is already filled for `eb6c63bd` | run `/verify T343` |
 | T394 | verify on `fc2c8e62` blocked; the one retry was refused by the permission check | run `/verify T394` |
 | T382 | auto verify failed; the step-limit hook stopped fix round 1 | `resume T382` |
@@ -57,7 +56,7 @@ Todo tickets T400, T397, T396, T386 are not ready: each depends on a ticket that
 
 ## T386 — Tests that read live state, or race the hook, fail now and then
 
-**Outcome:** verify `blocked` on `ef2dcd8f` (SKIP on a test-only diff); Reviewer: T386 round 2 PASS at `8b67ebf3`; not merged
+**Outcome:** merged at `49a1a652` by the owner; Done (verify `blocked` on `ef2dcd8f`, SKIP on a test-only diff; Reviewer round 2 PASS at `8b67ebf3`)
 
 | # | Acceptance Criteria | met / not met | Evidence |
 |---|---------------------|---------------|----------|
@@ -71,4 +70,4 @@ Follow-ups: T402 (the hook's `write_row` truncates before it writes); T403 (a te
 
 ## End
 
-T386 stays Ready for Review (`/verify T386` answered SKIP; row unticked; the owner's merge); the verify gap is T403. Nothing else is ready: the Todo tickets depend on tickets that are not Done, and every In Progress ticket waits on the owner. Session report ends here.
+T401 and T386 were merged by the owner (`00a10784`, `49a1a652`) and moved to Done; T398's merge is next. Nothing else is ready: the Todo tickets depend on tickets that are not Done, and every In Progress ticket waits on the owner. Session report ends here.
