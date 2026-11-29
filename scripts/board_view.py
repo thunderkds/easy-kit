@@ -22,35 +22,57 @@ OUT = os.path.join("reports", "board.html")
 RELOAD_S = 15  # watch mode: how often the open page reloads itself
 FOLDED = ("Done", "Closed")
 
-ROW = re.compile(r"- \[[ xX~]\] \*\*(?P<id>[^*]+)\*\*\s*(?:[—–-]\s*)?(?P<rest>.*)")
+# A task row: `- [ ] **T001** — …`; a `*` bullet and an unbolded task or tracker ID count too.
+ROW = re.compile(r"[-*] \[[ xX~]\] (?:\*\*(?P<id>[^*]+)\*\*|(?P<bare>(?:T\d+|[A-Z][A-Z0-9]*-\d+)(?![\w-])))"
+                 r"\s*(?:[—–-]\s*)?(?P<rest>.*)")
 # A code span, an escaped character (online board rows escape `|` and friends), a separator, or text.
 TOKEN = re.compile(r"(?P<code>``(?:[^`]|`(?!`))*``|`[^`]*`)|\\(?P<escaped>[\\`*#|()<>])"
                    r"|(?P<sep>\|)|(?P<text>[^`\\|]+|.)")
-# A `**bold**` pair. A lone `**` (a glob such as `src/**/x`) is not one.
-BOLD = re.compile(r"(?<![\w/])\*\*(?=[^\s/])(.+?)(?<=[^\s/])\*\*(?![\w/])")
+# A `**bold**` pair. A lone `**` (a glob such as `src/**/x` or `**.py,**.js`) is not one. A pair
+# holds no further `**`, so a field full of openers is read once, not once per opener.
+BOLD = re.compile(r"(?<![\w/])\*\*(?=[^\s/.])((?:(?!\*\*).)+?)(?<=[^\s/,])\*\*(?![\w/])")
+# A backtick alone between spaces, or between two letters (`don`t`), bounds no code span.
+STRAY = re.compile(r"(?<!\S)`(?!\S)|(?<=[^\W\d_])`(?=[^\W\d_])")
+HELD = "\x01"  # stands for a stray backtick while the text is read
+LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 LABELS = (("complexity", re.compile(r"C[0-3]")),
           ("risk", re.compile(r"Risk: (?:Low|Med|Medium|High)")),
           ("priority", re.compile(r"P[0-3]")))
 
 
+def unpaired(text):
+    return any(token.group("text") == "`" for token in TOKEN.finditer(text))
+
+
+def hold_strays(text):
+    """`(text, True)` when every backtick left in it bounds a code span, after the stray ones are
+    set aside if that is needed. `(text, False)` when the spans still cannot be told apart."""
+    text = text.replace(HELD, "")
+    if not unpaired(text):
+        return text, True
+    held = STRAY.sub(HELD, text)
+    return (text, False) if unpaired(held) else (held, True)
+
+
 def split_fields(text):
-    """`text` split at each `|` that is not escaped and not inside a code span. With an odd
-    number of backticks the spans cannot be told apart, so every unescaped `|` splits."""
-    if len(re.findall(r"(?<!\\)`", text)) % 2:
-        return [field.strip() for field in re.split(r"(?<!\\)\|", text)]
+    """`text` split at each `|` that is not escaped and not inside a code span. When the spans
+    cannot be told apart, every unescaped `|` splits."""
+    marked, clear = hold_strays(text)
+    if not clear:
+        return [field.strip() for field in re.split(r"(?<!\\)\|", marked)]
     fields = [""]
-    for token in TOKEN.finditer(text):
+    for token in TOKEN.finditer(marked):
         if token.group("sep"):
             fields.append("")
         else:
             fields[-1] += token.group(0)
-    return [field.strip() for field in fields]
+    return [field.strip().replace(HELD, "`") for field in fields]
 
 
 def inline(text):
     """Board text as safe HTML: escaped, code spans as `<code>`, bold marks dropped."""
     parts, kept = [], []  # `kept`: pieces the bold rule must not read, put back after it
-    for token in TOKEN.finditer(text.replace("\0", "")):
+    for token in TOKEN.finditer(hold_strays(text.replace("\0", ""))[0]):
         code, escaped = token.group("code"), token.group("escaped")
         if code:
             ticks = 2 if code.startswith("``") else 1
@@ -62,7 +84,7 @@ def inline(text):
             continue
         parts.append(f"\0{len(kept) - 1}\0")
     plain = BOLD.sub(r"\1", "".join(parts))
-    return re.sub("\0(\\d+)\0", lambda hit: kept[int(hit[1])], plain)
+    return re.sub("\0(\\d+)\0", lambda hit: kept[int(hit[1])], plain).replace(HELD, "`")
 
 
 def parse(board):
@@ -81,14 +103,16 @@ def parse(board):
         elif rows is None:
             continue
         elif hit := ROW.match(line):
-            rows.append((hit["id"].strip(), split_fields(hit["rest"])))
+            rows.append(((hit["id"] or hit["bare"]).strip(), split_fields(hit["rest"])))
         elif area == "Blocked" and line.startswith("|"):
             cells = split_fields(line.strip().strip("|"))
-            task_id = cells[0].strip("* ")
+            task_id = LINK.sub(r"\1", cells[0]).strip("* ")
             if set(line.strip()) <= set("|-: "):
                 table_head = False
-            elif not table_head and task_id and "[NNN]" not in task_id:  # the template's row
+            elif not table_head and task_id.strip("—–- ") and "[NNN]" not in task_id:  # template row
                 rows.append((task_id, cells[1:] or [""]))
+        elif area == "Blocked":
+            table_head = True  # a line outside a table ends it; the next table has its own header
     return sections
 
 
@@ -120,7 +144,7 @@ def render(board, reload_s=None):
                           f'<div class="cards">{cards}</div></details>')
         else:
             blocks.append(f'<section class="column" {attrs}>{heading}<div class="cards">{cards}</div></section>')
-    updated = re.search(r"(?m)^\*\*Last updated\*\*:[ \t]*(.+)$", board)
+    updated = re.search(r"(?m)^\*\*Last updated\*\*:[ \t]*(\S.*)$", board)
     note = f"Last updated {inline(updated[1].strip())}. " if updated else ""
     note += (f"This page reloads every {reload_s} seconds, which closes opened details." if reload_s
              else "Run the command again to refresh this page.")
@@ -260,10 +284,16 @@ def main(argv=None):
             if now is None or now == stamp:
                 continue  # an editor may remove the file for a moment while it saves
             try:
-                write_page(args.out, render(read_board(), reload_s))
+                board = read_board()
+            except OSError as error:
+                print(f"board_view: not rewritten: cannot read {BOARD}: {error.strerror}", file=sys.stderr)
+                continue
+            try:
+                write_page(args.out, render(board, reload_s))
                 stamp = now
             except OSError as error:
-                print(f"board_view: not rewritten: {error.strerror}: {error.filename}", file=sys.stderr)
+                print(f"board_view: not rewritten: cannot write {args.out}: {error.strerror}",
+                      file=sys.stderr, flush=True)
     except KeyboardInterrupt:
         pass
     return 0
