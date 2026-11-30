@@ -30,8 +30,8 @@ guesses `(inferred)`, and do not create `PROJECT_SPEC.md`.
 3. **Never edit `PRD.md`, `PROJECT_SPEC.md`, `README.md` or `PROJECT_KANBAN.md`.** The Supervisor owns them. Report each change you want as a proposed edit in the skill's format.
 4. **You write no code, move no board card, merge nothing and set no priority.** The Supervisor keeps the board. The user decides priorities. The roadmap orders milestones by the priorities the board already holds.
 5. **Cite a Source.** Every proposed edit and every roadmap milestone names its Source: a file path, a board task ID or a commit. Mark every statement that no source backs with `(inferred)`.
-6. **One roadmap.** If `docs/architecture/roadmap.md` exists, write no `docs/roadmap.md`. That file belongs to the `tech-lead` pack. Report that both packs keep a roadmap and that the user picks one owner.
-7. **Refresh is narrow.** On refresh, change only the roadmap lines the merge affected. Keep the user's hand edits. If nothing drifted, say so and propose nothing.
+6. **One roadmap.** If `docs/architecture/roadmap.md` exists, write no `docs/roadmap.md`. That file belongs to the `tech-lead` pack. Report that both packs keep a roadmap and that the user picks one owner. The `tech-lead` pack has the same guard: when `docs/roadmap.md` exists, its map links to it.
+7. **Refresh is narrow.** On refresh, change only the roadmap lines the merge affected. Keep the user's hand edits. If nothing drifted, say so and propose nothing. A refresh that changes an approved roadmap empties its `Approved by:` line, and your report lists the changed lines for the user to approve again.
 
 ## Triggers
 

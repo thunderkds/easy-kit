@@ -32,6 +32,7 @@ Select when a project needs the documents a tech lead, project manager or new re
 - `tech-lead` owns everything under `docs/architecture/`.
 - Implementers own code. `tech-lead` writes no code.
 - For documents the kit already has (ADR, PRD, PROJECT_SPEC, glossary, epics and stories, security review), `tech-lead` links to the file. It writes no second copy.
+- With the `pm` pack: if `docs/roadmap.md` exists, the map links to it and `tech-lead` writes no `roadmap.md`.
 
 ---
 

@@ -53,7 +53,7 @@ after the user approves it.
 **Out of scope**:
 - Code, tests, board card moves, merges and priorities (owner decision).
 - Editing `PRD.md`, `PROJECT_SPEC.md`, `README.md` or `PROJECT_KANBAN.md` directly: the agent proposes, the Supervisor applies.
-- Changing `packs/tech-lead` (its `roadmap.md` stays; see AC 4 for the overlap rule).
+- Changing `packs/tech-lead` beyond the one guard of AC 4 (its `roadmap.md` stays when no `docs/roadmap.md` exists).
 
 **Requirement Refs**: board row T359; GitHub #122.
 
@@ -66,9 +66,9 @@ after the user approves it.
 ## Acceptance Criteria
 
 1. `packs/pm/PACK.md`, `packs/pm/agents/pm.md` and `packs/pm/skills/scope-roadmap/SKILL.md` exist. Agent frontmatter: `name: pm`, a description that starts "Use when", a `tools` line without `Agent`. Skill frontmatter: `name: scope-roadmap`, a description.
-2. The agent file states the hard rules: roadmap first and only after approval it counts (`Approved by:` line); `[auto]` means draft only; never edit `PRD.md`, `PROJECT_SPEC.md`, `README.md` or `PROJECT_KANBAN.md`; writes no code, moves no board card, merges nothing, sets no priority; every proposed edit cites its source; statements no file backs carry `(inferred)`.
+2. The agent file states the hard rules: roadmap first and only after approval it counts (`Approved by:` line); `[auto]` means draft only; never edit `PRD.md`, `PROJECT_SPEC.md`, `README.md` or `PROJECT_KANBAN.md`; writes no code, moves no board card, merges nothing, sets no priority; every proposed edit cites its source; statements no file backs carry `(inferred)`; a refresh that changes an approved roadmap empties its `Approved by:` line (Reviewer P2-1, round 1).
 3. The skill has one `###` section each for `Roadmap`, `Scope check` and `Top-document check`, each with `Needed when`, `Required content` and `Sources to read`; the roadmap section has a Mermaid `timeline` skeleton; a proposed-edit format has the columns `File | Line | Current text | Proposed text | Reason | Source`.
-4. Overlap with `tech-lead`: if `docs/architecture/roadmap.md` exists, the agent writes no `docs/roadmap.md`; it reports that the tech-lead roadmap exists and the user picks one owner. Stated in the agent file and in PACK.md.
+4. Overlap with `tech-lead`, guarded both ways: if `docs/architecture/roadmap.md` exists, the `pm` agent writes no `docs/roadmap.md` and reports it; the user picks one owner. If `docs/roadmap.md` exists, the `tech-lead` map row 6 is a link row to it and `tech-lead` writes no `roadmap.md` (`packs/tech-lead/skills/architecture-docs/SKILL.md`, `packs/tech-lead/PACK.md`). Stated in both packs' agent or skill file and PACK.md (Debate, 2 Advocates, 2026-11-30).
 5. `PACK.md` follows the `tech-lead` layout (When to use, Do NOT select if, What this pack adds, Boundary from core agents, Agents installed, Skills installed, User guide), names `select-packs`, has the two `cp` activation lines, the triggers (Stage 2, On demand, Refresh), an example `Agent({ subagent_type: "pm"` spawn, and no `setup.sh --pack` line.
 6. The pack is listed in `README.md`, `docs/claude-md/folder-structure.md` and the `site/docs.html` `#packs` table, and the packs count on the site reads 7.
 7. The pack is not activated: nothing at `agents/pm.md`, `skills/scope-roadmap`, `.claude/agents/pm.md`, `.claude/skills/scope-roadmap`.
@@ -94,7 +94,6 @@ Copy the `tech-lead` pack shape. Proposals live in the agent's report, not in a 
 **Cut list** (deliberately not built):
 - No pipeline pointer in `docs/claude-md/pipeline-stages.md` (tech-lead needed its own task, T219). The user spawns `pm` by hand; a follow-up can add the pointer.
 - No drift-report file; proposals stay in the agent's report.
-- No change to `packs/tech-lead`.
 
 ## Edge Case Checklist
 - `PROJECT_SPEC.md` missing → on-demand mode, the agent reads the code and `README.md`, marks guesses `(inferred)`, does not create `PROJECT_SPEC.md`.
@@ -103,20 +102,22 @@ Copy the `tech-lead` pack shape. Proposals live in the agent's report, not in a 
 
 ## Files to Change (Predicted)
 - New: `packs/pm/PACK.md`, `packs/pm/agents/pm.md`, `packs/pm/skills/scope-roadmap/SKILL.md`, `tests/test_pm_pack.sh`
+- Edit (one guard line each): `packs/tech-lead/skills/architecture-docs/SKILL.md`, `packs/tech-lead/PACK.md`
+- Edit (site baselines, count 6→7): `site/index.html`, `tests/test_site_story.py`, `tests/test_site_visual_first.py`
 - Edit: `README.md`, `docs/claude-md/folder-structure.md`, `site/docs.html`, `.github/workflows/ci.yml`, `PROJECT_KANBAN.md`, this guide
 
 ## Files Must NOT Touch
-- `.claude/settings*.json`, `.claude/hooks/` (session order), `packs/tech-lead/`, `agents/`, `skills/`
+- `.claude/settings*.json`, `.claude/hooks/` (session order), `packs/tech-lead/agents/`, `agents/`, `skills/`
 
 ## Test Plan
-`tests/test_pm_pack.sh`, same style as `tests/test_tech_lead_pack.sh`. Mutations: M1 agent without the never-edit rule; M2 skill without the `Scope check` section; M3 PACK.md with a `setup.sh --pack` line; M4 agent without the tech-lead overlap rule.
+`tests/test_pm_pack.sh`, same style as `tests/test_tech_lead_pack.sh`. Mutations: M1 agent without the never-edit rule; M2 skill without the `Scope check` section; M3 PACK.md with a `setup.sh --pack` line; M4 agent without the tech-lead overlap rule; M5 tech-lead skill without its `docs/roadmap.md` guard; M6 agent without the re-approval rule.
 
 ## Evidence
 
 | Check | Result |
 |---|---|
-| New test(s) cover acceptance criteria | ☑ `tests/test_pm_pack.sh` (new, AC 1–7, mutations M1–M4): `13 passed, 0 failed`. Red first: `5 passed, 8 failed` before `packs/pm` existed. |
-| Existing suites pass | ☑ `python3 -m pytest -q tests/`: 2752 passed, 1 failed — `test_board_triage.py::test_every_not_done_repo_guide_is_complete` on guide T404 only (pre-existing on `main`; this task's guide T359 is now complete, so it left that list). All `tests/test_*.sh` pass (`test_tech_lead_pack.sh` 12/0, `test_pack_catalog.sh` 16/0). Site baselines: `CHANGED_BY_T359` in `test_site_story.py`, one entry in `test_site_visual_first.py` (count 6→7). |
+| New test(s) cover acceptance criteria | ☑ `tests/test_pm_pack.sh` (new, AC 1–7, mutations M1–M6): `16 passed, 0 failed`. Red first: `5 passed, 8 failed` before `packs/pm` existed; round 2 red `14 passed, 2 failed` (AC2 re-approval, AC4 tech-lead guard) before the fix. |
+| Existing suites pass | ☑ Round 2: `python3 -m pytest -q tests/`: 2752 passed, 1 failed — `test_board_triage.py::test_every_not_done_repo_guide_is_complete` on guide T404 only (pre-existing on `main`; this task's guide T359 is now complete, so it left that list). All `tests/test_*.sh` pass (`test_tech_lead_pack.sh` 12/0, `test_tech_lead_pipeline_pointer.sh` 6/0, `test_pack_catalog.sh` 16/0). Site baselines: `CHANGED_BY_T359` in `test_site_story.py`, one entry in `test_site_visual_first.py` (count 6→7). |
 | Reviewer: T359 | ☐ |
 | Auto verify | ☐ |
 | UI visual regression | ☐ N/A — no new component |

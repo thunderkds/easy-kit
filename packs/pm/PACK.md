@@ -30,7 +30,7 @@ Select when the project's scope, roadmap or top documents drift from what shippe
 - The Supervisor keeps `PRD.md`, `PROJECT_SPEC.md`, `README.md` and `PROJECT_KANBAN.md`. `pm` reads them and never edits them. It reports each change as a proposed edit; the Supervisor applies it after you approve.
 - `pm` owns `docs/roadmap.md` only.
 - `pm` writes no code, moves no board card, merges nothing and sets no priority. You decide priorities.
-- With the `tech-lead` pack: if `docs/architecture/roadmap.md` exists, `pm` writes no second roadmap. It reports both, and you pick one owner.
+- With the `tech-lead` pack: if `docs/architecture/roadmap.md` exists, `pm` writes no second roadmap. It reports both, and you pick one owner. The guard runs both ways: if `docs/roadmap.md` exists, `tech-lead` links to it and writes no roadmap of its own.
 
 ---
 
@@ -79,7 +79,8 @@ The pipeline does not spawn `pm` on its own. Ask your Supervisor for it.
 2. You read it and change any milestone or order.
 3. You tell the Supervisor it is approved. The Supervisor fills the `Approved by:` line (your name and the date) and commits it.
 4. For proposed edits: you approve each row; the Supervisor applies the approved rows to the named file.
-5. In `[auto]` mode the agent stops after the draft and the final report lists it for your approval.
+5. A refresh that changes an approved roadmap empties its `Approved by:` line. The report lists the changed lines; you approve them again, as in step 3.
+6. In `[auto]` mode the agent stops after the draft and the final report lists it for your approval.
 
 ### 4. Example spawn
 
