@@ -18,6 +18,11 @@ Every implementation request goes on one of two tracks:
   spawn may run in the background. A task is extended track when its guide is at the branch tip, in the main
   checkout, or in a commit of `main..tip`. A minimal-track task has no guide, so the gate does not check it.
 
+- **Middle track** (T356) — a lighter form of the extended track that only the user picks, for a medium
+  change the user will review as a pull request ("do it, I'll review the PR"). It keeps a short guide, the
+  one reviewer spawn and auto verify, and drops Stages 0–2 (`## Middle track`). The hooks see it as the
+  extended track.
+
 The rule below picks the track, never how small a task feels.
 
 ---
@@ -127,6 +132,64 @@ blocked (with `[admin]`, after its one retry is blocked too: `### Admin tag`) or
 | 4. One project per KANBAN | Applies unchanged. |
 | 5. No tests = not done | Applies, through the record's `Checked:` field (step 3 and step 5). |
 | 6. UI evidence | A UI component puts the task on the extended track (rule row 6). |
+
+---
+
+## Middle track
+
+The middle track (T356) is for a medium change that the user will review as a pull request: "do it, I'll
+review the PR". It is lighter than the extended track and does more than the minimal track. It is a form of
+the extended track, so every hook treats it as one. It needs no change to `.claude/hooks/` or
+`.claude/settings*.json`: the task has a guide, and its board row is not marked `| Track: minimal`.
+
+**Who picks it.** Only the user. The user replies `middle`, or the request says the user will review the
+pull request. The Supervisor never picks it on its own and never offers it: the rule "never recommend a
+lower track" holds.
+
+**When it fits.** The track rule puts the task on the extended track only for row 1 (C2) or row 2 (Risk
+Medium), or both. The task stays on the extended track when any of these is true: C3, Risk High, a Gate-2
+word or *migrate*, a change to user data or its storage format, more than one session or agent, or a UI
+component. Then the Supervisor says why in one line and goes on with the extended track:
+`Track: extended — middle does not fit: Risk High`.
+
+**Announcement.** `Track: middle — C2 (3 files), Risk Medium, picked by the user`
+
+**Flow.** The Supervisor runs these steps itself, in the task's worktree.
+
+1. **Register and branch.** Take the next task ID and work on a new branch in the task's worktree, never on `main`.
+2. **Short guide.** Write `tasks/TASK_GUIDE_<ID>.md` from `templates/TASK_GUIDE_middle_template.md`:
+   Requirement, Acceptance Criteria, Verification Command, Test Plan. These are the sections the guide hook
+   requires, so Hard-Stop Gate 1 holds. There is no Stage 0, 1 or 2: no brainstorming, no grilling, no
+   `PROJECT_SPEC.md` `## Readiness` work.
+3. **Test first.** Write a new test for the Acceptance Criteria and run it to see it fail.
+4. **Change.** Make the smallest change that passes the test. Run the full test suite.
+5. **Review.** Spawn the one reviewer, `Agent({ description: "Reviewer: <ID>", … })`, exactly as on the
+   extended track (`pipeline-stages.md` Stage 4): `code-review` always, `security-review` at Risk Medium.
+   The reviewer fills the Evidence table in `tasks/TASK_REVIEW_<ID>.md`, with the passing test output in its
+   "New test(s) cover acceptance criteria" row (Gate 5).
+6. **Board and verify.** Move the board row to Ready for Review, marked `| Track: middle` at its end. Start
+   the auto verify run, `python3 .claude/hooks/stop_auto_verify.py --start <ID>`, wait for the verdict and
+   report it.
+7. **The user's review.** The user reviews the pull request. The merge waits for the user, unless the
+   session tag allows it (`### Admin tag`). The merge gate still asks for the reviewer record and the auto
+   verify pass.
+
+**What it drops.** Stages 0–2, the Debate and the `resolve-question` Scanners. A decision that would need a
+Debate (a `⚠` line in auto mode), or a question that a Citation does not answer, moves the task up to the
+extended track: `Track: extended — moved up: <reason>`. Then fill the full guide template and go on from
+Stage 2. A rule row found true mid-task also moves the task up. The middle track never moves a task down.
+
+**What it keeps.** The guide file, the one `Reviewer: <ID>` spawn, the auto verify run and the user's own
+pull request review.
+
+| Gate | On the middle track |
+|---|---|
+| 1. No TASK_GUIDE = no work | Applies: the short guide (step 2). |
+| 2. Complexity floor | A Gate-2 word keeps the task on the extended track. |
+| 3. KANBAN current | Applies unchanged. |
+| 4. One project per KANBAN | Applies unchanged. |
+| 5. No tests = not done | Applies, through the Evidence table (step 5). |
+| 6. UI evidence | A UI component keeps the task on the extended track. |
 
 ---
 

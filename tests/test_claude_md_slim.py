@@ -36,7 +36,11 @@ RAW = (ROOT / "AGENTS.md").read_bytes()
 # a cut would change doctrine this task does not own. Measured at commit 5f9637bb.
 # T117: lowered 22580 -> 22569 (-11 bytes): the pack note and the Stage index name `select-packs` in fewer
 # bytes than the old note. Measured on branch feat/t117-select-packs.
-AGENTS_MD_BYTE_CAP = 22569
+# T356: raised 22569 -> 22745 (+176 bytes): the `## Tracks` paragraph names the user-picked middle track in one
+# sentence (TASK_GUIDE_T356 AC 3; the brain's choice of 2026-11-30, owner away). The full rule lives in
+# docs/claude-md/tracks.md `## Middle track`; no other text was cut, because a cut would change doctrine this task
+# does not own. Measured on branch feat/t356-middle-track.
+AGENTS_MD_BYTE_CAP = 22745
 
 
 def _norm(t: str) -> str:
