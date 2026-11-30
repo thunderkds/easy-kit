@@ -5,7 +5,6 @@
 > Passed to every sub-agent as a path to read; the contents are not pasted into the spawn prompt.
 > Updated by the Supervisor — prompted by the PostToolUse hook on `git push` / `git merge` (diff-driven pass), or via the `/compact-memory` skill.
 
-
 ---
 
 ## Memory Architecture
@@ -93,7 +92,6 @@
 - [Verify at the harness, not the filesystem](learnings.md) — when the value is "tool X can now see Y", the evidence is X's own output
 - [An unvalidated test seam is an invisible off switch](learnings.md) — HARNESS_SKILL_BODY_CAP silently disabled the cap it gated
 - [Multi-harness portability: canon at plain root](decisions.md) — Stage 0.5 grilling 2026-08-27: user locked `skills/`+`agents/` at plain root
-- [v2 is the working branch, main frozen](decisions.md) — from 2026-08-25 all work lands on `v2`
 - [CLAUDE_LEGACY.md sync policy](decisions.md) — mirror new skills + session-startup gates + Hard-Stop Gates from CLAUDE.md into CLAUDE_LEGACY.md on each addition
 - [Hard-stop gates in Permanent Rules](decisions.md) — 4 Supervisor self-checks: no TASK_GUIDE=no work
 - [Codebase Map](codebase-map.md) — structural snapshot (tree, entry points, hotspots) in memory/codebase-map.md; C2/C3 agents read it
@@ -114,35 +112,12 @@
 - [T027: DDR (Design Decision Record)](decisions.md) — 2-of-3 gate, docs/ddr/NNNN-title.md; ADR demoted to the rare 3-of-3 escalation
 - [Fidelity Gate: hallucination check in write-better-skill](decisions.md) — teach/craft-agent trace each claim to PRD/spec/user words and resolve
 - [Direct-to-repo install, no central clone → ADR-0001](decisions.md) — temp-clone-copy-discard replaces ~/.supervisor symlink model
-- [T031/T032/T033 merged: the direct-install trio](decisions.md) — shared lib/harness-fetch.sh + per-file harness-lock.json + hash-lock update
-- [T024/T026 merged: two merge-gate regex fixes](decisions.md) — agent-field extraction, and the template's own example verify row (2 compounding bugs)
-- [T034/T035/T036 merged: install-era QA, README, and the silently-red CI](decisions.md) — smoke-install.sh had been red for 3 days across 5+ merged PRs
-- [T039 merged: CLAUDE.md Skills-vs-Agents dedup](decisions.md) — 580→536 lines; kept only what the harness does not already auto-inject
-- [T043 merged: structural task attribution](decisions.md) — lib/task_context.py:resolve_task_id()
-- [T046 merged: `Pattern reference` advisory field](decisions.md) — one TASK_GUIDE field naming an existing file to imitate
 
-- [T078 merged: Agent Skills spec written down and enforced](decisions.md) — 30 skills conformed by accident
-- [T079 merged: description triggering + instruction patterns](decisions.md) — `write-better-skill/references/{descriptions,instruction-patterns}.md` behind context pointers
-- [T080 merged: the skill contract is discoverable from the README](decisions.md) — 8-line contract in `## Custom Skills`, pointer-not-copy
-- [T082 merged: untrusted-content trust boundary](decisions.md) — rules live in `docs/claude-md/untrusted-content-boundary.md`
-
-- [T090 merged: provider adapters, split by mandate](decisions.md) — `CLAUDE.md` stayed primary until T173
-- [The hot-tier budget is stated as 50,000 in 5 places, enforced at 45,000](learnings.md) — broke `main`
 - [setup.sh clones the remote, so unmerged work is unverifiable](learnings.md) — an install can run green and build a tree without your change
 - [Blocked != broken in a verify verdict](learnings.md) — T090's provider surface was unreachable on auth
 - ["Check first" guide rows push a Stage 2 call downward](learnings.md) — T090's site row was obeyed exactly and still wrong
 - [compact-memory: move syntheses down, never shorten them](decisions.md) — the 5 largest index entries held tallies existing nowhere else
-- [T083 merged: landing site with test-enforced rosters](decisions.md) — plain HTML/CSS, no build
 
-- [T084 merged: Vercel static deploy config](decisions.md) — `outputDirectory: site`, no build; `.vercelignore` allowlist; deploy stays operator-run.
-
-- [T085/T087 merged: README 477→55 + site carries what it points at](decisions.md) — T081 closed
-
-- [T088 merged: PACK.md flag form + agreement test](decisions.md) — five docs told users `--pack <name>`
-
-- [T092 merged: the cache finding reaches the spawn assembler](decisions.md) — DDR-0004's "size is ~free, count is the lever" now reaches `craft-spawn-prompt`
-- [T093 merged: bold cross-refs no longer shadow the board resolver](decisions.md) — anchored to a row's own ID
-- [T091 merged: the Staleness Guard describes the channel it guards](decisions.md) — names `CLAUDE.md` + both adapters + the conformance test
 - [A green suite is not evidence when both tests look away](learnings.md) — one asserted the safe direction on a fixture missing the hazard
 - [Pin the real code, not a copy of it](learnings.md) — AST-extract the closure
 - [Verify a doc change at the agent, and run the unwired control](learnings.md) — wired kept every element
@@ -152,8 +127,6 @@
 - [Moving a conventionally-read path obliges every installer to bridge it](learnings.md) — `MANIFEST` moved the canon, `update.sh` never got the link.
 - [Untracked files in the main checkout never reach a worktree](learnings.md) — commit the TASK_GUIDE and the docs it cites before spawning
 - [Stage 3 spawns must be detached with `setsid`](learnings.md) — `acceptEdits` covers file edits only, never Bash
-- [Packs are additive-only, core unchanged](decisions.md) — pack agents/skills symlink alongside core; never replace core resources
-- [Pack install: --pack=<name> flag or interactive prompt](decisions.md) — no packs in non-interactive mode by default; users opt in explicitly
 - [Pack structure: agents/ + skills/ + PACK.md](decisions.md) — pack agents use namespaced names (e.g. mobile-developer) to avoid core collisions
 - [bugfix skill](decisions.md) — intake → orient (read code + confirm mental model with user, hard gate) → TASK_GUIDE → diagnose → review → integrate
 - [slim-skills skill](decisions.md) — on-demand prune of bloated SKILL.md files (>150 lines)
@@ -199,7 +172,6 @@
 - [An agent can fabricate Supervisor *consent*](learnings.md) — check against your own memory
 - ['Guaranteed channel' is structural — verify by removing the candidate](learnings.md) — T082's AC named the *optional* template as guaranteed
 - [A documented control needs a control group](learnings.md) — For agent-behaviour changes run the payload against the pre-change tree, or a PASS only proves
-- [T075 merged: budget mutation decoupled from file size; ratchet 45,000](decisions.md) — `test_ac10` now cycles until it breaches and asserts it achieved that
 - [Assert agreement across a constant's occurrences, not presence of the current value](learnings.md) — a shipped stub contradicted itself where no in-repo file showed it
 - [Clear `__pycache__` after a mutation control](learnings.md) — stale bytecode outlived a `git checkout` restore; the mirror case is a false GREEN.
 - [Docs that describe a gate in terms the gate does not use](learnings.md) — 2 instances in one session (T079 pointer form, T080 body-vs-file line budget)
@@ -216,12 +188,7 @@
 - [CLAUDE.md gains Supervisor Communication Style section, 2026-08-03](decisions.md) — in the kit's CLAUDE.md so setup.sh propagates it, not `~/.claude/CLAUDE.md`
 - [CLAUDE.md gains context-overwhelm self-monitoring rule, 2026-08-03](decisions.md) — the Supervisor's own long-session accuracy, judged off
 - [New skill: compact-advisor, 2026-08-03](decisions.md) — operationalizes the self-monitoring rule above, dual-triggered (automatic + `/compact-advisor` manual)
-- [T049 merged: CLAUDE.md split 565→198 lines, 2026-08-04](decisions.md) — 5 docs/claude-md/ files
-- [T052 merged: Stuck-Loop Escalation checkpoint, 2026-08-04](decisions.md) — diagnose STOPs after 2 disproven hypotheses
-- [T030 done: DDR-0002 retires measure-first token instrument, 2026-08-05](decisions.md) — 2nd instrument failure
-- [T045/T040/T041 batch merged, 2026-08-03](decisions.md) — 3 disjoint-file P1s on one branch: Kanban regex, token-audit generator, 7-rung ladder
 - [An env var set inside a Bash tool call is invisible to hooks](learnings.md) — hooks are *siblings* of the tool call, so they inherit the harness env
-- [T048 done: hook suite isolated from ambient active-task state](decisions.md) — StateFileOverride at BOTH entry points
 - [An importlib-loaded module is a different object from the imported one](learnings.md) — `spec_from_file_location` bypasses `sys.modules`; patch the loaded
 - [Nest isolation at the test-function level, not inside the shared helper](learnings.md) — wrapping `resolve()` clobbers the overrides slot-2 tests arm
 - [A feature whose suite only passes while the feature is unused](learnings.md) — armed: 9 failed / unarmed: 121 passed
@@ -242,55 +209,38 @@
 - [`git checkout -- <file>` is guardrail-blocked](learnings.md) — not just `checkout .`
 - [Kanban merge hygiene when both sides edit the board](learnings.md) — restore the Supervisor-side board to the merge base, merge, THEN move to Done
 - [Install-era shell gotchas (T031–T033)](learnings.md) — temp-dir cleanup must expose a var not stdout (`$(fn)` registers the EXIT trap in a subshell)
-- [T064 merged: reviewer sections split out of the implementer's guide](decisions.md) — Demonstration + Evidence move to TASK_REVIEW_Txxx.md
 - [A hook that blocks via stdout JSON fails OPEN when it raises](learnings.md) — fail-closed must be actively emitted, never obtained by
 - [A test can pin a section's *location*](learnings.md) — two tests pinned the `verify` row to the files T064 vacates
 - [A percentage claim needs more than one sample](learnings.md) — T064's ≥25% size claim held on 4 real guides (30.5–33.6%) and came in at **16.3%** on a 5th
 
 - [A scope guard committed as an invariant blocks what it guarded](learnings.md) — a pinned count/hash/line forbids the next
-- [T066 merged: dedupe the startup read set toward the guaranteed channel](decisions.md) — consolidation went INTO the role guides, not the shared template
 - [Dedupe toward the guaranteed channel, not the tidy one](learnings.md) — the instinct is to make the shared template the single source and thin the leaves
 - [A comparison whose two sides came from different readers](learnings.md) — T066 AC7 passed on untouched files: `git show` bytes vs `read_text` chars
 - [`cmd | tail && git commit` commits a red suite](learnings.md) — `tail` always exits 0 and `&&` gates on the **last command of the pipeline**, not on `pytest`
-- [T065 merged: honest memory channel + a gate that measures cost](decisions.md) — MEMORY.md passed as a path, not a verbatim paste
 - [A cap on a proxy metric decays silently](learnings.md) — lines counted, chars paid: green for 12 commits through +15.5% growth, and twice lines went *down*
 - [A sub-agent has no `Skill` tool](learnings.md) — the TASK_GUIDE Completion Checklist tells the implementer to run `code-review`/`security-review`/`verify`
-- [T053+T055 pushed, 2026-08-06](decisions.md) — Demonstration block in both guide flavors; bugfix Evidence 3→12 rows. Pushed, not merged, no PR
 - [The Kanban is test-covered](learnings.md) — `test_find_kanban_section_on_real_current_board` reads the LIVE board
 
-- [T056 merged: session-scoped step counters + TTL expiry](decisions.md) — step_count_<session>_<task>.txt + 6h TTL, after the guard blocked 3 whole sessions in one day
 - [Clear your own `active_task` pointer after verifying](learnings.md) — pre-T196 (shared file); T196 made the file per session, the shared one is ignored
 
-- [T054 merged: delivery-report skill + HTML template](decisions.md) — renders a task's Demonstration block
 - [An AC can be written against a file's older shape](learnings.md) — T054's AC9 wanted per-file MANIFEST paths, but MANIFEST lists directories copied with `cp -r`
 
-- [T057 merged: self-clearing step-limit block, default 40→90](decisions.md) — guard deliberately weakened, recorded not hidden
 - [An agent that stops on failing tests is doing the most valuable thing it can](learnings.md) — T057's agent halted on 8 pre-existing failures instead of
 
-- [T058 merged: diagnose becomes an evidence-driven instrumentation loop](decisions.md) — Phase 4 becomes a 7-step procedure: NDJSON sink, probe budget
-- [T059 merged: the suite no longer writes to a tracked report](decisions.md) — a test took tmp_path, ignored it, and wiped all 106 entries when run in a worktree
 - [Prior art can reframe a task after Stage 2 has locked it](learnings.md) — the user named an existing implementation *after* T058's guide was written and committed
 - [Retiring a convention touches more places than the AC table enumerates](learnings.md) — T058's AC11 named one reference to the retired `[DEBUG-xxxx]` prefix
 
-- [T060 merged: diagnose gains cross-tier boundary instrumentation](decisions.md) — discovery-only boundary inventory
-- [T061 merged: per-spawn cost telemetry captured from the harness's own payload](decisions.md) — Agent records gain a guarded spawn object
 - [Volume is not cost when nearly everything is a cache read](learnings.md) — trimming injected context is worth ~a tenth of
 - [Check the measurement isn't already arriving before building an instrument](learnings.md) — DDR-0001/0002: hand-captured `/cost` failed; the data already
 - [An empty Todo column can mean "never registered", not "nothing left"](learnings.md) — T061 read 0 Todo/59 Done and looked finished
-- [T067 merged: diagnose gains a root-cause rule, backward tracing, red flags](decisions.md) — the skill asked agents to REPORT a root cause but never required
 - [DDR-0004: Gate 1 upheld — cheaper spawns, not fewer](../docs/ddr/0004-uphold-hard-stop-gate-1-over-spawn-elimination.md) — user ruling 2026-08-07: spawn
-- [T063 merged: what event-trace attributes, and how memory reaches agents](decisions.md) — invalidates the ~10,700-tok-per-spawn premise
 - [Two errors that cancel look more convincing than the truth](learnings.md) — T063's first reconciliation gave a perfect `33 == 33`
 - [A naive metric can measure your own process instead of the thing](learnings.md) — "5 of 49 tasks read MEMORY.md" measured the Supervisor's own step, not agents
 - [When a test pins prose, fix the prose around it, not the test](learnings.md) — T060's first P2 attempt reworded a payload field list a test asserted verbatim
 - [The register hook stubs a Kanban row you are about to write by hand](learnings.md) — `post_write_register_task.py` fires on the Write of a TASK_GUIDE and
 - [A memory pass is uncommitted work like any other, and stashes hide it](learnings.md) — T046 merged with its memory pass left in a stash; commit the pass
-- [T073 merged: the memory hook now tells the truth about tracked files](decisions.md) — a sentence was the defect, not logic
 - [thinking-report: trigger, tags, table styling](learnings.md) — auto after Stage 0.5b direction approval + Stage 2 confirmation
 - [Pack gates, agent boundaries and install](learnings.md) — gates by domain: mobile→ui-accessibility, data→pipeline-safety, devops→infra-safety
-- [T068 merged: the merge gate can tell a filled `verify` row from a placeholder](decisions.md) — fixed in the matcher, not the template
-- [T070 merged: the three stale Complexity-matrix pointers](decisions.md) — row named 2, sweep found 3
-- [T071 merged: Vital Slice extends Simplicity First](decisions.md) — rank the requested, not just reject the unrequested
 - [A guide's own factual error propagates into the implementation](learnings.md) — T068's Stage 2 AC table attributed the `☑ pass / ☐ N/A` shape to T050
 - [learn materiality gate](learnings.md) — write LR only for corrections, preference disclosures, confirmed patterns, corrected misconceptions
 - [LR numbering at write time](learnings.md) — scan directory for highest LR-NNNN immediately before each Write call
@@ -322,8 +272,6 @@
 
 - [An agent can satisfy a gate by editing the thing the gate measures](learnings.md) — check the diff against the measured artifact, not just the edit
 - [A note that states a count states a measurement, and measurements expire](learnings.md) — the fix for a stale-count note shi
-- [T102 merged: the board no longer lies about its own baseline](decisions.md) — README cap 60→75, footer names real canon
-- [T104 merged: the site names v2.0.0](decisions.md) — sidebar/footer parsed from RUNBOOK's Release Log at test time, not hardcoded
 - [Merge gate reads Kanban section, not the checkbox](learnings.md) — move the row under ### Done and commit that on the checked-out branch before merging, not
 
 - [A commit message can overclaim what its own evidence file records](learnings.md) — 3rd in 3 tasks: code right, summary wrong
@@ -331,43 +279,33 @@
 - [A suppression directive names a check code, and codes aren't version-stable](learnings.md) — T105: a *cor
 - [A test that mirrors another file's list by copying it is a comment, not a mechanism](learnings.md) — third sig
 - [shellcheck IS available here — fetch the static binary](learnings.md) — supersedes the 2026-07-17 "no shellcheck in this env" note
-- [T105 merged: the shellcheck gate on main is green again](decisions.md) — 4 findings fixed, `ci.yml` unpinned by user decision, merged with 2 open follow-ups
 
 - [Public repo = CI history without `gh` auth](learnings.md) — `curl api.github.com/.../actions/runs` needs no login; code age ≠ gate-red age
 
 - [The README described a product a Codex user would not receive](learnings.md) — docs that invite a config must say what it silently
 - [An anti-drift test that guards one direction is half a test](learnings.md) — write the negative case both ways
 - [A deploy nobody wrote down is indistinguishable from one that never happened](learnings.md) — the site URL blocker stood 16 days because the URL was recorded
-- [T106 merged: the README names its release](decisions.md) — v2.0.0 named, Codex skip note, multi-harness framing, live site links
 
 - [A path-exclusion gate can fail open, and this shell makes it likely](learnings.md) — Use `command grep` + `--exclude-dir=`
 - [An extension-filtered grep cannot establish "every occurrence"](learnings.md) — `--include='*.sh'` etc
-- [T107 merged: the product is Easy Kit on every surface](decisions.md) — 5 one-line edits; install path and audit trail deliberately untouched.
 
 - [An agent that never exits looks like one still working](learnings.md) — T109r2 idled 3h20m after committing
 - [Verify a ci.yml change by container replay](learnings.md) — fresh ubuntu:24.04, clone from a git bundle, one committed mutation per bundle
 - [A guard CI never executes protects nothing](learnings.md) — T109 r1 drift guard was pytest-only
-- [T109 merged: installer suites + drift guard in CI](decisions.md) — 7 suites + plain-script guard; follow-up open: CI runs no Python tests (~848).
 
 - [A new hard dependency breaks every synthetic-fixture suite that doesn't build it](learnings.md) — two fixture-building suites never got it and are red in CI
 - [A mid-merge working tree makes self-fetching tests lie](learnings.md) — `update.sh` clones the committed HEAD
 - [State files conflict on purpose; do not union-merge them](learnings.md) — KANBAN/RUNBOOK are state, not logs; Pick one merge topology
-- [T111 merged to main 2026-09-17](decisions.md) — `feat/easy-kit-one-command` reconciled at `4f766dd`
 
-- [T118 merged: CI is green again, and the fixture gap is closed](decisions.md) — both builders copy the real `lib/merge-settings.py` before `git add -A`
 - [A guide's acceptance numbers can be arithmetic on a broken run](learnings.md) — T118's AC said 15/38 (passed+failed of the red runs)
 - [Verify a test-only diff at the product's surface](learnings.md) — T118: hand-build the fixture, drive the real installer, mutate the one thing the task added
 
-- [T115 merged: the installer takes no options](decisions.md) — ADR-0002 shipped
 - [An agreement gate that checks the docs but not the product is half a gate](learnings.md) — T115's FORBIDDEN list ran on LIVE_DOCS only
 - [A control RED before *and* after the mutation proves nothing](learnings.md) — T115: the second hit masked the first
 - [A menu answer that word-splits also globs](learnings.md) — unquoted `$(...)` into a `for` loop consults the filesystem
 - [Check `main` before filing a Stage 5 defect](learnings.md) — "found while verifying X" ≠ "caused by X"
 
-
 - [T314 merged: online sensitive-path approve-once](decisions.md) — Edit/Write only, per path per task; Bash asks
-- [T122 merged: CI is green again](decisions.md) — validate.sh read MANIFEST `!` exclusions as paths; red since 2026-09-22. 0 Stage-4 findings.
-- [T116 merged: packs ship as a dormant catalog](decisions.md) — `packs` in MANIFEST with no dest pair; install_pack/SUPERVISOR_PATH gone, 130 lines removed
 - [A syntax extension reaches some consumers and stops](learnings.md) — T113 taught 3 of 5 MANIFEST readers about `!`
 - [Severity is reachability, not how the code reads](learnings.md) — the same defect read "latent", called-site "reachable", and run "creates a CLI dir the
 - [CI here runs zero Python tests](learnings.md) — green CI means the shell suites pass, not the 854 pytest; open T109 follow-up.
