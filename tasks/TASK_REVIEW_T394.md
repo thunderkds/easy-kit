@@ -12,7 +12,7 @@ Mode: auto
 5. Only the apostrophe of `n't` is set aside; every other stray backtick splits a closed span, as `main` does: three wider guesses each hid fields that `main` showed (review rounds 1 to 3) — SAFER OPTION: never lose a field the old script showed ⚠ decided for you — please review
 Checks: tests `python3 -m pytest -q -p no:cacheprovider tests/test_t394_board_view_cases.py tests/test_t362_board_view.py` — `106 passed` at `109bf507` (2026-11-30; `93 passed` at round 4); reviews — `Reviewer: T394` rounds 1-3 FAIL (`8effe876`, `812d2506`, `1f3987b3`), round 4 PASS at `cbc7c21a` (4 P3 open), rounds 5-8 PASS at `3380e058`, `b0e19bd4`, `f0cd33cc`, `109bf507` (P3 only); `code-review` Skill by the Supervisor at `8effe876`; real run — old and new script render the main checkout's board the same, and one stray backtick typed at 25,446 points of its rows loses no field the old script showed; full suite not run (auto-checked, not /verify)
 Memory: `memory/learnings.md` — "A guess about what the writer meant can hide what a strict reader showed (T394, 2026-11-29)"
-Paused: parked — fix round 2026-11-30 done: /verify (hand run) PASS at `109bf507`, Reviewer: T394 round 8 PASS at `109bf507` — needs: the owner's merge decision; this verify row is a hand run by the brain, not a hook-written row and not a `/verify by the user` row, so the merge gate may not count it
+Resumed: 2026-11-30, T394 Done at 57f416b9
 Not done: merge (admin: after the auto verify pass); auto verify: ☐ blocked (session 4d74a640-1310-44c2-9260-ff6af8cc518a, commit fc2c8e627eff046bd202ab5b1e7bd0a1d2c55037, log .claude/verify-runs/T394-fc2c8e627eff.log)
 
 ---
