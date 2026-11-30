@@ -829,7 +829,7 @@ its own session. Only on a pass does it go on to merge and push, without asking.
 task branch, gets a fresh `Reviewer: <ID>` pass on the new commit (the merge gate checks the reviewer
 ran on the code it merges), and starts the run again on that commit. It does at most 2 fix rounds;
 after the second failed one it merges nothing, says why in one line and stops (in the session loop: parks the ticket). A task that
-changes only files with no runtime surface (docs, task files, memory, tests: `### Auto verify (Stop hook)`)
+changes only files with no runtime surface (docs, task files, memory; never a test file since T403: `### Auto verify (Stop hook)`)
 gets a pass when the run answers `skip`, so it needs no typed `/verify`. A `skip` for any other task is
 `blocked`: its `/verify` then falls back to you after the one retry below.
 
