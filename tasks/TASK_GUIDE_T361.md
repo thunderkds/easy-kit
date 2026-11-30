@@ -157,3 +157,15 @@ Text tests first, red on `main`. Then the existing tests that name these files.
 ---
 
 ## Questions Log
+
+---
+
+## Owner decision (by the brain, 2026-11-30)
+
+The owner is away and told the brain to choose ("you choose the options in case I don't avail
+now"). The choice: **yes, `docs/prd/PRD_self-review.md` FR-002 and FR-003 may change**, only as
+far as the merge step needs, so that `/self-review` merges 2+ similar specific learning records
+into one principle, as the ticket title says. Prefer the smaller change (Advocate 2 in
+`tasks/TASK_REVIEW_T361.md` on the branch: the merge step before the nothing-new stop, amending
+FR-003, and FR-002 only if the step must read records `self-review` wrote). Record each PRD edit
+with its reason. Work on the existing branch `fix/t361-general-principle` (worktree `../wt-t361`).

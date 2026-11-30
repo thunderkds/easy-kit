@@ -130,3 +130,14 @@ The Verification Command, plus every test file that names the skill.
 ## Questions Log
 
 - 2026-11-29 DEBATE which agent counts should scale with risk, to what number → Scanners Low 2, Medium 3, High 5; Advocates unchanged 0/2/3 (Advocate 1: Scanners 2/3/5, areas (d) tests and (e) memory records, accept only with no cited contrary answer; Advocate 2: the same counts and rule, leaving areas (a) and (b) unchanged) ⚠ decided for you — please review (reports/question_T358_20261129T064607.html)
+
+---
+
+## Owner decision (by the brain, 2026-11-30)
+
+The owner is away and told the brain to choose ("you choose the options in case I don't avail
+now"). The choice: **accept the measured cost** recorded in `tasks/TASK_REVIEW_T358.md`
+`## Token cost` (one Scanner about $0.23 at the meter's default prices; a High-risk question
+starts at most 5). The comparison against GitHub #95 is dropped: no `gh` login is needed. Next:
+merge `feat/t358-resolve-fanout` (auto verify passed at `2aeecb33`) by the `[admin]` rules, then
+move the task to Done. Reversible: a later task can lower the Scanner counts.
