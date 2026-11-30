@@ -26,6 +26,7 @@ Paused: auto-mode check failed — 1 `DEBATED` line(s) need ≥2 Advocate `Agent
 Paused: auto-mode check failed — 1 `DEBATED` line(s) need ≥2 Advocate `Agent` calls (description `Advocate <n>:` and a prompt starting `Using the repo, answer alone:`); the trace has 0 [report 8e4860c8b057]
 Resumed: 2026-11-30 — session 03dc4356 ran `code-review` (no P0-P2 new; R2-3 to R2-6 and R3-1 stand; lane EXCEEDS, warn-only) and `security-review` (no findings: the pack name is checked against `[a-z0-9-]`, the heredoc is quoted, no copy leaves `agents/` or `skills/`) on `6abfcea5...8ed0f911`, and the 2-Advocate Debate of decision 7; the R3-1 pin is a test change after round 3, so a new `Reviewer: T117` is needed before merge
 Note on the auto-mode stop check: it asks for 4 Advocate calls for decisions 6 and 7 and finds 2 (decision 7's, 2026-11-30). Decision 6's 2 calls are in `memory/event-trace/T117.jsonl` (2026-11-29T00:27:04Z, "Advocate 1/2: Codex projection of activated packs?"), older than the check's window; the Debate was not run again
+Paused: auto-mode check failed — 2 `DEBATED` line(s) need ≥4 Advocate `Agent` calls (description `Advocate <n>:` and a prompt starting `Using the repo, answer alone:`); the trace has 2 [report c37f14e7251c]
 
 ## HITL: sample recommendation run (for your review)
 
@@ -327,3 +328,60 @@ No confirmed vulnerability in 8ed0f911. It changes prose and a test only. No new
 
 AC1 holds (6453 bytes, under 8192; conformance passes). AC2, AC3 to AC6, AC8, AC10, AC11 hold as in rounds 1 and 2. AC7 holds for the lock, and now for the Codex half through T396's test. AC9 holds (`test_docs_match_installer.py` passes). AC12 is not evaluated: it belongs to the `verify` row and the HITL row, which stay open for the user.
 
+
+---
+
+## Review: round 4
+
+**Verdict: PASS - 0 P0, 0 P1, 0 P2 new, 1 P3 new. R3-1 closed. R3-2 closed (decision 7 and the "Update 2026-11-30" line under decision 6). Open from round 2: R2-1 to R2-6 unchanged.**
+
+Reviewer: fresh-context `qa-expert`, 2026-11-30, commit `1c354629bdca963fb6f5f683e8f1eef08ed27f60`, diff `main...1c354629` (23 files). New since round 3 (`8ed0f911..1c354629`): `tests/test_select_packs_skill.py` (+1 line) and this file. No other file changed (`git diff --stat 8ed0f911 1c354629` lists those two).
+
+Method: the reviewer had no `Skill` tool and did not invoke `code-review` or `security-review`; it applied both by hand, bounded to the two new commits and their readers (`skills/select-packs/SKILL.md:115-119`, `lib/harness-fetch.sh` `harness_project_manifest` and `_harness_project_entry` on `main`). Runs were in `wt-T117` (verification) and in a scratch copy made with `git archive` (mutation). No code was edited.
+
+### The new assert
+
+`tests/test_select_packs_skill.py:216`: `assert "Do not copy them there by hand: every Update rebuilds that folder." in flat()`. `flat()` collapses whitespace (`tests/test_select_packs_skill.py:35-36`), so the line wrap in `SKILL.md:117-118` cannot break it. It sits inside the existing Codex pin test, so it adds no new test and no new import.
+Mutation on a `git archive` copy of `1c354629` (sentence cut from `skills/select-packs/SKILL.md`; the file no longer contains "by hand"): `1 failed, 59 passed in 0.30s`, failing test `test_the_skill_says_codex_gets_activated_skills_at_the_next_update`. R3-1 is closed.
+
+Decision 7's claim holds: "the rule guards against a lost hand copy". On `main`, `harness_project_manifest` runs `rm -rf "$_dst"` before it projects each entry (`lib/harness-fetch.sh:494`), so a hand copy into `.codex/skills/` is removed at the next Update. `bash tests/test_t396_codex_pack_skills.sh` on `main`: `11 passed, 0 failed`.
+
+### P0, P1, P2
+
+None new.
+
+### P3
+
+| ID | File | Finding and failure case | Confidence | Action |
+|---|---|---|---|---|
+| R4-1 | `memory/event-trace/_untagged.jsonl:12844-12845`, `tasks/TASK_REVIEW_T117.md` (note under "Resumed: 2026-11-30") | The note says decision 7's 2 Advocate calls were found by the stop check and decision 6's are in `memory/event-trace/T117.jsonl`. On disk, `T117.jsonl` holds only the 2026-11-29 calls (lines 111-112). The 2026-11-30 calls are in `_untagged.jsonl`, described `Advocate 1/2: T117 decision 6` (the debate was about decision 7's pin). The hook-written line "Paused: ... needs >=4 Advocate calls ... the trace has 2" stays true, so the auto-mode stop check will keep pausing until the owner decides. Not a code defect | 100 | Owner: accept the pause, or re-run the Debate under a description the check reads |
+
+The line "Paused: auto-mode check failed ... [report c37f14e7251c]" at the top of this file was written by a hook, not by this review. It is committed unchanged.
+
+### Acceptance Criteria (against 1c354629)
+
+AC1: `skills/select-packs/SKILL.md` is 6453 bytes (under 8192); conformance passes. AC2: no pack directory name appears in the skill (grep for each `ls packs/` name: no match). AC3 to AC6, AC8: unchanged since round 3 (the skill file is byte-identical to `8ed0f911`; `git diff 8ed0f911 1c354629 -- skills` is empty). AC7: the lock rule is in the skill (`SKILL.md:110-113`) and pinned; the Codex half is met through T396 (test above). AC9: `grep -rn -- '--pack' CLAUDE.md CLAUDE_LEGACY.md AGENTS.md docs/claude-md packs templates` prints nothing; `tests/test_docs_match_installer.py` passes. AC10: the new test file pins AC1, AC2, AC6, AC7, AC9 (450 passed below). AC11: mutations in rounds 1 to 3 plus the one above, each observed failing. AC12: not evaluated; it belongs to the `verify` and HITL rows.
+
+### Security review (by hand, Risk Medium)
+
+No finding. The only code change is one assert in a test; it adds no command, no path, no input. The skill text is unchanged since round 3. The activation block still checks the pack name against `[a-z0-9-]` (`SKILL.md:66-67`), quotes the heredoc (`<<'SH'`), and writes only below `agents/` and `skills/`. `PRD.md` text is read as data (`SKILL.md:20-21`). The `memory/decisions.md` write stays a Supervisor write.
+
+### Evidence, round 4 (1c354629, in `wt-T117`)
+
+| Command | Result |
+|---|---|
+| `python3 -m pytest tests/test_select_packs_skill.py .claude/hooks/tests/test_skill_spec_conformance.py tests/test_site_content.py -q` | `450 passed in 0.88s` |
+| `bash tests/test_pack_catalog.sh` | `16 passed, 0 failed` |
+| `python3 -m pytest .claude/hooks/tests/ tests/ -q` | `101 failed, 8680 passed, 7 skipped, 427 subtests passed in 479.09s (0:07:59)` |
+
+Command 2 does not pass. The failing set by file is the same as round 3: `test_token_meter.py` 71, `test_plugin_double_install.py` 15, `test_bugfix_evidence_parity.py` 5, `test_memory_channel_and_budget.py` 4, and 1 each in `test_merge_gate_guard.py`, `test_token_audit_format.py`, `test_plugin_names.py`, `test_plugin_package.py`, `test_site_story.py`, `test_site_visual_first.py`. Round 3 showed that these fail on base `6abfcea5` or only inside this worktree (clean clones pass), not because of this diff. The diff since round 3 is one assert in a file the failing tests do not read. No new failure.
+
+### Open, only the owner can close
+
+1. HITL row: the user reads the sample run of the skill on the mobile `PRD.md` (section "HITL: sample recommendation run" above) and ticks it. The user did not read it themself.
+2. `/verify` (AC12 / Success Criteria 5 and 6): a user-invoked run of the skill on a sample PRD, with the control run on the pre-task tree. Not run.
+3. Guide Completion Checklist rows "HITL" and "`/verify` - user-invoked", and the Evidence row `verify` (unticked).
+4. Decisions 6 and 7 are "DEBATED ... decided for you - please review": the user accepts or rejects them (the 2026-11-29 Codex scope question in the guide's Questions Log too).
+5. R4-1: the stop check keeps pausing (needs 4 Advocate calls, finds 2). The owner accepts the pause or has the Debate re-run.
+6. Merge: wait for the auto verify run and the user's say (the merge gate for the Reviewer trace now has this round 4 on `1c354629`). R2-1, R2-3 to R2-6 are open P2/P3 for the user to fix or accept.
+7. `memory/decisions.md` entry for the activation: Supervisor-owned, not written by this review.
