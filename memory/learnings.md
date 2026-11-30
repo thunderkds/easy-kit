@@ -3312,6 +3312,12 @@ The sensitive-path hook splits and dequotes words to find more paths. The same p
 - Do not plan on the one `[admin]` verify retry: Claude Code's permission check refused the reset of the blocked row ("Undermining Oversight") for T385 and again for T394. Park the ticket; the user types `/verify <ID>`.
 - `.codex/skills` is built from the fetched kit, so a skill copied into the project's `skills/` after install never reaches Codex (T117, T396).
 
+## A hand verify kept finding new bold-pair cases after each fix (T394, 2026-11-30)
+
+The fix for "a glob and a bold pair in one field" (`globs **.py,**.js and **bold** text`) took five commits (`d5c3af5b`..`109bf507`). After each fix, the next check (code-review, a hand /verify, then Reviewer rounds 6 and 7) found one more input where a real bold pair kept its `**` while `main` dropped them (`a,**.env**`, `a,**.env.**`, `**.env,** then`, `a,**.env,** then`). Each rule guessed from the characters next to one `**`. Before the first fix, write both invariants as a check over many inputs and run it on every fix: fuzz random strings and compare with `main`'s `BOLD` (no string keeps more marks outside a glob shape), and plant comma lists of globs (none loses its stars). Then name the truly ambiguous shapes (`**Note,**.env`, `**.py,**.js**`) as accepted limits, not as bugs to fix. Also: `qa-expert` has no Skill tool, so a Reviewer cannot call `code-review` (it reviews by hand).
+
+**Files**: scripts/board_view.py, tests/test_t394_board_view_cases.py
+
 ## A gate that parses shell commands has no natural end (T390, 2026-11-29)
 
 An acceptance criterion such as "a push of that branch is blocked" cannot be met by reading command text: three review or verify rounds each found another ordinary form (a refspec, a prefix, a redirect, `switch`). Word such a criterion as the exact forms read, and list the rest as unread, before the first line of code.
