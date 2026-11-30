@@ -25,6 +25,7 @@ Resumed: 2026-11-29 — the code-review and security-review Skill calls run in s
 Paused: auto-mode check failed — 1 `DEBATED` line(s) need ≥2 Advocate `Agent` calls (description `Advocate <n>:` and a prompt starting `Using the repo, answer alone:`); the trace has 0; extended track, but the trace has no `code-review` Skill call (Stage 4 runs in auto mode); Risk Medium, but the trace has no `security-review` Skill call [report 2de508b21182]
 Paused: auto-mode check failed — 1 `DEBATED` line(s) need ≥2 Advocate `Agent` calls (description `Advocate <n>:` and a prompt starting `Using the repo, answer alone:`); the trace has 0 [report 8e4860c8b057]
 Resumed: 2026-11-30 — session 03dc4356 ran `code-review` (no P0-P2 new; R2-3 to R2-6 and R3-1 stand; lane EXCEEDS, warn-only) and `security-review` (no findings: the pack name is checked against `[a-z0-9-]`, the heredoc is quoted, no copy leaves `agents/` or `skills/`) on `6abfcea5...8ed0f911`, and the 2-Advocate Debate of decision 7; the R3-1 pin is a test change after round 3, so a new `Reviewer: T117` is needed before merge
+Note on the auto-mode stop check: it asks for 4 Advocate calls for decisions 6 and 7 and finds 2 (decision 7's, 2026-11-30). Decision 6's 2 calls are in `memory/event-trace/T117.jsonl` (2026-11-29T00:27:04Z, "Advocate 1/2: Codex projection of activated packs?"), older than the check's window; the Debate was not run again
 
 ## HITL: sample recommendation run (for your review)
 
