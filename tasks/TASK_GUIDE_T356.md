@@ -72,7 +72,7 @@ the auto verify pass; the guide hook requires Requirement, Acceptance Criteria, 
 
 ```
 python3 -m pytest tests/test_t356_middle_track.py tests/test_tracks.py tests/test_claude_md_slim.py tests/test_agents_md_primary.py -q
-python3 -m pytest tests -q -x
+python3 -m pytest tests -q   # known base failure: test_board_triage guide list (T359, T404)
 git diff --name-only main... -- .claude/hooks .claude/settings.json .claude/settings.local.json   # must print nothing
 ```
 
