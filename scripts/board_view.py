@@ -34,8 +34,8 @@ TOKEN = re.compile(r"(?P<code>(?<!(?<!\\)`)(?P<ticks>`+)(?!`)(?P<body>.*?)(?<!`)
 APOSTROPHE = re.compile(r"(?<=n)`(?=t(?!\w))")
 HELD = "\x01"  # stands for that backtick while the text is read
 OPENER = re.compile(r"(?<![\w/])\*\*(?=[^\s/])")
-GLOB_HEAD = re.compile(r"\*\*(?:\.\w+)+,\*\*")  # `**.py,**…`: the first glob of a list
-GLOB_TAIL = re.compile(r"\*\*(?:\.\w+)+(?!\w|\.\w|\*\*)")  # after a `,`: a later glob; `,**.env**` is bold
+GLOB_HEAD = re.compile(r"\*\*(?:\.\w+)+,\*\*[\w./]")  # `**.py,**.js`: the first glob; `**.env,** x` is bold
+GLOB_TAIL = re.compile(r"\*\*\.\w(?![^\s*,]*\*\*)")  # after a `,`: a later glob, unless `**` closes it (`,**.env**`)
 LINK = re.compile(r"\[([^\[\]]*)\]\((?:[^()]|\([^()]*\))*\)")
 LABELS = (("complexity", re.compile(r"C[0-3]")),
           ("risk", re.compile(r"Risk: (?:Low|Med|Medium|High)")),
