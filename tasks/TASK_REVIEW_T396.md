@@ -3,6 +3,17 @@
 Reviewer: fresh-context, alone, from the repo only. Commit reviewed: `6ccd5353fa08147863433f3812725c65d083f4b2` (`main...6ccd5353`, 3 files: `lib/harness-fetch.sh`, `tests/test_t396_codex_pack_skills.sh`, `tasks/TASK_GUIDE_T396.md`).
 Skills applied: code-review, security-review (Risk Medium), bounded to `harness_project_manifest` and its two callers (`setup.sh:192` `install_harness_projections`, `lib/harness-update.sh:813` `reproject_harnesses`) and their tests.
 
+## Auto decisions
+
+Mode: auto
+1. project every skill folder of the project's `skills/` that the kit does not ship (not only folders named in `packs/*/skills/`): simpler, and AGENTS.md says Codex gets the project's `skills/` — RULE: AGENTS.md § Non-Claude CLIs
+2. kept `cp -RL` (reviewer P3-1, P3-2): ADR-0001 asks for real files in a projection, never links; `-RH` would leave nested links; `.codex/skills/` is local and gitignored — RULE: MANIFEST comment / ADR-0001
+3. `architecture-docs` (8,818 bytes) stays skipped by the 8 KB cap with the existing named warning; shortening it is pack content, on the cut list — RULE: tasks/TASK_GUIDE_T117.md § Edge Case Checklist
+4. built on `main` without T117: the fix does not need its code; T117's `select-packs` sentence "A Codex project does not get an activated pack's skills yet" must go when the second of the two merges — RULE: tasks/TASK_GUIDE_T396.md § Dependencies
+Checks: `bash tests/test_t396_codex_pack_skills.sh` 11 passed, 0 failed (5 failed before the fix); `test_harness_projection.sh` 41/0, `test_pack_catalog.sh` 16/0, `test_manifest_exclusions.sh` 8/0, `test_t098_harness_presence.sh` 20/0, `test_cli_and_project_menus.sh` 25/0, `test_install_update_smoke.sh` 9/0, `test_tech_lead_pack.sh` 12/0
+Memory: nothing new
+Not done: merge (the owner's: [ticket] never merges); auto verify: pending
+
 ## Verdict: PASS (no P0, P1 or P2; three P3 notes)
 
 ## Findings
