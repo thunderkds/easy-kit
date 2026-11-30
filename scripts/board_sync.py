@@ -586,6 +586,27 @@ def _fetch_choices(adapter, ask):
     return {"team": team["id"], "project": project, "me": me, "status_map": status_map}, team["key"]
 
 
+SECRET_PREFIXES = (API_KEY_PREFIX, "lin_oauth_")
+MIN_KEY_MATCH = 16  # T395 option B: a shorter LINEAR_API_KEY is not looked for in an answer
+KEY_BODY_RUN = re.compile(r"(?=[A-Za-z0-9]*[0-9])[A-Za-z0-9]{32,}")  # 32+, with a digit
+
+
+def _holds_secret(answer, key):
+    """T395: True when a typed answer, or the form `init` would store (`assignee_token`), holds a
+    Linear key or token: a `lin_api_`/`lin_oauth_` start, the set key (16+ characters, also
+    without its start), or a 32+ run of letters and digits with a digit (a key pasted without
+    its start)."""
+    forms = [answer.casefold(), (render.assignee_token(answer) or "").casefold()]
+    if any(prefix in form for form in forms for prefix in SECRET_PREFIXES):
+        return True
+    key = key.strip().casefold()
+    needles = [k for k in (key, key[len(API_KEY_PREFIX):] if key.startswith(API_KEY_PREFIX) else "")
+               if len(k) >= MIN_KEY_MATCH]
+    if any(needle in form for form in forms for needle in needles):
+        return True
+    return any(KEY_BODY_RUN.search(form) for form in forms)
+
+
 def init(root, ask, make_adapter, env, out, err):
     """Ask the board questions and write `.claude/board.json`. 0 done or declined, 1 could not
     finish, 2 the answers would give a config board.config rejects. Never writes the API key."""
@@ -617,7 +638,7 @@ def init(root, ask, make_adapter, env, out, err):
             if team_key is None or name is None:
                 raise InitAbort("no answer")
             team_key = team_key.strip()
-            if API_KEY_PREFIX in name.casefold() or (key and key in name):
+            if _holds_secret(name, key):
                 err("[board] init: the display name holds an API key; nothing written. Keep the key "
                     "in LINEAR_API_KEY only")
                 return 1
@@ -639,6 +660,10 @@ def init(root, ask, make_adapter, env, out, err):
             err("[board] init: the team key must be letters and digits only (for example ENG); "
                 "nothing written")
             return 2
+        if connection == "mcp" and _holds_secret(team_key, key):  # T395: a key body is letters+digits
+            err("[board] init: the team key holds an API key; nothing written. Keep the key "
+                "in LINEAR_API_KEY only")
+            return 1
         auto = _yes(guarded, "Does Linear's GitHub integration move issues to In Progress/Done "
                              "itself? [y/N] ")
     except InitAbort:
