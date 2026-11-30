@@ -81,7 +81,9 @@ Verdict: PASS
 
 ## Auto decisions
 
-Mode: auto ([ticket] session tag). Decisions made without a question, each listed:
+Mode: auto
+
+Session tag `[ticket]`. Decisions made without a question, each listed:
 - Track: extended (C2, Risk Medium).
 - AC 2: the two "lost" `docs.html` texts were listed as `CHANGED_BY_T304` (T304's correct move of `general-agent-template.md`), not restored.
 - #10: fixed in the leaking test `tests/test_auto_verify.py` (restore `CLAUDE_TRACE_ANCHOR_DIR`), not in the victim.
