@@ -10,6 +10,22 @@
 
 ---
 
+## Auto decisions
+
+Round 4 (owner decision 2026-11-30, `[admin]`), branch `feat/t133-plain-replies-r4`, edit commit `76d565b2`.
+
+Mode: auto
+1. Reworded only the ninth Response Standard line, in place, byte-identical in `AGENTS.md:32` and `templates/general-agent-template.md:63`; still 9 rule lines, `AGENTS.md` still 196 lines — RULE: `tasks/TASK_GUIDE_T133.md` § Owner decision ("rework the rule after the three failed `/verify` rounds") and AC1/AC6.
+2. Each new clause targets one measured round 1-3 defect: "bold exactly one sentence … never a label or an item's first words" (bold labels and list lead-ins, rounds 2-3); `if more exist, end with "N more — want them?"` (silent omissions, rounds 2-3); "a summary keeps who did or said what" (the inverted fact, round 3 P4) — FACT: this file, `## Round 2 — Stage 5 re-run` and `### Round 3 — user-invoked /verify` tables.
+3. Dropped "split a long sentence rather than cut it" from the ninth line: the eighth line already points to the Writing Principles, whose Short Sentences row says "Split a long sentence, but keep its link word … Never drop a number or a 'not'" — FACT: `AGENTS.md` § Writing Principles (ASD-STE100). ⚠ decided for you — please review
+4. Shortened "the thing to decide or do (else a one-line summary)" to "what to decide or do (else a summary line)" so the pair-size guard `test_t069_ac9_report_per_role_pair_size` passes (frontend +627 vs 620 budget before the cut) without moving its baseline — SAFER OPTION: no repoint of a size guard. ⚠ decided for you — please review
+Paused: the AGENTS.md byte pin `test_ac5_ac10_out_of_scope_files_are_byte_identical_to_the_baseline[AGENTS.md-ea6ed03e]` must move `T070_BASELINE_REF` `ea6ed03e` -> `76d565b2` in `.claude/hooks/tests/test_agent_guide_dedup.py:164`. The owner's instruction forbids any change under `.claude/hooks/`, and the edit was refused. Every earlier AGENTS.md change repointed this pin the same way. Stopped before the Reviewer spawn and the auto verify run, as the owner ordered.
+Checks: RED first — `python3 -m pytest tests/test_response_standard.py -q` -> `1 failed, 5 passed` (new probes, old wording). After the edit: `tests/test_response_standard.py` + `test_agent_guide_dedup.py` + `test_vital_slice.py` -> `1 failed, 98 passed` (only the forbidden pin). No Reviewer, no auto verify yet (auto-checked, not /verify).
+Memory: nothing new
+Not done: the `T070_BASELINE_REF` repoint (owner: allow it, or make it); Reviewer: T133; auto verify; merge (yours, after your `/verify` A/B PASS)
+
+---
+
 ## Evidence
 
 | Check | Result | Notes / output snippet |
