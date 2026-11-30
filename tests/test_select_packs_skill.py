@@ -166,6 +166,33 @@ def test_ac6_an_agent_name_under_another_file_is_taken(project):
     assert snapshot(project) == before
 
 
+@pytest.mark.parametrize("line", ["name: 'mobile-developer'", "name: mobile-developer # mine"])
+def test_r2_3_a_quoted_or_commented_agent_name_is_taken(project, line):
+    (project / "agents" / "mine.md").write_text("---\n%s\n---\n" % line, encoding="utf-8")
+    before = snapshot(project)
+    result = activate(project, "mobile")
+    assert result.returncode == 1 and "agents/mine.md(name:mobile-developer)" in result.stdout
+    assert snapshot(project) == before
+
+
+def test_r2_3_a_skill_name_under_another_folder_is_taken(project):
+    (project / "skills" / "my-ui").mkdir()
+    (project / "skills" / "my-ui" / "SKILL.md").write_text("---\nname: ui-accessibility\n---\n",
+                                                           encoding="utf-8")
+    before = snapshot(project)
+    result = activate(project, "mobile")
+    assert result.returncode == 1 and "skills/my-ui/SKILL.md(name:ui-accessibility)" in result.stdout
+    assert snapshot(project) == before
+
+
+def test_r2_3_the_kit_skills_do_not_refuse_a_pack(project):
+    for source in (ROOT / "skills").iterdir():
+        if (source / "SKILL.md").is_file() and not source.is_symlink():
+            shutil.copytree(source, project / "skills" / source.name)
+    for pack in PACK_NAMES:
+        assert activate(project, pack).stdout.strip() == "activated: %s" % pack
+
+
 def test_other_agent_names_do_not_refuse(project):
     for source in (ROOT / "agents").glob("*.md"):
         shutil.copy(source, project / "agents")

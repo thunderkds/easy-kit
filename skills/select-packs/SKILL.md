@@ -53,8 +53,8 @@ Copy nothing before the client answers. `None` or no answer ends the skill with 
 
 ### Step 5 — Activate each approved pack
 
-Run this once per approved pack, from the project root, with the folder name of the pack. Use a name
-only when it holds nothing but `a-z`, `0-9` and `-`:
+Run this once per approved pack, from the project root, with the folder name of the pack.
+Use a name only when it holds nothing but `a-z`, `0-9` and `-`:
 
 ```sh
 sh -s -- <pack> <<'SH'
@@ -75,13 +75,15 @@ for src in "packs/$pack"/agents/*.md "packs/$pack"/skills/*; do
 done
 [ "$total" -gt 0 ] || { echo "nothing to copy: $pack"; exit 2; }
 if [ "$same" -eq "$total" ]; then echo "already active: $pack"; exit 0; fi
-agent_name() { sed -n '/^name:/{s/^name:[[:space:]]*//;s/["[:space:]]//g;p;q;}' "$1"; }
-for src in "packs/$pack"/agents/*.md; do
+fm_name() { sed -n '/^name:/{s/^name:[[:space:]]*//;s/[[:space:]]#.*//;p;q;}' "$1" | tr -d "\"' \t"; }
+for src in "packs/$pack"/agents/*.md "packs/$pack"/skills/*/SKILL.md; do
   [ -e "$src" ] || continue
-  name=$(agent_name "$src")
-  for have in agents/*.md; do
-    [ -e "$have" ] && [ "$have" != "${src#"packs/$pack/"}" ] || continue
-    [ -z "$name" ] || [ "$(agent_name "$have")" != "$name" ] || taken="$taken $have(name:$name)"
+  rel=${src#"packs/$pack/"}
+  name=$(fm_name "$src")
+  case $rel in agents/*) pool="agents/*.md" ;; *) pool="skills/*/SKILL.md" ;; esac
+  for have in $pool; do
+    [ -e "$have" ] && [ "$have" != "$rel" ] || continue
+    [ -z "$name" ] || [ "$(fm_name "$have")" != "$name" ] || taken="$taken $have(name:$name)"
   done
 done
 if [ -n "$taken" ]; then
