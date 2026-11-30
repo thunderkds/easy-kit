@@ -158,6 +158,8 @@ Text tests first, red on `main`. Then the existing tests that name these files.
 
 ## Questions Log
 
+- 2026-11-28 DEBATE Where does the merge of learning records live? → parked for the user (Advocate 1: `self-review` on every run, only with a PRD change to FR-002 and FR-003; Advocate 2: `self-review` before the nothing-new stop, after a PRD change to FR-003) ⚠ decided for you — please review
+
 ---
 
 ## Owner decision (by the brain, 2026-11-30)
