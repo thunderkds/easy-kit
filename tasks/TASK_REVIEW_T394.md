@@ -12,7 +12,7 @@ Mode: auto
 5. Only the apostrophe of `n't` is set aside; every other stray backtick splits a closed span, as `main` does: three wider guesses each hid fields that `main` showed (review rounds 1 to 3) — SAFER OPTION: never lose a field the old script showed ⚠ decided for you — please review
 Checks: tests `python3 -m pytest -q -p no:cacheprovider tests/test_t394_board_view_cases.py tests/test_t362_board_view.py` — `93 passed`; reviews — `Reviewer: T394` rounds 1-3 FAIL (`8effe876`, `812d2506`, `1f3987b3`), round 4 PASS at `cbc7c21a` (4 P3 open); `code-review` Skill by the Supervisor at `8effe876`; real run — old and new script render the main checkout's board the same, and one stray backtick typed at 25,446 points of its rows loses no field the old script showed; full suite not run (auto-checked, not /verify)
 Memory: `memory/learnings.md` — "A guess about what the writer meant can hide what a strict reader showed (T394, 2026-11-29)"
-Paused: parked — auto verify on `fc2c8e62` answered blocked (no single verdict line: the run wrote its PASS in a shape the hook does not read), and the one retry was refused by the permission check ("Undermining Oversight") — needs: you run `/verify T394`
+Paused: parked — /verify (hand run) 2026-11-30 on `f1e05c27`: FAIL, AC 4 with a glob and a bold pair in one field — needs: the owner's choice (fix round, or accept as a P3 and verify again)
 Not done: merge (admin: after the auto verify pass); auto verify: ☐ blocked (session 4d74a640-1310-44c2-9260-ff6af8cc518a, commit fc2c8e627eff046bd202ab5b1e7bd0a1d2c55037, log .claude/verify-runs/T394-fc2c8e627eff.log)
 
 ---
@@ -25,7 +25,7 @@ Closed: row moved to Done 2026-11-29 — auto verify pass (session 0227ceff-a268
 | **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_t394_board_view_cases.py`, `tests/test_t362_board_view.py`: `45 passed in 7.51s`. Reviewer round 1 at `8effe876`: `45 passed in 6.59s`; gaps in R1-P2-3 and R1-P3-1. Reviewer round 2 at `812d2506`: `75 passed in 3.54s`; gap in R2-P1-1. Reviewer round 3 at `1f3987b3`: `82 passed in 3.77s`; gaps in R3-P1-1, R3-P1-2 and R3-P3-3. Reviewer round 4 at `cbc7c21a`: `93 passed in 4.21s`; the parity half of the new condition has no test (R4-P3-3) |
 | Verification command run | ☑ pass | `45 passed in 7.51s`. Reviewer round 1 at `8effe876`: `45 passed in 6.59s`. Reviewer round 2 at `812d2506`: `75 passed in 3.54s`. Reviewer round 3 at `1f3987b3`: `82 passed in 3.77s`. Reviewer round 4 at `cbc7c21a`: `93 passed in 4.21s` |
 | Negative cases hold | ☑ pass / ☐ fail | Reviewer round 1: R1-P1-1 (Blocked rows dropped), R1-P1-2 (bold marks kept), R1-P2-1, R1-P2-2. BEFORE reproduced (new tests, old script): `13 failed, 32 passed in 24.14s`. Reviewer round 2 at `812d2506`: round 1 inputs now hold; R2-P1-1 fails (a stray backtick before a `(`x`)` span drops the chips that `main` shows). Reviewer round 3 at `1f3987b3`: the round 2 P1 and P2 inputs now hold; R3-P1-1 fails (a `` `- ` `` span plus one stray backtick: `main` shows 3 chips, branch 0, command-line run) and R3-P1-2 fails (20,000 `(**a ` openers: 40.5 s, AC 5 limit 5 s). Reviewer round 4 at `cbc7c21a`: the round 3 P1 inputs now hold on the command line (same chips and title as `main`; 20,000 openers of each tested shape in 0.05 to 0.19 s). One backtick at every insert point of 1,372 historical rows: `lost 0 of 1226470` field boundaries that `main` showed. Mutations: fallback off `7 failed, 86 passed`; apostrophe, glob, dash-row and later-header rules off `1 failed, 92 passed` each. Rare shapes stay open as P3 (R4-P3-1, R4-P3-2) |
-| verify | ☐ blocked | auto-run by hook, session 4d74a640-1310-44c2-9260-ff6af8cc518a, commit fc2c8e627eff046bd202ab5b1e7bd0a1d2c55037, log .claude/verify-runs/T394-fc2c8e627eff.log — blocked (no single verdict line) |
+| verify | ☒ fail | /verify run by the brain at the owner's request (hand run, not the hook), session 7e4786d1-97b6-42d7-90da-33880ed6856b, commit f1e05c277fa8199f5d1680dae2bb5adb193e39b8 — fail: AC 4 does not hold when a glob and a bold pair share one field (see `## /verify (hand run), 2026-11-30`) |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass / ☐ fail | The 5 files of `main...8effe876`, the board template, the two current boards and 876 board revisions in git history. Round 2: `main...812d2506`, the round 1 inputs, the current boards and 887 boards from history files. Round 3: `main...1f3987b3`, the round 2 inputs, the two current boards, 894 boards from history files and one-stray / two-stray insert runs on their rows. Round 4: `main...cbc7c21a`, the round 3 inputs, the two current boards, 895 historical board versions plus the two current boards, and backtick insert runs on their rows |
 | Full smoke suite still green (no regression) | ☐ pass / ☐ fail | Reviewer round 1: full suite not run (run limited to touched tests). The two task files: `45 passed`; `tests/test_companion_doctrine.py tests/test_board_triage.py` (they read every task guide): `33 passed in 1.56s`. Reviewer round 2: full suite not run (run limited to touched tests). The two task files: `75 passed`; the same two guide-reading files: `33 passed in 0.89s`. Reviewer round 3: full suite not run (run limited to touched tests). The two task files: `82 passed in 3.77s`; the same two guide-reading files: `33 passed in 0.86s`. Reviewer round 4: full suite not run (run limited to touched tests). The two task files: `93 passed in 4.21s`; the same two guide-reading files: `33 passed in 0.81s` |
 | **Companion score (easy-verifier)** | ☑ N/A | no companion tool was run |
@@ -289,3 +289,30 @@ None.
 ### Needs validation
 
 None.
+
+---
+
+## /verify (hand run), 2026-11-30
+
+Run by the brain at the owner's request, session 7e4786d1-97b6-42d7-90da-33880ed6856b, commit `f1e05c277fa8199f5d1680dae2bb5adb193e39b8`. Branch `fix/t394-board-view-cases`, 9 commits over `main`. Since `868c8c20` (the earlier pass) only `memory/learnings.md` and this file changed; `scripts/board_view.py` is the same.
+
+**Verdict: FAIL** (AC 4, one input shape; better than `main`, not as the criterion says).
+
+Method: cold start, CLI surface. `python3 scripts/board_view.py --out <page>` on crafted boards in a scratch folder, and on this worktree's `PROJECT_KANBAN.md`; `main:scripts/board_view.py` run on the same input for comparison. No tests run.
+
+| AC | Input | Result |
+|----|-------|--------|
+| 1 | `` `a\|b\` then `x|y` `` (span ends in a backslash) | ✅ title `odd ticks <code>a\|b\</code> then <code>x|y</code>`, chips kept |
+| 1 | ``don`t split `x|y` here`` | ✅ `<code>x|y</code>`, no split |
+| 1 | another stray tick: ``stray ` tick `x|y` `` | ✅ splits, as `main` does |
+| 3 | `* [ ]` bullet, `- [ ] T005 — …`, `- [ ] ABC-12 \| …` | ✅ three cards |
+| 3 | `- [ ] UTF-8 handling` | ✅ no card |
+| 4 | `**.py,**.js` alone; `**bold** then globs **.py,**.js`; `guard **.py and **.md`; `**Done.** keep src/**/x` | ✅ as written, bold dropped |
+| 4 | `globs **.py,**.js and **bold** text` | ❌ branch: `globs .py,**.js and **bold text`; `main`: `globs .py,.js and bold text`. The first glob loses its stars and the bold pair keeps one mark |
+| 5 | 20,000 `**x ` openers in one field | ✅ whole run 0.05 s |
+| 6 | `[T008](tasks/x.md)`, `\| — \|`, `\| - \|`, a second table's header | ✅ cards `T008` and `T009` only |
+| 7 | blank `**Last updated**:` | ✅ no note |
+| 7 | `--watch --out ro/page.html` in a read-only folder | ✅ `board_view: cannot write ro/page.html: Permission denied`, exit 2 |
+| 8 | this worktree's `PROJECT_KANBAN.md`, branch vs `main` | ✅ 346 cards each, all identical |
+
+Finding V-1 (AC 4): `OPENER` (`scripts/board_view.py:36`) takes the `**` of `**.py` as a bold opener when a later `**` in the field can close it, so in `**.py,**.js and **bold**` the first glob pairs with the bold opener. The tests cover a glob alone and bold alone, never both in one field (`tests/test_t394_board_view_cases.py:55-63`).
