@@ -29,3 +29,41 @@ lengths are not in this repository.
 |---|---|---|
 | Shortest set value that is matched | 16, after trimming | 8, after trimming |
 | Key pasted without `lin_api_` | refuse 32+ letters and digits (with a digit) in the name or team key; also match the value without its start | refuse a team key over 16 characters, and 32+ letters and digits (with a digit) in the stored name |
+
+---
+
+## Reviewer findings (fresh context, commit 7a30136d)
+
+Scope: `_holds_secret` and its two call sites in `init` (`scripts/board_sync.py:589-609`, `:641`, `:663`), `render.assignee_token` (`.claude/hooks/lib/board/render.py:68`), the board init tests. Skills run: code-review, security-review (Medium risk). Each AC 1-6 traced to code and to a test; all hold.
+
+**Verdict: PASS.** No P0, P1 or P2. Four P3 notes; none breaks an Acceptance Criterion.
+
+| # | Sev | Where | Failure scenario |
+|---|-----|-------|------------------|
+| 1 | P3 | `scripts/board_sync.py:591` `KEY_BODY_RUN` | The lookahead `(?=[A-Za-z0-9]*[0-9])` is rescanned at each start position, so a long answer with no digit is quadratic. Measured: 20,000 letters 2.8 s; 100,000 letters 69 s. A user who pastes a large text at the name prompt hangs `init`. Local, no data leak. Fix: `re.findall(r"[A-Za-z0-9]{32,}", form)` and test each run for a digit. |
+| 2 | P3 | `board_sync.py:589-609`, stored form | The check reads the stored form with spaces removed, so a display name of 32+ characters that holds a digit is refused as "holds an API key". Example: "Hung Nguyen Huu 2 Backend Team Developer Lead" returns True. This is what option B says ("stored form"), and the refusal never writes a key, so it is safe, but the message is misleading for that name. Accept as a documented limit or word the message. |
+| 3 | P3 | `board_sync.py:593-608` | A key with `.`, `-` or `_` inserted between its characters is not caught: `assignee_token` keeps those three characters and they break the 32+ run and the substring match. Probe: with `LINEAR_API_KEY` set, "Q7xK2mP9.vL4nR8sT1wY6zA3bC5dE0fGhJkLm" (dots every 8 characters) returned False, so the chunks would be stored. Needs deliberate typing, not a paste slip; the guide cut list covers "other spellings" only for prefixes. Not an AC failure (AC 3 says "found in"). |
+| 4 | P3 | `tests/test_t395_key_checks.py` | No test has a set 16+ key found in the team key. AC 3 names "name or team key", but only the 32+ run is tested for the team key. The code path is the same helper, so the risk is low. |
+
+Probes that passed (helper called directly and `init` through a pty): `lin_ api_`, `lin _api_`, zero-width space inside `lin_api_` and inside `lin_o​auth_`, no-break space, mixed case `Lin_Api_`, fullwidth `ｌｉｎ_api_`+body (body caught as a 32+ run), key with spaces around it in the environment (trimmed), key typed with spaces between chunks, a 16-character key body after the `lin_api_` start (match), a 15-character one (no match), a 31-character run (kept), a 40-letter name with no digit (kept), "Nguyễn Văn A" (stored as `NguynVnA`, exit 0), a 4-character `LINEAR_API_KEY` with "Sara Linh" (exit 0). The refusal text never echoes the answer. No change under `.claude/`; `git diff --stat main...HEAD -- .claude` is empty. Stale-reference grep (`docs/`, `scripts/`): no other doc states the T393 limit on a key pasted without its start.
+
+---
+
+## Evidence
+
+| Check | Result | Notes / output snippet |
+|-------|--------|------------------------|
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_t395_key_checks.py` (AC 1-6; AC 3 team-key-with-set-key not covered, P3 #4). Run below. |
+| Verification command run | ☑ pass | `python3 scripts/agent_ws.py run -- python3 -B -m pytest tests/test_t395_key_checks.py tests/test_board_init.py tests/test_t393_board_key_echo.py -q -p no:cacheprovider` → `71 passed in 0.36s` |
+| Negative cases hold | ☑ pass | Red run: `git show main:scripts/board_sync.py > scripts/board_sync.py`, then `pytest tests/test_t395_key_checks.py` → `13 failed, 6 passed in 0.11s`; the file was restored (`git status --short` empty before the next step). |
+| verify | ☐ N/A | left for the auto verify hook |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | Reviewed `init`, `_holds_secret`, `render.assignee_token`, the three init test files; skipped the API-key path (`_fetch_choices`, out of scope in the guide) and `pull` redaction. |
+| Full smoke suite still green (no regression) | ☑ pass | `python3 scripts/agent_ws.py run -- python3 -B -m pytest tests -q -p no:cacheprovider -k board` → `320 passed, 2238 deselected, 6 subtests passed in 12.61s` |
+| **Companion score (easy-verifier)** | ☑ N/A | not run |
+| **UI: Visual regression** | ☑ N/A | no UI component |
+| **UI: Design-system compliance** | ☑ N/A | no UI component |
+| **UI: Responsiveness at target viewports** | ☑ N/A | no UI component |
+
+Real run (pty, scratch project, `python3 scripts/board_sync.py init`): team `ENG` + "Sara Linh" → exit 0, `me: SaraLinh`; "Nguyễn Văn A" with `LINEAR_API_KEY=ab` → exit 0; 37-character key body as team key → exit 1, no `board.json`, "the team key holds an API key"; `lin_ api_abc` as name → exit 1; 16+ set key (with spaces around it) pasted without its start → exit 1; same key set with name "Sara Linh" → exit 0.
+
+**Verdict: PASS**
