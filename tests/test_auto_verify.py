@@ -2502,12 +2502,18 @@ def test_t234_start_from_a_plugin_cache_runs_in_the_project_not_the_cache(tmp_pa
         import verify_record
     finally:
         sys.path.pop(0)
+    # T405: restore the value `.claude/hooks/tests/conftest.py` set at collection; a bare `del`
+    # left later in-process gate tests with no anchor dir (test_a_tilde_report_path_is_expanded).
+    saved = os.environ.get("CLAUDE_TRACE_ANCHOR_DIR")
     os.environ["CLAUDE_TRACE_ANCHOR_DIR"] = str(tmp_path / "anchors")
     try:
         record = verify_record.read_record(str(project), TASK, head)
         wrong = verify_record.read_record(str(cache), TASK, head)
     finally:
-        del os.environ["CLAUDE_TRACE_ANCHOR_DIR"]
+        if saved is None:
+            del os.environ["CLAUDE_TRACE_ANCHOR_DIR"]
+        else:
+            os.environ["CLAUDE_TRACE_ANCHOR_DIR"] = saved
     assert record and record["verdict"] == "pass", (record, list((tmp_path / "anchors").rglob("*")))
     assert wrong is None, "the run record must not be keyed to the cache"
     assert _files(cache) == before, "the cache must stay as it was"
