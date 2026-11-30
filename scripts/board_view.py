@@ -34,7 +34,7 @@ TOKEN = re.compile(r"(?P<code>(?<!(?<!\\)`)(?P<ticks>`+)(?!`)(?P<body>.*?)(?<!`)
 APOSTROPHE = re.compile(r"(?<=n)`(?=t(?!\w))")
 HELD = "\x01"  # stands for that backtick while the text is read
 OPENER = re.compile(r"(?<![\w/])\*\*(?=[^\s/])")
-GLOB_HEAD = re.compile(r"\*\*\.\w+,\*\*")  # `**.py,**…`: the first glob of a list
+GLOB_HEAD = re.compile(r"\*\*(?:\.\w+)+,\*\*")  # `**.py,**…`: the first glob of a list
 GLOB_TAIL = re.compile(r"\*\*\.\w")  # after a `,`: a later glob of the list
 LINK = re.compile(r"\[([^\[\]]*)\]\((?:[^()]|\([^()]*\))*\)")
 LABELS = (("complexity", re.compile(r"C[0-3]")),

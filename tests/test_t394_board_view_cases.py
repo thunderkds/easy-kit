@@ -62,6 +62,8 @@ def test_globs_keep_their_stars(tmp_path, text):
     ("globs **.py,**.js and **bold** text", "globs **.py,**.js and bold text"),
     ("--include=**.py,**.js and **bold** text", "--include=**.py,**.js and bold text"),
     ("**bold** then a,**.js and **x** y", "bold then a,**.js and x y"),
+    ("globs **.d.ts,**.js and **bold** text", "globs **.d.ts,**.js and bold text"),
+    ("globs **.tar.gz,**.zip and **b** c", "globs **.tar.gz,**.zip and b c"),
 ])
 def test_a_glob_list_and_a_bold_pair_in_one_field(tmp_path, text, shown):
     html, _ = render(tmp_path, todo("- [ ] **T1** — %s | C1" % text))
