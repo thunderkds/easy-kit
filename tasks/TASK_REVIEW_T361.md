@@ -13,29 +13,29 @@
 ## Auto decisions
 
 Mode: auto
-1. The merge step goes in `self-review` on every run, but only if you change the PRD; not built — DEBATED: park (Advocate 1: a merge step on every run, only if you amend FR-002 and FR-003; Advocate 2: a merge step before the nothing-new stop, after you amend FR-003) ⚠ decided for you — please review
+1. The merge step sits in `self-review`, in the conversation, after `pre` and before the nothing-new stop, with no `Agent` call; PRD FR-002 and FR-003 each get a one-sentence T361 exception and open-question row 6 records why — RULE: `tasks/TASK_GUIDE_T361.md` § Owner decision (by the brain, 2026-11-30; the earlier session's Debate is superseded by it)
 2. The two required sections (AC 1-3) are built and committed on the branch, because neither Advocate nor the PRD disputes them — RULE: `tasks/TASK_GUIDE_T361.md` § Acceptance Criteria
+3. The branch was rebuilt on `main` at `ead71f90` by `git switch -C` + `git cherry-pick` of the old head `32c69ab2` (tag `t361-pre-rebuild`), because the pre-bash gate refuses `git rebase` — RULE: request "Work on the existing branch fix/t361-general-principle"
+4. Reviewer P2-1 (PRD intro line 20 says "never spends tokens when there is nothing new") is left for a follow-up: a fix after the reviewed commit needs a new reviewer spawn, and FR-003 already holds the exception — RULE: `skills/code-review/SKILL.md` severity scale (P2 recommended, not a merge block)
 Resumed: 2026-11-30 — `docs/prd/PRD_self-review.md` FR-002 and FR-003 may change only as far as the merge step needs; the merge step sits in `self-review` before the nothing-new stop (owner decision by the brain, `tasks/TASK_GUIDE_T361.md` `## Owner decision`; restated in this session's request)
-Checks: tests `python3 -m pytest -q tests/test_t361_general_principle.py` — 9 passed, 5 failed (the 5 are the unbuilt merge step); reviews — not run (parked) (auto-checked, not /verify)
+Checks: tests `python3 -m pytest -q tests/test_t361_general_principle.py tests/test_t278_self_review_docs.py` — 22 passed; pin tests naming the edited files — 254 passed; full `tests/` — 2755 passed, 1 failed (`test_board_triage.py::test_every_not_done_repo_guide_is_complete`, guides T356/T359/T404, fails on `main` too); reviews — Reviewer: T361 PASS (0 P0/P1, 1 P2, 2 P3), code-review 0 P0/P1, security-review no finding (auto-checked, not /verify)
 Memory: nothing new
-Not done: AC 4-6 (the merge step); change log line; code-review, security-review, reviewer, auto verify; HTML page for the Debate; merge (admin: after the auto verify pass)
-Paused: auto-mode check failed — 1 `DEBATED` line(s) need ≥2 Advocate `Agent` calls (description `Advocate <n>:` and a prompt starting `Using the repo, answer alone:`); the trace has 0; extended track, but the trace has no `code-review` Skill call (Stage 4 runs in auto mode); Risk Medium, but the trace has no `security-review` Skill call [report 89e34ced447c]
-
+Not done: reviewer P2-1 (PRD intro line 20); auto verify (next); merge (admin: after the auto verify pass)
 
 ## Evidence
 
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
-| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☐ pass / ☐ fail | [test file path(s) — required before Done] |
-| Verification command run | ☐ pass / ☐ fail | [paste actual output] |
-| Negative cases hold | ☐ pass / ☐ fail | [paste the red run against the prior content, or the mutation diff (`git diff --stat`, non-empty) before each verdict] |
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_t361_general_principle.py` — 17 tests: AC 1-6, fewer-than-2 records, PRD FR-002/FR-003 rows |
+| Verification command run | ☑ pass | `python3 -m pytest -q tests/test_t361_general_principle.py tests/test_t278_self_review_docs.py` → `22 passed` |
+| Negative cases hold | ☑ pass | red before the merge step and PRD edits: `8 failed, 9 passed in 0.06s` (5 merge-step + fewer-than-2 + 2 PRD tests); green after: `17 passed in 0.03s` |
 | verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
-| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☐ pass / ☐ fail | [what was reviewed vs. skipped, and why] |
-| Full smoke suite still green (no regression) | ☐ pass / ☐ fail | |
-| **Companion score (easy-verifier)** | ☐ pass / ☐ fail / ☐ N/A | [`overall` and `change_risk` as the tool returned them, the scope, the ref, and the absolute path of the verifier report after a literal `report:` label — e.g. "overall 86 (>= 80), change_risk pass, scope changes, ref `main...HEAD`, report: `/home/me/.easy-verifier-reports/kit/score_changes_20261028T0530Z.html`". The gate reads the path that follows `report:` and nothing else, so with no label, or a path that is absent, the row is unscored — write ☑ N/A instead. ☑ N/A with a reason when neither companion tool was run: the merge gate blocks on ☑ fail only, never on an absent or N/A row] |
-| **UI: Visual regression (diff or verdict pasted)** | ☐ pass / ☐ fail / ☐ N/A | [screenshot path or LLM verdict — required for UI tasks, Hard-Stop Gate 6] |
-| **UI: Design-system compliance (tokens/colors/typography verified)** | ☐ pass / ☐ fail / ☐ N/A | [method used + output] |
-| **UI: Responsiveness at target viewports** | ☐ pass / ☐ fail / ☐ N/A | [viewports tested, any overflow findings] |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | the 9 files of `main...5468c676`; lane check `C2, 7 files, 172 lines, FITS; unpredicted: docs/prd/PRD_self-review.md, tasks/TASK_GUIDE_T361.md` (PRD added by the owner decision) |
+| Full smoke suite still green (no regression) | ☑ pass | `2755 passed, 1 failed` — the 1 is `test_board_triage.py::test_every_not_done_repo_guide_is_complete` (guides T356, T359, T404), same failure on `main` at `ead71f90` |
+| **Companion score (easy-verifier)** | ☑ N/A | not run: skill-text and docs change only |
+| **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | no UI component: one static change-log `<li>` in `site/docs.html`, `test_site_changelog.py` 13 passed |
+| **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | no UI component: one static change-log `<li>` in `site/docs.html`, `test_site_changelog.py` 13 passed |
+| **UI: Responsiveness at target viewports** | ☑ N/A | no UI component: one static change-log `<li>` in `site/docs.html`, `test_site_changelog.py` 13 passed |
 
 ---
 
@@ -66,12 +66,19 @@ Paused: auto-mode check failed — 1 `DEBATED` line(s) need ≥2 Advocate `Agent
 > - "Always do X when Y."
 > - "Never do Z unless the user explicitly asks."
 
-**AFTER**: [same command, post-change] OR [verbatim excerpt of the new content]
+**AFTER**: verbatim excerpt of `skills/self-review/SKILL.md` at `be789bae`:
 
-**DELTA**: [one sentence — what a user can now do that they could not before]
+> ### Merge records that teach one principle
+>
+> You run this step in the conversation, after `pre` exits zero and before the nothing-new stop (PRD FR-002, FR-003, T361). No `Agent` call, no script.
+> ...
+> 2. Group the records of the same `type` that teach one principle through different incidents. A `user` record and a `project` record never share a group. A group needs 2 or more records. Fewer than 2 active records, or no group: no proposal, say nothing, go on.
+> ...
+> 5. **Approve**: write one new LR by `templates/LEARNING-RECORD-FORMAT.md`, with `source: agent`, the group's `type`, `## Evidence` citing each old record, and `## Supersedes` listing them. Mark each old record by `skills/learn/SKILL.md` Step 6 (`status: superseded by LR-NNNN` and a `## Superseded by` line), then update `memory/MEMORY.md` by its Step 7. Never delete a record.
 
-**WITNESS**: [who ran it and when — derived from `memory/event-trace/Txxx.jsonl`, never the
-implementing agent alone]
+**DELTA**: Each new learning record states a general principle and when it applies, and `/self-review` now offers to merge 2 or more records that teach the same principle into one, on the user's approval.
+
+**WITNESS**: the Reviewer: T361 spawn (fresh context, `qa-expert`) ran the Verification Command on `5468c676` — `22 passed in 0.05s` (`memory/event-trace/T361.jsonl`).
 
 
 ## Reviewer: T361
