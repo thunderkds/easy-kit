@@ -488,7 +488,6 @@
 | T360 | needs brainstorming first; pulls against T341 and #95 | the user |
 | T361 | may `/self-review` merge learning records (PRD FR-002, FR-003)? | the user |
 | T388 | agent-ws must be on in a real Rust project for one real task | the user |
-| T404 | seven overlapping guard tickets (T402, T403, T381, T162, T237, T382, T390) in one task | the owner: guard change, owner approves each hook edit |
 | T389 | rule A chosen; the fix edits the merge gate | the owner: hook change |
 | T351 | built, reviewed (round 3 PASS) and auto-verified; publishing needs the push token | the owner: the `release` Environment and its `EASY_KIT_RELEASE_TOKEN` secret |
 
