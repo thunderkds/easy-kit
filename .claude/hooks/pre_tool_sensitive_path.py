@@ -134,6 +134,7 @@ import os
 import re
 import stat
 import sys
+import traceback
 from datetime import datetime, timezone
 
 HOOKS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -1159,6 +1160,14 @@ def record_pending(root, tool_use_id, task_id, keys):
 
 
 def main():
+    try:
+        _gate()
+    except Exception as exc:  # T237: exit 1 with no decision would let the call run
+        traceback.print_exc()
+        ask(f"Sensitive-path check crashed ({type(exc).__name__}) — asking rather than guessing.")
+
+
+def _gate():
     if IMPORT_ERROR is not None:
         ask(f"Sensitive-path check unavailable ({type(IMPORT_ERROR).__name__}: "
             f"{IMPORT_ERROR}) — cannot tell whether this call touches a sensitive "

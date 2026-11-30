@@ -547,8 +547,7 @@ def write_slot(report_path, task_id, minimal, slot):
               f"({old!r}) — left as the user wrote it", flush=True)
         return
     new_body = body[:lines[0].start("body")] + new + body[lines[0].end("body"):]
-    with open(report_path, "w", encoding="utf-8") as f:
-        f.write(text[:start_at] + new_body + text[end_at:])
+    replace_text(report_path, text[:start_at] + new_body + text[end_at:])
 
 
 def run():

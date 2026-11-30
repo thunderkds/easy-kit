@@ -40,6 +40,7 @@ import os
 import re
 import shlex
 import sys
+import traceback
 
 HOOKS_DIR = os.path.dirname(os.path.abspath(__file__))
 # The kit's own folder (the project in a `setup.sh` install, the plugin cache in a plugin). A script
@@ -459,6 +460,17 @@ def block_unreadable_input(detail):
 
 
 def main():
+    try:
+        _gate()
+    except Exception as exc:  # T237: exit 1 with no decision would let the spawn run
+        traceback.print_exc()
+        block_spawn(f"Spawn gate crashed ({type(exc).__name__}) — cannot check this spawn, so it is "
+                    "blocked. Retrying will not help. Repair the file the traceback names "
+                    "(`.claude/hooks/pre_agent_validate_guide.py` or `.claude/hooks/lib/`) with Read "
+                    "and Edit, or ask the user.")
+
+
+def _gate():
     try:
         event = json.load(sys.stdin)
     except Exception as exc:
