@@ -58,6 +58,16 @@ def test_globs_keep_their_stars(tmp_path, text):
     assert title_of(html) == "Match " + text
 
 
+@pytest.mark.parametrize("text,shown", [
+    ("globs **.py,**.js and **bold** text", "globs **.py,**.js and bold text"),
+    ("--include=**.py,**.js and **bold** text", "--include=**.py,**.js and bold text"),
+    ("**bold** then a,**.js and **x** y", "bold then a,**.js and x y"),
+])
+def test_a_glob_list_and_a_bold_pair_in_one_field(tmp_path, text, shown):
+    html, _ = render(tmp_path, todo("- [ ] **T1** — %s | C1" % text))
+    assert title_of(html) == shown
+
+
 def test_bold_marks_are_still_dropped(tmp_path):
     html, _ = render(tmp_path, todo("- [ ] **T1** — **Done.** and **two words** here | C1"))
     assert title_of(html) == "Done. and two words here"

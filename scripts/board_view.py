@@ -34,6 +34,8 @@ TOKEN = re.compile(r"(?P<code>(?<!(?<!\\)`)(?P<ticks>`+)(?!`)(?P<body>.*?)(?<!`)
 APOSTROPHE = re.compile(r"(?<=n)`(?=t(?!\w))")
 HELD = "\x01"  # stands for that backtick while the text is read
 OPENER = re.compile(r"(?<![\w/])\*\*(?=[^\s/])")
+GLOB_HEAD = re.compile(r"\*\*\.\w+,\*\*")  # `**.py,**…`: the first glob of a list
+GLOB_TAIL = re.compile(r"\*\*\.\w")  # after a `,`: a later glob of the list
 LINK = re.compile(r"\[([^\[\]]*)\]\((?:[^()]|\([^()]*\))*\)")
 LABELS = (("complexity", re.compile(r"C[0-3]")),
           ("risk", re.compile(r"Risk: (?:Low|Med|Medium|High)")),
@@ -70,12 +72,17 @@ def split_fields(text):
     return [field.strip().replace(HELD, "`") for field in fields]
 
 
+def in_glob_list(text, at):
+    """Is the `**` at `at` one glob of a list such as `**.py,**.js`? It then opens and closes no bold."""
+    return bool(GLOB_HEAD.match(text, at)) or (text[at - 1:at] == "," and bool(GLOB_TAIL.match(text, at)))
+
+
 def closes_bold(text, at):
-    """Can the `**` at `at` end a pair? Not the second one of a glob list such as `**.py,**.js`."""
+    """Can the `**` at `at` end a pair? Not one of a glob list such as `**.py,**.js`."""
     before, after = text[at - 1:at], text[at + 2:at + 4]
     if before.isspace() or before in ("", "/") or re.match(r"[\w/]", after):
         return False
-    return not (before == "," and re.match(r"\.\w", after))
+    return not in_glob_list(text, at)
 
 
 def drop_bold(text):
@@ -85,7 +92,7 @@ def drop_bold(text):
     closers = [at for at in marks if closes_bold(text, at)]
     parts, done, next_closer = [], 0, 0
     for at in marks:
-        if at < done or not OPENER.match(text, at):
+        if at < done or not OPENER.match(text, at) or in_glob_list(text, at):
             continue
         while next_closer < len(closers) and closers[next_closer] < at + 3:
             next_closer += 1
