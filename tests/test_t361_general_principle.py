@@ -98,3 +98,26 @@ def test_ac6_self_review_stays_user_started_with_one_miner():
 @pytest.mark.parametrize("path", [LEARN, SELF_REVIEW, COMPOUND], ids=lambda p: p.parent.name)
 def test_ac6_each_skill_fits_the_codex_cap(path):
     assert len(path.read_bytes()) <= CODEX_SKILL_CAP
+
+
+def test_ac4_fewer_than_two_records_get_no_proposal():
+    assert re.search(r"[Ff]ewer than 2 .*no proposal", merge_step())
+
+
+PRD = ROOT / "docs" / "prd" / "PRD_self-review.md"
+
+
+def prd_row(fr):
+    return next(l for l in text(PRD).splitlines() if l.startswith(f"| {fr} |"))
+
+
+def test_prd_fr003_lets_only_the_merge_step_run_before_the_nothing_new_stop():
+    row = prd_row("FR-003")
+    assert "before any model call or Agent spawn" in row, "the nothing-new stop itself stays"
+    assert "merge step" in row and "no Agent spawn" in row and "T361" in row
+
+
+def test_prd_fr002_lets_the_merge_step_read_active_learning_records_only():
+    row = prd_row("FR-002")
+    assert "must not read `memory/event-trace/`" in row, "the review input rule itself stays"
+    assert "memory/learning-records/" in row and "merge step" in row and "T361" in row
