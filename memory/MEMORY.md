@@ -25,6 +25,7 @@
      run; read them there. The enforced gate is the whole-file character budget above. -->
 
 ### Decisions
+- [T395: board setup refuses a key in its stored form, a token, or a pasted key body](decisions.md) — 16+ key match, 32+ run with a digit; keep the run check linear
 - [T401: a commit already on `main` is not a parked ticket's work for a merge into a branch](decisions.md) — T380 narrowed, not removed; push check unchanged; `origin/main` not held
 - [T387: the shipped sensitive list asks for `.env`, secrets, keys and production configs only](decisions.md) — `.env.*`, `infra/**`, `terraform/**` dropped; four prod patterns added; follow-up T398
 - [T320: the GitHub CLI and merge API are merges for the gate](decisions.md) — `GH_MERGE_PATTERNS` + `gh_merge_hit`; limits in the guide cut list; heredoc false positive to fix

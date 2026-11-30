@@ -3069,3 +3069,10 @@ Second half of the "add this one to the detail docs" request (T311 made the data
 **Why**: the user said "if belong to the kit safety, let remove it" after T380 refused `git merge main` into every task branch behind `main` while 9 tickets were parked; every `[admin]` session stalled. T380 AC 5 (parked work never ships) is a user decision, so only the false refusal goes.
 **Trap**: `origin/main` is not `held`; a parked commit that reaches local `main` by a route the gate does not see now flows into branches, and only the `main` push check (against the remote) stops it.
 **Files**: .claude/hooks/pre_bash_block_unsafe_merge.py, .claude/hooks/tests/test_t401_main_into_branch.py, docs/claude-md/tracks.md
+
+### 2026-11-30 — T395: board setup refuses a key in its stored form, a token, or a pasted key body
+**Decision** (`[ticket]`, extended track, Risk Medium, option B chosen by the owner, reviewer round 2 PASS at `24c7160f`, merged `ee60d346`): `_holds_secret` reads the typed answer and the form `init` stores (`assignee_token`): a `lin_api_`/`lin_oauth_` start, the set `LINEAR_API_KEY` at 16+ characters (also without its `lin_api_` start), and a 32+ run of letters and digits that holds a digit. The MCP team key is checked after the T393 letters-and-digits rule, so that rule keeps exit 2.
+**Why**: the T393 check read only the typed name, so `lin_ api_…` was rebuilt in `board.json`, and a key pasted without its start was stored and printed by `pull`.
+**Trap**: a lookahead form of the 32+ run regex was quadratic: a 100,000-character paste hung `init` for 69 s. Find the runs, then test each for a digit. A display name of 32+ characters with a digit is refused (option B, accepted).
+**Files**: scripts/board_sync.py, tests/test_t395_key_checks.py
+
