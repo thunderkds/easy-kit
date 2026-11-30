@@ -61,7 +61,7 @@ The table names the right two tests with the right cause and the right fix.
 | **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | This task's own test edits: `tests/test_auto_verify.py` (#10 leak fix), `tests/test_site_story.py` (`CHANGED_BY_T304`, #2), `tests/test_agents_md_primary.py` (AGENTS.md budget edit), `.claude/hooks/tests/test_merge_gate_guard.py` (#9 repin). 7-file command: `188 passed`; leaking pair on the branch: `57 passed` (base: `1 failed, 56 passed`) |
 | Verification command run | ☑ pass | 7-file command `188 passed`; full suite `3 failed, 9087 passed` — 2 are the T404 hand-off tests, the third a run artifact (see rows above) |
 | Negative cases hold | ☑ pass | the 9 + 1 failures were red on `45019c1e`/`2942cf46` (guide table; leaking pair `1 failed, 56 passed` on the base) and green on the branch |
-| verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record.] |
+| verify | ☑ pass | auto-run by hook, session b4a0b64d-86c6-4494-9b14-0e4951a7e552, commit 539e9925dd4bdc6d1ae045244571a32481a3a085, log .claude/verify-runs/T405-539e9925dd4b.log — pass; done not moved: Gate 5: no test run in memory/event-trace/T405.jsonl |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | the 13 files of `2942cf46...747de363` and the tests that pin them |
 | Full smoke suite still green (no regression) | ☐ fail | 1 new red: `test_agent_guide_dedup.py` AGENTS.md pin, from owner decision 3; handed to T404 (repoint `T070_BASELINE_REF` to `ff768b8c`). The board-resolver test is red on `main` too |
 | **Companion score (easy-verifier)** | ☐ N/A | the optional `score` skill was not run |
@@ -92,13 +92,11 @@ Verdict: PASS
 ## Auto decisions
 
 Mode: auto
-
-Session tag `[ticket]`. Decisions made without a question, each listed:
-- Track: extended (C2, Risk Medium).
-- AC 2: the two "lost" `docs.html` texts were listed as `CHANGED_BY_T304` (T304's correct move of `general-agent-template.md`), not restored.
-- #10: fixed in the leaking test `tests/test_auto_verify.py` (restore `CLAUDE_TRACE_ANCHOR_DIR`), not in the victim.
-- Owner's mid-task rule read as: all of `.claude/hooks/` off-limits from that point; the AGENTS.md pin repoint and the board-resolver test go to T404.
-- Stale "50,000" in `docs/claude-md/folder-structure.md:45`, `docs/claude-md/pipeline-stages.md:305`, `skills/compact-memory/SKILL.md:8,77`, `skills/compact-advisor/SKILL.md:54` and the hook `.claude/hooks/post_bash_memory_update.py:63` left unchanged (decision 3 named two files only); a follow-up, not done here.
-
-Memory: nothing new (the `/compact-memory` pass is this task's own change; one learning proposed to the owner, not written: a `tests/` test that deletes an env var set by `.claude/hooks/tests/conftest.py` at collection breaks later in-process gate tests).
-
+1. Track: extended (C2, Risk Medium) — RULE: `AGENTS.md` § Tracks (C2 or above, Risk Medium)
+2. #2: the two "lost" `docs.html` texts listed as `CHANGED_BY_T304`, not restored, because T304 moved `general-agent-template.md` to `templates/` — FACT: tasks/TASK_GUIDE_T405.md:87 "The two lost texts are back on `site/docs.html` (or the test's baseline is repointed with a written reason)"
+3. #10: fixed in the leaking test `tests/test_auto_verify.py`, not in the victim — FACT: tasks/TASK_GUIDE_T405.md:144 "the fix restores state in the leaking test (fixture, `monkeypatch`), not in the victim"
+4. Hook-side fixes (AGENTS.md pin repoint, board-resolver test) handed to T404, nothing under `.claude/hooks/` edited after the owner's rule — RULE: tasks/TASK_GUIDE_T405.md § Owner update (2026-11-30, mid-task, supersedes decision 2)
+5. Stale "50,000" outside `AGENTS.md` and `docs/claude-md/memory-write-protocol.md` left unchanged (follow-up) — RULE: tasks/TASK_GUIDE_T405.md § Owner decisions, decision 3 (names those two files only)
+Checks: tests `python3 scripts/agent_ws.py run -- python3 -m pytest -q -p no:cacheprovider tests .claude/hooks/tests` — `3 failed, 9087 passed` (2 handed to T404, 1 run artifact); reviews code-review — no P0/P1, security-review — no finding, Reviewer: T405 — PASS at `747de363`; real run `bash tests/test_t396_codex_pack_skills.sh` — printed `11 passed, 0 failed` (auto-checked, not /verify)
+Memory: nothing new
+Not done: merge (yours); auto verify: pass
