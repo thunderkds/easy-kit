@@ -133,6 +133,9 @@ REPLACED_SPANS = [
     ("symlink into `skills/` alongside these when a pack is installed.",
      "arrive in `skills/` by `select-packs`."),
     ("`companion-setup`,`craft-agent` |", "`companion-setup`,`select-packs`,`craft-agent` |"),
+    # T405 (owner decision 3, 2026-11-30): the hot-tier budget text states the live
+    # `HOT_TIER_CHAR_BUDGET` (42,000), a stale-reference fix, not a raise.
+    ("(≤50,000 characters — a ratchet,", "(≤42,000 characters — a ratchet,"),
 ]
 AC6_HEADING = re.compile(r"^## .*cannot enforce", re.IGNORECASE)
 # T178: the one later section allowed outside the opening block and the AC 6 section. Its
