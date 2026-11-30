@@ -80,6 +80,75 @@ the site and folder-structure checks are exact. Tighten only if the check ever f
 - Board row T359 and the Evidence rows `Reviewer: T359` and `Auto verify` are still open by design.
 - The owner decision asks for a comment on GitHub #122 after the pack ships ("tech-lead part shipped"); not part of this diff.
 
+## Round 2
+
+**Commit reviewed**: 9a88e92e4eddee3cef6759cb76cfbed6781090de (`main...9a88e92e`, branch `feat/t359-pm-pack`)
+**Verdict**: **PASS**
+**Findings**: P0 0, P1 0, P2 0, P3 2
+
+Note on method: the `Skill` tool was not available in this reviewer session, so `code-review` and
+`security-review` were applied by hand to the whole diff. Round 1 P2-1 is closed. Nothing below needs
+a fix before merge.
+
+### Round 1 P2-1: closed
+The round-2 commit changes `packs/pm/agents/pm.md` rule 7 ("A refresh that changes an approved
+roadmap empties its `Approved by:` line, and your report lists the changed lines for the user to
+approve again") and `packs/pm/PACK.md` user-guide step 5 (same rule, then step 3 repeats). The guide's
+AC 2 now names the rule. `tests/test_pm_pack.sh` checks it in `check_agent_rules`, and mutation M6
+(the agent without the rule) is seen failing. The two places that held the gap now agree.
+
+### Round-2 additions checked
+- AC 4 guard both ways: `packs/tech-lead/skills/architecture-docs/SKILL.md` (row 6 becomes a link
+  row to `../roadmap.md` when `docs/roadmap.md` exists; the relative link is correct from
+  `docs/architecture/`), `packs/tech-lead/PACK.md` (Boundary line), `packs/pm/agents/pm.md` rule 6 and
+  `packs/pm/PACK.md` Boundary. When both roadmap files exist, each pack writes no new roadmap and the
+  user picks one owner: no loop, no conflict.
+- Scope lock: the round-2 diff touches `packs/pm/` and two `packs/tech-lead/` files, the test,
+  the guide, the board and the review file. It touches no `.claude/settings*.json`, no `.claude/hooks/`,
+  no `packs/tech-lead/agents/`, no `agents/`, no `skills/`. The guide's AC 4 and "Out of scope" allow the
+  one tech-lead guard, so this is in scope.
+- AC 1-8 re-checked on the whole diff (`main...9a88e92e`): all hold. AC 7: no `agents/pm.md`,
+  `skills/scope-roadmap`, `.claude/agents/pm.md` or `.claude/skills/scope-roadmap`.
+
+### Verification run (real output)
+
+```
+$ bash tests/test_pm_pack.sh
+PASS x10 (AC1-AC7, incl. the new "AC4: tech-lead links to docs/roadmap.md when it exists")
+PASS x6 (M1-M6 "the check fails on the mutant")
+16 passed, 0 failed
+
+$ bash tests/test_tech_lead_pack.sh              -> 12 passed, 0 failed
+$ bash tests/test_pack_catalog.sh                -> 16 passed, 0 failed
+$ bash tests/test_tech_lead_pipeline_pointer.sh  -> 6 passed, 0 failed
+$ python3 -m pytest -q tests/test_select_packs_skill.py tests/test_agent_frontmatter.py \
+    tests/test_site_content.py tests/test_site_story.py
+320 passed in 2.59s
+```
+
+The guide's Verification Command is satisfied. The T404 failure in `test_board_triage.py` stays
+pre-existing on `main`, as in round 1.
+
+### Findings
+
+#### P3-4: The tech-lead PACK.md guard check is loose, and M5 does not cover it
+`check_tech_lead_guard` greps `packs/tech-lead/PACK.md` for any `docs/roadmap.md`. Today only the new
+Boundary line matches, so the check is correct. M5 mutates the skill file only, so a deleted PACK.md
+line would not be seen failing. Tighten (grep the full sentence, add a PACK.md mutant) only if the
+check ever flaps.
+
+#### P3-5: Re-approval rule is in the agent and PACK.md, not in the skill
+`packs/pm/skills/scope-roadmap/SKILL.md` (Roadmap section, `Approved by:` bullet, and the Refresh
+wording) does not repeat that a refresh empties `Approved by:`. The agent file carries it as a hard
+rule and the agent runs the skill, so behavior is covered. One sentence in the skill would keep the
+three files aligned. No fix needed now.
+
+### Security review (Risk Medium)
+No new secrets, network or auth path, no code parses file text, no shell is built from file text. The
+round-2 change narrows a trust gap: an approved roadmap no longer stays "approved" after the agent
+alone changes it. The Round 1 P3-1 (write scope is a prompt rule) and P3-2 (no untrusted-content line)
+still stand and are unchanged by round 2; the Supervisor applies each edit only after user approval.
+
 ## Auto decisions
 
 Mode: auto
