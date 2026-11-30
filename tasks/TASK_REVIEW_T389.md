@@ -25,5 +25,7 @@ All three advisers: judge each ref that a merge or `git pull . <ref>` brings in,
 - **B:** A plus Advocate 3's check of direct commits on main. Catches fast-forwards; more refusals of legitimate pushes.
 - **C:** A plus Advocate 2's check of closed-out Done tasks. Covers the auto flow; needs a rule for how long a merged row stays checked.
 
+Rule chosen 2026-11-30 by the owner, typed in session 03dc4356: "T389: rule A, resume it". Not resumed: the fix edits `.claude/hooks/pre_bash_block_unsafe_merge.py`, and the owner then said "Do not edit .claude/settings*.json or .claude/hooks/" (same day). Blocked as 'waiting for the owner: hook change'; the 6 red tests on this branch (`eedd57c9`) are the oracle for rule A.
+
 Found on the way (not fixed): `same_code` runs `git diff --name-only` with rename detection on (`.claude/hooks/lib/verify_record.py:324`); Advocate 2 reads that an older task-named branch with its own committed earlier pass satisfies the committed-row read.
 
