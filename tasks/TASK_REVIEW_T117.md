@@ -21,7 +21,7 @@ Accepted 2026-11-30 by the owner, typed in session 03dc4356: "T117: accept decis
 Checks: tests — touching test files: 6 failed, 3103 passed at `0e2e60a7`, the same 6 IDs fail on the base `6abfcea5`; reviews — `Reviewer: T117` round 1 FAIL at `79401b57` (3 P1), round 2 PASS at `0e2e60a7` (2 P2, 4 P3 open); both reviewers applied `code-review` and the security rules by hand (no Skill tool), so the two Skill calls are still to run; real run — a sample run of the skill on a mobile PRD, pasted below (auto-checked, not /verify)
 Memory: nothing new for this ticket until it merges
 Resumed: 2026-11-29 — T117: ok, decided by the Supervisor: the user typed "you have the right to make the answer, if needed, you can spawn the debate agents to find the answers [admin]" (session 194e2b01); the user did not read the sample run themself
-Not done: merge (admin: after the auto verify pass); auto verify: not started (the ticket waits for your HITL review); `code-review` and `security-review` Skill calls; open from round 2: R2-1 (no `select-packs` row in the user-stop table), R2-2 (no automated Update-after-activate test), R2-3 to R2-6
+Not done: merge (the owner's; not pushed); R2-2 (no automated Update-after-activate test for `agents/` and the lock) and R2-5, R2-6, R5-2, R5-3, accepted (decisions 8-9); auto verify: ☑ pass (session c55c6cbf-eb35-49e1-a021-68b6bdba3b25, commit 35e0408c79fcd81224a7fafbcd87b3487e9f2f56)
 
 ---
 Resumed: 2026-11-29 — the code-review and security-review Skill calls run in session 194e2b01
@@ -30,7 +30,6 @@ Paused: auto-mode check failed — 1 `DEBATED` line(s) need ≥2 Advocate `Agent
 Resumed: 2026-11-30 — session 03dc4356 ran `code-review` (no P0-P2 new; R2-3 to R2-6 and R3-1 stand; lane EXCEEDS, warn-only) and `security-review` (no findings: the pack name is checked against `[a-z0-9-]`, the heredoc is quoted, no copy leaves `agents/` or `skills/`) on `6abfcea5...8ed0f911`, and the 2-Advocate Debate of decision 7; the R3-1 pin is a test change after round 3, so a new `Reviewer: T117` is needed before merge
 Note on the auto-mode stop check: it asks for 4 Advocate calls for decisions 6 and 7 and finds 2 (decision 7's, 2026-11-30). Decision 6's 2 calls are in `memory/event-trace/T117.jsonl` (2026-11-29T00:27:04Z, "Advocate 1/2: Codex projection of activated packs?"), older than the check's window; the Debate was not run again
 Paused: auto-mode check failed — 2 `DEBATED` line(s) need ≥4 Advocate `Agent` calls (description `Advocate <n>:` and a prompt starting `Using the repo, answer alone:`); the trace has 2 [report f84cc04276fd]
-Paused: done not moved — report incomplete: auto verify slot
 
 ## HITL: sample recommendation run (for your review)
 
