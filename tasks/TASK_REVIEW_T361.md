@@ -15,12 +15,12 @@
 Mode: auto
 1. The merge step sits in `self-review`, in the conversation, after `pre` and before the nothing-new stop, with no `Agent` call; PRD FR-002 and FR-003 each get a one-sentence T361 exception and open-question row 6 records why — RULE: `tasks/TASK_GUIDE_T361.md` § Owner decision (by the brain, 2026-11-30; the earlier session's Debate is superseded by it)
 2. The two required sections (AC 1-3) are built and committed on the branch, because neither Advocate nor the PRD disputes them — RULE: `tasks/TASK_GUIDE_T361.md` § Acceptance Criteria
-3. The branch was rebuilt on `main` at `ead71f90` by `git switch -C` + `git cherry-pick` of the old head `32c69ab2` (tag `t361-pre-rebuild`), because the pre-bash gate refuses `git rebase` — RULE: request "Work on the existing branch fix/t361-general-principle"
-4. Reviewer P2-1 (PRD intro line 20 says "never spends tokens when there is nothing new") is left for a follow-up: a fix after the reviewed commit needs a new reviewer spawn, and FR-003 already holds the exception — RULE: `skills/code-review/SKILL.md` severity scale (P2 recommended, not a merge block)
+3. The branch was rebuilt on `main` at `ead71f90` by `git switch -C` + `git cherry-pick` of the old head `32c69ab2` (tag `t361-pre-rebuild`), because the pre-bash gate refuses `git rebase` — RULE: `tasks/TASK_GUIDE_T361.md:173` ("Work on the existing branch `fix/t361-general-principle`")
+4. Reviewer P2-1 (PRD intro line 20 says "never spends tokens when there is nothing new") is left for a follow-up: a fix after the reviewed commit needs a new reviewer spawn, and FR-003 already holds the exception — RULE: `skills/code-review/SKILL.md:21` (Severity Scale: P2 is "Recommended", not a merge block) and `docs/claude-md/pipeline-stages.md:227` (a later code fix needs a new reviewer spawn)
 Resumed: 2026-11-30 — `docs/prd/PRD_self-review.md` FR-002 and FR-003 may change only as far as the merge step needs; the merge step sits in `self-review` before the nothing-new stop (owner decision by the brain, `tasks/TASK_GUIDE_T361.md` `## Owner decision`; restated in this session's request)
 Checks: tests `python3 -m pytest -q tests/test_t361_general_principle.py tests/test_t278_self_review_docs.py` — 22 passed; pin tests naming the edited files — 254 passed; full `tests/` — 2755 passed, 1 failed (`test_board_triage.py::test_every_not_done_repo_guide_is_complete`, guides T356/T359/T404, fails on `main` too); reviews — Reviewer: T361 PASS (0 P0/P1, 1 P2, 2 P3), code-review 0 P0/P1, security-review no finding (auto-checked, not /verify)
 Memory: nothing new
-Not done: reviewer P2-1 (PRD intro line 20); auto verify (next); merge (admin: after the auto verify pass)
+Not done: reviewer P2-1 (PRD intro line 20); auto verify: ☑ pass (c5731d78); merge (a worktree session cannot [admin] merge: the run record sits in the main checkout, so the branch is pushed and the brain merges)
 
 ## Evidence
 
@@ -29,13 +29,13 @@ Not done: reviewer P2-1 (PRD intro line 20); auto verify (next); merge (admin: a
 | **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_t361_general_principle.py` — 17 tests: AC 1-6, fewer-than-2 records, PRD FR-002/FR-003 rows |
 | Verification command run | ☑ pass | `python3 -m pytest -q tests/test_t361_general_principle.py tests/test_t278_self_review_docs.py` → `22 passed` |
 | Negative cases hold | ☑ pass | red before the merge step and PRD edits: `8 failed, 9 passed in 0.06s` (5 merge-step + fewer-than-2 + 2 PRD tests); green after: `17 passed in 0.03s` |
-| verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
+| verify | ☑ pass | auto-run by hook, session 6149c957-2fd7-4cfd-a598-d61da84b8e24, commit c5731d78e23d034cb6a2771fc61cd48d15e2bbc8, log .claude/verify-runs/T361-c5731d78e23d.log — pass; done not moved: Gate 6: the `UI: Visual regression` row has no reason; Gate 6: the `UI: Design-system compliance` row has no reason; Gate 6: the `UI: Responsiveness` row has no reason |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | the 9 files of `main...5468c676`; lane check `C2, 7 files, 172 lines, FITS; unpredicted: docs/prd/PRD_self-review.md, tasks/TASK_GUIDE_T361.md` (PRD added by the owner decision) |
 | Full smoke suite still green (no regression) | ☑ pass | `2755 passed, 1 failed` — the 1 is `test_board_triage.py::test_every_not_done_repo_guide_is_complete` (guides T356, T359, T404), same failure on `main` at `ead71f90` |
 | **Companion score (easy-verifier)** | ☑ N/A | not run: skill-text and docs change only |
-| **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | no UI component: one static change-log `<li>` in `site/docs.html`, `test_site_changelog.py` 13 passed |
-| **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | no UI component: one static change-log `<li>` in `site/docs.html`, `test_site_changelog.py` 13 passed |
-| **UI: Responsiveness at target viewports** | ☑ N/A | no UI component: one static change-log `<li>` in `site/docs.html`, `test_site_changelog.py` 13 passed |
+| **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | no UI component: one static change-log list item in `site/docs.html`, `test_site_changelog.py` 13 passed |
+| **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | no UI component: one static change-log list item in `site/docs.html`, `test_site_changelog.py` 13 passed |
+| **UI: Responsiveness at target viewports** | ☑ N/A | no UI component: one static change-log list item in `site/docs.html`, `test_site_changelog.py` 13 passed |
 
 ---
 
