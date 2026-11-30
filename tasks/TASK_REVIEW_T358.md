@@ -7,9 +7,9 @@ Mode: auto
 2. No Change log line on the docs page: the board title holds task IDs, which the page forbids — FACT: tests/test_site_changelog.py:101 "BANNED = re.compile("
 Checks: auto-checked, not /verify — Verification Command `52 passed`; the 15 test files that name the skill or read the changed pages `683 passed, 1 failed` (`tests/test_site_visual_first.py::test_every_section_shows_at_most_150_words_on_first_load`, which also fails before the change); `Reviewer: T358` round 1 FAIL (AC 8, cost not recorded), round 2 PASS at `79646ac9`; `code-review` and `security-review` skills run.
 Memory: one entry due at the merge, not yet written: `memory/decisions.md` — T358 supersedes T170's Scanner counts (Low 2, Medium 3, High 5; no cited contrary answer; Advocates unchanged).
-Not done: merge (admin: after the auto verify pass); auto verify: ☑ pass (session 50877986-3f3e-44b3-a08a-89d6e074b2db, commit 3362c9936ed947285b5f5ae374b968069822cca5, log .claude/verify-runs/T358-3362c9936ed9.log); the cost comparison against GitHub #95 (`gh` is not logged in)
+Not done: merge (admin: after the auto verify pass); auto verify: ☑ pass (session 50877986-3f3e-44b3-a08a-89d6e074b2db, commit 3362c9936ed947285b5f5ae374b968069822cca5, log .claude/verify-runs/T358-3362c9936ed9.log)
 Closed: row moved to Done 2026-11-29 — auto verify pass (session c8642a72-a2e0-4b89-a750-fd5c05b4c08c, commit 2aeecb3384428cc0f595b843cfc44250ca5209d3); Gates 5 and 6 checked
-Paused: parked — the board asks for a cost check against GitHub #95 before the merge, and #95 could not be read (`gh` is not logged in) — needs: accept the measured cost under `## Token cost`, or run `gh auth login` so it can be compared
+Resumed: 2026-11-30 — the measured cost under `## Token cost` is accepted and the #95 comparison is dropped (owner decision by the brain, `tasks/TASK_GUIDE_T358.md` `## Owner decision`; restated in this session's request)
 Closed: row moved to Done 2026-11-30 — auto verify pass (session 50877986-3f3e-44b3-a08a-89d6e074b2db, commit 3362c9936ed947285b5f5ae374b968069822cca5); Gates 5 and 6 checked
 
 ## Review
