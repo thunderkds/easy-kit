@@ -12,7 +12,8 @@ Mode: auto
 4. built on `main` without T117: the fix does not need its code; T117's `select-packs` sentence "A Codex project does not get an activated pack's skills yet" must go when the second of the two merges — RULE: tasks/TASK_GUIDE_T396.md § Dependencies
 Checks: `bash tests/test_t396_codex_pack_skills.sh` 11 passed, 0 failed (5 failed before the fix); `test_harness_projection.sh` 41/0, `test_pack_catalog.sh` 16/0, `test_manifest_exclusions.sh` 8/0, `test_t098_harness_presence.sh` 20/0, `test_cli_and_project_menus.sh` 25/0, `test_install_update_smoke.sh` 9/0, `test_tech_lead_pack.sh` 12/0
 Memory: nothing new
-Not done: merge (the owner's: [ticket] never merges); auto verify: pending
+Not done: merge (the owner's: [ticket] never merges); push (not done: `origin` is the public kit repo); auto verify: ☑ pass (session 03dc4356-1e17-4abf-abbb-757f9058154d, commit c7b2880fecdf99e6dbe6047388fa4e41c50056c7)
+Paused: done not moved — report incomplete: auto verify slot
 
 ## Verdict: PASS (no P0, P1 or P2; three P3 notes)
 
@@ -46,7 +47,7 @@ Also noted, not a defect: the project loop runs for any harness whose MANIFEST `
 | **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_t396_codex_pack_skills.sh` — `11 passed, 0 failed` (AC1-AC7 rows above) |
 | Verification command run | ☑ pass | `bash tests/test_t396_codex_pack_skills.sh && bash tests/test_harness_projection.sh && bash tests/test_pack_catalog.sh` from `/home/hungnguyenhuu/workspace/pets/wt-T396`: `11 passed, 0 failed` / `test_harness_projection.sh: 41 passed, 0 failed` / `16 passed, 0 failed`; chain exit 0 |
 | Negative cases hold | ☑ pass | Mutation on a scratch copy (not the worktree): `git diff --stat` = `lib/harness-fetch.sh \| 2 +-` (project-loop condition replaced by `if false; then`). Result: `6 passed, 5 failed` — `FAIL: AC1: Update left the activated pack skill out of .codex/skills/`, `FAIL: AC2: Reinstall left ...`, `FAIL: AC3: the projected pack skill kept ${CLAUDE_SKILL_DIR}`, `FAIL: AC3: the oversize project skill was not skipped by name`, `FAIL: AC1: a linked project skill was not projected as real files`. Worktree is unmutated (`git status --short` empty before this file). Manual edge runs on `harness_project_manifest`: space and glob names pass; dangling link = P3 above |
-| verify | ☐ N/A | left for the auto verify hook |
+| verify | ☑ pass | auto-run by hook, session 03dc4356-1e17-4abf-abbb-757f9058154d, commit c7b2880fecdf99e6dbe6047388fa4e41c50056c7, log .claude/verify-runs/T396-c7b2880fecdf.log — pass |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | Reviewed: `lib/harness-fetch.sh` diff, `setup.sh:180-200`, `lib/harness-update.sh:795-830`, the three pin tests (`test_harness_projection.sh`, `test_pack_catalog.sh`, `test_manifest_exclusions.sh`), and the other suites that mention codex. Skipped: pack contents, `select-packs` (T117, not on main), agents |
 | Full smoke suite still green (no regression) | ☑ pass | Run: `test_manifest_exclusions.sh` `8 passed, 0 failed`; `test_shellcheck_clean` `PASS — exit 0`; `test_readme_current` `ALL PASS`; `test_t098_harness_presence.sh` `20 passed, 0 failed`; `test_install_update_smoke.sh` `9 passed, 0 failed`; `test_cli_and_project_menus.sh` `25 passed, 0 failed`. The other suites in `tests/` were not run (they do not reference codex or `harness_project_manifest`). Stale-text grep for "does not get an activated pack" / "not from the project's" in `README*`, `site/`, `docs/`, `AGENTS.md`, `skills/`: no match |
 | **Companion score (easy-verifier)** | ☑ N/A | Companion tool not run in this review |
