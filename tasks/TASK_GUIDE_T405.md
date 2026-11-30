@@ -52,6 +52,8 @@ Board row (registered 2026-11-30 [ticket], owner: "Register one Todo ticket for 
 2. **Edits under `.claude/hooks/tests/` (#4–10).** The ticket window writes test files there (no hook behaviour change). **Chosen** (owner, 2026-11-30): allowed — the ticket window may edit test files under `.claude/hooks/tests/` only; never hook code, `.claude/settings*.json` or any other file under `.claude/hooks/`.
 3. **Stale budget text.** `AGENTS.md:188` and `docs/claude-md/memory-write-protocol.md:6,19` still say "≤50,000 characters"; the tests and the last ratchet (`d99976dd`) say 42,000. Recommended: change the doc text to 42,000 (a stale-reference fix, not a raise). **Chosen** (owner, 2026-11-30): yes — change `AGENTS.md` and `docs/claude-md/memory-write-protocol.md` to say 42,000.
 
+**Owner update (2026-11-30, mid-task, supersedes decision 2):** "no settings or hook changes. Fix every failure you can without them; for any test that needs a hook or settings change, leave it failing, list it with the reason in your report for T404, and finish the rest." The auto-mode check then refused an edit under `.claude/hooks/tests/`, so this task treats all of `.claude/hooks/` (test files included) as off-limits from that point. The one earlier edit there (`test_merge_gate_guard.py`, commit `2ddfce54`, made under decision 2) stays on the branch; the owner decides whether to keep it.
+
 ### Requirement Fidelity Gate (sign off BEFORE implementation)
 
 - [x] Restated intent matches the board row's "Done when"
