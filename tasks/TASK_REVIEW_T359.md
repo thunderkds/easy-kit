@@ -79,3 +79,19 @@ the site and folder-structure checks are exact. Tighten only if the check ever f
 ## Items outside the diff (for the Supervisor)
 - Board row T359 and the Evidence rows `Reviewer: T359` and `Auto verify` are still open by design.
 - The owner decision asks for a comment on GitHub #122 after the pack ships ("tech-lead part shipped"); not part of this diff.
+
+## Auto decisions
+
+Mode: auto
+1. Track: extended (C2, Risk Medium) — RULE: `AGENTS.md` § Tracks (C2 or above; Risk Medium); `[admin]` session tag
+2. The pm role owns scope, the roadmap and top-document upkeep; writes no code, moves no card, merges nothing, sets no priority — FACT: tasks/TASK_GUIDE_T359.md:21 "the project's scope (`PROJECT_SPEC.md` scope and out-of-scope lines), the roadmap (one"
+3. Pack name `pm`, agent `pm`, skill `scope-roadmap` — FACT: tasks/TASK_GUIDE_T359.md:26 "`packs/pm` or the name Stage 2 picks" (the skill name is a taste choice) ⚠ decided for you — please review
+4. Scope and top-document changes are proposed edits in the agent's report; the only file the agent writes is `docs/roadmap.md` — SAFER OPTION: the Supervisor keeps `PROJECT_SPEC.md` and `README.md`, so the agent edits neither ⚠ decided for you — please review
+5. One roadmap: no `docs/roadmap.md` when the tech-lead `docs/architecture/roadmap.md` exists; the user picks one owner; `packs/tech-lead` unchanged — SAFER OPTION: no duplicate roadmap and no edit to a shipped pack ⚠ decided for you — please review
+6. No pipeline pointer in `docs/claude-md/pipeline-stages.md`; the user spawns `pm` by hand — RULE: Simplicity First cut list, tasks/TASK_GUIDE_T359.md:95
+7. Site count 6→7 recorded as `CHANGED_BY_T359` in `tests/test_site_story.py` and one entry in `tests/test_site_visual_first.py` — FACT: tests/test_site_story.py:609 "CHANGED_BY_T304 = {" (same pattern)
+8. Active-task state file not written: it lives under `.claude/hooks/.state/`, and the session order forbids changes to `.claude/hooks/` — RULE: session order "Never change .claude/settings*.json or .claude/hooks/"
+9. Reviewer P2-1 (refresh of an approved roadmap leaves `Approved by:` undefined) left as a follow-up, not fixed: a fix needs a new reviewer spawn — SAFER OPTION: keep the reviewed commit ⚠ decided for you — please review
+10. Auto verify not started: `stop_auto_verify.py --start T359` printed "this checkout is a linked worktree; auto verify starts only from the main checkout's board — nothing started". Merge left to the brain from the main checkout — RULE: session order "the brain merges your branch from the main checkout"
+11. GitHub #122 comment not posted: the guide says "After it ships", and the pack ships at merge — FACT: tasks/TASK_GUIDE_T359.md:27 "After it ships, comment on GitHub #122"
+12. Not done: no Demonstration BEFORE block in the guide (hook advisory); no `html-report` files for the review skills
