@@ -30,6 +30,8 @@ HOOK = ".claude/hooks/pre_agent_validate_guide.py"
 # The commit just before T239 (the board commit that opened it). Repoint when a later task edits the
 # compared parts: the hook (AC3) or the `## Auto mode` stop table (AC4).
 BASE_REF = "055b9c6b"
+# T404/T237: the spawn gate answers a crash (`_gate` wrapper), so AC3 compares the hook with this commit.
+HOOK_BASE_REF = "0cacf1d2"
 
 OLD_NAMES = [
     r"Stage 0\.5", r"Stage 1\.5", r"0\.5a", r"0\.5b", r"Phase 0(?!\.\d)", r"Step 1\.5",
@@ -180,7 +182,7 @@ def _tree_without_warning(src):
 
 
 def test_ac3_readiness_lines_and_every_check_are_unchanged():
-    now, base = _read(HOOK), _at_base(HOOK)
+    now, base = _read(HOOK), _git("show", f"{HOOK_BASE_REF}:{HOOK}")
     assert _tree_without_warning(now) == _tree_without_warning(base), "more than the warning text changed"
     assert "READINESS_LINES" in now and "def check_readiness_warning" in now
 
