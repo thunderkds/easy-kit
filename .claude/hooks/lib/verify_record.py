@@ -60,19 +60,19 @@ VERIFY_LINE = re.compile(rf"^[ \t]*{BULLET}?[ \t]*verify:[ \t]*(?P<result>[^—\
 # --- T289: the paths that have no runtime surface -------------------------------------------
 #
 # One literal list, in one place. A path is docs-only when it is a plain file name (the safe
-# characters below, no `.`/`..` part, 200 bytes at most) and one of these three:
+# characters below, no `.`/`..` part, 200 bytes at most) and one of these two:
 #   * a root `*.md` file, except the prompt-config and control-state ones (ROOT_MD_EXCEPT);
 #   * under `tasks/`, `memory/` or `docs/` (TEXT_DIRS): only `.md`, `.txt` or `.gitkeep` files, and
 #     not `docs/claude-md/` (prompt config), `memory/MEMORY.md` or `tasks/TASK_GUIDE_*` (they steer
 #     agents and hooks: STEERING_EXCEPT, GUIDE_NAME);
-#   * under `tests/` or `.claude/hooks/tests/` (TEST_DIRS): only `test_*.py` files and `tests/fixtures/`,
-#     and never a `conftest.py`, a `.sh` file, `tests/lib/` or `merge_gate_guard.py`. A `test_*.py` runs
-#     at the next pytest collection: accepted risk (`docs/claude-md/tracks.md`).
+# T403: no file under `tests/` or `.claude/hooks/tests/` (TEST_DIRS) is docs-only. A branch that changes
+# only test files and docs-only files is test-only (`test_only_change`): `/verify` is asked to run them
+# and answer PASS or FAIL by exit code, and a SKIP on it is `blocked`.
 # Everything else has a runtime surface (`skills/`, `agents/`, `templates/`, `AGENTS.md`, `CLAUDE.md`,
 # the hook scripts, `scripts/`, `lib/`, `site/`, code). The exceptions and the steering names are
 # compared in lower case, so a case-folding file system cannot reach them through another spelling;
 # the prefixes and suffixes are compared exactly.
-DOCS_ONLY_PREFIXES = ("tasks/", "memory/", "docs/", "tests/", ".claude/hooks/tests/")
+DOCS_ONLY_PREFIXES = ("tasks/", "memory/", "docs/")
 DOCS_ONLY_EXCEPT = ("docs/claude-md",)
 ROOT_MD_EXCEPT = ("agents.md", "claude.md", "claude_legacy.md", "project_kanban.md", "project_spec.md",
                   "project_kanban_site.md", "project_spec_site.md")
@@ -82,9 +82,7 @@ TEXT_NAMES = (".gitkeep",)
 STEERING_EXCEPT = ("memory/memory.md",)
 GUIDE_NAME = "task_guide_"  # a `tasks/**/TASK_GUIDE_*` file, any case
 TEST_DIRS = ("tests/", ".claude/hooks/tests/")
-TEST_FILE = re.compile(r"test_[A-Za-z0-9_.-]*\.py")
-TEST_FIXTURES = ("tests/fixtures/",)
-TEST_EXCEPT_NAMES = ("conftest.py", "merge_gate_guard.py")
+TEST_FILE = re.compile(r"test_[A-Za-z0-9_.-]*\.py")  # T403: run on its own; any other test path runs its dir
 TEST_EXCEPT_DIRS = ("tests/lib/",)
 SHELL_SUITE = re.compile(r"test_[A-Za-z0-9_.-]*\.sh")  # T368: a suite `/verify` is asked to run
 SAFE_PATH = re.compile(r"[A-Za-z0-9._/-]+")  # used with fullmatch: `$` would let a trailing newline in
@@ -111,11 +109,33 @@ def docs_only_path(path):
         if low in STEERING_EXCEPT or (path.startswith("tasks/") and name.startswith(GUIDE_NAME)):
             return False
         return path.endswith(TEXT_SUFFIXES) or path.rsplit("/", 1)[-1] in TEXT_NAMES
-    if path.startswith(TEST_DIRS):
-        if name in TEST_EXCEPT_NAMES or name.endswith(".sh") or low.startswith(TEST_EXCEPT_DIRS):
-            return False
-        return path.startswith(TEST_FIXTURES) or bool(TEST_FILE.fullmatch(path.rsplit("/", 1)[-1]))
     return False
+
+
+def test_path(path):
+    """T403: True when `path` (as git prints it) is a plain file name under `tests/` or
+    `.claude/hooks/tests/`, `conftest.py`, helpers and `tests/lib/` included. Any doubt is False."""
+    return _safe_path(path) and path.startswith(TEST_DIRS)
+
+
+def test_run_commands(paths, exists):
+    """T403: the commands `/verify` is asked to run for the changed test `paths`, deduplicated, in
+    path order. A `test_*.py` file that `exists(path)` runs on its own, and a `test_*.sh` suite (not
+    under `tests/lib/`) runs with `bash`; any other test path (a `conftest.py`, a helper, `tests/lib/`,
+    a fixture, a deleted file) can change every test in its dir, so the whole dir runs."""
+    commands = []
+    for path in paths:
+        name = path.rsplit("/", 1)[-1]
+        if exists(path) and TEST_FILE.fullmatch(name):
+            command = f"python3 -B -m pytest {path}"
+        elif exists(path) and SHELL_SUITE.fullmatch(name) and not path.lower().startswith(TEST_EXCEPT_DIRS):
+            command = f"bash {path}"
+        else:
+            root = next(d for d in sorted(TEST_DIRS, key=len, reverse=True) if path.startswith(d))
+            command = f"python3 -B -m pytest {root}"
+        if command not in commands:
+            commands.append(command)
+    return commands
 
 
 def record_dir(root):
@@ -184,10 +204,12 @@ def head_commit(checkout):
     return sha if SHA_PATTERN.match(sha) else None
 
 
-def _raw_diff(checkout, base, tip):
+def _raw_diff(checkout, base, tip, accept=None):
     """The sorted changed paths between two full hashes, or None on any doubt: an unreadable range,
     an empty diff, a status other than add/modify/delete (renames are off, so a moved file lists its
-    old path as a delete), a mode other than a regular file, or a path that `docs_only_path` refuses."""
+    old path as a delete), a mode other than a regular file, or a path that `accept` refuses
+    (`docs_only_path` by default)."""
+    accept = accept or docs_only_path
     if not all(isinstance(sha, str) and SHA_PATTERN.match(sha) for sha in (base, tip)):
         return None
     out = _git(checkout, "diff", "--raw", "-z", "--no-abbrev", "--no-renames", "--no-ext-diff",
@@ -208,7 +230,7 @@ def _raw_diff(checkout, base, tip):
             return None
         if (status == "A") != (old_mode == missing) or (status == "D") != (new_mode == missing):
             return None
-        if not docs_only_path(path):
+        if not accept(path):
             return None
         paths.append(path)
     return sorted(set(paths))
@@ -286,6 +308,24 @@ def docs_only_change(checkout, tip):
         return (bases[0], paths) if paths else None
     except Exception:
         return None
+
+
+def test_only_change(checkout, tip):
+    """T403: the sorted test paths (`test_path`) the branch at `tip` changed since it left `main`,
+    when every changed file is a test path or docs-only and one at least is a test path; else [].
+    The same git checks as `docs_only_change` (one merge-base, regular files, no rename doubt), so a
+    symlink or one runtime file is []. Never raises."""
+    try:
+        if not isinstance(tip, str) or not SHA_PATTERN.match(tip):
+            return []
+        bases = _git(checkout, "merge-base", "--all", _base(), tip).split()
+        if len(bases) != 1 or not SHA_PATTERN.match(bases[0]):
+            return []
+        paths = _raw_diff(checkout, bases[0], tip,
+                          accept=lambda path: docs_only_path(path) or test_path(path)) or []
+        return [path for path in paths if test_path(path)]
+    except Exception:
+        return []
 
 
 def record_confirms_pass(checkout, record):

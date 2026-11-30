@@ -60,8 +60,7 @@ is not JSON, a timeout or no `claude` on PATH are all `blocked`. The run's text 
 T289: a lone SKIP line is a pass in one case. The hook itself asks git (`verify_record.docs_only_change`)
 whether every file the task's branch changed since it left `main` lies in the short docs-only list
 (`.md`/`.txt` files under `tasks/`, `memory/`, `docs/` but not `docs/claude-md/`, `memory/MEMORY.md` or
-`tasks/TASK_GUIDE_*`; `test_*.py` and `tests/fixtures/` under `tests/` and `.claude/hooks/tests/`; root `*.md`
-but not the prompt-config and control-state ones). If so, the row says `☑ pass` with `skip (no runtime surface: <paths>)`
+`tasks/TASK_GUIDE_*`; root `*.md` but not the prompt-config and control-state ones; no test file, T403). If so, the row says `☑ pass` with `skip (no runtime surface: <paths>)`
 and the run record says `skip-pass`; the merge gate repeats the path check before it trusts that record.
 An empty or unreadable range, a rename, a symlink or one path outside the list leaves `blocked`.
 
@@ -404,7 +403,17 @@ def parse(stdout):
 
 def verify_request(task_id, checkout, head):
     """The `-p` text: `/verify <ID>`, plus, when the branch changes shell test suites, a request to
-    run each (T368). A `.sh` suite is never docs-only (T289), so a SKIP on it always blocked."""
+    run each (T368). A `.sh` suite is never docs-only (T289), so a SKIP on it always blocked.
+    T403: a branch that changes only test files (and docs-only files) gets the run commands for
+    every changed test file instead; no test path is docs-only, so a SKIP on it is `blocked` too."""
+    tests = vr.test_only_change(checkout, head)
+    if tests:
+        commands = vr.test_run_commands(tests, lambda path: os.path.isfile(os.path.join(checkout, path)))
+        return (f"/verify {task_id} — this branch changes only test files ({', '.join(tests)}): they "
+                "are its runtime surface. From the repository root run "
+                + "; ".join(f"`{command}`" for command in commands)
+                + ". Answer PASS or FAIL by the exit code: PASS only when every one exits 0; SKIP is "
+                "not an answer for them.")
     suites = vr.shell_suites_changed(checkout, head)
     if not suites:
         return f"/verify {task_id}"

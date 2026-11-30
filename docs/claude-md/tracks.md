@@ -503,8 +503,6 @@ this list, the hook writes `☑ pass` with the Notes
 - `.md`, `.txt` and `.gitkeep` files under `tasks/`, `memory/` and `docs/`, except `docs/claude-md/`,
   `memory/MEMORY.md` and `tasks/TASK_GUIDE_*` (they steer agents and hooks). `tasks/TASK_REVIEW_*.md` and
   `tasks/MINIMAL_LOG.md` stay in;
-- under `tests/` and `.claude/hooks/tests/`: `test_*.py` files and `tests/fixtures/`, but never a
-  `conftest.py`, a `.sh` file, `tests/lib/` or `merge_gate_guard.py`;
 - a `*.md` file in the repository root, except `AGENTS.md`, `CLAUDE.md`, `CLAUDE_LEGACY.md`,
   `PROJECT_KANBAN.md`, `PROJECT_SPEC.md`, `PROJECT_KANBAN_SITE.md` and `PROJECT_SPEC_SITE.md`.
 
@@ -513,10 +511,19 @@ changes one (added or modified, a regular file with a safe name, not under `test
 names each such suite in the `/verify` request and asks for PASS or FAIL by its exit code (T368,
 `verify_record.shell_suites_changed`); a branch with no changed suite gets `/verify <ID>` alone.
 
+**A task that changes only test files (T403).** No file under `tests/` or `.claude/hooks/tests/` is in the
+list, so a SKIP on it is `blocked`. When every file the branch changed is such a test file or in the list,
+and one at least is a test file (`verify_record.test_only_change`: the same git checks, so a symlink or one
+runtime file leaves the branch out), the hook names every changed test file in the `/verify` request with
+the commands to run from the repository root: `python3 -B -m pytest <file>` for a `test_*.py` file,
+`bash <file>` for a `test_*.sh` suite, and `python3 -B -m pytest <dir>` for the whole `tests/` or
+`.claude/hooks/tests/` dir when the file is anything else (a `conftest.py`, a helper, `tests/lib/`, a
+fixture, a deleted file), because it can change every test there. The run answers PASS or FAIL by the
+exit code; SKIP is not an answer. This request replaces the shell-suite one for such a branch.
+
 Everything else has a runtime surface, for example `skills/`, `agents/`, `templates/`,
 `docs/claude-md/`, `AGENTS.md`, `CLAUDE.md`, `.claude/`, `lib/`, `scripts/`, `site/`, code, and a `.py`,
-`.sh` or `.html` file under `tasks/`, `memory/` or `docs/`. An accepted risk: a `test_*.py` file still runs
-at the next pytest collection. The list
+`.sh` or `.html` file under `tasks/`, `memory/` or `docs/`, and every test file (T403, above). The list
 is one literal tuple in `.claude/hooks/lib/verify_record.py`. Any doubt keeps `blocked`: one path outside
 the list, an empty diff, a missing `main`, two merge-bases, a range git cannot read, a rename (the old
 path counts), a symlink or a submodule, or a file name with unusual characters. A PASS or FAIL verdict is
