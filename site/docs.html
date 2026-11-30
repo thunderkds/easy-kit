@@ -463,7 +463,7 @@
 </p>
 <p>
   <strong>Close-out:</strong> after a pass, the hook moves the row to Done only if the run record proves the pass,
-  the tests row and the UI rows hold, and the report is complete. With <code>CLAUDE_AUTO_VERIFY=off</code>,
+  the tests row and the UI rows hold, no Companion score row reads a ticked <code>fail</code>, and the report is complete. With <code>CLAUDE_AUTO_VERIFY=off</code>,
   <code>/verify</code> is yours again for every task without <code>[auto]</code>.
   <strong>With <code>[auto]</code>, merge, push and <code>release-plan</code> stay with you.</strong>
   With <code>[admin]</code> instead, the run is the same, and the Supervisor may also merge and push the task's own branch, and then push <code>main</code>, only after its auto verify passed.

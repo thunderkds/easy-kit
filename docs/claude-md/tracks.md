@@ -548,7 +548,9 @@ The run moves the row only when all three checks hold:
 2. **Hard-Stop Gates 5 and 6 hold.** The tests row is `☑ pass` with pasted output (minimal track: a
    `New test` line under `Checked:`), and the trace holds a real test run. Each of the three UI design
    rows is `☑ pass` with evidence, or N/A with a written reason. A task with no UI writes `☐ N/A` and a
-   reason in all three. Auto mode never skips a Hard-Stop Gate.
+   reason in all three. Auto mode never skips a Hard-Stop Gate. A Companion score row ticked `fail` also
+   keeps the row (T390), in the report's folder or in the first score row of the copy the merge gate reads (main checkout first); a
+   blank, absent or `N/A` score row does not.
 3. **The report is complete.** It holds `Mode: auto`, at least one numbered decision line, `Checks:`
    (minimal: `**Checked:**`), `Memory:`, the `Not done:` auto verify slot with its result, and a
    `Not done:` line that still names the merge. A field that still holds a template `<...>` placeholder

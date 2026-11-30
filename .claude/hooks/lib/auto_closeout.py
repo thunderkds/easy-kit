@@ -10,7 +10,9 @@ reaches this module: the row stays where it is. The move happens only when all t
   * **D2, Hard-Stop Gates 5 and 6** — the tests row is `☑ pass` with pasted output (minimal track: a
     `New test` line under `Checked:`), the trace holds a real test run (`trace_shows_verification`),
     and each of the three UI design rows is `☑ pass` with evidence or N/A with a written reason. A
-    pure-backend task's three `☐ N/A` rows with a reason satisfy Gate 6. Auto mode never launders a gate.
+    pure-backend task's three `☐ N/A` rows with a reason satisfy Gate 6. A Companion score row ticked
+    `fail` also holds the row (T390); absent, blank or N/A it holds nothing. Auto mode never launders a
+    gate.
   * **D9, the report is complete** — `Mode: auto`, a numbered decision line, `Checks:` (minimal:
     `**Checked:**`), `Memory:`, the `Not done:` auto verify slot filled (T188 D7), and `Not done:`
     still naming the merge. A field that still holds a template `<...>` placeholder is missing.
@@ -152,10 +154,17 @@ def evidence_gaps(gate, task_id, tasks_dir, minimal, body):
                 or _unfilled_notes(tests.group("notes"))):
             gaps.append("Gate 5: the tests row is not `☑ pass` with pasted output")
         for name, pattern in gate.COMPANION_ROW_PATTERNS:
-            if not name.startswith("UI:"):
-                continue
             row = pattern.search(section)
             result, notes = (row.group("result"), row.group("notes")) if row else ("", "")
+            if not name.startswith("UI:"):
+                # T390: the score tool is optional, so only a ticked `fail` holds the row. A tool
+                # that ran is binding: a failed task is not Done. Two reads: every row in the report's
+                # folder, and the gate's own read (main checkout first), which may be another copy.
+                if (any(gate.CHECKED_FAIL_PATTERN.search(m.group("result"))
+                        for m in pattern.finditer(section))
+                        or name in gate.failed_companion_rows(task_id)):
+                    gaps.append(f"the `{name}` row is `☑ fail`")
+                continue
             if gate.CHECKED_FAIL_PATTERN.search(result):
                 gaps.append(f"Gate 6: the `{name}` row is `☑ fail`")
             elif gate.CHECKED_PASS_PATTERN.search(result) or NA_CHECKED.search(result) \
