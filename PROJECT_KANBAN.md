@@ -478,7 +478,6 @@
 |------|--------|-----------|
 | T378 | Reviewer round 4 FAIL at `30bd5af6`; the user picks the fix | the user |
 | T147 | sandboxed Bash dies under `kernel.apparmor_restrict_unprivileged_userns = 1` | an environment decision |
-| T133 | user `/verify` FAIL in 3 rounds; gates nothing | a user-run `/verify` |
 | T217 | easy-memory-mcp stays private, so the marketplace install fails | the user |
 | T249 | another account runs the experiment | the user |
 | T349 | the experiment needs the user's choices on its artifact | the user |
