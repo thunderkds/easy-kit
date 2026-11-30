@@ -64,6 +64,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 from datetime import date, datetime, timezone
@@ -85,6 +86,9 @@ from guide_sections import missing_guide_sections  # noqa: E402
 ROOT = script_project_root()
 
 KANBAN = "PROJECT_KANBAN.md"
+GIT_TIMEOUT_S = 10
+UNTRACK_HELP = (f"Run `git rm --cached {KANBAN}` and add the line `{KANBAN}` to .gitignore, "
+                "then commit.")
 MILESTONES = ("started", "red", "green", "review", "verify", "merged", "blocked", "question")
 # CLI slug -> board cache section; the first two are what Linear's git integration moves.
 STATUS_SECTIONS = {"todo": "Todo", "in-progress": "In Progress",
@@ -168,6 +172,71 @@ def dropped_local_rows(root, board_ids):
     return sorted(set(found) - set(board_ids))
 
 
+def _git(root, *args):
+    """One git call in `root`, or None when git cannot run. The `GIT_*` variables that name another
+    repository are removed, so `root` alone decides which index is read or changed."""
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR")}
+    try:
+        return subprocess.run(["git", *args], cwd=root, env=env, stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, timeout=GIT_TIMEOUT_S)
+    except (OSError, UnicodeError, subprocess.SubprocessError):
+        return None
+
+
+def board_file_tracked(root):
+    """True when git tracks the board file of the project at `root`; False on any doubt."""
+    done = _git(root, "ls-files", "--error-unmatch", "--", KANBAN)
+    return bool(done) and done.returncode == 0
+
+
+def ignore_board_file(root):
+    """Add the board file to `<root>/.gitignore` unless git already ignores it. True when this
+    call added the line, False when git ignored it already, None when the file cannot be read or
+    written. Git decides (`check-ignore --no-index`), not a line scan: a line with leading spaces,
+    or one a later `!` line undoes, does not ignore the file (T404, T162 review P2-1)."""
+    path = os.path.join(root, ".gitignore")
+    try:
+        try:
+            with open(path, "rb") as f:
+                old = f.read()
+        except FileNotFoundError:
+            old = b""
+        name = KANBAN.encode()
+        ignored = _git(root, "check-ignore", "-q", "--no-index", "--", KANBAN)
+        if ignored is not None and ignored.returncode == 0:
+            return False
+        with open(path, "ab") as f:
+            f.write((b"" if not old or old.endswith(b"\n") else b"\n") + name + b"\n")
+    except OSError:
+        return None
+    return True
+
+
+def untrack_board_file(root, out):
+    """T162: online, every pull rewrites the board file, so git stops tracking it. The working file
+    is never touched (`--cached`). Outside a git work tree nothing happens; a git or file failure
+    leaves the index alone and says what to run."""
+    inside = _git(root, "rev-parse", "--is-inside-work-tree")
+    if not inside or inside.returncode != 0 or inside.stdout.strip() != "true":
+        return
+    added = ignore_board_file(root)
+    if added is None:
+        out(f"[board] could not update .gitignore; git is left as it is. {UNTRACK_HELP}")
+        return
+    if added:
+        out(f"[board] added {KANBAN} to .gitignore (online, every pull rewrites it)")
+    if not board_file_tracked(root):
+        return
+    done = _git(root, "rm", "--cached", "--quiet", "--", KANBAN)
+    if not done or done.returncode != 0:
+        out(f"[board] git did not remove {KANBAN} from the index; it is left as it is. {UNTRACK_HELP}")
+        return
+    out(f"[board] removed {KANBAN} from the git index; the file stays on disk. Commit this with "
+        f".gitignore. A teammate who pulls that commit loses their copy until the next pull moment "
+        f"or `python3 scripts/board_sync.py pull`.")
+
+
 def pull(board, config, root):
     tasks = board.list_tasks()
     status_map = config.get("status_map")
@@ -181,6 +250,9 @@ def pull(board, config, root):
     extra = decisions_cache(board, config, root)
     write_atomically(root, {**guides, KANBAN: kanban, **extra})
     print(f"[board] pulled {len(tasks)} tasks: {KANBAN} and {len(guides)} guides written")
+    if board_file_tracked(root):
+        print(f"[board] git still tracks {KANBAN}, so every pull shows a diff. {UNTRACK_HELP}",
+              file=sys.stderr)
     return 0
 
 
@@ -685,6 +757,7 @@ def init(root, ask, make_adapter, env, out, err):
                             json.dumps(config, indent=2, ensure_ascii=False) + "\n"})
     out("[board] wrote .claude/board.json (board mode online). Your API key is not stored; "
         "keep LINEAR_API_KEY in your shell profile.")
+    untrack_board_file(root, out)
     return 0
 
 

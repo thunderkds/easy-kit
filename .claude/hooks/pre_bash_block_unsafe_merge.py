@@ -3676,6 +3676,13 @@ def _gate():
         with open(KANBAN) as f:
             kanban = f.read()
     except FileNotFoundError:
+        # T162: online, git does not track the cache, so a fresh clone whose pull failed has no
+        # board to judge by: block. Local mode tracks the file, and a project with none is no gate.
+        if mode == "online":
+            print(json.dumps({"decision": "block", "reason": "\n  • ".join(
+                ["[hook:pre_bash] Board gate — cannot push/merge:",
+                 "PROJECT_KANBAN.md is missing in board mode online: run "
+                 "`python3 scripts/board_sync.py pull`, then retry", *notes])}))
         sys.exit(0)
 
     def tasks_in_section(section_title, id_pattern=r"T\d+", with_lines=False):
