@@ -285,14 +285,14 @@ def test_ac2_rows_in_other_shapes_still_show(tmp_path):
              "| [T7](tasks/x.md) | vendor | them |\n| **T008** | vendor | them |\n| T[NNN] | x | y |\n")
     page = Page(render(tmp_path, board)[0])
     assert page.section("Done")["ids"] == ["T4"]
-    assert page.section("Blocked")["ids"] == ["[T7](tasks/x.md)", "T008"]
+    assert page.section("Blocked")["ids"] == ["T7", "T008"]
 
 
 def test_ac2_backticks_double_and_unpaired(tmp_path):
     board = ("## Board\n\n### Todo\n- [ ] **T1** — Handle the ` char | dev | C2 | Risk: High | P0 | see `x`\n"
              "- [ ] **T2** — Use ``a|b`` here | C1\n")
     html, _ = render(tmp_path, board)
-    assert "Risk: High" in card_of(html, "T1").split("<details>")[0]
+    assert ">Risk: High</span>" in card_of(html, "T1").split("<details>")[0]
     assert "<code>a|b</code> here" in card_of(html, "T2") and "C1</span>" in card_of(html, "T2")
 
 
