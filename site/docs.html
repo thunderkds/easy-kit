@@ -1955,7 +1955,7 @@ Decided by: auto-approve (overwrite all)
   },
   {
    "name": "resolve-question",
-   "description": "Resolve a question before anyone guesses. Invoke when the Supervisor is confused about a repo fact, or when a sub-agent report shows Status: blocked with a Question: line. Sorts the question, answers it from a Citation or from 2-3 read-only Scanners, sends what they cannot settle to the user (auto mode: a Debate first), and logs every answer. Args: task=<TASK_ID|none> risk=<Low|Medium|High>",
+   "description": "Resolve a question before anyone guesses. Invoke when the Supervisor is confused about a repo fact, or when a sub-agent report shows Status: blocked with a Question: line. Sorts the question, answers it from a Citation or from 2-5 read-only Scanners, sends what they cannot settle to the user (auto mode: a Debate first), and logs every answer. Args: task=<TASK_ID|none> risk=<Low|Medium|High>",
    "role": "Question Resolver",
    "kind": "steps",
    "steps": [
@@ -1969,11 +1969,11 @@ Decided by: auto-approve (overwrite all)
     },
     {
      "title": "Scan",
-     "note": "Start 2 Scanners in one turn (3 for a Medium/High risk task) with Agent({ subagent_type:"
+     "note": "By the task's Risk: Low, 2; Medium, 3; High, 5 Scanners in one turn, each with Agent({ subagent_type:"
     },
     {
      "title": "Judge",
-     "note": "Accept an answer only if ≥2 Scanners agree, each with a Citation, and at least one Citation is"
+     "note": "Accept an answer only if ≥2 Scanners agree, each with a Citation, no Scanner cites a contrary answer"
     },
     {
      "title": "Log",
