@@ -617,9 +617,15 @@ CHANGED_BY_T194 = {
 }
 
 
+# T359: the `pm` pack is the seventh pack, so the packs count cell reads 7, not 6.
+CHANGED_BY_T359 = {
+    "6afe08aafe20eaf8": "the packs count reads 7 with the `pm` pack (T359)",
+}
+
+
 def test_every_paragraph_item_cell_and_definition_of_the_old_page_is_on_docs():
     now = set(sentence_hashes(docs_html()))
-    missing = [(h, t) for h, t in _baseline()["sentences"] if h not in now and h not in CHANGED_BY_T239 and h not in CHANGED_BY_T240 and h not in CHANGED_BY_T245 and h not in CHANGED_BY_T251 and h not in CHANGED_BY_T256 and h not in CHANGED_BY_T261 and h not in CHANGED_BY_T284 and h not in CHANGED_BY_T290 and h not in CHANGED_BY_T303 and h not in CHANGED_BY_T341 and h not in CHANGED_BY_T352 and h not in CHANGED_BY_T355 and h not in CHANGED_BY_T194 and h not in CHANGED_BY_T387 and h not in CHANGED_BY_T304]
+    missing = [(h, t) for h, t in _baseline()["sentences"] if h not in now and h not in CHANGED_BY_T239 and h not in CHANGED_BY_T240 and h not in CHANGED_BY_T245 and h not in CHANGED_BY_T251 and h not in CHANGED_BY_T256 and h not in CHANGED_BY_T261 and h not in CHANGED_BY_T284 and h not in CHANGED_BY_T290 and h not in CHANGED_BY_T303 and h not in CHANGED_BY_T341 and h not in CHANGED_BY_T352 and h not in CHANGED_BY_T355 and h not in CHANGED_BY_T194 and h not in CHANGED_BY_T387 and h not in CHANGED_BY_T304 and h not in CHANGED_BY_T359]
     assert not missing, f"{len(missing)} text(s) lost from docs.html: {missing[:5]}"
 
 
