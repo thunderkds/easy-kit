@@ -48,16 +48,16 @@ Board row (registered 2026-11-30 [ticket], owner: "Register one Todo ticket for 
 
 ### Owner decisions (record before start)
 
-1. **`memory/MEMORY.md` over budget (#4–8).** The fix is a `/compact-memory` pass to ≤42,000 chars. `memory/` writes are Supervisor-only, and the pass flags entries for human approval. **Chosen**: OPEN.
-2. **Edits under `.claude/hooks/tests/` (#4–10).** The ticket window writes test files there (no hook behaviour change). **Chosen**: OPEN — the owner says yes, or does these edits.
-3. **Stale budget text.** `AGENTS.md:188` and `docs/claude-md/memory-write-protocol.md:6,19` still say "≤50,000 characters"; the tests and the last ratchet (`d99976dd`) say 42,000. Recommended: change the doc text to 42,000 (a stale-reference fix, not a raise). **Chosen**: OPEN.
+1. **`memory/MEMORY.md` over budget (#4–8).** The fix is a `/compact-memory` pass to ≤42,000 chars. `memory/` writes are Supervisor-only, and the pass flags entries for human approval. **Chosen** (owner, 2026-11-30): yes — run `/compact-memory` to bring `memory/MEMORY.md` to ≤42,000 characters; the owner approves each change in the ticket pane.
+2. **Edits under `.claude/hooks/tests/` (#4–10).** The ticket window writes test files there (no hook behaviour change). **Chosen** (owner, 2026-11-30): allowed — the ticket window may edit test files under `.claude/hooks/tests/` only; never hook code, `.claude/settings*.json` or any other file under `.claude/hooks/`.
+3. **Stale budget text.** `AGENTS.md:188` and `docs/claude-md/memory-write-protocol.md:6,19` still say "≤50,000 characters"; the tests and the last ratchet (`d99976dd`) say 42,000. Recommended: change the doc text to 42,000 (a stale-reference fix, not a raise). **Chosen** (owner, 2026-11-30): yes — change `AGENTS.md` and `docs/claude-md/memory-write-protocol.md` to say 42,000.
 
 ### Requirement Fidelity Gate (sign off BEFORE implementation)
 
 - [x] Restated intent matches the board row's "Done when"
 - [x] Domain terms align with `PROJECT_SPEC.md` (hot tier, ratchet, merge gate)
 - [x] Every Acceptance Criterion traces to a row of the failure table
-- [ ] Owner decisions 1–3 recorded above
+- [x] Owner decisions 1–3 recorded above
 
 ---
 
@@ -166,7 +166,7 @@ No new feature, so no new behaviour test. Each fixed test is its own oracle: it 
 
 ## Completion Checklist
 
-- [ ] Owner decisions 1–3 recorded
+- [x] Owner decisions 1–3 recorded
 - [ ] Implementation done
 - [ ] Self-review: `Skill({ skill: "code-review" })` run
 - [ ] Security review: `Skill({ skill: "security-review" })` run (Medium risk)
