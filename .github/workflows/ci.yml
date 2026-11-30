@@ -18,7 +18,7 @@ jobs:
           fetch-depth: 0
 
       - name: Install shellcheck
-        run: sudo apt-get update && sudo apt-get install -y shellcheck python3-pytest
+        run: sudo apt-get update && sudo apt-get install -y shellcheck python3-pytest python3-yaml
 
       - name: Shellcheck install scripts
         run: shellcheck -x setup.sh update.sh lib/harness-update.sh scripts/validate.sh scripts/smoke-install.sh tests/test_harness_projection.sh
@@ -91,6 +91,9 @@ jobs:
 
       - name: Codex project gets activated pack skills test suite (T396)
         run: bash tests/test_t396_codex_pack_skills.sh
+
+      - name: Release tree test suite (T351)
+        run: bash tests/test_t351_release_build.sh
 
       - name: CI wires every shell suite (drift guard)
         run: python3 tests/test_ci_wires_shell_suites.py

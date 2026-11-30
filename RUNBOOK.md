@@ -8,7 +8,7 @@
 ## Service Identity
 
 - **Name**: Personal Agentic Claude — Supervisor agent harness (agents, skills, hooks, templates)
-- **Repo**: `git@github.com:thunderkds/easy-kit.git` (remotes `github` and `origin` both point here)
+- **Repos** (T351): development in `thunderkds/personal-agentic-claude` (remote `github`); installs and the plugin marketplace read the release repo `thunderkds/easy-kit` (remote `origin`)
 - **Deployment target**: Local developer machine (macOS, Linux, WSL) — per `PROJECT_SPEC.md:16`
 - **Tech**: POSIX sh installer (`setup.sh`, `update.sh`, `lib/harness-fetch.sh`), Python 3 hooks under `.claude/hooks/`, Markdown agent/skill definitions
 - **Owner / on-call**: hungnh1110@gmail.com
@@ -16,7 +16,20 @@
 > **Distribution model (ADR-0001)**: there is no server and nothing to "deploy" in the usual sense.
 > A release is **the state of `main` on GitHub**. Downstream repos consume it by cloning it into a
 > temp dir and copying every `MANIFEST` path in (`setup.sh`), or by hash-comparing and selectively
-> overwriting (`update.sh`). **Pushing `main` IS the deploy.** The tag is the rollback anchor.
+> overwriting (`update.sh`). **Since T351, pushing a `v*` tag IS the deploy**: the release job turns it into
+> one `easy-kit` commit. Pushing the dev repo's `main` publishes nothing to installs.
+>
+> **Release repo (T351)**: `easy-kit` holds only the release tree that `scripts/build_release.sh` builds
+> (the `MANIFEST` paths plus the installer and plugin files; no `tasks/`, `memory/`, `tests/`, `site/`).
+> Pushing a `v*` tag to the dev repo runs `.github/workflows/release.yml`, which adds one commit to
+> `easy-kit` `main` (history kept, no force push). Only a `v*` tag whose commit is on `main` publishes.
+> Setup (the owner's): an Environment `release` in the dev repo, limited to `v*` tags, holding the secret
+> `EASY_KIT_RELEASE_TOKEN`: a fine-grained token for `easy-kit` only, with Contents: write and
+> Workflows: write (the first release removes `easy-kit`'s old `.github/` files). Without the secret
+> the job stops first and pushes nothing. Keep the secret in the Environment only (a repository secret
+> would skip its rules), give the Environment a required reviewer, and add a tag ruleset so only the
+> owner can create `v*` tags: the tag and on-main checks live in the tagged commit's own `release.yml`,
+> so they bind only a tag the owner made.
 
 ---
 
@@ -35,7 +48,7 @@ Ordered steps to ship a release. Commands copy-pasteable.
    Confirm every in-scope task shows `- [x]` in the Done section of `PROJECT_KANBAN.md` and has a
    filled `verify` row in its `tasks/TASK_REVIEW_Txxx.md`.
 
-2. **Tag the release** (the rollback anchor — do this *before* pushing)
+2. **Tag the release** (since T351, pushing this tag runs the release job, which publishes to `easy-kit`)
    ```sh
    git tag -a vX.Y.Z -m "release vX.Y.Z — <task IDs>"
    ```
@@ -89,13 +102,22 @@ Ordered steps to ship a release. Commands copy-pasteable.
 
 ## Rollback Procedure
 
+> Since T351, installs read `easy-kit`. Reverting the dev repo's `main` or deleting a tag, as in the
+> older entries below, changes nothing that installs read: do the release-repo reverse steps first.
+
 - **Trigger conditions**
   - The health-check install exits non-zero, or `Setup complete` never prints.
   - The plugin health check fails.
   - A fresh install produces a tree missing MANIFEST paths, or `harness-lock.json` is absent.
   - The hook suite fails from a clean clone of the published `main`.
   - Any downstream repo reports `update.sh` overwriting a file it should have prompted about.
-- **Reverse steps** (in order)
+- **Reverse steps for the release repo (T351)** — installs read `easy-kit`, which only moves forward:
+  1. Run the release workflow on the last good tag: Actions → release → Run workflow → "Use workflow
+     from" → `vX.Y.(Z-1)`. It adds one commit to `easy-kit` `main` with that tag's tree. A tag older than
+     the bad one is still on `main`, so the on-main check passes.
+  2. Or revert in `easy-kit` itself: `git revert <release commit>` and a normal push.
+  3. Do not force-push `easy-kit`: installs and plugin caches may already hold its commits.
+- **Reverse steps for the dev repo** (in order; they do not change what installs read)
   1. Move `main` back to the previous release tag and republish:
      ```sh
      git push github +<previous-tag>:main      # force-update main to the last good tag
