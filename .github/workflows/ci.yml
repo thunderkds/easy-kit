@@ -92,8 +92,8 @@ jobs:
       - name: Codex project gets activated pack skills test suite (T396)
         run: bash tests/test_t396_codex_pack_skills.sh
 
-      - name: Release tree test suite (T351)
-        run: bash tests/test_t351_release_build.sh
+      - name: Kit public release test suite (T406, from T351)
+        run: bash tests/test_t406_kit_release.sh
 
       - name: CI wires every shell suite (drift guard)
         run: python3 tests/test_ci_wires_shell_suites.py

@@ -1,0 +1,26 @@
+# PUBLISH_MANIFEST — what easy-kit-dev (this private dev repo) publishes to the public easy-kit repo.
+# Format and rules: docs/claude-md/publish-mirror.md. After an edit, run:
+#   python3 scripts/publish_mirror.py workflow
+# A pushed v* tag on main runs .github/workflows/publish-mirror.yml, which adds one commit to easy-kit.
+@repo thunderkds/easy-kit
+@trigger tag
+@secret EASY_KIT_RELEASE_TOKEN
+
+# Every install path (MANIFEST field 1, and its `!` exclusions), plus MANIFEST itself: setup.sh reads it.
+@include MANIFEST
+MANIFEST
+
+# The installer, and what a plugin install reads (plugin/ links are published as the files they name).
+setup.sh
+update.sh
+lib
+CLAUDE.md
+CLAUDE_LEGACY.md
+.claude/settings.json
+scripts
+plugin
+.claude-plugin
+hooks
+commands
+README.md
+LICENSE
