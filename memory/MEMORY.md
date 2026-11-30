@@ -398,3 +398,4 @@
 - [Never echo a typed setup answer](learnings.md) — T393: an error message and `board.json` both took a key typed at the wrong prompt
 - [Exemption needs whole-word proof](learnings.md) — T382: split words may only add asks; keep git commands plain in auto mode
 - [T394/T117: parallel runs](learnings.md) — check lenient parsers against the strict one; memory notes go on main after merge; the verify retry is refused, so park
+- [T394: a hand verify kept finding new bold-pair cases after each fix](learnings.md) — fuzz both invariants against `main` before the first fix; name ambiguous shapes as limits
