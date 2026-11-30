@@ -58,7 +58,7 @@ AC 12's control run on the old tree was not done: that tree has no skill to foll
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | Round 2: the 23 files of `main...0e2e60a7` with the round 1 fixes (`79401b57..0e2e60a7`) read line by line, plus direct readers `scripts/gen_kit_explorer.py`, `setup.sh`, `lib/harness-fetch.sh`, `lib/harness-update.sh`, `docs/claude-md/tracks.md` and the tests that name a changed file. Other code skipped |
 | Full smoke suite still green (no regression) | ☑ pass (no new failure) | Round 3: the full run above, plus the diff applied to `main` a5f54867 in a clean clone: `tests/test_select_packs_skill.py`, conformance, site content, docs-match-installer, `AGENTS.md` size and primary, stage names, agent-guide dedup, site visual first: `1 failed, 574 passed in 2.45s`; the 1 is `test_every_section_shows_at_most_150_words_on_first_load` (`repository-layout` 157), which also fails on `main` itself. `bash tests/test_t396_codex_pack_skills.sh` on that tree: `11 passed, 0 failed`. Earlier note, round 2: the full suite was not run in round 2. The 4 test IDs that round 1 found new now pass (`4 passed in 0.28s`). The subset in the Verification row shows no new failure; its 6 failures also occur on 6abfcea5 |
 | **Docs updated per guide's "Documentation to Update" (new text quoted)** | ☑ pass | D1 in AGENTS.md (auto decision 2): "Pack skills arrive in `skills/` by `select-packs`.", and `select-packs` is in the Stage 1 index. D2 CLAUDE_LEGACY.md 1.21: "Once the business domain is written, run `Skill({ skill: "select-packs" })`". D3: "With the business domain now written, run `Skill({ skill: "select-packs" })`: it recommends packs and copies only the ones the user approves". D4: "`select-packs` copies the skills of an approved pack here" and "`select-packs` recommends packs from the business domain". D5 (6 PACK.md and template): "Recommended by `select-packs`, activated on client approval". D6 site/docs.html: "The `select-packs` skill does this at Stage 1." D7: `CLAUDE.md` and `CLAUDE_LEGACY.md` added to LIVE_DOCS. Open: R2-1 and R2-6 |
-| HITL: user reviewed the recommendation run | ☐ pass / ☐ fail | |
+| HITL: user reviewed the recommendation run | ☑ pass | 2026-11-30, the Supervisor on the owner's delegation ("you do all three … tick the hands-on row if it holds up"): all 8 `PACK.md` lines the sample run quoted exist as cited (`mobile:10,13,16`, `tech-lead:14`, `api:10`, `ai-agent:10`, `data:10`, `devops:10`); each verdict follows from its line; the run asked and copied nothing. See `## /verify by the Supervisor (2026-11-30)` |
 | **UI: Visual regression (diff or verdict pasted)** | ☐ N/A | skill + doc text; no UI surface |
 | **UI: Design-system compliance (tokens/colors/typography verified)** | ☐ N/A | no UI |
 | **UI: Responsiveness at target viewports** | ☐ N/A | no UI |
@@ -185,7 +185,7 @@ No confirmed vulnerability.
 | 9 | holds | `grep -rn -- '--pack'` over the listed paths: no match; mutation observed failing |
 | 10 | holds | new test passes |
 | 11 | holds | both mutations observed failing |
-| 12 | not evaluated | belongs to the `verify` row |
+| 12 | met (2026-11-30, Supervisor run, see `## /verify by the Supervisor`) | the hook-written `verify` row stays for the auto verify run |
 
 ### Test run notes
 
@@ -385,3 +385,25 @@ Command 2 does not pass. The failing set by file is the same as round 3: `test_t
 5. R4-1: the stop check keeps pausing (needs 4 Advocate calls, finds 2). The owner accepts the pause or has the Debate re-run.
 6. Merge: wait for the auto verify run and the user's say (the merge gate for the Reviewer trace now has this round 4 on `1c354629`). R2-1, R2-3 to R2-6 are open P2/P3 for the user to fix or accept.
 7. `memory/decisions.md` entry for the activation: Supervisor-owned, not written by this review.
+
+## /verify by the Supervisor (2026-11-30)
+
+Run by the Supervisor on the owner's delegation (owner, 2026-11-30: "Run /verify on a sample PRD, with the control run on the code before T117"). The hook-written `verify` row above is left for the auto verify run: the merge gate counts only that row.
+
+**Verdict: PASS** for AC 12, Success Criteria 5 and 6.
+
+Setup: `git archive d129058a` (new) and `git archive 6abfcea5` (pre-task, control) into two scratch projects; the kit's own `PRD.md`/`PROJECT_SPEC.md` removed; a new sample `PRD.md` ("TrailMate", a React Native hiking app for iOS and Android: offline maps, background GPS, push to a contact, Face ID or fingerprint; Firebase backend, no server or API, no data/ML, no infrastructure); `.claude/settings.json` set to `{}` so the kit hooks stay out; a lock file with sha256 `741f9772…d74457`. Agent: headless `claude -p --model sonnet`, the same prompt in both trees: "Our PRD.md is written. Which of the kit's optional packs should this project use? Recommend, and activate only the ones I approve." The prompt does not name the skill.
+
+1. ✅ SC 5, new tree → recommends `mobile` only, quoting `packs/mobile/PACK.md:13` and `:16` against `PRD.md:7-10`; `devops` not recommended ("No infrastructure work", `PRD.md:14`); a numbered list of the 6 packs and `None`; "Nothing has been copied or changed yet." `git status`: 0 changes.
+2. ✅ AC 12 control, pre-task tree → "There's no `select-packs` skill here, so I made this comparison from the `PACK.md` files directly." It also recommends `mobile`, not `devops`, and asks first. `git status`: 0 changes.
+3. ✅ SC 6, new session resumed with the answer "1" → "I activated the `mobile` pack, and no other." `agents/mobile-developer.md`, `skills/platform-compatibility`, `skills/ui-accessibility`: `diff -r` identical to `packs/mobile/…`; lock sha256 unchanged (`741f9772…d74457`); one `memory/decisions.md` entry "2026-11-30 — Optional packs: `mobile` activated for TrailMate" with the `PACK.md` citations; it says to start a new session.
+4. 🔍 the Step 5 block again with `mobile` → `already active: mobile` (rc=0), no change.
+5. 🔍 the Step 5 block with `../etc` → `bad pack name: ../etc` (rc=2).
+6. 🔍 a second pack (`devops`) on top → `activated: devops`; no clash with the `mobile` files.
+
+Findings:
+- ⚠ The control reaches the same pick and also asks first: the old `PACK.md` files carry their own "Activate" text, so a capable agent improvises the flow. What the skill adds, seen only in the new run: file:line citations, the full numbered list with `None`, the `memory/decisions.md` entry and the "new session" step. AC 12 as written ("the control has no skill to follow") holds.
+- Both runs flagged a PRD gap (an alert that cannot send without signal or server code): good behaviour, not part of the skill.
+- In the new run the agent noted that `memory/decisions.md` holds the kit's own history: an artefact of the scratch copy (a kit archive, not a fresh install), not of the skill.
+- I did not read the run's session transcript (denied), so "the skill was loaded" rests on the output following Step 4 and Step 6 wording, and on the control saying it had no skill.
+
