@@ -33,7 +33,7 @@ Board row (registered 2026-11-29 [ticket] from T386): "A test-only task can neve
 - **B: widen the docs-only list.** Add test helpers and `tests/lib/` to the SKIP-pass list; keep `conftest.py`, `merge_gate_guard.py` and `.sh` out. Those still block and go to the user's `/verify`.
 - **C: keep the rule, write it down.** A test-only task stays `blocked` and always goes to the user's `/verify`; `docs/claude-md/tracks.md` says so.
 
-**Chosen rule**: _(pending)_
+**Chosen rule**: A — run the changed tests (user, 2026-11-30 [ticket]: "A: run the tests (Recommended)")
 
 **Out of scope**: the docs-only rules for `tasks/`, `memory/`, `docs/` and root `*.md`.
 
@@ -41,9 +41,9 @@ Board row (registered 2026-11-29 [ticket] from T386): "A test-only task can neve
 
 ### Requirement Fidelity Gate (sign off BEFORE implementation)
 
-- [ ] Rule chosen by the user and written above
+- [x] Rule chosen by the user and written above (A, 2026-11-30)
 - [x] Domain terms align with `PROJECT_SPEC.md` glossary (auto verify, docs-only, SKIP)
-- [ ] Acceptance Criteria below rewritten for the chosen rule
+- [x] Acceptance Criteria below fit the chosen rule (written for A)
 - [x] Requirement Refs exist
 
 ---
@@ -55,7 +55,7 @@ Board row (registered 2026-11-29 [ticket] from T386): "A test-only task can neve
 
 ---
 
-## Acceptance Criteria (for rule A; rewrite for B or C)
+## Acceptance Criteria (rule A)
 
 | # | Criterion (testable) | Traces to requirement |
 |---|----------------------|-----------------------|
@@ -118,7 +118,7 @@ python3 scripts/agent_ws.py run -- python3 -B -m pytest .claude/hooks/tests/test
 
 ## Completion Checklist
 
-- [ ] Rule chosen and recorded
+- [x] Rule chosen and recorded
 - [ ] Implementation done
 - [ ] Self-review: `Skill({ skill: "code-review" })` run
 - [ ] Security review: `Skill({ skill: "security-review" })` run (High risk)
