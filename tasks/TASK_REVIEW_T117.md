@@ -54,11 +54,11 @@ AC 12's control run on the old tree was not done: that tree has no skill to foll
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
 | **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_select_packs_skill.py` (new), `tests/test_docs_match_installer.py` (extended). Round 2, scratch clone of 0e2e60a7: `60 passed in 0.42s` and `6 passed in 0.06s`. Gap: no automated test runs Update on an activated pack (Success Criterion 7; round 2, R2-2). The Codex half of criterion 7 is not met and is moved to T396 |
-| Verification command run | ☑ fail | Round 3, 8ed0f911, in `wt-T117`. Command 1: `450 passed in 0.90s`. Command 3: `16 passed, 0 failed`. Command 2 (full): `101 failed, 8680 passed, 7 skipped, 427 subtests passed in 485.52s (0:08:05)`; it does not pass, and not because of this diff: 7 failures are the known set that also fails on base 6abfcea5 (`test_memory_channel_and_budget.py` 4, `test_merge_gate_guard.py` 1, `test_token_audit_format.py` 1, `test_site_story.py` 1; `test_site_visual_first.py` 1 also fails on `main`); the other 94 (`test_token_meter.py` 71, `test_plugin_double_install.py` 15, `test_bugfix_evidence_parity.py` 5, `test_plugin_names.py` 1, `test_plugin_package.py` 1) pass on base 6abfcea5 in a clean clone (`183 passed in 24.26s`) and pass on the T117 diff applied to `main` a5f54867 in a clean clone (`test_bugfix_evidence_parity.py`: `6 passed`; the 8-file failing set there: `7 failed, 283 passed`, the 7 known IDs), so they fail only inside this worktree (`SystemExit: 0`), not in the diff. Round 2, 0e2e60a7: Command 1: `450 passed in 2.31s`. Command 3, `bash tests/test_pack_catalog.sh`: `16 passed, 0 failed`. Command 2 was not run in full (round 2 scope: touched or broken test files). The part that ran: `6 failed, 3103 passed, 15 subtests passed in 422.20s (0:07:02)`; the same 6 test IDs fail on merge base 6abfcea5, so command 2 does not pass, and not because of this diff. Last full run, on 79401b57: `105 failed, 8672 passed, 7 skipped, 427 subtests passed in 1798.15s (0:29:58)` |
-| Negative cases hold | ☑ pass | Round 3 mutations on a scratch clone of `main` plus the diff (non-empty `git diff --stat`, each `1 failed, 59 passed`): the 8 KB-cap sentence removed; "or Reinstall" removed. Round 2 mutations on a scratch clone of 0e2e60a7, each with a non-empty `git diff --stat` and each `1 failed, 59 passed`: hardcoded pack name; `--pack=` re-added to one PACK.md; agent-name check removed; copied-before list removed; `[ticket]` dropped; `, and the date` dropped; old Codex sentence restored. Round 1 on 79401b57: refusal block removed `4 failed, 52 passed`; `-L` check removed, lock sentence removed, activation writes the lock: each `1 failed, 55 passed` |
+| Verification command run | ☑ fail | Round 5, 0bd93ddb, in `wt-T117`. Command 1: `454 passed in 2.30s`. Command 3: `16 passed, 0 failed`. Command 2 (full): `101 failed, 8684 passed, 7 skipped, 427 subtests passed in 463.92s (0:07:43)`; it does not pass, and not because of this diff. The failing set by file is the same as rounds 3 and 4: `test_token_meter.py` 71, `test_plugin_double_install.py` 15, `test_bugfix_evidence_parity.py` 5, `test_memory_channel_and_budget.py` 4, and 1 each in `test_site_visual_first.py` (`{'repository-layout': 157}`, also red on `main`), `test_site_story.py`, `test_plugin_package.py`, `test_plugin_names.py`, `test_token_audit_format.py`, `test_merge_gate_guard.py`. 7 of the 101 also fail on base 6abfcea5; the other 94 pass in a clean clone (round 3), so no failure is new against 6abfcea5. Passed count `8680 -> 8684`: the 4 new tests of 0bd93ddb (R2-1 pin, 3 `fm_name` tests). Round 3, 8ed0f911, in `wt-T117`. Command 1: `450 passed in 0.90s`. Command 3: `16 passed, 0 failed`. Command 2 (full): `101 failed, 8680 passed, 7 skipped, 427 subtests passed in 485.52s (0:08:05)`; it does not pass, and not because of this diff: 7 failures are the known set that also fails on base 6abfcea5 (`test_memory_channel_and_budget.py` 4, `test_merge_gate_guard.py` 1, `test_token_audit_format.py` 1, `test_site_story.py` 1; `test_site_visual_first.py` 1 also fails on `main`); the other 94 (`test_token_meter.py` 71, `test_plugin_double_install.py` 15, `test_bugfix_evidence_parity.py` 5, `test_plugin_names.py` 1, `test_plugin_package.py` 1) pass on base 6abfcea5 in a clean clone (`183 passed in 24.26s`) and pass on the T117 diff applied to `main` a5f54867 in a clean clone (`test_bugfix_evidence_parity.py`: `6 passed`; the 8-file failing set there: `7 failed, 283 passed`, the 7 known IDs), so they fail only inside this worktree (`SystemExit: 0`), not in the diff. Round 2, 0e2e60a7: Command 1: `450 passed in 2.31s`. Command 3, `bash tests/test_pack_catalog.sh`: `16 passed, 0 failed`. Command 2 was not run in full (round 2 scope: touched or broken test files). The part that ran: `6 failed, 3103 passed, 15 subtests passed in 422.20s (0:07:02)`; the same 6 test IDs fail on merge base 6abfcea5, so command 2 does not pass, and not because of this diff. Last full run, on 79401b57: `105 failed, 8672 passed, 7 skipped, 427 subtests passed in 1798.15s (0:29:58)` |
+| Negative cases hold | ☑ pass | Round 5 mutations on a scratch copy of 0bd93ddb, each observed failing: comment strip removed `1 failed` (`test_r2_3_a_quoted_or_commented_agent_name_is_taken[name: mobile-developer # mine]`); quote strip removed `2 failed`; skill-name loop removed `1 failed` (`test_r2_3_a_skill_name_under_another_folder_is_taken`); row 9 text removed from `docs/claude-md/tracks.md` `1 failed` (`test_ac4_each_auto_mode_row_keeps_its_rule_and_its_log_label`). Gap: no test has a CRLF name, and a CRLF name is no longer refused (R5-1). Round 3 mutations on a scratch clone of `main` plus the diff (non-empty `git diff --stat`, each `1 failed, 59 passed`): the 8 KB-cap sentence removed; "or Reinstall" removed. Round 2 mutations on a scratch clone of 0e2e60a7, each with a non-empty `git diff --stat` and each `1 failed, 59 passed`: hardcoded pack name; `--pack=` re-added to one PACK.md; agent-name check removed; copied-before list removed; `[ticket]` dropped; `, and the date` dropped; old Codex sentence restored. Round 1 on 79401b57: refusal block removed `4 failed, 52 passed`; `-L` check removed, lock sentence removed, activation writes the lock: each `1 failed, 55 passed` |
 | verify | ☐ pass / ☐ fail / ☐ N/A | agent run on sample PRD vs control tree |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | Round 2: the 23 files of `main...0e2e60a7` with the round 1 fixes (`79401b57..0e2e60a7`) read line by line, plus direct readers `scripts/gen_kit_explorer.py`, `setup.sh`, `lib/harness-fetch.sh`, `lib/harness-update.sh`, `docs/claude-md/tracks.md` and the tests that name a changed file. Other code skipped |
-| Full smoke suite still green (no regression) | ☑ pass (no new failure) | Round 3: the full run above, plus the diff applied to `main` a5f54867 in a clean clone: `tests/test_select_packs_skill.py`, conformance, site content, docs-match-installer, `AGENTS.md` size and primary, stage names, agent-guide dedup, site visual first: `1 failed, 574 passed in 2.45s`; the 1 is `test_every_section_shows_at_most_150_words_on_first_load` (`repository-layout` 157), which also fails on `main` itself. `bash tests/test_t396_codex_pack_skills.sh` on that tree: `11 passed, 0 failed`. Earlier note, round 2: the full suite was not run in round 2. The 4 test IDs that round 1 found new now pass (`4 passed in 0.28s`). The subset in the Verification row shows no new failure; its 6 failures also occur on 6abfcea5 |
+| Full smoke suite still green (no regression) | ☑ pass (no new failure) | Round 5: the full run above has the same 101 failures as rounds 3 and 4; `python3 scripts/gen_kit_explorer.py --check` rc=0; activating all 6 packs in turn into a copy of the kit's own `agents/` (4) and `skills/` (39) printed `activated: <pack>` for each under `bash`, `dash` and `busybox sh`, and a second pass printed `already active:` for each. Round 3: the full run above, plus the diff applied to `main` a5f54867 in a clean clone: `tests/test_select_packs_skill.py`, conformance, site content, docs-match-installer, `AGENTS.md` size and primary, stage names, agent-guide dedup, site visual first: `1 failed, 574 passed in 2.45s`; the 1 is `test_every_section_shows_at_most_150_words_on_first_load` (`repository-layout` 157), which also fails on `main` itself. `bash tests/test_t396_codex_pack_skills.sh` on that tree: `11 passed, 0 failed`. Earlier note, round 2: the full suite was not run in round 2. The 4 test IDs that round 1 found new now pass (`4 passed in 0.28s`). The subset in the Verification row shows no new failure; its 6 failures also occur on 6abfcea5 |
 | **Docs updated per guide's "Documentation to Update" (new text quoted)** | ☑ pass | D1 in AGENTS.md (auto decision 2): "Pack skills arrive in `skills/` by `select-packs`.", and `select-packs` is in the Stage 1 index. D2 CLAUDE_LEGACY.md 1.21: "Once the business domain is written, run `Skill({ skill: "select-packs" })`". D3: "With the business domain now written, run `Skill({ skill: "select-packs" })`: it recommends packs and copies only the ones the user approves". D4: "`select-packs` copies the skills of an approved pack here" and "`select-packs` recommends packs from the business domain". D5 (6 PACK.md and template): "Recommended by `select-packs`, activated on client approval". D6 site/docs.html: "The `select-packs` skill does this at Stage 1." D7: `CLAUDE.md` and `CLAUDE_LEGACY.md` added to LIVE_DOCS. Open: R2-1 and R2-6 |
 | HITL: user reviewed the recommendation run | ☑ pass | 2026-11-30, the Supervisor on the owner's delegation ("you do all three … tick the hands-on row if it holds up"): all 8 `PACK.md` lines the sample run quoted exist as cited (`mobile:10,13,16`, `tech-lead:14`, `api:10`, `ai-agent:10`, `data:10`, `devops:10`); each verdict follows from its line; the run asked and copied nothing. See `## /verify by the Supervisor (2026-11-30)` |
 | **UI: Visual regression (diff or verdict pasted)** | ☐ N/A | skill + doc text; no UI surface |
@@ -409,3 +409,95 @@ Findings:
 - In the new run the agent noted that `memory/decisions.md` holds the kit's own history: an artefact of the scratch copy (a kit archive, not a fresh install), not of the skill.
 - I did not read the run's session transcript (denied), so "the skill was loaded" rests on the output following Step 4 and Step 6 wording, and on the control saying it had no skill.
 
+
+---
+
+## Review: round 5
+
+**Verdict: PASS - 0 P0, 0 P1, 1 P2 new (R5-1, a regression of the round 1 F4 fix; fix before merge), 2 P3 new. R2-1 closed. R2-3 closed except the CRLF form (R5-1). R2-4 closed. R2-2, R2-5, R2-6 accepted by decision 8; their reasons are judged below.**
+
+Reviewer: fresh-context `qa-expert`, 2026-11-30, commit `0bd93ddb87f0dfe085e75a0be60d071368271576`, diff `main...0bd93ddb` (24 files, listed at the end). New since round 4 (`1c354629..0bd93ddb`): `docs/claude-md/tracks.md`, `site/docs.html`, `skills/select-packs/SKILL.md`, `tests/test_select_packs_skill.py`, `tests/test_stage_names.py`, and this file.
+
+Method: the reviewer had no `Skill` tool, so it did not invoke `code-review` or `security-review`; it applied `skills/code-review/SKILL.md` and `references/security-reviewer.md` by hand. The Step 5 block was cut out of the skill and run as `sh -s -- <pack>` in scratch copies of the kit (`cp -rL` of `agents/`, `skills/`, `packs/`); mutations ran in a scratch copy and a scratch clone. No code, `.claude/settings*.json` or `.claude/hooks/` file was edited.
+
+### The new Step 5 shell, run on the real catalog
+
+| Probe | Result |
+|---|---|
+| All 6 packs in turn into a copy of the kit's own 4 agents and 39 skills (`bash`, `dash`, `busybox sh`) | `activated: <pack>` x6 each; no wrong refusal. Second pass: `already active: <pack>` x6 |
+| Names in the kit: every `name:` of `packs/*/agents/*.md`, `packs/*/skills/*/SKILL.md`, `agents/*.md`, `skills/*/SKILL.md` through `fm_name` | no duplicate between any two files, so no shipped pack can clash today |
+| Project agent `name: mobile-developer`, with single quotes, with ` # mine`, with a tab and `# x`, with trailing spaces, `name:` after another key | `refused: mobile ... agents/mine.md(name:mobile-developer)`, rc=1, nothing copied (6 of 6) |
+| Project skill `skills/my-ui/SKILL.md` with `name: ui-accessibility` | refused (new skill-name loop works) |
+| Project agent `name: mobile-developer` with CRLF line ends | `activated: mobile`, rc=0, **not refused** (R5-1) |
+| Project skill `skills/my-ui/SKILL.md` `name: ui-accessibility` with CRLF | `activated: mobile`, rc=0, **not refused** (R5-1) |
+| Same CRLF agent on the previous block (`1c354629`) | `refused: mobile ... agents/mine.md(name:mobile-developer)`, rc=1 |
+| Not refused, by design or out of reach: `name: Mobile-Developer` (case), an indented `name:`, `name: mobile-developer#x` | `activated` (YAML compares exactly; kit files have none of these forms) |
+
+### P0, P1
+
+None.
+
+### P2
+
+**R5-1. `fm_name` no longer strips a carriage return, so a clash in a CRLF file is allowed again** (confidence 100; regression of round 1 F4, which round 2 recorded as fixed "for agent names written plain, in double quotes or with CRLF")
+- Where: `skills/select-packs/SKILL.md:78`. The old `agent_name` ended with `s/["[:space:]]//g`, which removed a trailing `\r`. The new `fm_name` removes leading spaces with `s/^name:[[:space:]]*//`, a ` #` comment, and then `tr -d "\"' \t"`. That set holds quote, apostrophe, space and tab, not `\r`, so `name: mobile-developer` + CRLF reads as `mobile-developer\r` and is never equal to the pack's name.
+- Failure case: a project (a Windows checkout with `autocrlf`, or a file pasted from a Windows editor) holds `agents/mine.md` with `name: mobile-developer` and CRLF line ends. The block prints `activated: mobile`, rc=0, and the project now has two agents named `mobile-developer`. ADR-0002: "A pack name that collides with a core agent or skill is refused". Same for a project skill with CRLF. No data is lost; which of the two agents a CLI loads is not defined.
+- Not caught by a test: `tests/test_select_packs_skill.py` has no CRLF case (round 2 checked CRLF by hand only). The 3 new tests pass because all of them use LF.
+- Action: add `\r` to the `tr` set (`tr -d "\"' \t\r"`; checked on a scratch copy: the CRLF agent is refused again, `refused: mobile ... agents/mine.md(name:mobile-developer)`, rc=1), and add one test with `write_bytes(b"---\r\nname: mobile-developer\r\n---\r\n")` for an agent and for a skill. The 8 KB size is not at risk (6582 bytes of 8192).
+
+### P3
+
+| ID | File | Finding and failure case | Confidence | Action |
+|---|---|---|---|---|
+| R5-2 | `tasks/TASK_REVIEW_T117.md` decision 8 (R2-2) | The reason says T396's test "runs Update with a project skill in `skills/`". True, but it covers `skills/` only: `tests/test_t396_codex_pack_skills.sh` (on `main`) puts one file in `agents/` (`backend.md`) and does not activate a pack or check the lock. Success Criterion 7's "activated files untouched" is not pinned for `agents/` or for the lock keys. Nothing is wrong today (hand check, round 2, 0e2e60a7: untouched after Update); a later change to the orphan rule would not turn a test red | 100 | Keep it accepted, but read the reason as "needs a new installer fixture", not "T396 covers it" |
+| R5-3 | `AGENTS.md:63-64`, decision 8 (R2-6) | The reason, "the file is at its 22,569-byte cap", is a choice, not a limit: the cap is a pin in `tests/test_claude_md_slim.py` that T193 raised (22470 to 22580) with a recorded reason, and this task lowered it. Guide row D1 asks for the words "after client approval". The note says only "arrive in `skills/` by `select-packs`". The rule itself is in the skill (Step 4, line 19) and `docs/claude-md/pipeline-stages.md:110`, so behaviour is safe | 100 | Accepted as a P3 doc gap; the owner may prefer to raise the pin by about 30 bytes with a recorded reason |
+
+### Round 2 findings against 0bd93ddb
+
+| Finding | Status | Proof |
+|---|---|---|
+| R2-1 P2, no row in the auto-mode table | Fixed | Row 9 of `docs/claude-md/tracks.md:253` now ends: "`select-packs` asks nothing and copies nothing: one line per recommended pack under `Not done:`." It matches `SKILL.md:19` and `pipeline-stages.md:110`. `tests/test_stage_names.py` pins the exact added text and that rule and label of row 9 otherwise stay. Mutation (the row 9 text removed, scratch clone): `1 failed, 15 passed`, `test_ac4_each_auto_mode_row_keeps_its_rule_and_its_log_label` |
+| R2-3 P3, name check misses quote, comment, skill names | Fixed, except CRLF (R5-1) | Probes above. Mutations in a scratch copy: comment strip removed, 1 failed; quote strip removed, 2 failed; skill-name loop removed, 1 failed |
+| R2-4 P3, Explorer note cut mid-sentence | Fixed | `SKILL.md:56` ends "...with the folder name of the pack."; `site/docs.html:2040` shows that note; `python3 scripts/gen_kit_explorer.py --check` rc=0 |
+| R2-2, R2-5, R2-6 | Accepted by decision 8 | Reasons judged below |
+
+### Are the accepted reasons sound?
+
+- R2-2: partly. See R5-2: the reason is sound as "needs a new installer fixture" (the Update path lives in `lib/`, which this task must not touch), but T396's test does not cover `agents/` or the lock.
+- R2-5: sound. The word cap is real; `test_every_section_shows_at_most_150_words_on_first_load` reports `{'repository-layout': 157}` only, so the `skills` section stays at or under 150 with the fold, and that 157 is also red on `main`. The cost is that a reader no longer sees the `ux-evaluate` paragraph on first load; it stays in the page, folded.
+- R2-6: weak but harmless. See R5-3.
+
+### Code review (by hand)
+
+- `fm_name` is called with quoted arguments; `$pool` is a fixed literal glob (`agents/*.md` or `skills/*/SKILL.md`), so word splitting only matters for a project skill folder with a space in its name, which makes that folder skip the check, not break the block. An unmatched glob stays literal and `[ -e ]` skips it.
+- `[ "$have" != "$rel" ]` skips only the identical path; a same-path file is already in `taken` from the first loop, so a partly active pack is still refused.
+- `tests/test_select_packs_skill.py`: the 3 new tests are red without the fix and name the exact refusal text. `test_r2_3_the_kit_skills_do_not_refuse_a_pack` skips symlinked kit skills (`not source.is_symlink()`); in this tree `skills/` holds real folders, and the probe above (`cp -rL`) covers the symlink case too.
+- `tests/test_stage_names.py`: `T117_ROW9_ADD` is pinned as an exact suffix. No other row is loosened.
+
+### Security review (by hand, Risk Medium)
+
+No confirmed vulnerability. The new code reads `name:` values with `sed` and compares them as strings; they reach only `echo` and the `taken` string, never `eval`, a path or a command. `sed` and `tr` take quoted file arguments that start with `packs/`, `agents/` or `skills/`, so no argument can read as an option. The pack name is still checked against `[a-z0-9-]` before use; the heredoc stays quoted (`<<'SH'`); writes stay below `agents/` and `skills/`; `PRD.md` stays data. The only weakness is R5-1, which is a missed refusal, not an injection path: it lets a duplicate name in, and it needs a file already in the project.
+
+### Acceptance Criteria (against 0bd93ddb)
+
+AC1: `skills/select-packs/SKILL.md` is 6582 bytes (under 8192); conformance passes (454 passed). AC2: unchanged. AC3 to AC5, AC8: unchanged since round 3. AC6: holds for paths, for plain, quoted, commented and tab-comment agent names, and for skill names in LF files; **does not hold for a CRLF name (R5-1)**. AC7: unchanged (lock rule in the skill, pinned). AC9: `tests/test_docs_match_installer.py` passes. AC10, AC11: the new tests and the mutations above. AC12: met by the Supervisor's `/verify` of 2026-11-30 (section above); the hook-written `verify` row is not mine.
+
+### Evidence, round 5 (0bd93ddb, in `wt-T117`)
+
+| Command | Result |
+|---|---|
+| `python3 -m pytest tests/test_select_packs_skill.py .claude/hooks/tests/test_skill_spec_conformance.py tests/test_site_content.py -q` | `454 passed in 2.30s` |
+| `bash tests/test_pack_catalog.sh` | `16 passed, 0 failed` |
+| `python3 -m pytest .claude/hooks/tests/ tests/ -q` | `101 failed, 8684 passed, 7 skipped, 427 subtests passed in 463.92s (0:07:43)` |
+
+Command 2 does not pass. All 101 failures are in the 10 files listed in the Evidence table; the set is the same as rounds 3 and 4. Against base 6abfcea5: none is new (7 fail there, 94 pass there in a clean clone and fail only inside this worktree, round 3).
+
+### Files the branch changes against `main` (24)
+
+`.claude/hooks/tests/test_agent_guide_dedup.py`, `AGENTS.md`, `CLAUDE_LEGACY.md`, `docs/claude-md/folder-structure.md`, `docs/claude-md/pipeline-stages.md`, `docs/claude-md/tracks.md`, `packs/ai-agent/PACK.md`, `packs/api/PACK.md`, `packs/data/PACK.md`, `packs/devops/PACK.md`, `packs/mobile/PACK.md`, `packs/tech-lead/PACK.md`, `site/docs.html`, `site/index.html`, `skills/select-packs/SKILL.md`, `tasks/TASK_GUIDE_T117.md`, `tasks/TASK_REVIEW_T117.md`, `templates/PACK_template.md`, `tests/test_agents_md_primary.py`, `tests/test_claude_md_slim.py`, `tests/test_docs_match_installer.py`, `tests/test_select_packs_skill.py`, `tests/test_site_content.py`, `tests/test_stage_names.py`. This round's own commit adds nothing to the list.
+
+### Open, only the owner can close
+
+1. R5-1: fix before merge (one character and one test), or accept CRLF names as out of scope with a recorded reason.
+2. R5-2, R5-3, and R2-5/R2-6 as listed: accept or fix.
+3. Items 1 to 7 of round 4 are unchanged, except: the HITL row and the `/verify` run were done by the Supervisor on 2026-11-30 (section above); decisions 6 and 7 were accepted by the owner (line under decision 7); the hook-written `verify` row and the merge wait for the auto verify run.
