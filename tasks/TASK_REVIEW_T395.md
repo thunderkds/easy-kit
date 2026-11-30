@@ -15,9 +15,10 @@ Resumed: 2026-11-30 — option B chosen by the owner, typed in session 03dc4356:
 3. a 32+ run must hold a digit, so a long letters-only name is kept — RULE: tasks/TASK_GUIDE_T395.md § Approach (cut list)
 4. fixed review P3-1 (the 32+ run check was quadratic: a 100,000-character paste took 69 s): `findall` of 32+ runs, then a digit test; new test `test_p3_1_a_long_paste_does_not_hang_the_check` (200,000 characters; before the fix the run was killed at 120 s) — RULE: AGENTS.md § Karpathy Engineering Principles (a hang at the name prompt is a defect of this change)
 5. accepted review P3-2 (a 32+ name with a digit is refused as "holds an API key": option B asks for it), P3-3 (a key split by `.`/`-`/`_` needs deliberate typing; outside the option's rule) and P3-4 (no test of a set key in the team key: the same helper as the name, which is tested) — RULE: tasks/TASK_GUIDE_T395.md § Approach (cut list)
+6. accepted round 2 P3-1 (a quadratic regression would hang the timing test, not fail it; it still never passes): another review round for a test-only change costs more than it buys — RULE: AGENTS.md § Karpathy Engineering Principles (Simplicity First)
 Checks: tests — the guide command: `71 passed`; the new file before the fix: `15 failed, 4 passed`; real run of `board_sync.py init` through a pty: a key body as team key or in the name, and the set key without its start, give exit 1 and no `board.json`, the key text only in the terminal echo of the typed answer; a 4-character set key with "Sara Linh" writes `me: SaraLinh`; reviews: pending
 Memory: nothing new
-Not done: reviews, merge (the owner's); auto verify: not started
+Not done: merge (the owner's); auto verify: started 2026-11-30
 
 ---
 
