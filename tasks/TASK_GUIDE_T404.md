@@ -23,3 +23,32 @@ Work on one branch for T404, push it, and leave the merge to the owner. Every ed
 `.claude/hooks/` waits for the owner's approval.
 
 **Depends on**: None
+
+---
+
+## Requirement (Pillar 1 — Adapt the requirement)
+
+**Restated intent** (owner, 2026-11-30: "they overlap, so keep ONE task for them"): one branch, `fix/t404-guard-fixes`, carries the guard fixes of T402, T403, T390, T382, T237 and T162, each to its own guide's Acceptance Criteria. T381 was taken out on 2026-11-30 (owner: back in Todo as its own ticket). Every edit under `.claude/hooks/` was approved by the owner per ticket in session aeb96c93; `.claude/hooks/tests/merge_gate_guard.py` is the owner's file.
+
+**Requirement Refs**: board rows T402, T403, T390, T382, T237, T162; `tasks/TASK_REVIEW_T404.md` § Auto decisions.
+
+## Acceptance Criteria
+
+| # | Criterion (testable) | Traces to requirement |
+|---|----------------------|-----------------------|
+| 1 | T402: every row of `tasks/TASK_GUIDE_T402.md` § Acceptance Criteria holds | T402 board row |
+| 2 | T403: every row of `tasks/TASK_GUIDE_T403.md` § Acceptance Criteria (rule A) holds | T403 board row |
+| 3 | T390: rows 1-5 of `tasks/TASK_GUIDE_T390.md` § Acceptance Criteria hold (6-7 are T400's) | T390 board row |
+| 4 | T382: every row of `tasks/TASK_GUIDE_T382.md` § Acceptance Criteria holds, and the four commands of its failed verify run (`tasks/TASK_REVIEW_T404.md` decision 14) ask | T382 board row |
+| 5 | T237: a crash in the merge gate or the spawn gate blocks, in the sensitive-path gate asks; `write_slot` swaps the report in whole; `MANIFEST` ships `scripts/token_meter.py` | T237 board row |
+| 6 | T162: every row of `tasks/TASK_GUIDE_T162.md` § Acceptance Criteria holds, and review P2-1 (git decides whether the board file is ignored) | T162 board row |
+| 7 | `.claude/hooks/tests/test_merge_gate_guard.py` expects T346, T348, T380, T379, T205, T325, T401 and T404 (from T405) | owner, 2026-11-30 |
+| 8 | No test that passes on `main` fails on the branch, except pins that compare the gate with the fork point and the allowlist record line until `main` (`9eeaea1b`) is merged in | regression |
+
+## Evaluation & Acceptance
+
+### Verification Command (exact, runnable)
+
+```bash
+python3 scripts/agent_ws.py run -- python3 -B -m pytest .claude/hooks/tests/test_t402_atomic_verify_write.py .claude/hooks/tests/test_t403_test_only_verify.py .claude/hooks/tests/test_auto_verify_skip_pass.py tests/test_auto_verify_shell_suites_t368.py .claude/hooks/tests/test_t390_failed_score_closeout.py tests/test_companion_doctrine.py .claude/hooks/tests/test_t382_silent_writes.py .claude/hooks/tests/test_t382_fix_round.py .claude/hooks/tests/test_t237_atomic_report.py .claude/hooks/tests/test_t237_gate_crash.py tests/test_t237_token_meter_ships.py tests/test_stage_names.py tests/test_board_untrack_kanban.py .claude/hooks/tests/test_merge_gate_guard.py -q -p no:cacheprovider
+```
