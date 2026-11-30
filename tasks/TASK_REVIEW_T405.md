@@ -78,3 +78,15 @@ So the pair is the cause (one earlier test plus the victim is enough), and the f
 Memory move: the 56 removed index lines of `MEMORY.md` all appear verbatim in `memory/decisions.md`; the file went from 48,337 to 40,945 characters.
 
 Verdict: PASS
+
+## Auto decisions
+
+Mode: auto ([ticket] session tag). Decisions made without a question, each listed:
+- Track: extended (C2, Risk Medium).
+- AC 2: the two "lost" `docs.html` texts were listed as `CHANGED_BY_T304` (T304's correct move of `general-agent-template.md`), not restored.
+- #10: fixed in the leaking test `tests/test_auto_verify.py` (restore `CLAUDE_TRACE_ANCHOR_DIR`), not in the victim.
+- Owner's mid-task rule read as: all of `.claude/hooks/` off-limits from that point; the AGENTS.md pin repoint and the board-resolver test go to T404.
+- Stale "50,000" in `docs/claude-md/folder-structure.md:45`, `docs/claude-md/pipeline-stages.md:305`, `skills/compact-memory/SKILL.md:8,77`, `skills/compact-advisor/SKILL.md:54` and the hook `.claude/hooks/post_bash_memory_update.py:63` left unchanged (decision 3 named two files only); a follow-up, not done here.
+
+Memory: nothing new (the `/compact-memory` pass is this task's own change; one learning proposed to the owner, not written: a `tests/` test that deletes an env var set by `.claude/hooks/tests/conftest.py` at collection breaks later in-process gate tests).
+
