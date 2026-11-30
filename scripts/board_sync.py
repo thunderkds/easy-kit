@@ -588,7 +588,7 @@ def _fetch_choices(adapter, ask):
 
 SECRET_PREFIXES = (API_KEY_PREFIX, "lin_oauth_")
 MIN_KEY_MATCH = 16  # T395 option B: a shorter LINEAR_API_KEY is not looked for in an answer
-KEY_BODY_RUN = re.compile(r"(?=[A-Za-z0-9]*[0-9])[A-Za-z0-9]{32,}")  # 32+, with a digit
+KEY_BODY_RUN = re.compile(r"[A-Za-z0-9]{32,}")  # 32+; a run counts only with a digit (linear: review P3-1)
 
 
 def _holds_secret(answer, key):
@@ -604,7 +604,7 @@ def _holds_secret(answer, key):
                if len(k) >= MIN_KEY_MATCH]
     if any(needle in form for form in forms for needle in needles):
         return True
-    return any(KEY_BODY_RUN.search(form) for form in forms)
+    return any(any(c.isdigit() for c in run) for form in forms for run in KEY_BODY_RUN.findall(form))
 
 
 def init(root, ask, make_adapter, env, out, err):

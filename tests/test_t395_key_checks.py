@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from test_board_init import run_init
+from test_board_init import run_init, sync
 
 STORED_FORMS = ["lin_ api_FAKEKEY123abc", "lin_api​_FAKEKEY123abc", "lin _api_FAKEKEY123abc"]
 
@@ -77,3 +77,12 @@ def test_ac6_ordinary_answers_still_work(tmp_path, name, me):
     assert code == 0, err
     saved = json.loads((tmp_path / ".claude" / "board.json").read_text())
     assert saved["me"] == me and saved["team_key"] == "ENG"
+
+
+def test_p3_1_a_long_paste_does_not_hang_the_check():
+    # Review P3-1: the 32+ run check was quadratic on a long answer with no digit (100k chars: 69 s).
+    import time
+    started = time.monotonic()
+    assert sync._holds_secret("a" * 200_000, "") is False
+    assert sync._holds_secret("a" * 200_000 + "1", "") is True
+    assert time.monotonic() - started < 2
