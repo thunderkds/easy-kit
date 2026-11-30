@@ -185,6 +185,23 @@ def test_r2_3_a_skill_name_under_another_folder_is_taken(project):
     assert snapshot(project) == before
 
 
+def test_r5_1_a_crlf_agent_name_is_taken(project):
+    (project / "agents" / "mine.md").write_bytes(b"---\r\nname: mobile-developer\r\n---\r\n")
+    before = snapshot(project)
+    result = activate(project, "mobile")
+    assert result.returncode == 1 and "agents/mine.md(name:mobile-developer)" in result.stdout
+    assert snapshot(project) == before
+
+
+def test_r5_1_a_crlf_skill_name_is_taken(project):
+    (project / "skills" / "my-ui").mkdir()
+    (project / "skills" / "my-ui" / "SKILL.md").write_bytes(b"---\r\nname: ui-accessibility\r\n---\r\n")
+    before = snapshot(project)
+    result = activate(project, "mobile")
+    assert result.returncode == 1 and "skills/my-ui/SKILL.md(name:ui-accessibility)" in result.stdout
+    assert snapshot(project) == before
+
+
 def test_r2_3_the_kit_skills_do_not_refuse_a_pack(project):
     for source in (ROOT / "skills").iterdir():
         if (source / "SKILL.md").is_file() and not source.is_symlink():

@@ -75,7 +75,7 @@ for src in "packs/$pack"/agents/*.md "packs/$pack"/skills/*; do
 done
 [ "$total" -gt 0 ] || { echo "nothing to copy: $pack"; exit 2; }
 if [ "$same" -eq "$total" ]; then echo "already active: $pack"; exit 0; fi
-fm_name() { sed -n '/^name:/{s/^name:[[:space:]]*//;s/[[:space:]]#.*//;p;q;}' "$1" | tr -d "\"' \t"; }
+fm_name() { sed -n '/^name:/{s/^name:[[:space:]]*//;s/[[:space:]]#.*//;p;q;}' "$1" | tr -d "\"' \t\r"; }
 for src in "packs/$pack"/agents/*.md "packs/$pack"/skills/*/SKILL.md; do
   [ -e "$src" ] || continue
   rel=${src#"packs/$pack/"}
