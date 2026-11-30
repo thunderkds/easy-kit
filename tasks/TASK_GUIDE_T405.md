@@ -54,6 +54,15 @@ Board row (registered 2026-11-30 [ticket], owner: "Register one Todo ticket for 
 
 **Owner update (2026-11-30, mid-task, supersedes decision 2):** "no settings or hook changes. Fix every failure you can without them; for any test that needs a hook or settings change, leave it failing, list it with the reason in your report for T404, and finish the rest." The auto-mode check then refused an edit under `.claude/hooks/tests/`, so this task treats all of `.claude/hooks/` (test files included) as off-limits from that point. The one earlier edit there (`test_merge_gate_guard.py`, commit `2ddfce54`, made under decision 2) stays on the branch; the owner decides whether to keep it.
 
+### Hand-off to T404 (tests that need a change under `.claude/hooks/`)
+
+Left failing on this branch, by the owner's rule above:
+
+| Test | Cause | Fix T404 needs |
+|------|-------|----------------|
+| `.claude/hooks/tests/test_agent_guide_dedup.py::test_ac5_ac10_out_of_scope_files_are_byte_identical_to_the_baseline[AGENTS.md-ea6ed03e]` | T405's owner decision 3 changed `AGENTS.md:188` (50,000 → 42,000) at `ff768b8c`; the test pins `AGENTS.md` byte for byte to `T070_BASELINE_REF = "ea6ed03e"` | repoint `T070_BASELINE_REF` to `ff768b8c` (or the merge's AGENTS.md commit) with a `# REPOINTED AGAIN by T405` comment, as every earlier AGENTS.md edit did |
+| `.claude/hooks/tests/test_kanban_section_parsing.py::test_find_kanban_section_on_real_current_board` | fails on `main` too (not T405): board commit `cb87915b` added the heading `### In Progress (blocked)`; `find_kanban_section` in `.claude/hooks/pre_agent_validate_guide.py:121` returns `None` for T378's row under it, while the test reads that row as `In Progress` | the resolver (hook code) reads `### In Progress (blocked)` rows as In Progress, or the board heading changes (owner's call) |
+
 ### Requirement Fidelity Gate (sign off BEFORE implementation)
 
 - [x] Restated intent matches the board row's "Done when"
