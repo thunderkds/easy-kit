@@ -14,6 +14,7 @@ Mode: auto
 5. The HITL row stays unticked and the branch is not merged until you review the sample run — RULE: `tasks/TASK_GUIDE_T117.md` § Completion Checklist
 6. Codex delivery of activated pack skills is not built here: the skill says so, and T396 carries success criterion 7's Codex half — DEBATED: say so and register T396 (Advocate 1: say so, mark it unmet, follow-up; Advocate 2: say so, amend the guide visibly, follow-up) ⚠ decided for you — please review
 Update 2026-11-30 (decision 6): T396 is merged on `main` at `17587ea0`, so Codex now gets activated pack skills at the next Update or Reinstall; `8ed0f911` rewrote the Step 5 sentence and its pin test (round 3 PASS, R3-2)
+7. after T396's merge, before T117's merge: also pin "Do not copy them there by hand: every Update rebuilds that folder." in `tests/test_select_packs_skill.py` (review R3-1) — DEBATED: B (Advocate 1: B, one assert closes a confidence-100 gap; Advocate 2: B, the rule guards against a lost hand copy, `lib/harness-fetch.sh` clears `.codex/skills` first). Done: 60 passed; with the sentence removed, 1 failed, 59 passed
 Checks: tests — touching test files: 6 failed, 3103 passed at `0e2e60a7`, the same 6 IDs fail on the base `6abfcea5`; reviews — `Reviewer: T117` round 1 FAIL at `79401b57` (3 P1), round 2 PASS at `0e2e60a7` (2 P2, 4 P3 open); both reviewers applied `code-review` and the security rules by hand (no Skill tool), so the two Skill calls are still to run; real run — a sample run of the skill on a mobile PRD, pasted below (auto-checked, not /verify)
 Memory: nothing new for this ticket until it merges
 Resumed: 2026-11-29 — T117: ok, decided by the Supervisor: the user typed "you have the right to make the answer, if needed, you can spawn the debate agents to find the answers [admin]" (session 194e2b01); the user did not read the sample run themself
@@ -22,6 +23,8 @@ Not done: merge (admin: after the auto verify pass); auto verify: not started (t
 ---
 Resumed: 2026-11-29 — the code-review and security-review Skill calls run in session 194e2b01
 Paused: auto-mode check failed — 1 `DEBATED` line(s) need ≥2 Advocate `Agent` calls (description `Advocate <n>:` and a prompt starting `Using the repo, answer alone:`); the trace has 0; extended track, but the trace has no `code-review` Skill call (Stage 4 runs in auto mode); Risk Medium, but the trace has no `security-review` Skill call [report 2de508b21182]
+Paused: auto-mode check failed — 1 `DEBATED` line(s) need ≥2 Advocate `Agent` calls (description `Advocate <n>:` and a prompt starting `Using the repo, answer alone:`); the trace has 0 [report 8e4860c8b057]
+Resumed: 2026-11-30 — session 03dc4356 ran `code-review` (no P0-P2 new; R2-3 to R2-6 and R3-1 stand; lane EXCEEDS, warn-only) and `security-review` (no findings: the pack name is checked against `[a-z0-9-]`, the heredoc is quoted, no copy leaves `agents/` or `skills/`) on `6abfcea5...8ed0f911`, and the 2-Advocate Debate of decision 7; the R3-1 pin is a test change after round 3, so a new `Reviewer: T117` is needed before merge
 
 ## HITL: sample recommendation run (for your review)
 

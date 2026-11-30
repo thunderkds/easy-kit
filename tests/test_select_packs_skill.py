@@ -213,6 +213,7 @@ def test_the_skill_says_codex_gets_activated_skills_at_the_next_update():
     assert "A Codex project does not get an activated pack's skills yet." not in flat()
     assert "the next Update or Reinstall copies the activated skills into `.codex/skills/`" in flat()
     assert "A skill over Codex's 8 KB cap is skipped there, with a warning that names it." in flat()
+    assert "Do not copy them there by hand: every Update rebuilds that folder." in flat()
 
 
 # AC8
