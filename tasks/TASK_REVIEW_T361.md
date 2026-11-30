@@ -15,13 +15,11 @@
 Mode: auto
 1. The merge step goes in `self-review` on every run, but only if you change the PRD; not built — DEBATED: park (Advocate 1: a merge step on every run, only if you amend FR-002 and FR-003; Advocate 2: a merge step before the nothing-new stop, after you amend FR-003) ⚠ decided for you — please review
 2. The two required sections (AC 1-3) are built and committed on the branch, because neither Advocate nor the PRD disputes them — RULE: `tasks/TASK_GUIDE_T361.md` § Acceptance Criteria
-Paused: parked — the merge step conflicts with `docs/prd/PRD_self-review.md` FR-002 ("v1 must not read ... any file `self-review` itself wrote") and FR-003 (no model call with no new review file) — needs: say whether those two rules may change, so that `/self-review` compares learning records on every run, or the merge moves into `learn`
+Resumed: 2026-11-30 — `docs/prd/PRD_self-review.md` FR-002 and FR-003 may change only as far as the merge step needs; the merge step sits in `self-review` before the nothing-new stop (owner decision by the brain, `tasks/TASK_GUIDE_T361.md` `## Owner decision`; restated in this session's request)
 Checks: tests `python3 -m pytest -q tests/test_t361_general_principle.py` — 9 passed, 5 failed (the 5 are the unbuilt merge step); reviews — not run (parked) (auto-checked, not /verify)
 Memory: nothing new
 Not done: AC 4-6 (the merge step); change log line; code-review, security-review, reviewer, auto verify; HTML page for the Debate; merge (admin: after the auto verify pass)
 
----
-Paused: auto-mode check failed — no `Memory:` line in the report — run the memory pass before you stop and record it there (each entry written, or `Memory: nothing new`); no test run in memory/event-trace/T361.jsonl — write /home/hungnguyenhuu/workspace/pets/personal-agentic-claude/.claude/hooks/.state/active_task.d/$CLAUDE_CODE_SESSION_ID with the task ID (minimal-track step 1): `mkdir -p /home/hungnguyenhuu/workspace/pets/personal-agentic-claude/.claude/hooks/.state/active_task.d && printf '%s\n%s\n' "T361" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > /home/hungnguyenhuu/workspace/pets/personal-agentic-claude/.claude/hooks/.state/active_task.d/$CLAUDE_CODE_SESSION_ID`, then rerun the task's tests so the trace records them under the task, then stop; extended track, but the trace has no `code-review` Skill call (Stage 4 runs in auto mode); Risk Medium, but the trace has no `security-review` Skill call [report 89fa885c6424]
 
 ## Evidence
 
