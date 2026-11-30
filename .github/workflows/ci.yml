@@ -86,6 +86,9 @@ jobs:
       - name: Update auto-approve and update log test suite (T174)
         run: bash tests/test_update_auto_approve.sh
 
+      - name: Codex project gets activated pack skills test suite (T396)
+        run: bash tests/test_t396_codex_pack_skills.sh
+
       - name: CI wires every shell suite (drift guard)
         run: python3 tests/test_ci_wires_shell_suites.py
 
