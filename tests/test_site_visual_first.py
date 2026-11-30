@@ -431,6 +431,8 @@ DUPLICATES_OF_A_VISUAL_LABEL = {
     "766f417cb3d1": "the lead's Pipeline item: code in worktrees, one fresh reviewer sub-agent (T341)",
     # T387: the shipped sensitive list is narrower.
     "26fa89d6f34a": "the hook row names `.env`, secrets, keys and production configs (T387)",
+    # T359: the `pm` pack is the seventh pack, so the packs count reads 7.
+    "ad14bdffefcc": "the packs count reads 7 with the `pm` pack (T359)",
 }
 
 

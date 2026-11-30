@@ -115,8 +115,8 @@ Copy the `tech-lead` pack shape. Proposals live in the agent's report, not in a 
 
 | Check | Result |
 |---|---|
-| New test(s) cover acceptance criteria | ☐ |
-| Existing suites pass | ☐ |
+| New test(s) cover acceptance criteria | ☑ `tests/test_pm_pack.sh` (new, AC 1–7, mutations M1–M4): `13 passed, 0 failed`. Red first: `5 passed, 8 failed` before `packs/pm` existed. |
+| Existing suites pass | ☑ `python3 -m pytest -q tests/`: 2752 passed, 1 failed — `test_board_triage.py::test_every_not_done_repo_guide_is_complete` on guide T404 only (pre-existing on `main`; this task's guide T359 is now complete, so it left that list). All `tests/test_*.sh` pass (`test_tech_lead_pack.sh` 12/0, `test_pack_catalog.sh` 16/0). Site baselines: `CHANGED_BY_T359` in `test_site_story.py`, one entry in `test_site_visual_first.py` (count 6→7). |
 | Reviewer: T359 | ☐ |
 | Auto verify | ☐ |
 | UI visual regression | ☐ N/A — no new component |
@@ -124,7 +124,7 @@ Copy the `tech-lead` pack shape. Proposals live in the agent's report, not in a 
 | UI responsiveness | ☐ N/A — existing table markup reused |
 
 ## Completion Checklist
-- [ ] Implementation done
-- [ ] Tests written AND pass — output pasted above
+- [x] Implementation done
+- [x] Tests written AND pass — output pasted above
 - [ ] Reviewer spawn ran
 - [ ] Auto verify passed
