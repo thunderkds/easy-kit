@@ -31,6 +31,7 @@ SHIPPED_PATTERNS = os.path.join(REPO_ROOT, ".claude", "sensitive-paths.txt")
 BROAD_PATTERNS = "\n".join((
     ".env", ".env.*", "!.env.example", "**/secrets/**", "**/*.pem", "**/*.key",
     "**/prod*.{yml,yaml,json,tf}", "infra/**", "terraform/**",
+    "sensitive-paths.txt", "sensitive-approvals.json", "sensitive-approvals.json.*",
 )) + "\n"
 
 
@@ -120,6 +121,8 @@ class SensitivePathHookTest(unittest.TestCase):
             ".env", "**/secrets/**", "**/*.pem", "**/*.key", ".env.prod*",
             "{prod,production}.env", "**/prod*.{yml,yaml,json,tf,tfvars}",
             "**/*{.,-,_}{prod,production}.{yml,yaml,json,tf,tfvars,toml,properties}",
+            "sensitive-paths.txt", "sensitive-approvals.json", "sensitive-approvals.json.*",
+            ".claude/state",
         ])
 
     # --- SC1 / SC2 / AC2: Edit and Write ----------------------------------

@@ -49,12 +49,22 @@ def _expand(pattern):
             for g in _expand(pattern[:match.start()] + opt + pattern[match.end():])]
 
 
+# T398: list lines that guard the hook itself get an Edit deny in any directory, no Read deny.
+CONTROL_LINES = ("sensitive-paths.txt", "sensitive-approvals.json", "sensitive-approvals.json.*",
+                 ".claude/state")
+
+
 def missing_denies(patterns_text, profile):
     deny = set(profile["permissions"]["deny"])
     missing = []
     for line in patterns_text.splitlines():
         raw = line.strip()
         if not raw or raw.startswith(("#", "!")):
+            continue
+        if raw in CONTROL_LINES:
+            glob = raw if "/" in raw else f"**/{raw}"
+            if f"Edit({glob})" not in deny:
+                missing.append(f"Edit({glob})")
             continue
         for glob in _expand(raw.replace("\\", "/").lstrip("/")):
             for tool in ("Read", "Edit"):

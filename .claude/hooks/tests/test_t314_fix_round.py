@@ -76,6 +76,8 @@ def decision(proc):
 
 class FixRoundTest(unittest.TestCase):
     online = True
+    # T398: only the list marks a path, so the state-folder rules need their line here.
+    extra_lines = (".claude/state/**",)
 
     def setUp(self):
         self.project = tempfile.mkdtemp(prefix="t314fix-")
@@ -84,6 +86,8 @@ class FixRoundTest(unittest.TestCase):
         os.makedirs(os.path.join(self.project, "tasks"))
         os.makedirs(os.path.join(self.project, "tests", "fixtures", "secrets"))
         write_broad_list(self.project)
+        with open(os.path.join(self.project, ".claude", "sensitive-paths.txt"), "a") as f:
+            f.write("".join(line + "\n" for line in self.extra_lines))
         with open(os.path.join(self.project, "PROJECT_KANBAN.md"), "w") as f:
             f.write("### Todo\n")  # T232: a kit project, or the hooks stand down
         if self.online:

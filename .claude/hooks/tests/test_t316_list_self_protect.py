@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""T316 locked oracle: the sensitive-path hook treats its own pattern list as always sensitive.
+"""T316 oracle: the sensitive-path hook guards its own pattern list.
+
+Since T398 the guard is the list's own `sensitive-paths.txt` line: no guide or approval
+exempts it, but the user may delete or negate the line.
 
 Before T316 `.claude/sensitive-paths.txt` was in no pattern, so an Edit of it was silent and an
 agent could drop every protection with no prompt. Like `.claude/state/**` (T314), the list's
@@ -58,10 +61,11 @@ class OfflineList(ListTest):
             with self.subTest(command=cmd):
                 self.assert_ask(self.pre("Bash", cmd), NAME)
 
-    def test_ac3_a_negation_line_does_not_unmark_it(self):
+    def test_ac3_a_negation_line_unmarks_it(self):
+        # T398 reverses T316 here: only the list decides, its `!` lines included.
         self.append_to_list(f"!{LIST}\n!{NAME}\n!**/{NAME}")
-        self.assert_ask(self.pre("Edit", LIST), NAME)
-        self.assert_ask(self.pre("Bash", f"rm {LIST}"), NAME)
+        self.assert_silent(self.pre("Edit", LIST))
+        self.assert_silent(self.pre("Bash", f"rm {LIST}"))
 
     def test_ac4_a_predicting_guide_does_not_pre_authorise_it(self):
         with open(os.path.join(self.project, "tasks", f"TASK_GUIDE_{TASK}.md"), "w") as f:

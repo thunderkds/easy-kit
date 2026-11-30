@@ -165,9 +165,17 @@ runs and `post_tool_sensitive_approval.py` moves that entry's files to `.claude/
 (gitignored), only when the permission mode is `default` or `auto`. Approval covers files only, never a
 folder. A later Edit or Write of an approved file in that task gets no prompt from the hook. When a symlink
 makes the file differ from the path as written, the ask names both (`config/prod.json → .env`). With no active
-task, every call asks. `.claude/state`, everything in it, any file named `sensitive-approvals.json*`, and
-the list itself (any file named `sensitive-paths.txt`, T316) are always sensitive. To withdraw all approvals, delete the file. Board mode `local` does not read or write any of
-it.
+task, every call asks. To withdraw all approvals, delete the file. Board mode `local` does not read or write
+any of it.
+
+Only the list decides (T398). A path is sensitive only when a line of `.claude/sensitive-paths.txt` marks it.
+The shipped list guards the hook's own files with four lines: `sensitive-paths.txt`,
+`sensitive-approvals.json`, `sensitive-approvals.json.*` and `.claude/state`. The `.claude/state` line marks
+the folder only: a folder-level write into it asks (`cp -r x/. .claude/state/`, or `cd .claude` first), and a
+named file in it does not. No guide or approval exempts a path that such a line, or a `.claude/state/**`
+line, marks. A `!` line or deleting the line removes the guard. A project whose
+own list lacks the lines, for example one edited before an update, has no guard: an agent can then change the
+list, or in online mode write an approval, with no prompt. Add the lines to keep the guard.
 
 ---
 
@@ -706,9 +714,9 @@ appends one line (time, session, agent, task, tool, target, paths, patterns, tag
 `<anchors base>/<repo slug>/sensitive-admin-<session>.jsonl`, the folder agents may not write to; the
 task's final report gets one line per call. The log is a record kept by convention, not a tamper-proof
 one: the deny rules that keep agents out of that folder are patterns. A call that touches the guard's
-controls (the approval file, `.claude/state/pending/**`, `.claude/sensitive-paths.txt`) still asks, a
-read included, and so does a call whose log line cannot be written. The rest of `.claude/state/**`
-follows the rule above (T376), but a write passes only for a named file in it. A write on a folder,
+controls (the approval file and the list, when the list marks them) still asks, a read included, and so
+does a call whose log line cannot be written. With a `.claude/state/**` line, `.claude/state/pending/**`
+still asks too, and the rest of `.claude/state/**` follows the rule above (T376), but a write passes only for a named file in it. A write on a folder,
 after a `cd` into `.claude`, or through a link asks. A state path with a part the shell builds
 (`$P`, `$(…)`, a glob) or a `pending` folder in any case asks too. Outside `[admin]` and
 `[ticket]` every sensitive call asks.

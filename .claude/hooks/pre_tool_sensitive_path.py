@@ -34,13 +34,19 @@ Keys are files only, never a directory: one key per file, root-relative under th
 project root, else its absolute realpath. A later Edit or Write in T of an approved
 file gets no output (no decision, never `allow`). When the key differs from the path
 as written (a symlink), the ask names both: `config/prod.json → .env`. No active task
--> no approval, every call asks. Always sensitive and never approvable (hard-coded
-below, not in the pattern list): `.claude/state` and everything under it, any file
-named `sensitive-approvals.json*`, any file named `sensitive-paths.txt` (the list itself,
-T316), and `.claude` or `.claude/state` named in a Bash
-call that changes directory or uses `-C`. A symlinked or bad approval file counts as
+-> no approval, every call asks. A symlinked or bad approval file counts as
 empty. Local mode neither reads nor writes any of it. To withdraw every approval,
 delete the file.
+
+Only the list marks a path (T398): nothing is sensitive unless a line of the project's
+`.claude/sensitive-paths.txt` marks it. A line that reads exactly `sensitive-paths.txt`,
+`sensitive-approvals.json`, `sensitive-approvals.json.*`, `.claude/state` (the shipped list holds these
+four), `.claude/state` or `.claude/state/**` is a control line: no guide or approval exempts its
+paths. The `.claude/state` line marks the folder itself, so a folder-level write into it asks
+(`cp -r x/. .claude/state/`), while a named file in it does not. With either state line, naming
+`.claude` or `.claude/state` in a Bash call that changes directory or uses `-C` counts as that
+line's path. Without the other lines an agent can
+edit the list, or in online mode write its own approval, with no prompt.
 
 Bash: the command's heredoc bodies and its *data* quoted spans are removed with
 `lib/shell_data.py` first — the only sanctioned way to separate command text from
@@ -53,7 +59,7 @@ Folder-level calls (T363, option C): a Bash segment whose command is `rm -r`, `f
 `mv` (its sources), `git checkout`, or `git restore` (not `--staged` alone) asks when one of its
 arguments, or a folder its glob matches, is a folder under the project root or the cwd that holds
 a sensitive path: a walk (one budget of `FOLDER_WALK_MAX` entries per call, `.git` skipped) finds a
-listed or protected file in it, or the walk cannot finish or cannot read a folder. A `cd`/`pushd`
+listed file in it, or the walk cannot finish or cannot read a folder. A `cd`/`pushd`
 segment, wrapped or not, adds its target to the folders later segments are judged against (T374). A `{a,b}` brace token is expanded and each
 expansion is checked as a path; a token over `MAX_BRACE_EXPANSIONS` paths asks.
 
@@ -67,8 +73,9 @@ session, agent, task, tool, target, paths, patterns, tag) is appended to
 `<anchors base>/<repo slug>/sensitive-admin-<session>.jsonl` (the folder must be ours, mode 0700 and
 not a link; the file is opened `O_APPEND|O_NOFOLLOW`, 0600), and an `additionalContext` note asks for a
 line in the task's final report. A call that touches the guard's controls (`ADMIN_ASK_PATTERNS`:
-the approval file and the list; and `.claude/state/pending/**`) still asks, a read included, and so
-does any call whose log line cannot be written. The rest of `.claude/state` is an ordinary sensitive
+the approval file and the list, when the list marks them) still asks, a read included, and so
+does any call whose log line cannot be written. With a `.claude/state/**` line,
+`.claude/state/pending/**` still asks too (a `.claude/state` line marks no file in it), and the rest of `.claude/state` is an ordinary sensitive
 path under `[admin]` (T376), but a write passes only for a named file in it: a write on a folder,
 after a `cd` into `.claude`, or through a link asks, and so does a state path with a part the shell
 builds (`$P`, `$(…)`, a glob) or a `pending` folder in any case.
@@ -133,20 +140,24 @@ PREDICTED_HEADING = "Files to Change (Predicted)"
 # qualifier, so the bare prefix resolves `## Files to Change (Predicted)`.
 PREDICTED_LOOKUP = "Files to Change"
 TAG = "[hook:sensitive-path]"
-# T314: the online approval state. `.claude/state` and everything under it is always
-# sensitive, protected here rather than by a line in `.claude/sensitive-paths.txt`, so
-# a project's list edit cannot drop it.
+# T398: only the project's `.claude/sensitive-paths.txt` marks a path sensitive. The names
+# below do not mark anything; they say how a line of the list that reads exactly so is
+# treated (`PROTECTED_PATTERNS`, `ADMIN_ASK_PATTERNS`).
+# T314: the online approval state.
 STATE_RELDIR = ".claude/state"
 STATE_PATTERN = STATE_RELDIR + "/**"
+# T398 round 2: a line that marks the state folder itself, not the files in it.
+STATE_DIR_PATTERN = STATE_RELDIR
+STATE_LINES = (STATE_PATTERN, STATE_DIR_PATTERN)
 APPROVALS_RELPATH = STATE_RELDIR + "/sensitive-approvals.json"
 PENDING_RELDIR = STATE_RELDIR + "/pending"
-# S2: the approval file's name is sensitive in any directory (a `cd .claude` call can
-# write it under a relative path no root-anchored pattern sees).
+# S2: the approval file's name, for any directory (a `cd .claude` call can write it under a
+# relative path no root-anchored pattern sees).
 APPROVALS_NAME_PATTERNS = ("sensitive-approvals.json", "sensitive-approvals.json.*")
-# T316: the pattern list itself, by name in any directory (a `cd .claude` call can write it
-# under a relative path). Without it an edit of the list could drop every line, with no ask.
+# T316: the pattern list itself, by name for any directory (a `cd .claude` call can write it
+# under a relative path). Without its line an edit of the list can drop every line, with no ask.
 LIST_NAME_PATTERN = os.path.basename(PATTERNS_RELPATH)
-PROTECTED_PATTERNS = (STATE_PATTERN,) + APPROVALS_NAME_PATTERNS + (LIST_NAME_PATTERN,)
+PROTECTED_PATTERNS = STATE_LINES + APPROVALS_NAME_PATTERNS + (LIST_NAME_PATTERN,)
 # T376: under `[admin]` these still ask, a read included: the approvals and the list are the
 # guard's controls. A `.claude/state` hit asks too when it is under `pending/` (the T314 recorder
 # turns a pending entry into a lasting approval), or, for a write, when `admin_state_write_ok` fails.
@@ -401,7 +412,18 @@ def _pattern_matches(has_slash, regexes, anchored, path_string):
 
 
 def matching_pattern(forms, patterns):
-    """The pattern line that marks this path sensitive, or None. Last match wins."""
+    """The pattern line that marks this path sensitive, or None. Last match wins, except that
+    a marked path which also matches a control line of the list is judged by that line, so a
+    later, broader line cannot lower its treatment (T398)."""
+    verdict = last_match(forms, patterns)
+    if verdict is None:
+        return None
+    controls = [entry for name in PROTECTED_PATTERNS for entry in patterns
+                if entry[0] == name]
+    return stricter(verdict, last_match(forms, controls))
+
+
+def last_match(forms, patterns):
     for anchored, path_string in forms:
         verdict = None
         for raw, negated, has_slash, regexes in patterns:
@@ -850,7 +872,7 @@ def admin_must_ask(hits, cwd, reads):
     for path, forms, pat in hits:
         if pat in ADMIN_ASK_PATTERNS:
             return True
-        if pat == STATE_PATTERN:
+        if pat in STATE_LINES:
             if any(_state_control(_state_rel(a, f) or "") for a, f in forms if _state_rel(a, f)):
                 return True
             if not reads and not admin_state_write_ok(path, forms, cwd):
@@ -937,19 +959,21 @@ def log_admin_approval(root, event, task_id, listed, tag="admin"):
 def sensitive_hits(tool_name, tool_input, cwd, roots, patterns):
     """`[(path, forms, pattern), ...]` for every sensitive path of the call.
 
-    `.claude/state/**` is appended as the last pattern, so no `!` line in the
-    project's list can unmark it (last match wins).
+    `patterns` is the project's list and nothing else (T398). When it holds a
+    `.claude/state/**` or `.claude/state` line, naming `.claude` after a directory change
+    counts as that line (S2).
     """
-    patterns = patterns + parse_patterns("\n".join(PROTECTED_PATTERNS))
     paths = candidate_paths(tool_name, tool_input, cwd)
-    changes_dir = tool_name == "Bash" and any(t in DIR_CHANGE_TOKENS for t in paths)
+    state_line = next((entry[0] for entry in patterns if entry[0] in STATE_LINES), None)
+    changes_dir = (tool_name == "Bash" and state_line is not None
+                   and any(t in DIR_CHANGE_TOKENS for t in paths))
     hits = []
     for path in paths:
         forms = path_forms(path, cwd, roots)
         pattern = matching_pattern(forms, patterns)
         if not pattern and changes_dir and any(
                 anchored and f in STATE_PARENTS for anchored, f in forms):
-            pattern = STATE_PATTERN
+            pattern = state_line
         literal = literal_forms(path, cwd, roots)  # T319: after every rule above, never inside one
         pattern = stricter(pattern, matching_pattern(literal, patterns))
         if pattern:
