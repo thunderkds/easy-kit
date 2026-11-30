@@ -603,6 +603,15 @@ CHANGED_BY_T387 = {
 }
 
 
+# T304 (525a7894): `general-agent-template.md` lives in `templates/`, so the layout table moved it
+# from the `agents/` cell to the `templates/` cell. Restoring the old cells would bring back a wrong
+# fact; both are listed here instead (T405).
+CHANGED_BY_T304 = {
+    "700fe9cac5ce3247": "the `agents/` cell no longer names `general-agent-template.md` (T304)",
+    "5d5254ff3285b7ca": "the `templates/` cell now names `general-agent-template.md` (T304)",
+}
+
+
 CHANGED_BY_T194 = {
     "958f51c4fdad079e": "the MCPs lead says the kit can call two companions and requires neither (T194)",
 }
@@ -610,12 +619,12 @@ CHANGED_BY_T194 = {
 
 def test_every_paragraph_item_cell_and_definition_of_the_old_page_is_on_docs():
     now = set(sentence_hashes(docs_html()))
-    missing = [(h, t) for h, t in _baseline()["sentences"] if h not in now and h not in CHANGED_BY_T239 and h not in CHANGED_BY_T240 and h not in CHANGED_BY_T245 and h not in CHANGED_BY_T251 and h not in CHANGED_BY_T256 and h not in CHANGED_BY_T261 and h not in CHANGED_BY_T284 and h not in CHANGED_BY_T290 and h not in CHANGED_BY_T303 and h not in CHANGED_BY_T341 and h not in CHANGED_BY_T352 and h not in CHANGED_BY_T355 and h not in CHANGED_BY_T194 and h not in CHANGED_BY_T387]
+    missing = [(h, t) for h, t in _baseline()["sentences"] if h not in now and h not in CHANGED_BY_T239 and h not in CHANGED_BY_T240 and h not in CHANGED_BY_T245 and h not in CHANGED_BY_T251 and h not in CHANGED_BY_T256 and h not in CHANGED_BY_T261 and h not in CHANGED_BY_T284 and h not in CHANGED_BY_T290 and h not in CHANGED_BY_T303 and h not in CHANGED_BY_T341 and h not in CHANGED_BY_T352 and h not in CHANGED_BY_T355 and h not in CHANGED_BY_T194 and h not in CHANGED_BY_T387 and h not in CHANGED_BY_T304]
     assert not missing, f"{len(missing)} text(s) lost from docs.html: {missing[:5]}"
 
 
 def test_every_listed_change_is_a_real_baseline_text():
-    assert set(CHANGED_BY_T387) | set(CHANGED_BY_T239) | set(CHANGED_BY_T240) | set(CHANGED_BY_T245) | set(CHANGED_BY_T251) | set(CHANGED_BY_T256) | set(CHANGED_BY_T261) | set(CHANGED_BY_T284) | set(CHANGED_BY_T290) | set(CHANGED_BY_T341) | set(CHANGED_BY_T352) | set(CHANGED_BY_T355) | set(CHANGED_BY_T194) <= {h for h, _ in _baseline()["sentences"]}
+    assert set(CHANGED_BY_T387) | set(CHANGED_BY_T239) | set(CHANGED_BY_T240) | set(CHANGED_BY_T245) | set(CHANGED_BY_T251) | set(CHANGED_BY_T256) | set(CHANGED_BY_T261) | set(CHANGED_BY_T284) | set(CHANGED_BY_T290) | set(CHANGED_BY_T341) | set(CHANGED_BY_T352) | set(CHANGED_BY_T355) | set(CHANGED_BY_T194) | set(CHANGED_BY_T304) <= {h for h, _ in _baseline()["sentences"]}
 
 
 def test_the_baseline_is_not_empty():
