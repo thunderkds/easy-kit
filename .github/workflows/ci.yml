@@ -95,6 +95,9 @@ jobs:
       - name: Kit public release test suite (T406, from T351)
         run: bash tests/test_t406_kit_release.sh
 
+      - name: Publish mirror rules (T406)
+        run: python3 -m pytest -q tests/test_t406_publish_mirror.py
+
       - name: CI wires every shell suite (drift guard)
         run: python3 tests/test_ci_wires_shell_suites.py
 

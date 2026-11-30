@@ -8,7 +8,7 @@
 ## Service Identity
 
 - **Name**: Personal Agentic Claude — Supervisor agent harness (agents, skills, hooks, templates)
-- **Repos** (T351): development in `thunderkds/personal-agentic-claude` (remote `github`); installs and the plugin marketplace read the release repo `thunderkds/easy-kit` (remote `origin`)
+- **Repos** (T406): development in the private `thunderkds/easy-kit-dev` (remotes `github` and `origin`, after the owner's rename); installs and the plugin marketplace read the public `thunderkds/easy-kit`, which only the publish job writes
 - **Deployment target**: Local developer machine (macOS, Linux, WSL) — per `PROJECT_SPEC.md:16`
 - **Tech**: POSIX sh installer (`setup.sh`, `update.sh`, `lib/harness-fetch.sh`), Python 3 hooks under `.claude/hooks/`, Markdown agent/skill definitions
 - **Owner / on-call**: hungnh1110@gmail.com
@@ -16,19 +16,21 @@
 > **Distribution model (ADR-0001)**: there is no server and nothing to "deploy" in the usual sense.
 > A release is **the state of `main` on GitHub**. Downstream repos consume it by cloning it into a
 > temp dir and copying every `MANIFEST` path in (`setup.sh`), or by hash-comparing and selectively
-> overwriting (`update.sh`). **Since T351, pushing a `v*` tag IS the deploy**: the release job turns it into
-> one `easy-kit` commit. Pushing the dev repo's `main` publishes nothing to installs.
+> overwriting (`update.sh`). **Since T351/T406, pushing a `v*` tag IS the deploy**: the publish job turns it
+> into one `easy-kit` commit. Pushing the dev repo's `main` publishes nothing to installs.
 >
-> **Release repo (T351)**: `easy-kit` holds only the release tree that `scripts/build_release.sh` builds
-> (the `MANIFEST` paths plus the installer and plugin files; no `tasks/`, `memory/`, `tests/`, `site/`).
-> Pushing a `v*` tag to the dev repo runs `.github/workflows/release.yml`, which adds one commit to
+> **Public repo (T406, from T351)**: `easy-kit` holds only the tree that
+> `python3 scripts/publish_mirror.py build` makes from `PUBLISH_MANIFEST` (the `MANIFEST` paths plus the
+> installer, `scripts/` and plugin files; no `tasks/`, `memory/`, `tests/`, `site/`). How the mirror works
+> for any project: `docs/claude-md/publish-mirror.md`.
+> Pushing a `v*` tag to the dev repo runs `.github/workflows/publish-mirror.yml`, which adds one commit to
 > `easy-kit` `main` (history kept, no force push). Only a `v*` tag whose commit is on `main` publishes.
 > Setup (the owner's): an Environment `release` in the dev repo, limited to `v*` tags, holding the secret
 > `EASY_KIT_RELEASE_TOKEN`: a fine-grained token for `easy-kit` only, with Contents: write and
 > Workflows: write (the first release removes `easy-kit`'s old `.github/` files). Without the secret
 > the job stops first and pushes nothing. Keep the secret in the Environment only (a repository secret
 > would skip its rules), give the Environment a required reviewer, and add a tag ruleset so only the
-> owner can create `v*` tags: the tag and on-main checks live in the tagged commit's own `release.yml`,
+> owner can create `v*` tags: the tag and on-main checks live in the tagged commit's own `publish-mirror.yml`,
 > so they bind only a tag the owner made.
 
 ---
@@ -53,11 +55,15 @@ Ordered steps to ship a release. Commands copy-pasteable.
    git tag -a vX.Y.Z -m "release vX.Y.Z — <task IDs>"
    ```
 
-3. **Publish** — this is the deploy; downstream installs see the change the moment it lands
+3. **Publish** — push `main` first, then the tag. The tag push is the deploy (T406): installs see the
+   change only after the `publish-mirror` run adds its commit to `easy-kit`.
    ```sh
    git push github main
    git push github vX.Y.Z
+   gh run watch --exit-status "$(gh run list --workflow publish-mirror.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
    ```
+   **Pass condition**: the run ends `completed` with `success` (the Environment's reviewer approves it
+   first). Do not start step 4 before that: it would test the OLD `easy-kit` tree and pass.
 
 4. **Post-deploy health check** — install from the *published remote*, not a local path
    ```sh
@@ -111,11 +117,15 @@ Ordered steps to ship a release. Commands copy-pasteable.
   - A fresh install produces a tree missing MANIFEST paths, or `harness-lock.json` is absent.
   - The hook suite fails from a clean clone of the published `main`.
   - Any downstream repo reports `update.sh` overwriting a file it should have prompted about.
-- **Reverse steps for the release repo (T351)** — installs read `easy-kit`, which only moves forward:
-  1. Run the release workflow on the last good tag: Actions → release → Run workflow → "Use workflow
-     from" → `vX.Y.(Z-1)`. It adds one commit to `easy-kit` `main` with that tag's tree. A tag older than
-     the bad one is still on `main`, so the on-main check passes.
-  2. Or revert in `easy-kit` itself: `git revert <release commit>` and a normal push.
+- **Reverse steps for the public repo (T406, from T351)** — installs read `easy-kit`, which only moves forward:
+  1. Run the publish workflow on the last good tag: Actions → publish-mirror → Run workflow → "Use
+     workflow from" → `vX.Y.(Z-1)`. It adds one commit to `easy-kit` `main` with that tag's tree. A tag
+     older than the bad one is still on `main`, so the on-main check passes. This works only for a tag
+     whose commit holds `.github/workflows/publish-mirror.yml`: every tag made before T406 merged
+     (`v2.3.0` and older) has none, so for the first releases after T406 use step 2.
+  2. Or revert in `easy-kit` itself: `git revert <release commit>` and a normal push. The very first
+     release is the fresh `easy-kit`'s only commit: reverting it empties the repo and breaks every
+     install, so fix forward with a new tag instead.
   3. Do not force-push `easy-kit`: installs and plugin caches may already hold its commits.
 - **Reverse steps for the dev repo** (in order; they do not change what installs read)
   1. Move `main` back to the previous release tag and republish:
@@ -200,6 +210,9 @@ v2.0.0 moves canon from `.claude/agents/` and `.claude/skills/` to plain root an
   every prompt except `y` at `Turn on parallel builds (agent-ws)? [y/N]`. **Pass**: `scripts/agent_ws.py`
   exists, `grep -c 'agent_ws.py hook-' .claude/settings.json` prints `3`, and the lock holds
   `"agent_ws": "on"`.
+- **T406 note**: once T406 is merged, `v2.3.0` (or any later tag) reaches installs only through the
+  `publish-mirror` job of §Deploy step 3; the dev-repo push and the tag deletion below no longer change
+  what installs read (see §Rollback Procedure, public repo steps).
 - **Deploy** (operator): `git checkout main && git merge --ff-only release/v2.3.0`, then §Deploy steps 2–3
   with `vX.Y.Z` = `v2.3.0` (`git tag -a v2.3.0 -m "release v2.3.0 — about 100 tasks since v2.2.0"`, `git push github main`,
   `git push github v2.3.0`).
