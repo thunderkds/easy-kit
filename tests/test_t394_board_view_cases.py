@@ -70,6 +70,8 @@ def test_globs_keep_their_stars(tmp_path, text):
     ("a,**.e-nv** and **x**", "a,.e-nv and x"),
     ("**.env,** then **x** y", ".env, then x y"),
     ("**.NET,** and **x** y", ".NET, and x y"),
+    ("a,**.env,** then", "a,.env, then"),
+    ("x,**.py,** and **y**", "x,.py, and y"),
 ])
 def test_a_glob_list_and_a_bold_pair_in_one_field(tmp_path, text, shown):
     html, _ = render(tmp_path, todo("- [ ] **T1** — %s | C1" % text))
