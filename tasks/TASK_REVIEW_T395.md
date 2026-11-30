@@ -18,9 +18,10 @@ Resumed: 2026-11-30 — option B chosen by the owner, typed in session 03dc4356:
 6. accepted round 2 P3-1 (a quadratic regression would hang the timing test, not fail it; it still never passes): another review round for a test-only change costs more than it buys — RULE: AGENTS.md § Karpathy Engineering Principles (Simplicity First)
 Checks: tests — the guide command: `71 passed`; the new file before the fix: `15 failed, 4 passed`; real run of `board_sync.py init` through a pty: a key body as team key or in the name, and the set key without its start, give exit 1 and no `board.json`, the key text only in the terminal echo of the typed answer; a 4-character set key with "Sara Linh" writes `me: SaraLinh`; reviews: pending
 Memory: nothing new
-Not done: merge (the owner's); auto verify: started 2026-11-30
+Not done: merge (the owner's); push (not done); auto verify: ☑ pass (session 41833453-2bc4-4a01-a6c3-44926d5af2e9, commit 3a86e2674b2574dbbaae7a076080398cfbc57a48)
 
 ---
+Paused: done not moved — report incomplete: auto verify slot
 
 ## The two proposals
 
@@ -59,7 +60,7 @@ Probes that passed (helper called directly and `init` through a pty): `lin_ api_
 | **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_t395_key_checks.py` (AC 1-6; AC 3 team-key-with-set-key not covered, P3 #4). Run below. |
 | Verification command run | ☑ pass | `python3 scripts/agent_ws.py run -- python3 -B -m pytest tests/test_t395_key_checks.py tests/test_board_init.py tests/test_t393_board_key_echo.py -q -p no:cacheprovider` → round 1: `71 passed in 0.36s`; round 2 (24c7160f): `72 passed in 0.42s` |
 | Negative cases hold | ☑ pass | Red run: `git show main:scripts/board_sync.py > scripts/board_sync.py`, then `pytest tests/test_t395_key_checks.py` → `13 failed, 6 passed in 0.11s`; the file was restored (`git status --short` empty before the next step). |
-| verify | ☐ N/A | left for the auto verify hook |
+| verify | ☑ pass | auto-run by hook, session 41833453-2bc4-4a01-a6c3-44926d5af2e9, commit 3a86e2674b2574dbbaae7a076080398cfbc57a48, log .claude/verify-runs/T395-3a86e2674b25.log — pass |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | Reviewed `init`, `_holds_secret`, `render.assignee_token`, the three init test files; skipped the API-key path (`_fetch_choices`, out of scope in the guide) and `pull` redaction. |
 | Full smoke suite still green (no regression) | ☑ pass | `python3 scripts/agent_ws.py run -- python3 -B -m pytest tests -q -p no:cacheprovider -k board` → round 1: `320 passed, 2238 deselected, 6 subtests passed in 12.61s`; round 2: `320 passed, 2239 deselected, 6 subtests passed in 12.58s` (the new timing test is not selected by `-k board`; it ran in the verification command) |
 | **Companion score (easy-verifier)** | ☑ N/A | not run |
