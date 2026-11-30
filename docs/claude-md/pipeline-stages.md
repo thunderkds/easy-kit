@@ -107,6 +107,7 @@ Guide the user through this checklist step by step. Auto mode: the Supervisor do
    - If the file does not exist yet, use `templates/PROJECT_SPEC_template.md` and fill in the Project Context Document.
    - Ask the user to save it as `PROJECT_SPEC.md` in the project root, or confirm it already exists.
    - Auto mode: the Supervisor checks the file, or writes it from the template.
+   - With the business domain now written, run `Skill({ skill: "select-packs" })`: it recommends packs and copies only the ones the user approves. Auto mode: it asks and copies nothing, and names each recommended pack under `Not done:`.
 
 7. **Codebase Map**
    If the project has existing code (not a blank scaffold), run:

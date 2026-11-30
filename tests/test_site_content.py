@@ -1232,7 +1232,7 @@ def test_verifier_section_links_the_easy_verifier_site_beside_the_repo():
 # The one place the grouping is pinned (T166 Requirement): stage -> skills.
 SKILL_FLOW_GROUPING = {
     "0": {"brainstorming", "ideate"},
-    "1": {"git-guardrails-claude-code", "map-codebase", "settings-setup", "companion-setup", "craft-agent"},  # T239: craft-agent joins Stage 1
+    "1": {"git-guardrails-claude-code", "map-codebase", "settings-setup", "companion-setup", "select-packs", "craft-agent"},  # T239: craft-agent joins Stage 1; T117: select-packs
     "2": {"grill-with-docs", "to-issues"},
     "3": {"tdd", "bugfix", "diagnose", "craft-spawn-prompt", "migration-safety", "ux-evaluate"},  # T245
     "4": {"blast-radius", "code-review", "html-report", "score"},

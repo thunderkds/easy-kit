@@ -35,7 +35,9 @@ BASE_REF = "c573bbf"
 # T341's doctrine commit.
 # T366: `CLAUDE_LEGACY.md` places `general-agent-template.md` in `templates/` (lines 216, 355); the pin
 # moves to T366's edit commit.
-CLAUDE_LEGACY_REF = "1ca76763"
+# T117: `CLAUDE_LEGACY.md` gains the `select-packs` skills-list and Stage 1 lines; the pin moves to T117's
+# edit commit.
+CLAUDE_LEGACY_REF = "73a8a037"
 
 # AC 1 allowed edits (a) and (b): (base span, new span). Each span must hit exactly one base line.
 REPLACED_SPANS = [
@@ -127,6 +129,10 @@ REPLACED_SPANS = [
     # T193: the Stage 4 line names the two optional skills.
     ("for DB changes; Evidence Gate on the TASK_GUIDE;",
      'for DB changes; optional `Skill({ skill: "score" })` and `Skill({ skill: "ui-test" })` (`docs/claude-md/pipeline-stages.md`); Evidence Gate on the TASK_GUIDE;'),
+    # T117: packs are activated by the `select-packs` skill; the note and the Stage 1 index say so.
+    ("symlink into `skills/` alongside these when a pack is installed.",
+     "arrive in `skills/` by `select-packs`."),
+    ("`companion-setup`,`craft-agent` |", "`companion-setup`,`select-packs`,`craft-agent` |"),
 ]
 AC6_HEADING = re.compile(r"^## .*cannot enforce", re.IGNORECASE)
 # T178: the one later section allowed outside the opening block and the AC 6 section. Its

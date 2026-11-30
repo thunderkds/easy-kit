@@ -217,6 +217,9 @@ T306_ROW18_OLD = "a blocked run falls back to `/verify (yours)`."
 T306_ROW18_NEW = ("a blocked run falls back to `/verify (yours)` (with `[admin]`, after its one retry: "
                   "`### Admin tag`).")
 
+T117_ROW9_ADD = (" `select-packs` asks nothing and copies nothing: one line per recommended pack under "
+                 "`Not done:`.")
+
 
 def test_ac4_each_auto_mode_row_keeps_its_rule_and_its_log_label():
     now, base = _stop_table(_read("docs/claude-md/tracks.md")), _stop_table(_at_base("docs/claude-md/tracks.md"))
@@ -235,6 +238,10 @@ def test_ac4_each_auto_mode_row_keeps_its_rule_and_its_log_label():
             assert a[2] == b[2].replace(T284_ROW19_OLD, T284_ROW19_NEW + T307_ROW19_ADD).replace(
                 "`ship`", "`release-plan`"), \
                 f"row {a[0]}: the rule changed"
+            continue
+        if a[0] == "9":  # T117 (review R2-1): the `select-packs` stop gets its auto rule; nothing else changes
+            assert a[2] == b[2] + T117_ROW9_ADD, f"row {a[0]}: the rule changed"
+            assert a[3] == b[3], f"row {a[0]}: the log label changed"
             continue
         if a[0] == "18":  # T306: one clause points at the `[admin]` retry; nothing else changes
             assert b[2].count(T306_ROW18_OLD) == 1, "row 18: the base text no longer holds T306's anchor"
@@ -311,6 +318,6 @@ def test_ac7_the_docs_page_lists_every_skill_once_under_the_new_stages():
     html = _read("site/docs.html")
     skills = re.search(r'<section id="skills">.*?</section>', html, re.S).group(0)
     chips = re.findall(r'<span class="chip">([^<]+)</span>', skills)
-    assert len(chips) == 38 == len(set(chips)), (len(chips), len(set(chips)))
+    assert len(chips) == 39 == len(set(chips)), (len(chips), len(set(chips)))
     desc = re.search(r'<desc id="pipeline-diagram-desc">(.*?)</desc>', html, re.S).group(1)
     assert desc.startswith("Six steps in order") and "Stage 0 define" in desc

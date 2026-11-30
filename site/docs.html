@@ -291,7 +291,7 @@
   <dt>Roster</dt>
   <dd><ul class="strip">
     <li><a href="#agent-roles"><span class="num">4</span><span class="label">spawnable roles</span></a></li>
-    <li><a href="#skills"><span class="num">38</span><span class="label">skills</span></a></li>
+    <li><a href="#skills"><span class="num">39</span><span class="label">skills</span></a></li>
     <li><a href="#hooks"><span class="num">6</span><span class="label">blocking hooks (of 15)</span></a></li>
     <li><a href="#packs"><span class="num">6</span><span class="label">optional domain packs</span></a></li>
   </ul></dd>
@@ -2016,6 +2016,39 @@ Decided by: auto-approve (overwrite all)
    "stage": "any"
   },
   {
+   "name": "select-packs",
+   "description": "Stage 1 step: recommend optional domain packs from the project's business domain, ask the client which to activate, and copy only the approved packs into agents/ and skills/. Use once PRD.md or PROJECT_SPEC.md describes the domain, when the user asks which pack fits, or when the user asks to activate a pack. Also user-invokable as /select-packs.",
+   "role": "Pack Selector",
+   "kind": "steps",
+   "steps": [
+    {
+     "title": "Read the business domain",
+     "note": "Read PRD.md and PROJECT_SPEC.md (Stage 0 output). Write the domain in two or three lines, with the"
+    },
+    {
+     "title": "Read the catalog",
+     "note": "Read every packs/*/PACK.md. The catalog is what that glob finds: name no pack from memory. For each"
+    },
+    {
+     "title": "Recommend with citations",
+     "note": "Give one verdict per pack:"
+    },
+    {
+     "title": "Ask the client",
+     "note": "Use AskUserQuestion with multiSelect: true. List the recommended packs first. Keep None as a"
+    },
+    {
+     "title": "Activate each approved pack",
+     "note": "Run this once per approved pack, from the project root, with the folder name of the pack."
+    },
+    {
+     "title": "Record the activation",
+     "note": "Write one entry in memory/decisions.md (Supervisor write): the packs chosen, the reasons with their"
+    }
+   ],
+   "stage": "1"
+  },
+  {
    "name": "self-review",
    "description": "Started only by the user, with /self-review (no hook, schedule or agent starts it). Mines the new Stage 4 review records for defects that recur across tasks, shows at most 3 proposals with their citations, and drafts a Kanban task for each one the user approves.",
    "role": "Self-review Runner",
@@ -3502,7 +3535,7 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
 </section>
 
 <section id="skills">
-<h2>Skills (38)</h2>
+<h2>Skills (39)</h2>
 <p class="lead">
   One inline instruction set loaded per invocation, grouped by which pipeline stage it belongs to.
 </p>
@@ -3514,7 +3547,7 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
   </li>
   <li class="flow-step" data-stage="1" data-next="down">
     <h3>Stage 1 — Set up</h3>
-    <p class="chips"><span class="chip">git-guardrails-claude-code</span><span class="chip">map-codebase</span><span class="chip">settings-setup</span><span class="chip">companion-setup</span><span class="chip">craft-agent</span></p>
+    <p class="chips"><span class="chip">git-guardrails-claude-code</span><span class="chip">map-codebase</span><span class="chip">settings-setup</span><span class="chip">companion-setup</span><span class="chip">select-packs</span><span class="chip">craft-agent</span></p>
   </li>
   <li class="flow-step" data-stage="2" data-next="left">
     <h3>Stage 2 — Intent Transformation</h3>
@@ -3543,10 +3576,13 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
     <span class="chip">write-better-skill</span>
   </p>
 </div>
+<details class="more">
+<summary>UI checks</summary>
 <p class="lead">
   <code>ux-evaluate</code> (Stage 3): the frontend agent screenshots its UI at 375px and 1280px,
   judges nine UX checks and the guide's UX rows, and fixes each fail. <code>code-review</code> reruns it.
 </p>
+</details>
 <details class="more">
 <summary>Security finding rules</summary>
 <p>
@@ -3826,6 +3862,8 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
   <li>The installer never asks about packs.</li>
   <li>Your Supervisor recommends packs for your project from its business domain, and activates each
     pack you approve by copying it into <code>agents/</code> and <code>skills/</code>.</li>
+  <li>The <code>select-packs</code> skill does this at Stage 1. It refuses a pack whose names the project
+    already uses.</li>
   <li>Update keeps the <code>packs/</code> catalog current like any other kit file.</li>
 </ul>
 </section>
@@ -4038,9 +4076,10 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
 <h2>Change log</h2>
 <p>Every release, newest first. Each entry gives a short summary, then every change it shipped, one line each, in the order the work was planned. A change sits in the release whose tag first contains the commit that marked it done; the release log in <code>RUNBOOK.md</code> decides for the changes it names.</p>
 <details open>
-<summary>Unreleased · 110 tasks</summary>
+<summary>Unreleased · 111 tasks</summary>
 <p>Merged after v2.2.0 and not yet tagged. The largest changes: the <code>[admin]</code>, <code>[ticket]</code> and <code>[stop]</code> session tags; the merge gate that counts only hook-written verify rows; and the Supervisor now writes extended-track code itself while the merge gate requires a finished fresh reviewer (<code>Reviewer: &lt;ID&gt;</code>, DDR-0011).</p>
 <ul>
+<li><code>select-packs</code> — the Supervisor recommends packs from the business domain and activates the ones the client approves</li>
 <li>An aborted install says what it actually did, not "nothing was replaced"</li>
 <li>Reinstall's closing summary under-reported which CLIs the run touched: it listed the picked CLIs, not the ones actually refreshed</li>
 <li>Docs: a backup's version is the last kit installed, not the edit's origin</li>
