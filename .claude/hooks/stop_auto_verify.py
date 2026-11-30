@@ -85,8 +85,10 @@ import os
 import re
 import shlex
 import signal
+import stat
 import subprocess
 import sys
+import tempfile
 from datetime import datetime, timezone
 
 RUNS_REL = os.path.join(".claude", "verify-runs")
@@ -446,6 +448,26 @@ def settle_skip(checkout, head):
     return vr.SKIP_PASS, "", found[0], found[1]
 
 
+def replace_text(path, text):
+    """T402: swap the whole new file in. `open(path, "w")` empties it first, and a reader in that
+    gap sees a report with no `verify` row. The temp file sits in the report's own folder, so
+    `os.replace` replaces a symlink at `path` and never writes through it (the
+    `session_start_resume_mark.py` rule); it keeps the old mode, and a failed write leaves the old
+    file and no temp file."""
+    folder = os.path.dirname(os.path.abspath(path))
+    mode = stat.S_IMODE(os.stat(path).st_mode)
+    fd, temporary = tempfile.mkstemp(dir=folder, prefix=".report-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.chmod(temporary, mode)
+        os.replace(temporary, path)
+    except BaseException:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+        raise
+
+
 def write_row(review_path, task_id, cells):
     with open(review_path, encoding="utf-8") as f:
         text = f.read()
@@ -458,8 +480,7 @@ def write_row(review_path, task_id, cells):
         print("the row was filled during the run — kept, not overwritten", flush=True)
         return
     new = f"| verify | {cells[0]} | {cells[1]} |"
-    with open(review_path, "w", encoding="utf-8") as f:
-        f.write(text[:offset + row.start()] + new + text[offset + row.end():])
+    replace_text(review_path, text[:offset + row.start()] + new + text[offset + row.end():])
 
 
 def write_verify_line(log_path, task_id, line):
@@ -486,8 +507,7 @@ def write_verify_line(log_path, task_id, line):
                   flush=True)
             return
         new_body = body[:field.end()] + f"\n- {line}" + body[field.end():]
-    with open(log_path, "w", encoding="utf-8") as f:
-        f.write(text[:start_at] + new_body + text[end_at:])
+    replace_text(log_path, text[:start_at] + new_body + text[end_at:])
 
 
 def write_slot(report_path, task_id, minimal, slot):

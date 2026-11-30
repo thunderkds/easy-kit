@@ -125,10 +125,19 @@ def test_the_allowlist_names_the_tasks_that_own_rules_in_the_gate():
     # T372 added (tasks/TASK_GUIDE_T372.md names the gate: the loop binds on the run's start stamp).
     # T370 added (tasks/TASK_GUIDE_T370.md names the gate: the default branch is a setting).
     # T365 added (tasks/TASK_GUIDE_T365.md names the gate: the T321 refusal texts, never `None`).
+    # T346 added (see its `#   T346 —` entry in merge_gate_guard.py).
+    # T348 added (see its `#   T348 —` entry in merge_gate_guard.py).
+    # T380 added (see its `#   T380 —` entry in merge_gate_guard.py).
+    # T379 added (see its `#   T379 —` entry in merge_gate_guard.py).
+    # T205 added (see its `#   T205 —` entry in merge_gate_guard.py).
+    # T325 added (see its `#   T325 —` entry in merge_gate_guard.py).
+    # T401 added (see its `#   T401 —` entry in merge_gate_guard.py).
+    # T404 added (tasks/TASK_GUIDE_T404.md: the seven folded guard tickets, owner sign-off).
     assert guard.AUTHORISED_TASKS == ("T182", "T188", "T190", "T197", "T196", "T210",
                                     "T211", "T232", "T250", "T284", "T289", "T291", "T296", "T295",
                                     "T308", "T309", "T317", "T323", "T326", "T341", "T320", "T354", "T321",
-                                    "T372", "T370", "T365")
+                                    "T372", "T370", "T365", "T346", "T348", "T380", "T379",
+                                    "T205", "T325", "T401", "T404")
     text = open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                              "merge_gate_guard.py"), encoding="utf-8").read()
     for task in guard.AUTHORISED_TASKS:
