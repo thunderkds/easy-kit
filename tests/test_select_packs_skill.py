@@ -208,9 +208,11 @@ def test_ac7_activation_leaves_the_lock_alone(project):
     assert "the next Update would delete" in flat()
 
 
-def test_the_skill_does_not_promise_codex_delivery():
-    assert "A Codex project does not get an activated pack's skills yet." in flat()
-    assert "at the next Update" not in flat()
+def test_the_skill_says_codex_gets_activated_skills_at_the_next_update():
+    # T396 (merged 17587ea0): Update and Reinstall project the project's own skills into .codex/skills/.
+    assert "A Codex project does not get an activated pack's skills yet." not in flat()
+    assert "the next Update or Reinstall copies the activated skills into `.codex/skills/`" in flat()
+    assert "A skill over Codex's 8 KB cap is skipped there, with a warning that names it." in flat()
 
 
 # AC8

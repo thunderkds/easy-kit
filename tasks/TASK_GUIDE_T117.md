@@ -103,6 +103,7 @@ packs are "Installed via `setup.sh --pack=<name>`" (`docs/claude-md/folder-struc
 > to T396. Install and Update project `.codex/skills/` from the fetched kit, and this task may not edit the
 > installer. "Where every CLI sees them" holds for Claude Code only until T396. Yours to accept or reject at
 > the HITL review.
+> **2026-11-30:** T396 is merged on `main` (`17587ea0`): Update and Reinstall now project activated pack skills into `.codex/skills/`. The `select-packs` Step 5 text says so; the Codex half of criterion 7 is met by T396's test `tests/test_t396_codex_pack_skills.sh`, not by a test of this task.
 
 ### Verification Command (exact, runnable)
 
