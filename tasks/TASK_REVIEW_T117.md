@@ -20,6 +20,7 @@ Not done: merge (admin: after the auto verify pass); auto verify: not started (t
 
 ---
 Resumed: 2026-11-29 — the code-review and security-review Skill calls run in session 194e2b01
+Paused: auto-mode check failed — 1 `DEBATED` line(s) need ≥2 Advocate `Agent` calls (description `Advocate <n>:` and a prompt starting `Using the repo, answer alone:`); the trace has 0; extended track, but the trace has no `code-review` Skill call (Stage 4 runs in auto mode); Risk Medium, but the trace has no `security-review` Skill call [report 2de508b21182]
 
 ## HITL: sample recommendation run (for your review)
 
@@ -45,11 +46,11 @@ AC 12's control run on the old tree was not done: that tree has no skill to foll
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
 | **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_select_packs_skill.py` (new), `tests/test_docs_match_installer.py` (extended). Round 2, scratch clone of 0e2e60a7: `60 passed in 0.42s` and `6 passed in 0.06s`. Gap: no automated test runs Update on an activated pack (Success Criterion 7; round 2, R2-2). The Codex half of criterion 7 is not met and is moved to T396 |
-| Verification command run | ☑ fail | Round 2, 0e2e60a7. Command 1: `450 passed in 2.31s`. Command 3, `bash tests/test_pack_catalog.sh`: `16 passed, 0 failed`. Command 2 was not run in full (round 2 scope: touched or broken test files). The part that ran: `6 failed, 3103 passed, 15 subtests passed in 422.20s (0:07:02)`; the same 6 test IDs fail on merge base 6abfcea5, so command 2 does not pass, and not because of this diff. Last full run, on 79401b57: `105 failed, 8672 passed, 7 skipped, 427 subtests passed in 1798.15s (0:29:58)` |
-| Negative cases hold | ☑ pass | Round 2 mutations on a scratch clone of 0e2e60a7, each with a non-empty `git diff --stat` and each `1 failed, 59 passed`: hardcoded pack name; `--pack=` re-added to one PACK.md; agent-name check removed; copied-before list removed; `[ticket]` dropped; `, and the date` dropped; old Codex sentence restored. Round 1 on 79401b57: refusal block removed `4 failed, 52 passed`; `-L` check removed, lock sentence removed, activation writes the lock: each `1 failed, 55 passed` |
+| Verification command run | ☑ fail | Round 3, 8ed0f911, in `wt-T117`. Command 1: `450 passed in 0.90s`. Command 3: `16 passed, 0 failed`. Command 2 (full): `101 failed, 8680 passed, 7 skipped, 427 subtests passed in 485.52s (0:08:05)`; it does not pass, and not because of this diff: 7 failures are the known set that also fails on base 6abfcea5 (`test_memory_channel_and_budget.py` 4, `test_merge_gate_guard.py` 1, `test_token_audit_format.py` 1, `test_site_story.py` 1; `test_site_visual_first.py` 1 also fails on `main`); the other 94 (`test_token_meter.py` 71, `test_plugin_double_install.py` 15, `test_bugfix_evidence_parity.py` 5, `test_plugin_names.py` 1, `test_plugin_package.py` 1) pass on base 6abfcea5 in a clean clone (`183 passed in 24.26s`) and pass on the T117 diff applied to `main` a5f54867 in a clean clone (`test_bugfix_evidence_parity.py`: `6 passed`; the 8-file failing set there: `7 failed, 283 passed`, the 7 known IDs), so they fail only inside this worktree (`SystemExit: 0`), not in the diff. Round 2, 0e2e60a7: Command 1: `450 passed in 2.31s`. Command 3, `bash tests/test_pack_catalog.sh`: `16 passed, 0 failed`. Command 2 was not run in full (round 2 scope: touched or broken test files). The part that ran: `6 failed, 3103 passed, 15 subtests passed in 422.20s (0:07:02)`; the same 6 test IDs fail on merge base 6abfcea5, so command 2 does not pass, and not because of this diff. Last full run, on 79401b57: `105 failed, 8672 passed, 7 skipped, 427 subtests passed in 1798.15s (0:29:58)` |
+| Negative cases hold | ☑ pass | Round 3 mutations on a scratch clone of `main` plus the diff (non-empty `git diff --stat`, each `1 failed, 59 passed`): the 8 KB-cap sentence removed; "or Reinstall" removed. Round 2 mutations on a scratch clone of 0e2e60a7, each with a non-empty `git diff --stat` and each `1 failed, 59 passed`: hardcoded pack name; `--pack=` re-added to one PACK.md; agent-name check removed; copied-before list removed; `[ticket]` dropped; `, and the date` dropped; old Codex sentence restored. Round 1 on 79401b57: refusal block removed `4 failed, 52 passed`; `-L` check removed, lock sentence removed, activation writes the lock: each `1 failed, 55 passed` |
 | verify | ☐ pass / ☐ fail / ☐ N/A | agent run on sample PRD vs control tree |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | Round 2: the 23 files of `main...0e2e60a7` with the round 1 fixes (`79401b57..0e2e60a7`) read line by line, plus direct readers `scripts/gen_kit_explorer.py`, `setup.sh`, `lib/harness-fetch.sh`, `lib/harness-update.sh`, `docs/claude-md/tracks.md` and the tests that name a changed file. Other code skipped |
-| Full smoke suite still green (no regression) | ☐ pass / ☐ fail | Not proven at 0e2e60a7: the full suite was not run in round 2. The 4 test IDs that round 1 found new now pass (`4 passed in 0.28s`). The subset in the Verification row shows no new failure; its 6 failures also occur on 6abfcea5 |
+| Full smoke suite still green (no regression) | ☑ pass (no new failure) | Round 3: the full run above, plus the diff applied to `main` a5f54867 in a clean clone: `tests/test_select_packs_skill.py`, conformance, site content, docs-match-installer, `AGENTS.md` size and primary, stage names, agent-guide dedup, site visual first: `1 failed, 574 passed in 2.45s`; the 1 is `test_every_section_shows_at_most_150_words_on_first_load` (`repository-layout` 157), which also fails on `main` itself. `bash tests/test_t396_codex_pack_skills.sh` on that tree: `11 passed, 0 failed`. Earlier note, round 2: the full suite was not run in round 2. The 4 test IDs that round 1 found new now pass (`4 passed in 0.28s`). The subset in the Verification row shows no new failure; its 6 failures also occur on 6abfcea5 |
 | **Docs updated per guide's "Documentation to Update" (new text quoted)** | ☑ pass | D1 in AGENTS.md (auto decision 2): "Pack skills arrive in `skills/` by `select-packs`.", and `select-packs` is in the Stage 1 index. D2 CLAUDE_LEGACY.md 1.21: "Once the business domain is written, run `Skill({ skill: "select-packs" })`". D3: "With the business domain now written, run `Skill({ skill: "select-packs" })`: it recommends packs and copies only the ones the user approves". D4: "`select-packs` copies the skills of an approved pack here" and "`select-packs` recommends packs from the business domain". D5 (6 PACK.md and template): "Recommended by `select-packs`, activated on client approval". D6 site/docs.html: "The `select-packs` skill does this at Stage 1." D7: `CLAUDE.md` and `CLAUDE_LEGACY.md` added to LIVE_DOCS. Open: R2-1 and R2-6 |
 | HITL: user reviewed the recommendation run | ☐ pass / ☐ fail | |
 | **UI: Visual regression (diff or verdict pasted)** | ☐ N/A | skill + doc text; no UI surface |
@@ -266,3 +267,58 @@ No confirmed vulnerability.
 - All runs used scratch clones. Plain `pytest` ran the test files that name a file of this diff, in one process: `6 failed, 3103 passed`. Shell tests: `test_pack_catalog.sh` 16/0, `test_tech_lead_pack.sh` 12/0, `test_tech_lead_pipeline_pointer.sh` 6/0.
 - The 6 failures, also on 6abfcea5: `test_memory_channel_and_budget.py` (4), `test_site_story.py` (1), `test_site_visual_first.py::test_every_section_shows_at_most_150_words_on_first_load` (1, `repository-layout` 157).
 - `python3 scripts/gen_kit_explorer.py --check`: rc=0.
+
+---
+
+## Review: round 3
+
+**Verdict: PASS - 0 P0, 0 P1, 0 P2 new, 2 P3 new. Open from round 2: R2-1 to R2-6 unchanged.**
+
+Reviewer: fresh-context `qa-expert`, 2026-11-30, commit `8ed0f911a686cac942e7f605b480cd0018ea15af`, diff `main...8ed0f911` (23 files; the new commit holds 3: `skills/select-packs/SKILL.md`, `tests/test_select_packs_skill.py`, `tasks/TASK_GUIDE_T117.md`).
+
+Method: the reviewer had no `Skill` tool. It did not invoke `code-review` or `security-review`. It applied `skills/code-review/SKILL.md` and `references/security-reviewer.md` by hand, bounded to the new commit, its readers (`lib/harness-fetch.sh` `harness_project_manifest`, `_harness_project_entry`, `harness_skill_body_cap`, `MANIFEST`) and the tests that name them. The merge gate that is parked (T380) blocked `git merge` in the scratch clone, so the diff was applied to `main` with `git diff 6abfcea5 8ed0f911 | git apply --3way` instead. No fix was applied.
+
+### The new Codex sentence against `main`'s installer
+
+`skills/select-packs/SKILL.md:116-119`: "On a Codex project, the next Update or Reinstall copies the activated skills into `.codex/skills/`, as it does the kit's own (T396). A skill over Codex's 8 KB cap is skipped there, with a warning that names it. Do not copy them there by hand: every Update rebuilds that folder."
+
+| Claim | Where it holds on `main` a5f54867 | Result |
+|---|---|---|
+| Update or Reinstall copies activated skills | `lib/harness-fetch.sh:515-523` (T396 block): for `_rel = skills`, each `$_target_dir/skills/*` with a `SKILL.md` that the fetched kit lacks goes through `_harness_project_entry ... -RL`. `lib/harness-update.sh:813` and `setup.sh:192` call it. `bash tests/test_t396_codex_pack_skills.sh`: `11 passed, 0 failed` (AC1 Update, AC2 Reinstall) | true |
+| "as it does the kit's own" | same `_harness_project_entry`: copy, `${CLAUDE_SKILL_DIR}` rewrite, cap | true |
+| 8 KB cap, skipped, warning names it | `harness_skill_body_cap` codex = `8192`; `_harness_project_entry` removes the folder and warns `skill '<name>' has a <n>-byte body, over the 8192-byte codex cap - SKIPPED` | true |
+| "by hand ... every Update rebuilds that folder" | `rm -rf "$_dst"` before each projection (`lib/harness-fetch.sh`, `harness_project_manifest`) | true |
+| Fresh Install | no activated pack exists yet; the sentence says Update or Reinstall only | true, not over-claimed |
+
+The cap clause is not hypothetical: `packs/tech-lead/skills/architecture-docs/SKILL.md` is 8818 bytes, so for that pack Codex gets no `architecture-docs` and the warning names it. The sentence is still true.
+The sentence is true of `main` only. The T117 branch merge base is `6abfcea5`, before T396. The T117 diff does not touch `lib/`, `setup.sh` or `update.sh` (`git diff --stat main...8ed0f911 -- lib setup.sh update.sh` prints nothing), so after a merge the sentence and the installer agree. Merging T117 does not need T396's code, only T396 already on `main`, which it is.
+
+Pin test `test_the_skill_says_codex_gets_activated_skills_at_the_next_update` (`tests/test_select_packs_skill.py:210-215`): passes; it fails when the old sentence returns (round 2), when the cap sentence is removed, and when "or Reinstall" is removed (`1 failed, 59 passed` each).
+
+Guide note (`tasks/TASK_GUIDE_T117.md:106`): correct. T396 is merged at `17587ea0`; `tests/test_t396_codex_pack_skills.sh` exists on `main`.
+
+### P0, P1, P2
+
+None new.
+
+### P3
+
+| ID | File | Finding and failure case | Confidence | Action |
+|---|---|---|---|---|
+| R3-1 | `tests/test_select_packs_skill.py:210-215` | The test does not pin "Do not copy them there by hand: every Update rebuilds that folder." If that rule is deleted, a Supervisor may copy by hand into `.codex/skills/`, and the next Update removes the copy. No test goes red | 100 | Pin the sentence |
+| R3-2 | `tasks/TASK_REVIEW_T117.md` (header, round 1 and 2 text) | The header "Auto decisions" line 6 and the round 2 Evidence text still say the Codex half is unmet (true on 0e2e60a7, stale on 8ed0f911). Historical rounds stay as written; the Auto decisions line 6 should note T396 merged | 100 | One line under Auto decisions 6 |
+
+Also in this file: the line "Paused: auto-mode check failed ..." under "Resumed" at the top was written by a hook, not by this review. It is committed with the file unchanged.
+
+### Carry-overs from round 2 (unchanged by 8ed0f911)
+
+R2-1 (no `select-packs` row in `docs/claude-md/tracks.md:236`), R2-3 to R2-6 are open P2/P3. R2-2 is partly closed: `tests/test_t396_codex_pack_skills.sh` AC1 and AC2 run Update and Reinstall on a project-only skill, but no test runs Update on an activated pack and checks that the lock keys and `agents/` files stay untouched. That check passed by hand in round 2.
+
+### Security review (by hand, Risk Medium)
+
+No confirmed vulnerability in 8ed0f911. It changes prose and a test only. No new command, no new path. The installer reading `skills/*` of the project (T396) copies with `cp -RL`, so a linked skill becomes real files and no path outside the project is written; the skill's own copy block is unchanged since round 2.
+
+### Acceptance Criteria
+
+AC1 holds (6453 bytes, under 8192; conformance passes). AC2, AC3 to AC6, AC8, AC10, AC11 hold as in rounds 1 and 2. AC7 holds for the lock, and now for the Codex half through T396's test. AC9 holds (`test_docs_match_installer.py` passes). AC12 is not evaluated: it belongs to the `verify` row and the HITL row, which stay open for the user.
+
