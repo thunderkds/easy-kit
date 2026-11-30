@@ -58,6 +58,16 @@ The table names the right two tests with the right cause and the right fix.
 | Net on the branch | | the only failures that remain with no run artifact: the 2 hand-off tests. The 10 listed failures: 10 of 10 pass in every full run |
 | No ratchet raised | `git diff main -- .claude/hooks/tests/test_token_audit_format.py .claude/hooks/lib` | empty |
 | No hook or settings change | `git diff --name-only 2942cf46...747de363 \| grep -E 'settings\|hooks'` | `.claude/hooks/tests/test_merge_gate_guard.py` only (commit `2ddfce54`, see P2-2) |
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | This task's own test edits: `tests/test_auto_verify.py` (#10 leak fix), `tests/test_site_story.py` (`CHANGED_BY_T304`, #2), `tests/test_agents_md_primary.py` (AGENTS.md budget edit), `.claude/hooks/tests/test_merge_gate_guard.py` (#9 repin). 7-file command: `188 passed`; leaking pair on the branch: `57 passed` (base: `1 failed, 56 passed`) |
+| Verification command run | ☑ pass | 7-file command `188 passed`; full suite `3 failed, 9087 passed` — 2 are the T404 hand-off tests, the third a run artifact (see rows above) |
+| Negative cases hold | ☑ pass | the 9 + 1 failures were red on `45019c1e`/`2942cf46` (guide table; leaking pair `1 failed, 56 passed` on the base) and green on the branch |
+| verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record.] |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | the 13 files of `2942cf46...747de363` and the tests that pin them |
+| Full smoke suite still green (no regression) | ☐ fail | 1 new red: `test_agent_guide_dedup.py` AGENTS.md pin, from owner decision 3; handed to T404 (repoint `T070_BASELINE_REF` to `ff768b8c`). The board-resolver test is red on `main` too |
+| **Companion score (easy-verifier)** | ☐ N/A | the optional `score` skill was not run |
+| **UI: Visual regression (diff or verdict pasted)** | ☐ N/A | no UI component: one table cell in `site/docs.html` loses a 7-word clause; `tests/test_site_visual_first.py` and the other site tests pass (`274 passed`) |
+| **UI: Design-system compliance (tokens/colors/typography verified)** | ☐ N/A | text only; no style, class or token changed |
+| **UI: Responsiveness at target viewports** | ☐ N/A | text only; the cell got shorter, no layout change |
 
 ## Demonstration
 
