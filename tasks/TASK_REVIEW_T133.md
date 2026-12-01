@@ -19,10 +19,12 @@ Mode: auto
 2. Each new clause targets one measured round 1-3 defect: "bold exactly one sentence … never a label or an item's first words" (bold labels and list lead-ins, rounds 2-3); `if more exist, end with "N more — want them?"` (silent omissions, rounds 2-3); "a summary keeps who did or said what" (the inverted fact, round 3 P4) — FACT: this file, `## Round 2 — Stage 5 re-run` and `### Round 3 — user-invoked /verify` tables.
 3. Dropped "split a long sentence rather than cut it" from the ninth line: the eighth line already points to the Writing Principles, whose Short Sentences row says "Split a long sentence, but keep its link word … Never drop a number or a 'not'" — FACT: `AGENTS.md` § Writing Principles (ASD-STE100). ⚠ decided for you — please review
 4. Shortened "the thing to decide or do (else a one-line summary)" to "what to decide or do (else a summary line)" so the pair-size guard `test_t069_ac9_report_per_role_pair_size` passes (frontend +627 vs 620 budget before the cut) without moving its baseline — SAFER OPTION: no repoint of a size guard. ⚠ decided for you — please review
-Paused: the AGENTS.md byte pin `test_ac5_ac10_out_of_scope_files_are_byte_identical_to_the_baseline[AGENTS.md-ea6ed03e]` must move `T070_BASELINE_REF` `ea6ed03e` -> `76d565b2` in `.claude/hooks/tests/test_agent_guide_dedup.py:164`. The owner's instruction forbids any change under `.claude/hooks/`, and the edit was refused. Every earlier AGENTS.md change repointed this pin the same way. Stopped before the Reviewer spawn and the auto verify run, as the owner ordered.
-Checks: RED first — `python3 -m pytest tests/test_response_standard.py -q` -> `1 failed, 5 passed` (new probes, old wording). After the edit: `tests/test_response_standard.py` + `test_agent_guide_dedup.py` + `test_vital_slice.py` -> `1 failed, 98 passed` (only the forbidden pin). No Reviewer, no auto verify yet (auto-checked, not /verify).
+5. Cut 6 more bytes from the ninth line ("(else a summary line)" -> "(or a summary line)", ", and if more exist" -> "; if more exist") and lowered `AGENTS_MD_BYTE_CAP` 22745 -> 22744 in `tests/test_claude_md_slim.py`, at commit `e33b0c0f` — RULE: `tests/test_claude_md_slim.py` "A ratchet moves down by default" (the round 4 line had put `AGENTS.md` at 22750 bytes > 22745).
+6. Added one `REPLACED_SPANS` entry (round 3 wording -> round 4 wording) in `tests/test_agents_md_primary.py` for AC 1, outside `.claude/hooks/` — RULE: `tests/test_agents_md_primary.py` "AC 1 allowed edits (a) and (b)" (the T405 entry is the same kind).
+Paused: none. Waiting for the owner (owner order 2026-12-01: `.claude/hooks/`, including `.claude/hooks/tests/`, is off limits in this ticket; do not change the line): `test_ac5_ac10_out_of_scope_files_are_byte_identical_to_the_baseline[AGENTS.md-ea6ed03e]` fails. Moving `T070_BASELINE_REF` `ea6ed03e` -> `76d565b2` (`.claude/hooks/tests/test_agent_guide_dedup.py:164`) would clear it, but the failure is pre-existing: `main` at `08c14136` already fails it (`1 failed`, Supervisor re-run 2026-12-01; Reviewer: `AGENTS.md` differs from `ea6ed03e` at line 142 and line 188 on `main`). So the repoint would also approve those earlier `main` changes; the owner decides it outside T133.
+Checks: RED first — `python3 -m pytest tests/test_response_standard.py -q` -> `1 failed, 5 passed` (new probes, old wording). Full suite on `c54a0129` vs `main` `08c14136` (2026-12-01): branch `8 failed, 9204 passed`, main `5 failed, 9207 passed`; the 3 branch-only failures were `test_agents_md_primary.py::test_ac1_…` and `test_claude_md_slim.py::test_agents_md_is_at_most_22569_bytes` (fixed by decisions 5-6) and `test_memory_usage_report.py::test_script_does_not_touch_the_real_repository` (passes alone: the two parallel runs clashed). After `e33b0c0f`, the affected files -> `1 failed, 126 passed` (only the owner-waiting pin). Full suite re-run on `e33b0c0f`: see the Round 4 Stage 4 section. Reviewer round 4 on `c54a0129`: PASS with notes (0 P0 / 0 P1 / 1 P2 / 3 P3) (auto-checked, not /verify).
 Memory: nothing new
-Not done: the `T070_BASELINE_REF` repoint (owner: allow it, or make it); Reviewer: T133; auto verify; merge (yours, after your `/verify` A/B PASS)
+Not done: `T070_BASELINE_REF` repoint (owner, outside T133); merge (owner, after the owner's `/verify` A/B PASS); auto verify: see Evidence `verify` row
 
 ---
 
@@ -184,3 +186,68 @@ New prompts, to avoid re-using the ones the rule was tuned against. Branch `17f9
 - ❌ P4 **changed a fact while summarising**: it says "the latest review got one fact wrong: it said T133 was already in Done". The review said no such thing — it *recorded* that a test reply said so. The meaning inverted in the summary, which is the exact risk the user raised.
 - ❌ Bold still exceeds one sentence; omissions still silent.
 
+
+---
+
+### Round 4 — Stage 4 review (Reviewer)
+
+Fresh-context reviewer, 2026-12-01, commit `c54a0129`, scope `main...c54a0129` (5 files: `AGENTS.md`, `templates/general-agent-template.md`, `tests/test_response_standard.py`, `PROJECT_KANBAN.md`, this file). `Skill({ skill: "code-review" })` run; no security-review (Risk Low). Lane: `lane: C1, 3 files, 11 lines, FITS; unpredicted: AGENTS.md, templates/general-agent-template.md` (the guide still names the pre-T173/T183 paths `CLAUDE.md` / `agents/general-agent-template.md`).
+
+**Verdict: PASS with notes.** 0 P0 / 0 P1 / 1 P2 / 3 P3.
+
+**Criteria, as they apply to a reworded ninth line**
+- AC1: only the ninth line changed; lines 1-8 byte-unchanged (`git diff` shows one `-`/`+` pair per file). Still 9 rule lines. PASS.
+- AC2 / R3-2: byte-identical in `AGENTS.md:32` and `templates/general-agent-template.md:63` (test `test_t103_ac1_ac4_...` green). `AGENTS.md` 196 lines (<= 202). New probes exist only in the new wording (mutation below). PASS.
+- AC3 / M3: no text in the new line tells an agent to simplify a Kanban row, Evidence, `memory/` or a commit. Its scope words are "per reply" and "a summary" inside the Response Standard, which `AGENTS.md:17-19` limits to chat replies; the template's "Replies only" carve-out is unchanged. PASS.
+- AC4: nothing in the new line permits paraphrasing code, errors, paths, commands or security warnings; the verbatim rule `AGENTS.md:30` / template `:61` is unchanged. "a summary keeps who did or said what, every number and "not/only/unless"" tightens, not loosens. PASS (see P3-1 for omission, which is not paraphrase).
+- AC5: probes read against both files' rule lines; 4 new probes, one per measured defect. PASS.
+- AC7: see byte pin below. Entry point `### Response Standard` present at `AGENTS.md:22`, `## Response Standard` at template `:49`.
+
+**Tests (foreground)**
+
+```
+$ python3 -m pytest tests/test_response_standard.py .claude/hooks/tests/test_agent_guide_dedup.py .claude/hooks/tests/test_vital_slice.py -q -p no:cacheprovider
+E         At index 1960 diff: b'b' != b't'
+.claude/hooks/tests/test_agent_guide_dedup.py:317: AssertionError
+=========================== short test summary info ============================
+FAILED .claude/hooks/tests/test_agent_guide_dedup.py::test_ac5_ac10_out_of_scope_files_are_byte_identical_to_the_baseline[AGENTS.md-ea6ed03e]
+1 failed, 98 passed in 0.56s
+```
+
+The pair-size guard `test_t069_ac9_report_per_role_pair_size` and the `test_vital_slice.py` caps pass. The byte pin is the only failure in these three files. It is **not caused by this change alone**: `main` already fails it.
+
+```
+$ git show main:AGENTS.md | cmp - <(git show ea6ed03e:AGENTS.md)
+- /proc/self/fd/13 differ: byte 12700, line 142
+```
+
+(`main`'s `AGENTS.md` differs from `ea6ed03e` at line 142, the middle-track sentence, and line 188, the 42,000-character memory cap.) The branch moves the first differing byte to index 1960 (line 32); it adds no new failing test. Out of scope by the owner's order; recorded, not fixed.
+
+**Mutation control (round 3 ninth line, guide R3-1 text, put back in both files)**
+
+```
+$ grep -c "the only bold text is one sentence" AGENTS.md templates/general-agent-template.md
+templates/general-agent-template.md:1
+AGENTS.md:1
+$ python3 -m pytest tests/test_response_standard.py -q -p no:cacheprovider
+tests/test_response_standard.py:145: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_response_standard.py::test_t133_plain_language_rule_is_in_both_channels
+1 failed, 5 passed in 0.03s
+$ git checkout -- AGENTS.md templates/general-agent-template.md
+$ git status --short
+(clean)
+$ python3 -m pytest tests/test_response_standard.py -q -p no:cacheprovider
+6 passed in 0.02s
+```
+
+**Findings**
+
+| Sev | File:line | Finding | Conf | Action |
+|---|---|---|---|---|
+| P2 | `tasks/TASK_REVIEW_T133.md:22` | The `Paused:` line says the AGENTS.md byte pin "must move" because of this edit. `main` already fails the same test (`cmp` above, line 142), so the red test predates T133 round 4; repointing it to `76d565b2` would also bless the unrelated `main` drift (middle track, memory cap). | 100 | Owner/Supervisor: state that the pin is red on `main` too when asking for the repoint; repoint in the ticket that owns `.claude/hooks/`. |
+| P3 | `AGENTS.md:32`, `templates/general-agent-template.md:63` | "list at most three items … N more — want them?" has no carve-out, so a reply could push a security warning or a blocker into the "N more". Not a paraphrase (AC4 holds), but an omission path. | 75 | Optional: owner checks this in the `/verify` A/B; no rule change asked for. |
+| P3 | `AGENTS.md:32` (auto decision 3, this file `:20`) | "split a long sentence rather than cut it" is dropped; the eighth line's pointer to Writing Principles (`AGENTS.md` Short Sentences row) covers it, and the Writing Principles exempt agent-to-agent text but cover text a human reads, so sub-agent prose to the user stays covered only by that pointer. Already flagged "decided for you". | 75 | Owner confirms at `/verify`. |
+| P3 | `PROJECT_KANBAN.md:13`, `tasks/TASK_GUIDE_T133.md:79,167-170` | Stale locations: the row cites `templates/general-agent-template.md:61` (that is the verbatim rule; the eighth line is `:62`, the ninth `:63`); the guide still names `CLAUDE.md` / `agents/general-agent-template.md` (moved by T173/T183), which is why `lane_check` reports "unpredicted". | 75 | Optional Supervisor touch-up. |
+
+Pre-existing, not counted: test name `test_t103_ac1_ac4_..._six_rules_...` (round 1 P3b). Startup-reads check: N/A (the Supervisor implemented in `[admin]` mode; no implementer spawn). Safe fixes applied: none (reviewer may edit only this file).
