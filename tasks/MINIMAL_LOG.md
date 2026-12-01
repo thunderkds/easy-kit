@@ -4,6 +4,25 @@
 > new record directly under this note. On first use, the Supervisor creates `tasks/MINIMAL_LOG.md` from
 > this template and deletes the example comment. The same block is the Supervisor's final chat message.
 
+## T407 — No private repo name or home folder path in the published scripts · minimal
+Mode: auto
+**Asked:** "Work only ticket T407; when it is done, stop and pick no other ticket. Merge locally only, do not push; origin is the public repo. [admin]"
+**Decisions:**
+1. Track minimal — RULE: docs/claude-md/tracks.md `## Track rule` (C1, Risk Low, no UI, no user data, one session); the Stage 2 guide `tasks/TASK_GUIDE_T407.md` already existed and was followed as the spec
+2. `locus_of` names a record `main-checkout` when its summary holds the folder name of the project root the script already resolves (`$CLAUDE_PROJECT_DIR`, else `__file__`), not the literal repo name — FACT: scripts/memory_usage_report.py:14 "The trace directory is resolved off `$CLAUDE_PROJECT_DIR` when set"
+3. No edit under `.claude/hooks/`: the hook test's main-checkout fixture is never asserted as `main-checkout`, and the file passes unchanged — FACT: .claude/hooks/tests/test_memory_usage_report.py:177 "assert \"worktree:t900\" in out"
+4. The new scan also flags the local `/pets/` layout, so the docstring and comment examples became `/wt-t0NN/` and `/<parent>/`, `/<repo>/` — RULE: tasks/TASK_GUIDE_T407.md AC 2
+5. No active-task state file written (step 1 of the minimal flow): the owner forbids writes under `.claude/hooks/.state/` from a worktree session — RULE: owner instruction in this repo's memory (worktree session cannot [admin] merge)
+**Checked:**
+- New test `tests/test_t407_published_scripts_clean.py` (8 tests: scan of `scripts/` and `plugin/scripts/`, 5 planted-leak cases, the `locus_of` root test) — 3 failed before the change (5 leaks in `scripts/memory_usage_report.py`, lines 28, 46, 47, 48, 112; locus returned `unknown`), 8 pass after
+- Guide command: `python3 -B -m pytest tests/test_t407_published_scripts_clean.py tests/test_repo_name.py .claude/hooks/tests/test_memory_usage_report.py -q -p no:cacheprovider` — `25 passed`
+- Suite: `python3 -B -m pytest -q -p no:cacheprovider tests .claude/hooks/tests` — `5 failed, 9255 passed, 7 skipped, 496 subtests passed in 578.60s`; 4 are the known `main` failures (`test_board_triage`, `test_agent_guide_dedup`, `test_kanban_section_parsing`, `test_merge_gate_guard`, same as T406); the 5th, `test_memory_usage_report.py::test_script_does_not_touch_the_real_repository`, compares `git status` with a snapshot taken at import, and the board row was edited during the run; it passes alone and with its file (`25 passed` above)
+- Real run: `CLAUDE_PROJECT_DIR=<main checkout> python3 -B scripts/memory_usage_report.py` against the real event trace, old (`main`) and new script — both rc 0, 457 lines, `diff` empty; section 2 prints `main-checkout            63` (auto-checked, not /verify)
+- Simplify: skipped: under 20 lines
+**Files:** `scripts/memory_usage_report.py`, `tests/test_t407_published_scripts_clean.py`, `tests/test_repo_name.py`, `PROJECT_KANBAN.md`, `tasks/MINIMAL_LOG.md`
+**Memory:** nothing new
+**Not done:** merge (admin: after the auto verify pass); auto verify: running (T182)
+
 
 ## T391 — ux-evaluate never takes the 375px screenshot with easy-ui · minimal
 Mode: auto

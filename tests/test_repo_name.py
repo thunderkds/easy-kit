@@ -34,8 +34,6 @@ VERCEL_HOST = OLD + ".vercel.app"
 ALLOWED = {
     ("setup.sh", "${_user}/" + OLD + ".git"):
         "fork fallback: a fork made before the rename still carries the old name",
-    ("scripts/memory_usage_report.py", OLD):
-        "the local checkout folder's name in recorded event traces, not the GitHub repo",
     (".claude/hooks/tests/test_memory_usage_report.py", OLD):
         "trace fixture: a local checkout path",
     (".claude/hooks/tests/test_merge_gate_evidence.py", OLD):
