@@ -28,6 +28,10 @@ FILES = {
     "PROJECT_KANBAN.md": "board\n",
     "PROJECT_KANBAN_other.md": "board 2\n",
     "CLAUDE.md": "@AGENTS.md\n",
+    ".env": "KEY=1\n",
+    ".env.prod": "KEY=2\n",
+    "PROJECT_SPEC.md": "spec\n",
+    "PRD.md": "prd\n",
     ".github/workflows/ci.yml": "name: ci\n",
 }
 
@@ -95,6 +99,23 @@ def test_the_published_tree_equals_the_manifest_list(tmp_path):
     assert (out / "src" / "app.py").read_text() == "print('app')\n"
 
 
+@pytest.mark.parametrize("exclusion", ["!src/secret_dev.txt   # a note", "!src/secret_dev.txt codex=x",
+                                       "!src//secret_dev.txt", "!./src/secret_dev.txt", "!src/secret_dev.txt/"])
+def test_an_exclusion_with_a_comment_extra_field_or_odd_spelling_still_excludes(tmp_path, exclusion):
+    # Review round 1 F1, F4: a `!` line reads field 1, and paths are normalised.
+    repo = make_repo(tmp_path, HEAD + "src\n" + exclusion + "\n")
+    res, out = build(repo, tmp_path)
+    assert res.returncode == 0, res.stderr
+    assert tree(out) == {"src/app.py", "src/util.py"}
+
+
+def test_an_included_exclusion_with_a_second_field_still_excludes(tmp_path):
+    repo = make_repo(tmp_path, HEAD + "@include LIST\n", extra={"LIST": "src\n!src/util.py   codex=x\n"})
+    res, out = build(repo, tmp_path)
+    assert res.returncode == 0, res.stderr
+    assert tree(out) == {"src/app.py", "src/secret_dev.txt"}
+
+
 def test_an_untracked_file_under_a_listed_path_is_left_out(tmp_path):
     repo = make_repo(tmp_path, HEAD + "src\n")
     (repo / "src" / "local_only.py").write_text("untracked\n")
@@ -120,7 +141,8 @@ def test_a_whole_repo_entry_leaves_every_dev_record_out(tmp_path):
     got = tree(out)
     for top in (".claude", "tasks", "memory", "agents", ".github"):
         assert not any(p == top or p.startswith(top + "/") for p in got), top
-    for name in ("PROJECT_KANBAN.md", "PROJECT_KANBAN_other.md", "CLAUDE.md"):
+    for name in ("PROJECT_KANBAN.md", "PROJECT_KANBAN_other.md", "CLAUDE.md", ".env", ".env.prod",
+                 "PROJECT_SPEC.md", "PRD.md"):
         assert name not in got
     assert {"src/app.py", "README.md", "docs/guide.md", "PUBLISH_MANIFEST"} <= got
 
@@ -233,6 +255,19 @@ def test_the_default_secret_name_is_used_when_none_is_set(tmp_path):
     repo = make_repo(tmp_path, HEAD + "src\n")
     assert run(repo, "workflow").returncode == 0
     assert "secrets.PUBLISH_MIRROR_TOKEN" in (repo / ".github/workflows/publish-mirror.yml").read_text()
+
+
+def test_the_doc_example_manifest_works_as_printed(tmp_path):
+    # Review round 1 F1: the example's `!` line, with its note, must exclude.
+    with open(os.path.join(REPO_ROOT, "docs", "claude-md", "publish-mirror.md")) as fh:
+        doc = fh.read()
+    example = doc.split("```text\n", 1)[1].split("```", 1)[0]
+    repo = make_repo(tmp_path, "\n".join(l.strip() for l in example.splitlines()) + "\n",
+                     extra={"src/internal/notes.md": "internal\n", "LICENSE": "MIT\n"})
+    res, out = build(repo, tmp_path)
+    assert res.returncode == 0, res.stderr
+    assert "your-name/your-project" in res.stdout
+    assert tree(out) == {"src/app.py", "src/util.py", "src/secret_dev.txt", "README.md", "LICENSE"}
 
 
 # The kit's own manifest -----------------------------------------------------------------------

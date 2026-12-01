@@ -20,7 +20,7 @@ __ON__
 permissions:
   contents: read
 
-concurrency:
+concurrency:  # one run at a time; GitHub keeps only the newest waiting run, so push one tag per release
   group: publish-mirror
   cancel-in-progress: false
 
@@ -45,7 +45,7 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1, pinned: this job holds the token
         with:
           fetch-depth: 0  # brings origin/main for the next check
 
@@ -82,7 +82,7 @@ jobs:
           git -C "$dest" rm -r --quiet --cached --ignore-unmatch -- . >/dev/null
           find "$dest" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           cp -R "$RUNNER_TEMP/release/." "$dest/"
-          git -C "$dest" add -A
+          git -C "$dest" add -A -f  # -f: a published .gitignore must not drop files the build wrote
           if git -C "$dest" diff --cached --quiet; then
             echo "No change since the last release; nothing to push."
             exit 0

@@ -25,7 +25,8 @@ changes nothing for it.
    !src/internal                     # leave this path, and everything under it, out
    ```
 
-   One path per line, relative to the repo root. A folder brings every file under it. `@include FILE`
+   One path per line, relative to the repo root. Each line reads one word (after `@repo`, `!` and the
+   like); the rest of the line is a note. A folder brings every file under it. `@include FILE`
    reads more paths, and `!` lines, from another file (field 1 of each line).
 2. Write the workflow:
 
@@ -48,7 +49,8 @@ changes nothing for it.
 - A file that git does not track.
 - A path under a `!` line.
 - A dev record, unless the manifest names it or a path under it: `.claude/`, `tasks/`, `memory/`,
-  `agents/`, `.github/`, `CLAUDE.md` and any top-level `PROJECT_KANBAN*.md`. A broad line such as `.`
+  `agents/`, `.github/`, `CLAUDE.md`, `PROJECT_SPEC.md`, `PRD.md`, and any top-level
+  `PROJECT_KANBAN*.md` or `.env*`. A broad line such as `.`
   does not bring them in. `.claude/settings.json` on its own line does.
 
 The build copies a link as the file it names. That file must pass the same rules. If it does not, the
@@ -64,7 +66,9 @@ loop. A failed build writes nothing and pushes nothing.
    Add it to the `release` Environment as the secret that `@secret` names. Never add it as a
    repository secret: that skips the Environment's rules.
 4. With `@trigger tag`, add a tag ruleset so only you can create `v*` tags.
-5. Publish: push a `v*` tag on `main` (or push `main`). The job adds one commit to the public repo's
+5. Publish: push a `v*` tag on `main` (or push `main`). Push one tag per release. Runs go one at a
+   time, and GitHub keeps only the newest waiting run, so a tag pushed between two others can be
+   skipped. The job adds one commit to the public repo's
    `main`. If the secret or the public repo is missing, the job stops before it builds or pushes.
 
 ## Roll back

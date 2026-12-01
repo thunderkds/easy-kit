@@ -60,8 +60,11 @@ Ordered steps to ship a release. Commands copy-pasteable.
    ```sh
    git push github main
    git push github vX.Y.Z
-   gh run watch --exit-status "$(gh run list --workflow publish-mirror.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
+   gh run list --workflow publish-mirror.yml --commit "$(git rev-parse vX.Y.Z^{commit})" --json databaseId,status
+   gh run watch --exit-status <databaseId from the line above>
    ```
+   If the list is empty, the run has not started yet: wait a few seconds and list again. Never watch
+   a run of another commit: it would pass for the old tree.
    **Pass condition**: the run ends `completed` with `success` (the Environment's reviewer approves it
    first). Do not start step 4 before that: it would test the OLD `easy-kit` tree and pass.
 

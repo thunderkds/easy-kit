@@ -8,8 +8,9 @@ means the mirror is off and this script changes nothing. Format (docs/claude-md/
     @trigger tag            `tag` (a pushed v* tag publishes; default) or `main` (a push to main)
     @secret NAME            the push-token secret in the `release` Environment (default PUBLISH_MIRROR_TOKEN)
     @include FILE           read more paths (field 1) and `!` lines from FILE, e.g. easy-kit's MANIFEST
-    path                    a file or folder to publish (field 1 of the line)
+    path                    a file or folder to publish
     !path                   leave this path, and everything under it, out
+Every line reads one word after its directive or `!`; the rest of the line is a note.
 
 Commands, run from the repo root:
     python3 scripts/publish_mirror.py build <out_dir>   write the tree to publish into <out_dir>
@@ -18,7 +19,7 @@ Commands, run from the repo root:
 The build publishes only git-tracked files under the listed paths. Links are copied as the files
 they name, and the file a link names must itself pass every rule below, or the build fails by name.
 Dev records never ship unless the manifest names them (the path or a path under them):
-DENY_ZONES and any top-level PROJECT_KANBAN*.md.
+DENY_ZONES and any top-level PROJECT_KANBAN*.md or .env*.
 """
 import fnmatch
 import os
@@ -31,8 +32,8 @@ import tempfile
 MANIFEST_NAME = "PUBLISH_MANIFEST"
 TEMPLATE = "templates/publish-mirror.yml"
 WORKFLOW = ".github/workflows/publish-mirror.yml"
-DENY_ZONES = (".claude", "tasks", "memory", "agents", ".github", ".git", "CLAUDE.md")
-DENY_GLOBS = ("PROJECT_KANBAN*.md",)
+DENY_ZONES = (".claude", "tasks", "memory", "agents", ".github", ".git", "CLAUDE.md", "PROJECT_SPEC.md", "PRD.md")
+DENY_GLOBS = ("PROJECT_KANBAN*.md", ".env*")
 DEFAULT_SECRET = "PUBLISH_MIRROR_TOKEN"
 REPO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$")
 SECRET_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
@@ -49,11 +50,10 @@ class MirrorError(Exception):
 
 
 def check_path(path, where):
-    path = path.rstrip("/") or path
-    parts = path.split("/")
-    if not path or path.startswith("/") or ".." in parts or (path != "." and "." in parts):
+    """Return the path in one spelling (`a//b/`, `./a` -> `a/b`, `a`); refuse one that leaves the repo."""
+    if not path or path.startswith("/") or ".." in path.split("/"):
         raise MirrorError(f"{where}: path '{path}' must be relative and stay inside the repo")
-    return path
+    return os.path.normpath(path)
 
 
 def read_manifest(name=MANIFEST_NAME):
@@ -70,8 +70,8 @@ def read_manifest(name=MANIFEST_NAME):
                 if line.startswith("@"):
                     if not allow_directives:
                         raise MirrorError(f"{where}: an included file holds paths only, not '{line}'")
-                    key, _, value = line[1:].partition(" ")
-                    value = value.strip()
+                    key, *words = line[1:].split()  # one value word: the rest of the line is a note
+                    value = words[0] if words else ""
                     if key == "include":
                         inc = check_path(value, where)
                         if not os.path.isfile(inc):
@@ -81,8 +81,9 @@ def read_manifest(name=MANIFEST_NAME):
                         conf[key] = value
                     else:
                         raise MirrorError(f"{where}: unknown directive '@{key}'")
-                elif line.startswith("!"):
-                    conf["excludes"].append(check_path(line[1:].strip(), where))
+                elif line.startswith("!"):  # field 1, as for a path line: a comment or a column is not the path
+                    field = line[1:].split()
+                    conf["excludes"].append(check_path(field[0] if field else "", where))
                 else:
                     conf["roots"].append(check_path(line.split()[0], where))
 

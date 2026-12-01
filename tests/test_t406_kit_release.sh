@@ -265,11 +265,13 @@ PY
     fail "AC5: the publish step failed"; cat "$WORK/pub.log" >&2
   fi
   # T406: the owner creates the public repo fresh and empty; the first release starts its main.
+  # Review round 1 F3: a published .gitignore must not drop a file the build wrote.
+  mkdir -p "$WORK/rt/release/d"; printf '*.log\n' > "$WORK/rt/release/.gitignore"; echo kept > "$WORK/rt/release/d/a.log"
   git init -q --bare -b main "$B/thunderkds/fresh.git"
   if pub thunderkds/fresh && [ "$(git -C "$B/thunderkds/fresh.git" rev-list --count main)" -eq 1 ]; then
     git clone -q "$B/thunderkds/fresh.git" "$WORK/check-fresh"
     if diff -r -x .git "$WORK/check-fresh" "$WORK/rt/release" >/dev/null; then
-      pass "AC5: the first publish to an empty public repo adds one commit holding the tree"
+      pass "AC5: the first publish to an empty public repo adds one commit holding the whole tree, ignored names too"
     else
       fail "AC5: the first publish to an empty repo holds the wrong tree"
     fi
