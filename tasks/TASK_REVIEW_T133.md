@@ -251,3 +251,67 @@ $ python3 -m pytest tests/test_response_standard.py -q -p no:cacheprovider
 | P3 | `PROJECT_KANBAN.md:13`, `tasks/TASK_GUIDE_T133.md:79,167-170` | Stale locations: the row cites `templates/general-agent-template.md:61` (that is the verbatim rule; the eighth line is `:62`, the ninth `:63`); the guide still names `CLAUDE.md` / `agents/general-agent-template.md` (moved by T173/T183), which is why `lane_check` reports "unpredicted". | 75 | Optional Supervisor touch-up. |
 
 Pre-existing, not counted: test name `test_t103_ac1_ac4_..._six_rules_...` (round 1 P3b). Startup-reads check: N/A (the Supervisor implemented in `[admin]` mode; no implementer spawn). Safe fixes applied: none (reviewer may edit only this file).
+
+---
+
+### Round 4 — Stage 4 re-review on b53df273 (Reviewer)
+
+Fresh-context reviewer, 2026-12-01, HEAD `b53df2736e1dab0c5a5b8929c89e1ff5dd35cd54`. Focus `git diff c54a0129 e33b0c0f` (4 files: `AGENTS.md`, `templates/general-agent-template.md`, `tests/test_agents_md_primary.py`, `tests/test_claude_md_slim.py`); context `main...b53df273` (7 files, adds `PROJECT_KANBAN.md`, `tests/test_response_standard.py`, this file). `Skill({ skill: "code-review" })` run; no security-review (Risk Low). Lane: `lane: C1, 4 files, 13 lines, FITS; unpredicted: AGENTS.md, templates/general-agent-template.md, tests/test_agents_md_primary.py, tests/test_claude_md_slim.py` (guide still names pre-T173/T183 paths; round 4 P3 carried).
+
+**Verdict: PASS with notes.** 0 P0 / 0 P1 / 1 P2 / 1 P3 new (round 4 P3s carried, not re-counted).
+
+**Criteria on the final ninth line** (`AGENTS.md:32` = `templates/general-agent-template.md:63`, byte-identical; `diff` of the 9 rule lines in both files: identical)
+- AC1: `git diff main...b53df273 -- AGENTS.md` is one `-`/`+` pair on the ninth line; lines 1-8 unchanged; 9 rule lines. PASS.
+- AC2 / R3-2: byte-identical in both channels; `AGENTS.md` 196 lines (<= 202); probes exist only in the round 4 wording (mutation below). PASS.
+- AC3 / M3: the line says nothing about Kanban rows, Evidence, `memory/` or commits; "per reply" and "a summary" sit inside the Response Standard, limited to conversation by `AGENTS.md:17-19` and the template's unchanged "Replies only" sentence (`templates/general-agent-template.md:51-53`). PASS.
+- AC4: no clause permits paraphrase; verbatim rule `AGENTS.md:30` unchanged. The `e33b0c0f` cuts ("else" -> "or", ", and if" -> "; if") touch no verbatim wording. PASS.
+- Byte ratchet: `wc -c` branch `AGENTS.md` = 22744, `main` = 22745, `c54a0129` = 22750. Cap 22744 = file size, so `test_byte_cap_fails_one_byte_past_the_cap_with_the_do_this_message` holds (no slack). Comment "-1 byte" is correct vs `main`. PASS.
+- `REPLACED_SPANS` entry (`tests/test_agents_md_primary.py:139-143`): old span = guide R3-1 text, new span = the live line; it hits exactly one base line (`used == 1`, test green). It is tight: restoring the round 3 line makes `test_ac1_...` go RED (mutation below), so it allows only this one edit. PASS.
+
+**Tests (foreground)**
+
+```
+$ python3 -m pytest tests/test_agents_md_primary.py tests/test_claude_md_slim.py tests/test_response_standard.py .claude/hooks/tests/test_agent_guide_dedup.py .claude/hooks/tests/test_vital_slice.py -q -p no:cacheprovider
+.claude/hooks/tests/test_agent_guide_dedup.py:317: AssertionError
+=========================== short test summary info ============================
+FAILED .claude/hooks/tests/test_agent_guide_dedup.py::test_ac5_ac10_out_of_scope_files_are_byte_identical_to_the_baseline[AGENTS.md-ea6ed03e]
+1 failed, 117 passed in 1.27s
+```
+
+The one failure is pre-existing on `main` and waits for the owner (`.claude/hooks/` is off limits in this ticket); not counted against this diff:
+
+```
+$ git show main:AGENTS.md | cmp - <(git show ea6ed03e:AGENTS.md)
+- /proc/self/fd/12 differ: byte 12700, line 142
+```
+
+**Mutation control (guide R3-1 ninth line put back in both files)**
+
+```
+$ grep -c "the only bold text is one sentence" AGENTS.md templates/general-agent-template.md
+templates/general-agent-template.md:1
+AGENTS.md:1
+$ python3 -m pytest tests/test_response_standard.py -q -p no:cacheprovider
+tests/test_response_standard.py:145: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_response_standard.py::test_t133_plain_language_rule_is_in_both_channels
+1 failed, 5 passed in 0.03s
+$ python3 -m pytest tests/test_agents_md_primary.py tests/test_claude_md_slim.py -q -p no:cacheprovider
+FAILED tests/test_agents_md_primary.py::test_ac1_agents_md_carries_every_base_claude_md_line_in_order
+FAILED tests/test_claude_md_slim.py::test_agents_md_is_at_most_22569_bytes - ...
+2 failed, 17 passed in 0.81s
+$ git checkout -- AGENTS.md templates/general-agent-template.md
+$ git status --short
+(clean)
+$ python3 -m pytest tests/test_response_standard.py -q -p no:cacheprovider
+6 passed in 0.02s
+```
+
+**Findings**
+
+| Sev | File:line | Finding | Conf | Action |
+|---|---|---|---|---|
+| P2 | `PROJECT_KANBAN.md:13` | Stale board note (stale-reference sweep): the T133 row still says "Paused — the AGENTS.md byte pin `T070_BASELINE_REF` ... must move" and "Reviewer, auto verify and merge not run". The review file now records the pin as pre-existing on `main` and waiting for the owner (`:24`), and two Reviewer runs exist. Same claim the round 4 P2 fixed in this file, still live on the board. | 100 | Supervisor: rewrite the row's round 4 note (pin red on `main` too, owner decides outside T133; Reviewer PASS with notes) before the session ends. |
+| P3 | `AGENTS.md:32`, `templates/general-agent-template.md:63` | `e33b0c0f` changed "(else a summary line)" to "(or a summary line)". "else" made the summary a fallback when there is nothing to decide; "or" reads as a free alternative, so a reply with a pending decision may bold a summary instead. Small meaning shift made to save bytes. | 75 | Owner checks it in the `/verify` A/B (does the bold sentence name the decision when one exists?); no change asked for here. |
+
+Carried from round 4 (unchanged by `e33b0c0f`, not re-counted): P3 omission path for "N more"; P3 dropped "split a long sentence" (auto decision 3); P3 stale guide paths. Pre-existing, not counted: test names `test_t103_ac1_ac4_..._six_rules_...` and `test_agents_md_is_at_most_22569_bytes` (cap is now 22744). Startup-reads check: N/A (no implementer spawn). Safe fixes applied: none (reviewer may edit only this file).
