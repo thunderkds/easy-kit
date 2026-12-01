@@ -136,6 +136,11 @@ REPLACED_SPANS = [
     # T405 (owner decision 3, 2026-11-30): the hot-tier budget text states the live
     # `HOT_TIER_CHAR_BUDGET` (42,000), a stale-reference fix, not a raise.
     ("(≤50,000 characters — a ratchet,", "(≤42,000 characters — a ratchet,"),
+    # T133 round 4 (owner decision 2026-11-30, TASK_GUIDE_T133): the ninth Response Standard line is
+    # reworded in place (bold labels, silent omissions, an inverted summary fact). Pinned by
+    # `tests/test_response_standard.py`.
+    ('the only bold text is one sentence — the thing to decide or do (else a one-line summary); show at most three items, and if you leave any out, say how many and offer them; split a long sentence rather than cut it, keeping every number and "not/only/unless".',
+     'bold exactly one sentence, what to decide or do (else a summary line), never a label or an item\'s first words; list at most 3 items; if more exist, end with "N more — want them?"; a summary keeps who did or said what, every number and "not/only/unless".'),
 ]
 AC6_HEADING = re.compile(r"^## .*cannot enforce", re.IGNORECASE)
 # T178: the one later section allowed outside the opening block and the AC 6 section. Its
