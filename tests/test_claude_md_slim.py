@@ -40,7 +40,9 @@ RAW = (ROOT / "AGENTS.md").read_bytes()
 # sentence (TASK_GUIDE_T356 AC 3; the brain's choice of 2026-11-30, owner away). The full rule lives in
 # docs/claude-md/tracks.md `## Middle track`; no other text was cut, because a cut would change doctrine this task
 # does not own. Measured on branch feat/t356-middle-track.
-AGENTS_MD_BYTE_CAP = 22745
+# T133 round 4: lowered 22745 -> 22744 (-1 byte): the ninth Response Standard line is reworded in place
+# (owner decision 2026-11-30, TASK_GUIDE_T133); the ratchet moves down.
+AGENTS_MD_BYTE_CAP = 22744
 
 
 def _norm(t: str) -> str:
