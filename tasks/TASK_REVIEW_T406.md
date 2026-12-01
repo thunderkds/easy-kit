@@ -55,7 +55,7 @@ users hold the old `easy-kit` history; the new history is unrelated, so they may
 | Verification command run | ☑ pass | `python3 scripts/publish_mirror.py build <out>` on easy-kit: `wrote … (361 files) for thunderkds/easy-kit`, no links in the tree, no `.claude/hooks/tests`; `python3 scripts/publish_mirror.py workflow`: `wrote .github/workflows/publish-mirror.yml (thunderkds/easy-kit, trigger tag, secret EASY_KIT_RELEASE_TOKEN)` |
 | Negative cases hold | ☑ pass | Each guard broken in `scripts/publish_mirror.py`, then the pytest file run (file restored after each): link target unchecked `6 failed`; link target rules unchecked `5 failed`; exclusions ignored `4 failed`; deny zones ignored `1 failed`; untracked files shipped `1 failed`; link loop ignored `1 failed`; secret name unchecked `1 failed` |
 | verify | ☐ pass / ☐ fail / ☐ N/A | |
-| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | Reviewed the 14 files of `main...e025b211` and their direct readers only: `scripts/publish_mirror.py`, `templates/publish-mirror.yml`, `PUBLISH_MANIFEST`/`MANIFEST`, `setup.sh` (`refresh_publish_mirror`), `ci.yml`, RUNBOOK, docs. Ran the two guide commands (`28 passed`; `23 passed, 0 failed`) plus the suites that read `setup.sh`/`MANIFEST`/docs: `test_manifest_exclusions.sh` 8, `test_setup.sh` 21, `test_update.sh` 38, `test_install_update_smoke.sh` 9, `test_harness_projection.sh` 41, `test_shellcheck_clean.sh`, `test_ci_wires_shell_suites.py` 5, `test_docs_match_installer.py` 6, `test_runbook_plugin_check.py` 4, `test_readme_slim.py` 5: all pass. Hostile runs in a scratch folder only; nothing pushed. Verdict in Review round 1: FAIL (one P1). Round 2 (commit `0556cf4b`): re-read `scripts/publish_mirror.py`, `templates/publish-mirror.yml`, `.github/workflows/publish-mirror.yml`, `RUNBOOK.md` step 3, `docs/claude-md/publish-mirror.md` and the two T406 test files (the diff `e025b211..0556cf4b`, 8 files) and their direct readers. Re-ran `35 passed in 2.62s` (pytest) and `23 passed, 0 failed` (shell); `test_manifest_exclusions.sh` 8, `test_setup.sh` 21, `test_shellcheck_clean.sh` PASS, 20 pytest tests in `test_ci_wires_shell_suites.py`, `test_docs_match_installer.py`, `test_runbook_plugin_check.py`, `test_readme_slim.py`: all pass. Each round-1 fix broken in a scratch clone (committed there, nothing pushed). Verdict in Review round 2: PASS (no P0/P1; one P2, three P3) |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | Reviewed the 14 files of `main...e025b211` and their direct readers only: `scripts/publish_mirror.py`, `templates/publish-mirror.yml`, `PUBLISH_MANIFEST`/`MANIFEST`, `setup.sh` (`refresh_publish_mirror`), `ci.yml`, RUNBOOK, docs. Ran the two guide commands (`28 passed`; `23 passed, 0 failed`) plus the suites that read `setup.sh`/`MANIFEST`/docs: `test_manifest_exclusions.sh` 8, `test_setup.sh` 21, `test_update.sh` 38, `test_install_update_smoke.sh` 9, `test_harness_projection.sh` 41, `test_shellcheck_clean.sh`, `test_ci_wires_shell_suites.py` 5, `test_docs_match_installer.py` 6, `test_runbook_plugin_check.py` 4, `test_readme_slim.py` 5: all pass. Hostile runs in a scratch folder only; nothing pushed. Verdict in Review round 1: FAIL (one P1). Round 2 (commit `0556cf4b`): re-read `scripts/publish_mirror.py`, `templates/publish-mirror.yml`, `.github/workflows/publish-mirror.yml`, `RUNBOOK.md` step 3, `docs/claude-md/publish-mirror.md` and the two T406 test files (the diff `e025b211..0556cf4b`, 8 files) and their direct readers. Re-ran `35 passed in 2.62s` (pytest) and `23 passed, 0 failed` (shell); `test_manifest_exclusions.sh` 8, `test_setup.sh` 21, `test_shellcheck_clean.sh` PASS, 20 pytest tests in `test_ci_wires_shell_suites.py`, `test_docs_match_installer.py`, `test_runbook_plugin_check.py`, `test_readme_slim.py`: all pass. Each round-1 fix broken in a scratch clone (committed there, nothing pushed). Verdict in Review round 2: PASS (no P0/P1; one P2, three P3)Round 3 (commit `51b89b40`): re-read the diff `152a1558..51b89b40` (4 files: `scripts/publish_mirror.py` `plan_files` and `read_paths`, `docs/claude-md/publish-mirror.md`, `tests/test_t406_publish_mirror.py`, the review file) and the real easy-kit build through `@include MANIFEST`. Re-ran `40 passed in 2.54s` (pytest) and `23 passed, 0 failed` (shell); `test_manifest_exclusions.sh` 8, `test_setup.sh` 21, 20 pytest tests in `test_ci_wires_shell_suites.py`, `test_docs_match_installer.py`, `test_runbook_plugin_check.py`, `test_readme_slim.py`: all pass. F8, F9, F10 each broken in a scratch clone (scratch commit, nothing pushed). Verdict in Review round 3: PASS (no P0/P1/P2; two P3) |
 | Full smoke suite still green (no regression) | ☑ pass | `python3 -m pytest -q -p no:cacheprovider tests .claude/hooks/tests` on the branch (started at `badde5ce`): `4 failed, 9236 passed, 7 skipped, 496 subtests passed in 654.86s`. The same 4 fail on a clean clone of `main` at `08c14136` (`4 failed, 131 passed` over their 4 files), so none comes from T406: `test_board_triage.py::test_every_not_done_repo_guide_is_complete` (names T021, T023, T024, T404; T406 no longer after the guide headings `e025b211`), `test_agent_guide_dedup.py::test_ac5_ac10_…[AGENTS.md-ea6ed03e]`, `test_kanban_section_parsing.py::test_find_kanban_section_on_real_current_board`, `test_merge_gate_guard.py::test_the_allowlist_names_the_tasks_that_own_rules_in_the_gate` (the T405 hand-offs to T404 and similar). After the round-2 fixes: `tests/test_t406_publish_mirror.py` 40 passed; `tests/test_t406_kit_release.sh` re-run below |
 | **Companion score (easy-verifier)** | ☑ N/A | not run (optional) |
 | **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | no UI component |
@@ -201,3 +201,56 @@ The same happens with a typo (`!src/Internal`, `!src/intern`) and with `!#note`.
 - F10 fixed for the pin (F5): `test_every_action_in_the_token_job_is_pinned_to_a_commit`. F2 (RUNBOOK `--commit`) and the F7 doc sentence stay untested prose.
 - F5 SHA: `git ls-remote https://github.com/actions/checkout 'refs/tags/v4*'` printed `34e114876b0b11c390a56381ad16ebd13914f8d5	refs/tags/v4.3.1` (a lightweight tag, no `^{}` line).
 - F11 accepted (P3): the `.env*` rule is top-level only, as the doc says; a `!` line covers a nested one.
+
+---
+
+## Review round 3
+
+Reviewer: fresh context, commit `51b89b400ce6744eea4ed13aeed432dffb9128d1`, Risk High (`code-review` and `security-review` criteria applied to the diff `152a1558..51b89b40`, bounded to its blast radius: `scripts/publish_mirror.py`, its doc, its test file, and the easy-kit build that reads `MANIFEST` through `@include`).
+
+**Verdict: PASS** — F8, F9 and F10 are fixed and each is guarded by a test that fails when the fix is undone. The F8 check does not break the real easy-kit build. No P0, P1 or P2. Two P3 notes, none blocks an Acceptance Criterion.
+
+### Round-2 findings, re-checked at `51b89b40`
+
+| # | Sev | State | Evidence at this commit |
+|---|-----|-------|-------------------------|
+| F8 | P2 | fixed | `scripts/publish_mirror.py:133-135`: every exclusion must match a tracked file, or the build fails with `exclusion '!<path>' matches no tracked file: fix or remove the line`. Hostile runs in a scratch repo: `!src/Internal`, `!#note`, `!src/no_such_file`, `!src/Nope` (from an `@include` file) all exit 1 and write no folder. `!src/internal  # ok` still excludes the folder. Doc updated (`publish-mirror.md:50-51`). |
+| F9 | P3 | fixed | `scripts/publish_mirror.py:73-74`: `@`, `@<TAB>`, `@<NBSP>`, `@<U+3000>` and `@<0x1c>` each end in `empty directive '@'` (rc 1, no traceback). `strip()` and `split()` use the same whitespace set, so no spelling slips past the check into the unpack. |
+| F10 | P3 | fixed for F5 only | `test_every_action_in_the_token_job_is_pinned_to_a_commit` reads `templates/publish-mirror.yml`. The generated `.github/workflows/publish-mirror.yml` is covered by the "workflow is current" test. The RUNBOOK `--commit` step (F2) and the F7 doc sentence stay unguarded prose, as the Supervisor recorded. |
+| F11 | P3 | accepted | Documented as top-level only; a `!` line covers a nested `.env`. Unchanged. |
+
+### F8 against a legitimate build
+
+- Real build at `51b89b40`: `publish_mirror: wrote … (363 files) for thunderkds/easy-kit`, rc 0. `MANIFEST` holds one `!` line, `!.claude/hooks/tests`, and `git ls-files -- .claude/hooks/tests` lists 113 tracked files, so the check passes and the folder stays out.
+- The publish job builds from a checkout of the tag, where every tracked file exists, so the check sees the same set as a local run.
+- A `!` path that is tracked but outside every root (for example `!.gitignore` under root `src`) passes and does nothing, which is harmless.
+- `!.` passes (it matches every tracked file).
+
+### Break-it check (scratch clone, committed there, nothing pushed)
+
+| Fix undone | pytest | shell suite |
+|------------|--------|-------------|
+| F8: the exclusion check replaced by `pass` | `3 failed, 37 passed` (the three `test_an_exclusion_that_matches_no_tracked_file_fails_the_build` cases) | `23 passed` (not its job) |
+| F9: the `empty directive` check removed | `1 failed, 39 passed` (`test_a_bad_manifest_is_refused_by_name[...-empty directive]`) | not run |
+| F10: pin back to `@v4` in the template | `2 failed, 38 passed` (the pin test and the "workflow is current" test) | not run |
+| F10: pin back to `@v4` in the generated workflow only | `1 failed, 39 passed` (the "workflow is current" test) | `23 passed` |
+
+### New findings
+
+**F12 — P3 — an exclusion that names a git-ignored folder now fails the build, and the message does not say why.** Repro (scratch repo, `.gitignore` holds `dist/`, `dist/x` is untracked):
+```
+printf '@repo a/b\nsrc\n!dist\n' > PUBLISH_MANIFEST
+python3 scripts/publish_mirror.py build out   # rc 1: exclusion '!dist' matches no tracked file: fix or remove the line
+```
+The failure is by design (the doc says so) and fails closed, but an owner who adds `!dist` "to be safe" gets an error for a folder that is already out because git does not track it. Fix if wanted: add "(git does not track it, so it is already left out)" to the message. No action needed for the release.
+
+**F13 — P3 — a build that leaves no file is accepted.** `!.` (or a `!` set that covers every root) gives `wrote out (0 files)` with rc 0. This is not in the round-2 diff; it is the same family as F8 (a manifest that publishes something other than the owner meant). I did not run the workflow on an empty tree; if it commits that tree, the public repo is emptied. Consider refusing a plan of 0 files in `build()`.
+
+### Checked and found sound
+
+- No new path from a manifest value to the YAML; the new code reads and refuses, and never writes a manifest value.
+- The exclusion check runs before any file is copied, so a refused build leaves no stage folder (`not out.exists()` is asserted).
+- Token handling and link rules are untouched by this diff (`git diff 152a1558..51b89b40` holds no change to `templates/publish-mirror.yml`, `setup.sh` or the workflows).
+- Test commands: `python3 -m pytest -q tests/test_t406_publish_mirror.py` → `40 passed in 2.54s`; `bash tests/test_t406_kit_release.sh` → `23 passed, 0 failed`.
+
+`Startup reads: PROJECT_SPEC.md (not re-read: nothing in the diff touches it), templates/general-agent-template.md (not re-read), tasks/TASK_GUIDE_T406.md (not re-read: unchanged since round 2; AC list taken from round 1), tasks/TASK_REVIEW_T406.md, scripts/publish_mirror.py, templates/publish-mirror.yml, .github/workflows/publish-mirror.yml, PUBLISH_MANIFEST, docs/claude-md/publish-mirror.md, tests/test_t406_publish_mirror.py, git diff 152a1558..51b89b40`
