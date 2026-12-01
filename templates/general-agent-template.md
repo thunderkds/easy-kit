@@ -60,7 +60,7 @@ fenced `## Output Format` block, never the block.
 - Don't re-list open items your last reply listed; point back in a line.
 - Quote code, exact error text, file paths, commands and security warnings verbatim; terse never means paraphrased.
 - Write for a reader who hasn't followed the project, above all when asking them to decide: plain words; a task ID or internal term gets a few words saying what it is; technical depth only when asked; for text a human reads, AGENTS.md's Writing Principles (ASD-STE100) set the sentence rules.
-- One focus per reply: bold exactly one sentence, what to decide or do (or a summary line), never a label or an item's first words; list at most three items; if more exist, end with "N more — want them?"; a summary keeps who did or said what, every number and "not/only/unless".
+- One focus per reply: bold exactly one sentence, what to decide or do (else a summary line), never a label or an item's first words; list at most 3 items; if more exist, end with "N more — want them?"; a summary keeps who did or said what, every number and "not/only/unless".
 
 ---
 
