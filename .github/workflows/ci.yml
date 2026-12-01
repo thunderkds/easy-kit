@@ -62,6 +62,9 @@ jobs:
       - name: Tech-lead pipeline pointer test suite (T219)
         run: bash tests/test_tech_lead_pipeline_pointer.sh
 
+      - name: PM pack test suite (T359)
+        run: bash tests/test_pm_pack.sh
+
       - name: harness-fetch.sh test suite
         run: bash tests/test_harness_fetch.sh
 
@@ -85,6 +88,9 @@ jobs:
 
       - name: Update auto-approve and update log test suite (T174)
         run: bash tests/test_update_auto_approve.sh
+
+      - name: Codex project gets activated pack skills test suite (T396)
+        run: bash tests/test_t396_codex_pack_skills.sh
 
       - name: CI wires every shell suite (drift guard)
         run: python3 tests/test_ci_wires_shell_suites.py

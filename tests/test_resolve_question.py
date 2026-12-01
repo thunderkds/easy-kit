@@ -50,8 +50,13 @@ def _step(word: str) -> str:
     raise AssertionError(f"no workflow step heading contains {word!r}")
 
 
+SCANNER_REF = ROOT / "skills" / "resolve-question" / "references" / "scanner.md"
+
+
 def _scanner_template() -> str:
-    m = re.search(r"Scanner prompt template.*?```\n(.*?)```", _skill(), re.S)
+    """The fenced template in references/scanner.md (T358 moved it out of SKILL.md for the 8 KB cap)."""
+    assert SCANNER_REF.is_file(), "skills/resolve-question/references/scanner.md does not exist"
+    m = re.search(r"```\n(.*?)```", SCANNER_REF.read_text(encoding="utf-8"), re.S)
     assert m, "no fenced Scanner prompt template"
     return m.group(1)
 
@@ -84,11 +89,10 @@ def test_ac3_supervisor_citation_skips_scanners():
 
 
 # AC 4 -------------------------------------------------------------------------------------
-def test_ac4_two_or_three_explore_scanners_with_distinct_areas():
+def test_ac4_explore_scanners_by_risk_with_distinct_areas():
     body = _step("Scan")
     assert 'subagent_type: "Explore"' in body
-    assert "2 Scanners in one turn" in body
-    assert "3 for a Medium/High risk task" in body
+    assert "Low, 2; Medium, 3; High, 5 Scanners in one turn" in " ".join(body.split())  # T358
     for area in ("`scripts/`", "`.claude/hooks/`", "`skills/*/scripts/`",       # (a) code
                  "`docs/`", "`memory/`", "`templates/`", "`agents/`",            # (b) docs
                  "`skills/*/SKILL.md`", "`PROJECT_SPEC.md`",

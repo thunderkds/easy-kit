@@ -48,16 +48,28 @@ Board row (registered 2026-11-30 [ticket], owner: "Register one Todo ticket for 
 
 ### Owner decisions (record before start)
 
-1. **`memory/MEMORY.md` over budget (#4–8).** The fix is a `/compact-memory` pass to ≤42,000 chars. `memory/` writes are Supervisor-only, and the pass flags entries for human approval. **Chosen**: OPEN.
-2. **Edits under `.claude/hooks/tests/` (#4–10).** The ticket window writes test files there (no hook behaviour change). **Chosen**: OPEN — the owner says yes, or does these edits.
-3. **Stale budget text.** `AGENTS.md:188` and `docs/claude-md/memory-write-protocol.md:6,19` still say "≤50,000 characters"; the tests and the last ratchet (`d99976dd`) say 42,000. Recommended: change the doc text to 42,000 (a stale-reference fix, not a raise). **Chosen**: OPEN.
+1. **`memory/MEMORY.md` over budget (#4–8).** The fix is a `/compact-memory` pass to ≤42,000 chars. `memory/` writes are Supervisor-only, and the pass flags entries for human approval. **Chosen** (owner, 2026-11-30): yes — run `/compact-memory` to bring `memory/MEMORY.md` to ≤42,000 characters; the owner approves each change in the ticket pane.
+2. **Edits under `.claude/hooks/tests/` (#4–10).** The ticket window writes test files there (no hook behaviour change). **Chosen** (owner, 2026-11-30): allowed — the ticket window may edit test files under `.claude/hooks/tests/` only; never hook code, `.claude/settings*.json` or any other file under `.claude/hooks/`.
+3. **Stale budget text.** `AGENTS.md:188` and `docs/claude-md/memory-write-protocol.md:6,19` still say "≤50,000 characters"; the tests and the last ratchet (`d99976dd`) say 42,000. Recommended: change the doc text to 42,000 (a stale-reference fix, not a raise). **Chosen** (owner, 2026-11-30): yes — change `AGENTS.md` and `docs/claude-md/memory-write-protocol.md` to say 42,000.
+
+**Owner update (2026-11-30, mid-task, supersedes decision 2):** "no settings or hook changes. Fix every failure you can without them; for any test that needs a hook or settings change, leave it failing, list it with the reason in your report for T404, and finish the rest." The auto-mode check then refused an edit under `.claude/hooks/tests/`, so this task treats all of `.claude/hooks/` (test files included) as off-limits from that point. The one earlier edit there (`test_merge_gate_guard.py`, commit `2ddfce54`, made under decision 2) stays on the branch; the owner decides whether to keep it.
+
+### Hand-off to T404 (tests that need a change under `.claude/hooks/`)
+
+Left failing on this branch, by the owner's rule above:
+
+| Test | Cause | Fix T404 needs |
+|------|-------|----------------|
+| `.claude/hooks/tests/test_agent_guide_dedup.py::test_ac5_ac10_out_of_scope_files_are_byte_identical_to_the_baseline[AGENTS.md-ea6ed03e]` | T405's owner decision 3 changed `AGENTS.md:188` (50,000 → 42,000) at `ff768b8c`; the test pins `AGENTS.md` byte for byte to `T070_BASELINE_REF = "ea6ed03e"` | repoint `T070_BASELINE_REF` to `ff768b8c` (or the merge's AGENTS.md commit) with a `# REPOINTED AGAIN by T405` comment, as every earlier AGENTS.md edit did |
+| `.claude/hooks/tests/test_merge_gate_guard.py::test_the_allowlist_names_the_tasks_that_own_rules_in_the_gate` (#9) | `AUTHORISED_TASKS` in `.claude/hooks/tests/merge_gate_guard.py` gained T346, T348, T380, T379, T205, T325, T401; the pinned tuple in the test did not. T405's repin (`2ddfce54`) was handed back by owner decision (`5967b4ec`) so the branch touches nothing under `.claude/` | repin the tuple to `AUTHORISED_TASKS` and add one `# Txxx added (tasks/TASK_GUIDE_Txxx.md names the gate: …)` comment per new ID; each ID already has its `#   Txxx —` rule line |
+| `.claude/hooks/tests/test_kanban_section_parsing.py::test_find_kanban_section_on_real_current_board` | fails on `main` too (not T405): board commit `cb87915b` added the heading `### In Progress (blocked)`; `find_kanban_section` in `.claude/hooks/pre_agent_validate_guide.py:121` returns `None` for T378's row under it, while the test reads that row as `In Progress` | the resolver (hook code) reads `### In Progress (blocked)` rows as In Progress, or the board heading changes (owner's call) |
 
 ### Requirement Fidelity Gate (sign off BEFORE implementation)
 
 - [x] Restated intent matches the board row's "Done when"
 - [x] Domain terms align with `PROJECT_SPEC.md` (hot tier, ratchet, merge gate)
 - [x] Every Acceptance Criterion traces to a row of the failure table
-- [ ] Owner decisions 1–3 recorded above
+- [x] Owner decisions 1–3 recorded above
 
 ---
 
@@ -166,7 +178,7 @@ No new feature, so no new behaviour test. Each fixed test is its own oracle: it 
 
 ## Completion Checklist
 
-- [ ] Owner decisions 1–3 recorded
+- [x] Owner decisions 1–3 recorded
 - [ ] Implementation done
 - [ ] Self-review: `Skill({ skill: "code-review" })` run
 - [ ] Security review: `Skill({ skill: "security-review" })` run (Medium risk)

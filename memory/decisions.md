@@ -3076,3 +3076,63 @@ Second half of the "add this one to the detail docs" request (T311 made the data
 **Trap**: a lookahead form of the 32+ run regex was quadratic: a 100,000-character paste hung `init` for 69 s. Find the runs, then test each for a digit. A display name of 32+ characters with a digit is refused (option B, accepted).
 **Files**: scripts/board_sync.py, tests/test_t395_key_checks.py
 
+## Index lines moved from MEMORY.md (T405, 2026-11-30)
+
+Moved word for word by the T405 `/compact-memory` pass to bring the hot tier to ≤42,000 characters; the owner approved all four groups (old merge records T024–T122 and five superseded facts). The full entries they point to are above in this file or in `learnings.md`.
+
+- [v2 is the working branch, main frozen](decisions.md) — from 2026-08-25 all work lands on `v2`
+- [T031/T032/T033 merged: the direct-install trio](decisions.md) — shared lib/harness-fetch.sh + per-file harness-lock.json + hash-lock update
+- [T024/T026 merged: two merge-gate regex fixes](decisions.md) — agent-field extraction, and the template's own example verify row (2 compounding bugs)
+- [T034/T035/T036 merged: install-era QA, README, and the silently-red CI](decisions.md) — smoke-install.sh had been red for 3 days across 5+ merged PRs
+- [T039 merged: CLAUDE.md Skills-vs-Agents dedup](decisions.md) — 580→536 lines; kept only what the harness does not already auto-inject
+- [T043 merged: structural task attribution](decisions.md) — lib/task_context.py:resolve_task_id()
+- [T046 merged: `Pattern reference` advisory field](decisions.md) — one TASK_GUIDE field naming an existing file to imitate
+- [T078 merged: Agent Skills spec written down and enforced](decisions.md) — 30 skills conformed by accident
+- [T079 merged: description triggering + instruction patterns](decisions.md) — `write-better-skill/references/{descriptions,instruction-patterns}.md` behind context pointers
+- [T080 merged: the skill contract is discoverable from the README](decisions.md) — 8-line contract in `## Custom Skills`, pointer-not-copy
+- [T082 merged: untrusted-content trust boundary](decisions.md) — rules live in `docs/claude-md/untrusted-content-boundary.md`
+- [T090 merged: provider adapters, split by mandate](decisions.md) — `CLAUDE.md` stayed primary until T173
+- [The hot-tier budget is stated as 50,000 in 5 places, enforced at 45,000](learnings.md) — broke `main`
+- [T083 merged: landing site with test-enforced rosters](decisions.md) — plain HTML/CSS, no build
+- [T084 merged: Vercel static deploy config](decisions.md) — `outputDirectory: site`, no build; `.vercelignore` allowlist; deploy stays operator-run.
+- [T085/T087 merged: README 477→55 + site carries what it points at](decisions.md) — T081 closed
+- [T088 merged: PACK.md flag form + agreement test](decisions.md) — five docs told users `--pack <name>`
+- [T092 merged: the cache finding reaches the spawn assembler](decisions.md) — DDR-0004's "size is ~free, count is the lever" now reaches `craft-spawn-prompt`
+- [T093 merged: bold cross-refs no longer shadow the board resolver](decisions.md) — anchored to a row's own ID
+- [T091 merged: the Staleness Guard describes the channel it guards](decisions.md) — names `CLAUDE.md` + both adapters + the conformance test
+- [Packs are additive-only, core unchanged](decisions.md) — pack agents/skills symlink alongside core; never replace core resources
+- [Pack install: --pack=<name> flag or interactive prompt](decisions.md) — no packs in non-interactive mode by default; users opt in explicitly
+- [T075 merged: budget mutation decoupled from file size; ratchet 45,000](decisions.md) — `test_ac10` now cycles until it breaches and asserts it achieved that
+- [T049 merged: CLAUDE.md split 565→198 lines, 2026-08-04](decisions.md) — 5 docs/claude-md/ files
+- [T052 merged: Stuck-Loop Escalation checkpoint, 2026-08-04](decisions.md) — diagnose STOPs after 2 disproven hypotheses
+- [T030 done: DDR-0002 retires measure-first token instrument, 2026-08-05](decisions.md) — 2nd instrument failure
+- [T045/T040/T041 batch merged, 2026-08-03](decisions.md) — 3 disjoint-file P1s on one branch: Kanban regex, token-audit generator, 7-rung ladder
+- [T048 done: hook suite isolated from ambient active-task state](decisions.md) — StateFileOverride at BOTH entry points
+- [T064 merged: reviewer sections split out of the implementer's guide](decisions.md) — Demonstration + Evidence move to TASK_REVIEW_Txxx.md
+- [T066 merged: dedupe the startup read set toward the guaranteed channel](decisions.md) — consolidation went INTO the role guides, not the shared template
+- [T065 merged: honest memory channel + a gate that measures cost](decisions.md) — MEMORY.md passed as a path, not a verbatim paste
+- [T053+T055 pushed, 2026-08-06](decisions.md) — Demonstration block in both guide flavors; bugfix Evidence 3→12 rows. Pushed, not merged, no PR
+- [T056 merged: session-scoped step counters + TTL expiry](decisions.md) — step_count_<session>_<task>.txt + 6h TTL, after the guard blocked 3 whole sessions in one day
+- [T054 merged: delivery-report skill + HTML template](decisions.md) — renders a task's Demonstration block
+- [T057 merged: self-clearing step-limit block, default 40→90](decisions.md) — guard deliberately weakened, recorded not hidden
+- [T058 merged: diagnose becomes an evidence-driven instrumentation loop](decisions.md) — Phase 4 becomes a 7-step procedure: NDJSON sink, probe budget
+- [T059 merged: the suite no longer writes to a tracked report](decisions.md) — a test took tmp_path, ignored it, and wiped all 106 entries when run in a worktree
+- [T060 merged: diagnose gains cross-tier boundary instrumentation](decisions.md) — discovery-only boundary inventory
+- [T061 merged: per-spawn cost telemetry captured from the harness's own payload](decisions.md) — Agent records gain a guarded spawn object
+- [T067 merged: diagnose gains a root-cause rule, backward tracing, red flags](decisions.md) — the skill asked agents to REPORT a root cause but never required
+- [T063 merged: what event-trace attributes, and how memory reaches agents](decisions.md) — invalidates the ~10,700-tok-per-spawn premise
+- [T073 merged: the memory hook now tells the truth about tracked files](decisions.md) — a sentence was the defect, not logic
+- [T068 merged: the merge gate can tell a filled `verify` row from a placeholder](decisions.md) — fixed in the matcher, not the template
+- [T070 merged: the three stale Complexity-matrix pointers](decisions.md) — row named 2, sweep found 3
+- [T071 merged: Vital Slice extends Simplicity First](decisions.md) — rank the requested, not just reject the unrequested
+- [T102 merged: the board no longer lies about its own baseline](decisions.md) — README cap 60→75, footer names real canon
+- [T104 merged: the site names v2.0.0](decisions.md) — sidebar/footer parsed from RUNBOOK's Release Log at test time, not hardcoded
+- [T105 merged: the shellcheck gate on main is green again](decisions.md) — 4 findings fixed, `ci.yml` unpinned by user decision, merged with 2 open follow-ups
+- [T106 merged: the README names its release](decisions.md) — v2.0.0 named, Codex skip note, multi-harness framing, live site links
+- [T107 merged: the product is Easy Kit on every surface](decisions.md) — 5 one-line edits; install path and audit trail deliberately untouched.
+- [T109 merged: installer suites + drift guard in CI](decisions.md) — 7 suites + plain-script guard; follow-up open: CI runs no Python tests (~848).
+- [T111 merged to main 2026-09-17](decisions.md) — `feat/easy-kit-one-command` reconciled at `4f766dd`
+- [T118 merged: CI is green again, and the fixture gap is closed](decisions.md) — both builders copy the real `lib/merge-settings.py` before `git add -A`
+- [T115 merged: the installer takes no options](decisions.md) — ADR-0002 shipped
+- [T122 merged: CI is green again](decisions.md) — validate.sh read MANIFEST `!` exclusions as paths; red since 2026-09-22. 0 Stage-4 findings.
+- [T116 merged: packs ship as a dormant catalog](decisions.md) — `packs` in MANIFEST with no dest pair; install_pack/SUPERVISOR_PATH gone, 130 lines removed

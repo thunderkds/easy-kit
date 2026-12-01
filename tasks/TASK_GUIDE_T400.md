@@ -46,7 +46,8 @@ Board row (registered 2026-11-29 [admin]: T390 AC 6-7, dropped by the user's ans
 
 ## Dependencies & Reachability
 
-**Depends on**: T390 — the close-out half and its tests; the same gate readers
+**Depends on**: T404
+> Was T390, folded into T404 on 2026-11-30: the close-out half and its tests; the same gate readers.
 **Entry point**: `failed_companion_rows`
 
 ---

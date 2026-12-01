@@ -46,7 +46,8 @@ Board row (registered 2026-11-29 [admin] from `tasks/TASK_REVIEW_T382.md`): "a s
 
 ## Dependencies & Reachability
 
-**Depends on**: T382 — the same file; round 2 line numbers refer to its branch `fix/t382-silent-writes`
+**Depends on**: T404
+> Was T382, folded into T404 on 2026-11-30: the same file; round 2 line numbers refer to the T382 branch `fix/t382-silent-writes`.
 **Entry point**: `pre_tool_sensitive_path.py`
 
 ---

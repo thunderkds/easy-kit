@@ -39,6 +39,7 @@ The project root **must** contain these folders:
    - packs/ai-agent/ — LLM apps, RAG, MCP servers
    - packs/api/ — REST/gRPC, OpenAPI, auth flows
    - packs/tech-lead/ — top project documents: C4, sequence, journey, ER, risk register, roadmap
+   - packs/pm/ — project scope, roadmap, upkeep of README.md and PROJECT_SPEC.md
    *(Each pack contains agents/ + skills/ + PACK.md. Packs ship inactive; `select-packs` recommends packs from the business domain, and the Supervisor activates one by copying its files into `agents/` and `skills/` after the user approves — ADR-0002.)*
 
 6. `memory/` folder containing:

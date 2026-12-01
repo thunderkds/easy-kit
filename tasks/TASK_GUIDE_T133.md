@@ -73,7 +73,8 @@ all seven current rules and still used undefined shorthand throughout; the user'
 
 ## Dependencies & Reachability
 
-**Depends on**: None — T100, T103 and T127 are Done and merged into this branch.
+**Depends on**: None
+> T100, T103 and T127 are Done and merged into this branch.
 
 **Entry point**: `### Response Standard` (in `CLAUDE.md`) and `## Response Standard` (in `agents/general-agent-template.md`)
 
@@ -232,3 +233,7 @@ Round 2's re-check (`TASK_REVIEW_T133.md`, Round 2 section) failed two targets: 
 
 **Round 3 Stage 5**: same two prompts and the same measures as round 2 (bold spans = 1, items ≤ 3, any omitted item announced with a count, no fact changed).
 
+
+## Owner decision (by the owner, through the brain, 2026-11-30)
+
+"Build it, I verify later": rework the rule after the three failed `/verify` rounds, keep it to replies to the user only, run the Reviewer and auto verify, then stop before the merge. The owner runs the `/verify` A/B on the Supervisor's own replies; the merge waits for that PASS.
