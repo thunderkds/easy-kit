@@ -20,8 +20,8 @@ Mode: auto
 3. Dropped "split a long sentence rather than cut it" from the ninth line: the eighth line already points to the Writing Principles, whose Short Sentences row says "Split a long sentence, but keep its link word … Never drop a number or a 'not'" — FACT: `AGENTS.md` § Writing Principles (ASD-STE100). ⚠ decided for you — please review
 4. Shortened "the thing to decide or do (else a one-line summary)" to "what to decide or do (else a summary line)" so the pair-size guard `test_t069_ac9_report_per_role_pair_size` passes (frontend +627 vs 620 budget before the cut) without moving its baseline — SAFER OPTION: no repoint of a size guard. ⚠ decided for you — please review
 5. Cut 6 more bytes from the ninth line ("(else a summary line)" -> "(or a summary line)", ", and if more exist" -> "; if more exist") and lowered `AGENTS_MD_BYTE_CAP` 22745 -> 22744 in `tests/test_claude_md_slim.py`, at commit `e33b0c0f` — RULE: `tests/test_claude_md_slim.py` "A ratchet moves down by default" (the round 4 line had put `AGENTS.md` at 22750 bytes > 22745).
-7. Put "(else a summary line)" back and wrote "at most 3 items" to pay for it; `AGENTS.md` 22742 bytes, `AGENTS_MD_BYTE_CAP` 22742 — RULE: Reviewer P3 on `b53df273` ("or" reads as a free choice, so a reply with a decision could bold a summary) and `tests/test_claude_md_slim.py` "A ratchet moves down by default".
 6. Added one `REPLACED_SPANS` entry (round 3 wording -> round 4 wording) in `tests/test_agents_md_primary.py` for AC 1, outside `.claude/hooks/` — RULE: `tests/test_agents_md_primary.py` "AC 1 allowed edits (a) and (b)" (the T405 entry is the same kind).
+7. Put "(else a summary line)" back and wrote "at most 3 items" to pay for it; `AGENTS.md` 22742 bytes, `AGENTS_MD_BYTE_CAP` 22742 — RULE: Reviewer P3 on `b53df273` ("or" reads as a free choice, so a reply with a decision could bold a summary) and `tests/test_claude_md_slim.py` "A ratchet moves down by default".
 Paused: none. Waiting for the owner (owner order 2026-12-01: `.claude/hooks/`, including `.claude/hooks/tests/`, is off limits in this ticket; do not change the line): `test_ac5_ac10_out_of_scope_files_are_byte_identical_to_the_baseline[AGENTS.md-ea6ed03e]` fails. Moving `T070_BASELINE_REF` `ea6ed03e` -> `76d565b2` (`.claude/hooks/tests/test_agent_guide_dedup.py:164`) would clear it, but the failure is pre-existing: `main` at `08c14136` already fails it (`1 failed`, Supervisor re-run 2026-12-01; Reviewer: `AGENTS.md` differs from `ea6ed03e` at line 142 and line 188 on `main`). So the repoint would also approve those earlier `main` changes; the owner decides it outside T133.
 Checks: RED first — `python3 -m pytest tests/test_response_standard.py -q` -> `1 failed, 5 passed` (new probes, old wording). Full suite on `c54a0129` vs `main` `08c14136` (2026-12-01): branch `8 failed, 9204 passed`, main `5 failed, 9207 passed`; the 3 branch-only failures were `test_agents_md_primary.py::test_ac1_…` and `test_claude_md_slim.py::test_agents_md_is_at_most_22569_bytes` (fixed by decisions 5-6) and `test_memory_usage_report.py::test_script_does_not_touch_the_real_repository` (passes alone: the two parallel runs clashed). After `e33b0c0f`, the affected files -> `1 failed, 126 passed` (only the owner-waiting pin). Full suite re-run on `e33b0c0f`: see the Round 4 Stage 4 section. Reviewer round 4 on `c54a0129`: PASS with notes (0 P0 / 0 P1 / 1 P2 / 3 P3) (auto-checked, not /verify).
 Memory: nothing new
@@ -316,3 +316,67 @@ $ python3 -m pytest tests/test_response_standard.py -q -p no:cacheprovider
 | P3 | `AGENTS.md:32`, `templates/general-agent-template.md:63` | `e33b0c0f` changed "(else a summary line)" to "(or a summary line)". "else" made the summary a fallback when there is nothing to decide; "or" reads as a free alternative, so a reply with a pending decision may bold a summary instead. Small meaning shift made to save bytes. | 75 | Owner checks it in the `/verify` A/B (does the bold sentence name the decision when one exists?); no change asked for here. |
 
 Carried from round 4 (unchanged by `e33b0c0f`, not re-counted): P3 omission path for "N more"; P3 dropped "split a long sentence" (auto decision 3); P3 stale guide paths. Pre-existing, not counted: test names `test_t103_ac1_ac4_..._six_rules_...` and `test_agents_md_is_at_most_22569_bytes` (cap is now 22744). Startup-reads check: N/A (no implementer spawn). Safe fixes applied: none (reviewer may edit only this file).
+
+---
+
+### Round 4 — Stage 4 re-review on db8c458c (Reviewer)
+
+Fresh-context reviewer, 2026-12-01, HEAD `db8c458ccd0e132052d82916d84ca7bbeaed8123`. Focus `git diff b53df273 db8c458c` (6 files: `AGENTS.md`, `templates/general-agent-template.md`, `tests/test_agents_md_primary.py`, `tests/test_claude_md_slim.py`, `PROJECT_KANBAN.md`, this file); context `main...db8c458c`. `Skill({ skill: "code-review" })` run; no security-review (Risk Low). Lane: `lane: C1, 4 files, 10 lines, FITS; unpredicted: AGENTS.md, templates/general-agent-template.md, tests/test_agents_md_primary.py, tests/test_claude_md_slim.py` (focus); `lane: C1, 5 files, 20 lines, FITS; unpredicted: (same 4)` (`main...db8c458c`). The "unpredicted" list is the stale guide paths (round 4 P3, carried).
+
+**Verdict: PASS with notes.** 0 P0 / 0 P1 / 0 P2 / 1 P3 new. Both notes from the b53df273 re-review are resolved: P2 (stale board note) — `PROJECT_KANBAN.md:13` now records the pin as red on `main` too, waiting for the owner, and two Reviewer PASS runs; P3 ("or" vs "else") — `9a50db61` puts "(else a summary line)" back, so the summary is again a fallback only when there is nothing to decide.
+
+**Criteria on the final ninth line** (`AGENTS.md:32` = `templates/general-agent-template.md:63`; `diff` of the 9 rule lines `AGENTS.md:24-32` vs template `:55-63`: identical)
+- AC1: `9a50db61` is one `-`/`+` pair on the ninth line per file; lines 1-8 unchanged; 9 rule lines. `REPLACED_SPANS` new span (`tests/test_agents_md_primary.py:143`) equals the live line; `test_ac1_...` green. PASS.
+- AC2 / R3-2: byte-identical in both channels; `AGENTS.md` 196 lines (<= 202); probes exist only in round 4 wording (mutation below). PASS.
+- AC3 / M3: the line still says nothing about Kanban rows, Evidence, `memory/` or commits; "per reply" / "a summary" sit inside the Response Standard, limited to conversation by `AGENTS.md:17-19` and the template's unchanged "Replies only" sentence. The two edits ("else", "3") add no scope. PASS.
+- AC4: no clause permits paraphrase; the verbatim rule `AGENTS.md:30` is unchanged; "3" for "three" touches no verbatim wording. PASS.
+- Byte ratchet: `wc -c` branch `AGENTS.md` = 22742, `main` = 22745; `AGENTS_MD_BYTE_CAP = 22742` (`tests/test_claude_md_slim.py:45`) = file size, so `test_byte_cap_fails_one_byte_past_the_cap_...` holds with no slack; comment "22745 -> 22742 (-3 bytes)" is correct vs `main` (+2 "else", -4 "3", net -2 from 22744). PASS.
+- "else" is pinned: an extra mutation ("(else a summary line)" -> "(or a summary line)" in both files) -> `FAILED tests/test_agents_md_primary.py::test_ac1_agents_md_carries_every_base_claude_md_line_in_order`, `1 failed, 16 passed`; restored, `git status --short` clean.
+- Stale-reference sweep: `git grep` for "at most three items", "or a summary line", "22744" outside this file hits only the guide's R2/R3-1 history rows and the `REPLACED_SPANS` old span (correct by design). No stale hit.
+
+**Tests (foreground)**
+
+```
+$ python3 -m pytest tests/test_agents_md_primary.py tests/test_claude_md_slim.py tests/test_response_standard.py .claude/hooks/tests/test_agent_guide_dedup.py .claude/hooks/tests/test_vital_slice.py -q -p no:cacheprovider
+.claude/hooks/tests/test_agent_guide_dedup.py:317: AssertionError
+=========================== short test summary info ============================
+FAILED .claude/hooks/tests/test_agent_guide_dedup.py::test_ac5_ac10_out_of_scope_files_are_byte_identical_to_the_baseline[AGENTS.md-ea6ed03e]
+1 failed, 117 passed in 1.27s
+```
+
+The one failure is pre-existing on `main` and waits for the owner (`.claude/hooks/` is off limits in this ticket); not counted against this diff:
+
+```
+$ git show main:AGENTS.md | cmp - <(git show ea6ed03e:AGENTS.md)
+- /proc/self/fd/13 differ: byte 12700, line 142
+```
+
+**Mutation control (guide R3-1 ninth line put back in both files)**
+
+```
+$ grep -c "the only bold text is one sentence" AGENTS.md templates/general-agent-template.md
+templates/general-agent-template.md:1
+AGENTS.md:1
+$ python3 -m pytest tests/test_response_standard.py -q -p no:cacheprovider
+tests/test_response_standard.py:145: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_response_standard.py::test_t133_plain_language_rule_is_in_both_channels
+1 failed, 5 passed in 0.03s
+$ python3 -m pytest tests/test_agents_md_primary.py tests/test_claude_md_slim.py -q -p no:cacheprovider
+FAILED tests/test_agents_md_primary.py::test_ac1_agents_md_carries_every_base_claude_md_line_in_order
+FAILED tests/test_claude_md_slim.py::test_agents_md_is_at_most_22569_bytes - ...
+2 failed, 17 passed in 0.81s
+$ git checkout -- AGENTS.md templates/general-agent-template.md
+$ git status --short
+(clean)
+$ python3 -m pytest tests/test_response_standard.py -q -p no:cacheprovider
+6 passed in 0.02s
+```
+
+**Findings**
+
+| Sev | File:line | Finding | Conf | Action |
+|---|---|---|---|---|
+| P3 | `tasks/TASK_REVIEW_T133.md:23-24` | Auto decision 7 sits between 5 and 6, so the list reads 5, 7, 6. A reader following the order sees the "else" fix before the `REPLACED_SPANS` entry it depends on. | 100 | Optional Supervisor touch-up: move 7 below 6. |
+
+Carried, not re-counted: round 4 P3s (omission path for "N more"; dropped "split a long sentence", auto decision 3; stale guide paths `CLAUDE.md` / `agents/general-agent-template.md` at `tasks/TASK_GUIDE_T133.md:79,167-170`); the board row's stale locations `AGENTS.md:31` / `templates/general-agent-template.md:61` (`PROJECT_KANBAN.md:13`; the ninth line is `:32` / `:63`). Pre-existing, not counted: test names `test_t103_ac1_ac4_..._six_rules_...` and `test_agents_md_is_at_most_22569_bytes` (cap is now 22742). Startup-reads check: N/A (no implementer spawn). Safe fixes applied: none (reviewer may edit only this file).
