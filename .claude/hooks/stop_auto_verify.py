@@ -60,8 +60,7 @@ is not JSON, a timeout or no `claude` on PATH are all `blocked`. The run's text 
 T289: a lone SKIP line is a pass in one case. The hook itself asks git (`verify_record.docs_only_change`)
 whether every file the task's branch changed since it left `main` lies in the short docs-only list
 (`.md`/`.txt` files under `tasks/`, `memory/`, `docs/` but not `docs/claude-md/`, `memory/MEMORY.md` or
-`tasks/TASK_GUIDE_*`; `test_*.py` and `tests/fixtures/` under `tests/` and `.claude/hooks/tests/`; root `*.md`
-but not the prompt-config and control-state ones). If so, the row says `☑ pass` with `skip (no runtime surface: <paths>)`
+`tasks/TASK_GUIDE_*`; root `*.md` but not the prompt-config and control-state ones; no test file, T403). If so, the row says `☑ pass` with `skip (no runtime surface: <paths>)`
 and the run record says `skip-pass`; the merge gate repeats the path check before it trusts that record.
 An empty or unreadable range, a rename, a symlink or one path outside the list leaves `blocked`.
 
@@ -85,8 +84,10 @@ import os
 import re
 import shlex
 import signal
+import stat
 import subprocess
 import sys
+import tempfile
 from datetime import datetime, timezone
 
 RUNS_REL = os.path.join(".claude", "verify-runs")
@@ -402,7 +403,17 @@ def parse(stdout):
 
 def verify_request(task_id, checkout, head):
     """The `-p` text: `/verify <ID>`, plus, when the branch changes shell test suites, a request to
-    run each (T368). A `.sh` suite is never docs-only (T289), so a SKIP on it always blocked."""
+    run each (T368). A `.sh` suite is never docs-only (T289), so a SKIP on it always blocked.
+    T403: a branch that changes only test files (and docs-only files) gets the run commands for
+    every changed test file instead; no test path is docs-only, so a SKIP on it is `blocked` too."""
+    tests = vr.test_only_change(checkout, head)
+    if tests:
+        commands = vr.test_run_commands(tests, lambda path: os.path.isfile(os.path.join(checkout, path)))
+        return (f"/verify {task_id} — this branch changes only test files ({', '.join(tests)}): they "
+                "are its runtime surface. From the repository root run "
+                + "; ".join(f"`{command}`" for command in commands)
+                + ". Answer PASS or FAIL by the exit code: PASS only when every one exits 0; SKIP is "
+                "not an answer for them.")
     suites = vr.shell_suites_changed(checkout, head)
     if not suites:
         return f"/verify {task_id}"
@@ -446,6 +457,26 @@ def settle_skip(checkout, head):
     return vr.SKIP_PASS, "", found[0], found[1]
 
 
+def replace_text(path, text):
+    """T402: swap the whole new file in. `open(path, "w")` empties it first, and a reader in that
+    gap sees a report with no `verify` row. The temp file sits in the report's own folder, so
+    `os.replace` replaces a symlink at `path` and never writes through it (the
+    `session_start_resume_mark.py` rule); it keeps the old mode, and a failed write leaves the old
+    file and no temp file."""
+    folder = os.path.dirname(os.path.abspath(path))
+    mode = stat.S_IMODE(os.stat(path).st_mode)
+    fd, temporary = tempfile.mkstemp(dir=folder, prefix=".report-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.chmod(temporary, mode)
+        os.replace(temporary, path)
+    except BaseException:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+        raise
+
+
 def write_row(review_path, task_id, cells):
     with open(review_path, encoding="utf-8") as f:
         text = f.read()
@@ -458,8 +489,7 @@ def write_row(review_path, task_id, cells):
         print("the row was filled during the run — kept, not overwritten", flush=True)
         return
     new = f"| verify | {cells[0]} | {cells[1]} |"
-    with open(review_path, "w", encoding="utf-8") as f:
-        f.write(text[:offset + row.start()] + new + text[offset + row.end():])
+    replace_text(review_path, text[:offset + row.start()] + new + text[offset + row.end():])
 
 
 def write_verify_line(log_path, task_id, line):
@@ -486,8 +516,7 @@ def write_verify_line(log_path, task_id, line):
                   flush=True)
             return
         new_body = body[:field.end()] + f"\n- {line}" + body[field.end():]
-    with open(log_path, "w", encoding="utf-8") as f:
-        f.write(text[:start_at] + new_body + text[end_at:])
+    replace_text(log_path, text[:start_at] + new_body + text[end_at:])
 
 
 def write_slot(report_path, task_id, minimal, slot):
@@ -518,8 +547,7 @@ def write_slot(report_path, task_id, minimal, slot):
               f"({old!r}) — left as the user wrote it", flush=True)
         return
     new_body = body[:lines[0].start("body")] + new + body[lines[0].end("body"):]
-    with open(report_path, "w", encoding="utf-8") as f:
-        f.write(text[:start_at] + new_body + text[end_at:])
+    replace_text(report_path, text[:start_at] + new_body + text[end_at:])
 
 
 def run():

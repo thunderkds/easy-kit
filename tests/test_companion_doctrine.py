@@ -96,9 +96,14 @@ def test_ac5_binding_only_when_run_in_one_sentence():
 
 def test_ac4_the_gate_limit_is_stated_truthfully():
     stage = _norm(_stage4())
+    # T390: repointed. Close-out holds a failed row; the gate check on a merged branch moved to T400.
     assert "The merge gate enforces only a ticked `fail`, and only while the task is in Ready for Review" in stage
-    assert "Auto close-out checks the `UI:` rows but not the Companion score row" in stage
-    assert "never move a task with a failed row to Done" in stage
+    assert "Auto close-out does not move a task to Done when its Companion score row reads a ticked `fail`" in stage
+    assert "in the report's folder or in the first such row of the copy the merge gate reads" in stage
+    tracks = _norm(_read(ROOT / "docs" / "claude-md" / "tracks.md"))
+    assert ("A Companion score row ticked `fail` also keeps the row (T390), in the report's folder or in the first "
+            "score row of the copy the merge gate reads (main checkout first)") in tracks
+    assert "Never merge a task while one of these rows reads `fail`, and never move it to Done" in stage
     assert "this enforces the Stage 5 sentence" not in stage
 
 

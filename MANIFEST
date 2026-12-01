@@ -53,6 +53,7 @@ scripts/board_view.py
 scripts/cleanup_task.py
 scripts/verify_trace.py
 scripts/publish_mirror.py
+scripts/token_meter.py
 templates
 docs/claude-md
 packs

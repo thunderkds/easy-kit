@@ -575,8 +575,6 @@ this list, the hook writes `☑ pass` with the Notes
 - `.md`, `.txt` and `.gitkeep` files under `tasks/`, `memory/` and `docs/`, except `docs/claude-md/`,
   `memory/MEMORY.md` and `tasks/TASK_GUIDE_*` (they steer agents and hooks). `tasks/TASK_REVIEW_*.md` and
   `tasks/MINIMAL_LOG.md` stay in;
-- under `tests/` and `.claude/hooks/tests/`: `test_*.py` files and `tests/fixtures/`, but never a
-  `conftest.py`, a `.sh` file, `tests/lib/` or `merge_gate_guard.py`;
 - a `*.md` file in the repository root, except `AGENTS.md`, `CLAUDE.md`, `CLAUDE_LEGACY.md`,
   `PROJECT_KANBAN.md`, `PROJECT_SPEC.md`, `PROJECT_KANBAN_SITE.md` and `PROJECT_SPEC_SITE.md`.
 
@@ -585,10 +583,19 @@ changes one (added or modified, a regular file with a safe name, not under `test
 names each such suite in the `/verify` request and asks for PASS or FAIL by its exit code (T368,
 `verify_record.shell_suites_changed`); a branch with no changed suite gets `/verify <ID>` alone.
 
+**A task that changes only test files (T403).** No file under `tests/` or `.claude/hooks/tests/` is in the
+list, so a SKIP on it is `blocked`. When every file the branch changed is such a test file or in the list,
+and one at least is a test file (`verify_record.test_only_change`: the same git checks, so a symlink or one
+runtime file leaves the branch out), the hook names every changed test file in the `/verify` request with
+the commands to run from the repository root: `python3 -B -m pytest <file>` for a `test_*.py` file,
+`bash <file>` for a `test_*.sh` suite, and `python3 -B -m pytest <dir>` for the whole `tests/` or
+`.claude/hooks/tests/` dir when the file is anything else (a `conftest.py`, a helper, `tests/lib/`, a
+fixture, a deleted file), because it can change every test there. The run answers PASS or FAIL by the
+exit code; SKIP is not an answer. This request replaces the shell-suite one for such a branch.
+
 Everything else has a runtime surface, for example `skills/`, `agents/`, `templates/`,
 `docs/claude-md/`, `AGENTS.md`, `CLAUDE.md`, `.claude/`, `lib/`, `scripts/`, `site/`, code, and a `.py`,
-`.sh` or `.html` file under `tasks/`, `memory/` or `docs/`. An accepted risk: a `test_*.py` file still runs
-at the next pytest collection. The list
+`.sh` or `.html` file under `tasks/`, `memory/` or `docs/`, and every test file (T403, above). The list
 is one literal tuple in `.claude/hooks/lib/verify_record.py`. Any doubt keeps `blocked`: one path outside
 the list, an empty diff, a missing `main`, two merge-bases, a range git cannot read, a rename (the old
 path counts), a symlink or a submodule, or a file name with unusual characters. A PASS or FAIL verdict is
@@ -613,7 +620,9 @@ The run moves the row only when all three checks hold:
 2. **Hard-Stop Gates 5 and 6 hold.** The tests row is `☑ pass` with pasted output (minimal track: a
    `New test` line under `Checked:`), and the trace holds a real test run. Each of the three UI design
    rows is `☑ pass` with evidence, or N/A with a written reason. A task with no UI writes `☐ N/A` and a
-   reason in all three. Auto mode never skips a Hard-Stop Gate.
+   reason in all three. Auto mode never skips a Hard-Stop Gate. A Companion score row ticked `fail` also
+   keeps the row (T390), in the report's folder or in the first score row of the copy the merge gate reads (main checkout first); a
+   blank, absent or `N/A` score row does not.
 3. **The report is complete.** It holds `Mode: auto`, at least one numbered decision line, `Checks:`
    (minimal: `**Checked:**`), `Memory:`, the `Not done:` auto verify slot with its result, and a
    `Not done:` line that still names the merge. A field that still holds a template `<...>` placeholder
@@ -892,7 +901,7 @@ its own session. Only on a pass does it go on to merge and push, without asking.
 task branch, gets a fresh `Reviewer: <ID>` pass on the new commit (the merge gate checks the reviewer
 ran on the code it merges), and starts the run again on that commit. It does at most 2 fix rounds;
 after the second failed one it merges nothing, says why in one line and stops (in the session loop: parks the ticket). A task that
-changes only files with no runtime surface (docs, task files, memory, tests: `### Auto verify (Stop hook)`)
+changes only files with no runtime surface (docs, task files, memory; never a test file since T403: `### Auto verify (Stop hook)`)
 gets a pass when the run answers `skip`, so it needs no typed `/verify`. A `skip` for any other task is
 `blocked`: its `/verify` then falls back to you after the one retry below.
 

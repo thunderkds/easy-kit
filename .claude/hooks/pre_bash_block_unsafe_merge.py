@@ -42,6 +42,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import traceback
 from datetime import datetime, timezone
 
 HOOKS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -3554,7 +3555,30 @@ def block_unreadable_input(detail):
     sys.exit(0)
 
 
+def block_crash(exc):
+    """T237: the gate crashed on input it could read, so it cannot tell what the call does. Exit 1
+    with no decision would let the call run, so the answer is a block, for every command the crash
+    reaches (a command that matches no publishing pattern has already exited)."""
+    traceback.print_exc()
+    print(json.dumps({
+        "decision": "block",
+        "reason": (f"[hook:pre_bash] Merge gate crashed ({type(exc).__name__}) — cannot tell whether "
+                   "this call is a push or a merge, so it is blocked. Retrying will not help. Repair "
+                   "the file the traceback names (`.claude/hooks/pre_bash_block_unsafe_merge.py`, "
+                   "`.claude/hooks/lib/` or the board) with Read and Edit, which this hook does not "
+                   "gate, or ask the user."),
+    }))
+    sys.exit(0)
+
+
 def main():
+    try:
+        _gate()
+    except Exception as exc:  # `SystemExit` is not an `Exception`: every normal exit passes through
+        block_crash(exc)
+
+
+def _gate():
     try:
         event = json.load(sys.stdin)
     except Exception as exc:
@@ -3652,6 +3676,13 @@ def main():
         with open(KANBAN) as f:
             kanban = f.read()
     except FileNotFoundError:
+        # T162: online, git does not track the cache, so a fresh clone whose pull failed has no
+        # board to judge by: block. Local mode tracks the file, and a project with none is no gate.
+        if mode == "online":
+            print(json.dumps({"decision": "block", "reason": "\n  • ".join(
+                ["[hook:pre_bash] Board gate — cannot push/merge:",
+                 "PROJECT_KANBAN.md is missing in board mode online: run "
+                 "`python3 scripts/board_sync.py pull`, then retry", *notes])}))
         sys.exit(0)
 
     def tasks_in_section(section_title, id_pattern=r"T\d+", with_lines=False):
