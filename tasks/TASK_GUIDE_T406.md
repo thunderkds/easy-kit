@@ -8,7 +8,7 @@
 
 ---
 
-## Goal
+## Requirement
 
 For any project the owner wants to share, keep ONE private development repo where the owner and
 the agents work exactly as today (kit files `.claude/`, `CLAUDE.md`, `PROJECT_KANBAN.md`,
@@ -44,7 +44,7 @@ public `easy-kit`.
 
 **Depends on**: None
 
-## Acceptance criteria
+## Acceptance Criteria
 
 1. A kit project can declare its public paths in one manifest file, and can turn the mirror on
    or off; with it off, nothing changes for the project.
@@ -59,6 +59,17 @@ public `easy-kit`.
    from the published tree equals one from the dev repo (T351's check, kept).
 6. Docs say how to turn it on, what the owner must do on GitHub, and how to roll back.
 7. T351's open follow-ups R3-1 and R3-2 are fixed or recorded as new board rows.
+
+## Evaluation & Acceptance
+
+### Verification Command (exact, runnable)
+
+```bash
+python3 -m pytest -q tests/test_t406_publish_mirror.py
+bash tests/test_t406_kit_release.sh
+```
+
+Evidence: `tasks/TASK_REVIEW_T406.md`.
 
 ## Owner-only steps (the session must NOT do these; list them in the report)
 
