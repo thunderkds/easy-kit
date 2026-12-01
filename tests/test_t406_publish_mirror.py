@@ -213,6 +213,7 @@ def test_a_missing_path_fails_by_name_and_an_existing_out_is_refused(tmp_path):
     (HEAD + "../outside\n", "stay inside the repo"),
     (HEAD + "/etc\n", "stay inside the repo"),
     (HEAD, "lists no path"),
+    (HEAD + "@\nsrc\n", "empty directive"),
 ])
 def test_a_bad_manifest_is_refused_by_name(tmp_path, manifest, message):
     repo = make_repo(tmp_path, manifest)
@@ -220,6 +221,21 @@ def test_a_bad_manifest_is_refused_by_name(tmp_path, manifest, message):
         res = run(repo, *args)
         assert res.returncode == 1 and message in res.stderr, (args, res.stderr)
     assert not (repo / ".github" / "workflows" / "publish-mirror.yml").exists()
+
+
+@pytest.mark.parametrize("exclusion", ["!src/Internal", "!#note", "!src/no_such_file"])
+def test_an_exclusion_that_matches_no_tracked_file_fails_the_build(tmp_path, exclusion):
+    # Review round 2 F8: a typo in a `!` line must not silently publish what it meant to hide.
+    repo = make_repo(tmp_path, HEAD + "src\n" + exclusion + "\n")
+    res, out = build(repo, tmp_path)
+    assert res.returncode == 1 and "matches no tracked file" in res.stderr and not out.exists()
+
+
+def test_every_action_in_the_token_job_is_pinned_to_a_commit():
+    # Review round 2 F10: the job that holds the write token runs only pinned actions.
+    import re
+    uses = re.findall(r"uses:\s*(\S+)", open(TEMPLATE).read())
+    assert uses and all(re.fullmatch(r"[\w.-]+/[\w.-]+@[0-9a-f]{40}", u) for u in uses), uses
 
 
 # AC4: the workflow ----------------------------------------------------------------------------

@@ -70,6 +70,8 @@ def read_manifest(name=MANIFEST_NAME):
                 if line.startswith("@"):
                     if not allow_directives:
                         raise MirrorError(f"{where}: an included file holds paths only, not '{line}'")
+                    if not line[1:].strip():
+                        raise MirrorError(f"{where}: empty directive '@'")
                     key, *words = line[1:].split()  # one value word: the rest of the line is a note
                     value = words[0] if words else ""
                     if key == "include":
@@ -128,6 +130,9 @@ def tracked_files():
 def plan_files(conf, repo):
     """Return {published path: source path}; raise on a link that reaches outside the rules."""
     tracked = tracked_files()
+    for ex in conf["excludes"]:  # a typo in a `!` line must not publish what it meant to hide
+        if not any(under(t, ex) for t in tracked):
+            raise MirrorError(f"exclusion '!{ex}' matches no tracked file: fix or remove the line")
     plan = {}
 
     def take(logical):

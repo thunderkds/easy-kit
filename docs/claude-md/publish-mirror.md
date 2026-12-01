@@ -47,7 +47,8 @@ changes nothing for it.
 ## What is never published
 
 - A file that git does not track.
-- A path under a `!` line.
+- A path under a `!` line. A `!` line that matches no tracked file fails the build, so a typo
+  cannot publish what it meant to hide.
 - A dev record, unless the manifest names it or a path under it: `.claude/`, `tasks/`, `memory/`,
   `agents/`, `.github/`, `CLAUDE.md`, `PROJECT_SPEC.md`, `PRD.md`, and any top-level
   `PROJECT_KANBAN*.md` or `.env*`. A broad line such as `.`
