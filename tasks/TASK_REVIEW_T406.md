@@ -55,7 +55,7 @@ users hold the old `easy-kit` history; the new history is unrelated, so they may
 | Verification command run | ☑ pass | `python3 scripts/publish_mirror.py build <out>` on easy-kit: `wrote … (361 files) for thunderkds/easy-kit`, no links in the tree, no `.claude/hooks/tests`; `python3 scripts/publish_mirror.py workflow`: `wrote .github/workflows/publish-mirror.yml (thunderkds/easy-kit, trigger tag, secret EASY_KIT_RELEASE_TOKEN)` |
 | Negative cases hold | ☑ pass | Each guard broken in `scripts/publish_mirror.py`, then the pytest file run (file restored after each): link target unchecked `6 failed`; link target rules unchecked `5 failed`; exclusions ignored `4 failed`; deny zones ignored `1 failed`; untracked files shipped `1 failed`; link loop ignored `1 failed`; secret name unchecked `1 failed` |
 | verify | ☐ pass / ☐ fail / ☐ N/A | |
-| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | Reviewed the 14 files of `main...e025b211` and their direct readers only: `scripts/publish_mirror.py`, `templates/publish-mirror.yml`, `PUBLISH_MANIFEST`/`MANIFEST`, `setup.sh` (`refresh_publish_mirror`), `ci.yml`, RUNBOOK, docs. Ran the two guide commands (`28 passed`; `23 passed, 0 failed`) plus the suites that read `setup.sh`/`MANIFEST`/docs: `test_manifest_exclusions.sh` 8, `test_setup.sh` 21, `test_update.sh` 38, `test_install_update_smoke.sh` 9, `test_harness_projection.sh` 41, `test_shellcheck_clean.sh`, `test_ci_wires_shell_suites.py` 5, `test_docs_match_installer.py` 6, `test_runbook_plugin_check.py` 4, `test_readme_slim.py` 5: all pass. Hostile runs in a scratch folder only; nothing pushed. Verdict in Review round 1: FAIL (one P1) |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | Reviewed the 14 files of `main...e025b211` and their direct readers only: `scripts/publish_mirror.py`, `templates/publish-mirror.yml`, `PUBLISH_MANIFEST`/`MANIFEST`, `setup.sh` (`refresh_publish_mirror`), `ci.yml`, RUNBOOK, docs. Ran the two guide commands (`28 passed`; `23 passed, 0 failed`) plus the suites that read `setup.sh`/`MANIFEST`/docs: `test_manifest_exclusions.sh` 8, `test_setup.sh` 21, `test_update.sh` 38, `test_install_update_smoke.sh` 9, `test_harness_projection.sh` 41, `test_shellcheck_clean.sh`, `test_ci_wires_shell_suites.py` 5, `test_docs_match_installer.py` 6, `test_runbook_plugin_check.py` 4, `test_readme_slim.py` 5: all pass. Hostile runs in a scratch folder only; nothing pushed. Verdict in Review round 1: FAIL (one P1). Round 2 (commit `0556cf4b`): re-read `scripts/publish_mirror.py`, `templates/publish-mirror.yml`, `.github/workflows/publish-mirror.yml`, `RUNBOOK.md` step 3, `docs/claude-md/publish-mirror.md` and the two T406 test files (the diff `e025b211..0556cf4b`, 8 files) and their direct readers. Re-ran `35 passed in 2.62s` (pytest) and `23 passed, 0 failed` (shell); `test_manifest_exclusions.sh` 8, `test_setup.sh` 21, `test_shellcheck_clean.sh` PASS, 20 pytest tests in `test_ci_wires_shell_suites.py`, `test_docs_match_installer.py`, `test_runbook_plugin_check.py`, `test_readme_slim.py`: all pass. Each round-1 fix broken in a scratch clone (committed there, nothing pushed). Verdict in Review round 2: PASS (no P0/P1; one P2, three P3) |
 | Full smoke suite still green (no regression) | ☐ pass / ☐ fail | |
 | **Companion score (easy-verifier)** | ☑ N/A | not run (optional) |
 | **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | no UI component |
@@ -132,3 +132,64 @@ Repro: `printf '*.log\n' > .gitignore; echo x > d/a.log; git add -A; git ls-file
 - Workflow: `permissions: contents: read`; job guard refuses other refs for `workflow_dispatch`; on-main check; no force push, no tag push; first release to an empty repo.
 
 `Startup reads: PROJECT_SPEC.md, templates/general-agent-template.md, tasks/TASK_GUIDE_T406.md, tasks/TASK_REVIEW_T406.md, scripts/publish_mirror.py, templates/publish-mirror.yml, PUBLISH_MANIFEST, MANIFEST, docs/claude-md/publish-mirror.md, tests/test_t406_publish_mirror.py, git diff main...HEAD for setup.sh, RUNBOOK.md, ci.yml; memory/MEMORY.md (head)`
+
+---
+
+## Review round 2
+
+Reviewer: fresh context, commit `0556cf4bb9a0ff22d8f60bfeb05ffb3d1a6fcc87`, Risk High (`code-review` and `security-review` criteria applied to the diff `e025b211..0556cf4b`, bounded to its blast radius).
+
+**Verdict: PASS** — all seven round-1 findings are fixed. No P0 or P1 left. One P2 and three P3 are new or left over; none breaks an Acceptance Criterion for the documented manifest format.
+
+### Round-1 findings, re-checked at `0556cf4b`
+
+| # | Sev | State | Evidence at this commit |
+|---|-----|-------|-------------------------|
+| F1 | P1 | fixed | `scripts/publish_mirror.py:85-87`: a `!` line reads field 1. Hostile runs in a scratch repo: `!   src/internal`, `!src/internal<TAB># tab` and `!src/internal   # note` each leave `src/internal/` out. The doc example (`docs/claude-md/publish-mirror.md:25`) is run as printed by `test_the_doc_example_manifest_works_as_printed`. |
+| F2 | P2 | fixed | `RUNBOOK.md:63-64` lists runs by `--commit "$(git rev-parse vX.Y.Z^{commit})"`, says to wait if the list is empty, and never to watch another commit's run. No `--limit 1` left in `RUNBOOK.md` or the doc. No test (a doc step). |
+| F3 | P2 | fixed | `templates/publish-mirror.yml:85` and `.github/workflows/publish-mirror.yml:87` use `git add -A -f`. `tests/test_t406_kit_release.sh:268-274` puts `.gitignore` (`*.log`) and `d/a.log` in the release tree and runs the real workflow step. |
+| F4 | P3 | fixed | `check_path` returns `os.path.normpath(path)` (`:52-56`). `!src//x`, `!./src/x`, `!src/x/`, `.claude//x` and `./.claude` all act as the plain path. |
+| F5 | P3 | fixed, untested | `actions/checkout` is pinned to `34e11487…8d5` (commented `v4.3.1`) in the template and the generated file. I cannot confirm from the repo that this SHA is the v4.3.1 commit; the owner can check it on GitHub. No test fails if the pin is lost (see F10). |
+| F6 | P3 | fixed | `DENY_ZONES` adds `PROJECT_SPEC.md`, `PRD.md`; `DENY_GLOBS` adds `.env*`. Docs list them. |
+| F7 | P3 | fixed | Docs (`publish-mirror.md` step 5) and the template comment (`concurrency:`) say: push one tag per release. |
+
+### Break-it check (scratch clone, nothing pushed)
+
+Each fix was undone in a local scratch clone and committed there, because `tests/test_t406_kit_release.sh` clones the committed `HEAD`, not the working tree.
+
+| Fix undone | pytest | shell suite |
+|------------|--------|-------------|
+| F1: `!` reads the whole text again | `4 failed, 31 passed` | `23 passed` (not its job) |
+| F4: `normpath` removed | `3 failed, 32 passed` | `23 passed` |
+| F3: `add -A -f` back to `add -A` | `35 passed` | `22 passed, 1 failed` (`AC5: the first publish to an empty repo holds the wrong tree`) |
+| F6: `.env*`, `PROJECT_SPEC.md`, `PRD.md` removed from the deny list | `1 failed, 34 passed` | `23 passed` |
+| F7: the template comment removed | `1 failed, 34 passed` (the generated workflow no longer matches the template) | `23 passed` |
+| F5: pin back to `@v4` | `35 passed` | `23 passed` — **no test fails** |
+| F2: `--commit …` back to `--limit 1` | `35 passed` | `23 passed` — **no test fails** |
+| F7: the doc sentence removed | `35 passed` | `23 passed` — **no test fails** |
+
+F1, F3, F4, F6 are guarded by a test that fails when the fix is undone. F2, F5 and the F7 doc sentence are not guarded (F10).
+
+### New findings
+
+**F8 — P2 — a `!` line that matches no file excludes nothing, and says nothing.** A root that names a missing path fails the build (`missing path:`), but an exclusion does not get the same check. Repro in a scratch repo with tracked `src/app.py`, `src/internal/s.txt`:
+```
+printf '@repo a/b\nsrc\n! src/internal#x\n' > PUBLISH_MANIFEST   # no space before the note
+python3 scripts/publish_mirror.py build out   # rc=0, out/src/internal/s.txt is written
+```
+The same happens with a typo (`!src/Internal`, `!src/intern`) and with `!#note`. This is the round-1 F1 failure mode (a dead exclusion fails open); the documented format no longer triggers it, but a typo or a note glued to the path still does. Fix: in `plan_files`, fail the build (or print a warning on stderr) when a `!` path matches no tracked file, as a missing root does; add a test. Not a blocker: it needs an owner typo, and the deny list for dev records is unaffected.
+
+**F9 — P3 — a line that is only `@` ends in a traceback.** `scripts/publish_mirror.py:72`: `key, *words = line[1:].split()` raises `ValueError: not enough values to unpack` for `@` or `@   `; `main()` catches only `MirrorError` and `OSError`. It is a regression from the F1 fix (before, `partition` gave an unknown-directive error). It fails closed (rc 1, nothing written), but the message is a traceback. Fix: `parts = line[1:].split(); key = parts[0] if parts else ""`, or catch `ValueError`.
+
+**F10 — P3 — three round-1 fixes have no guard test.** See the break-it table: the checkout pin (F5), the RUNBOOK `--commit` step (F2) and the one-tag-per-release sentence (F7) stay green when undone. F5 guards a token-holding job, so one assertion is worth adding (for example: every `uses:` line in `templates/publish-mirror.yml` matches `@[0-9a-f]{40}`).
+
+**F11 — P3 — the `.env*` deny rule is top-level only.** `deny_zone` reads the first path part, so a tracked `src/.env` or `src/sub/.env.local` under a listed folder ships (repro above, 4 files written). The docs say "any top-level `.env*`", so this is as documented; it is noted because the rule exists to keep secrets out. Fix if wanted: deny a `.env*` name at any depth unless the manifest lists that file by name.
+
+### Checked and found sound
+
+- No new path from a manifest value to the YAML: `@repo`, `@secret`, `@trigger` still pass strict patterns after the directive change (a directive now reads its first word only; `@secret FOO BAR` becomes `FOO`).
+- `normpath` runs after the `..` and absolute-path checks; `a/../b`, `src/internal/../app.py` and `/x` are still refused.
+- Token handling unchanged: in `env` of two steps only, masked, passed as `http.extraheader`; `add -A -f` adds only files from the build tree. No force push, no tag push.
+- Link rules unchanged and still covered (23 shell tests).
+
+`Startup reads: PROJECT_SPEC.md (not re-read in round 2: nothing in the diff touches it), templates/general-agent-template.md (not re-read), tasks/TASK_GUIDE_T406.md, tasks/TASK_REVIEW_T406.md, scripts/publish_mirror.py, templates/publish-mirror.yml, .github/workflows/publish-mirror.yml, PUBLISH_MANIFEST, docs/claude-md/publish-mirror.md, RUNBOOK.md (step 3), tests/test_t406_publish_mirror.py, tests/test_t406_kit_release.sh, git diff e025b211..0556cf4b`
