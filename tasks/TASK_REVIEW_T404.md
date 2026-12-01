@@ -121,3 +121,12 @@ Note: the session's `[ticket]` sensitive-path log recorded the probes that named
 **DELTA**: six guard defects closed; T381 returned to the owner.
 
 **WITNESS**: `Reviewer: T404` round 1 PASS at `357fb988`; the auto verify run below.
+
+**T390 driver** (`python3 -B tasks/T404_drive_t390.py`, 2026-12-01, real Stop hook + stub PASS + real close-out):
+
+```
+main                   case=fail  row -> Done
+main                   case=none  row -> Done
+HEAD (this checkout)   case=fail  row -> Ready for Review  Paused: done not moved — the `Companion score` row is `☑ fail`
+HEAD (this checkout)   case=none  row -> Done
+```
