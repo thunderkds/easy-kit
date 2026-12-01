@@ -21,7 +21,8 @@ Mode: auto
 - Simplify: skipped: under 20 lines
 **Files:** `scripts/memory_usage_report.py`, `tests/test_t407_published_scripts_clean.py`, `tests/test_repo_name.py`, `PROJECT_KANBAN.md`, `tasks/MINIMAL_LOG.md`
 **Memory:** nothing new
-**Not done:** merge (admin: after the auto verify pass); auto verify: running (T182)
+Paused: auto verify did not start — `python3 .claude/hooks/stop_auto_verify.py --start T407` printed "T407: this checkout is a linked worktree; auto verify starts only from the main checkout's board — nothing started"; the main checkout's board still shows T407 in Todo, and moving it there is a commit on `main` this session has no approval for
+**Not done:** merge (admin: after the auto verify pass) — handed to the brain (main-checkout session); auto verify: blocked, not started (start it from the main checkout once its board shows T407 in Ready for Review, or run `/verify T407` yourself)
 
 
 ## T391 — ux-evaluate never takes the 375px screenshot with easy-ui · minimal
