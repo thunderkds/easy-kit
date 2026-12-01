@@ -12,9 +12,8 @@
 
 ## Auto decisions
 
-Round 4 (owner decision 2026-11-30, `[admin]`), branch `feat/t133-plain-replies-r4`, edit commit `76d565b2`.
-
 Mode: auto
+0. Context: round 4 (owner decision 2026-11-30, `[admin]`), branch `feat/t133-plain-replies-r4`, first edit commit `76d565b2`, final code `9a50db61` — RULE: `tasks/TASK_GUIDE_T133.md` § Owner decision.
 1. Reworded only the ninth Response Standard line, in place, byte-identical in `AGENTS.md:32` and `templates/general-agent-template.md:63`; still 9 rule lines, `AGENTS.md` still 196 lines — RULE: `tasks/TASK_GUIDE_T133.md` § Owner decision ("rework the rule after the three failed `/verify` rounds") and AC1/AC6.
 2. Each new clause targets one measured round 1-3 defect: "bold exactly one sentence … never a label or an item's first words" (bold labels and list lead-ins, rounds 2-3); `if more exist, end with "N more — want them?"` (silent omissions, rounds 2-3); "a summary keeps who did or said what" (the inverted fact, round 3 P4) — FACT: this file, `## Round 2 — Stage 5 re-run` and `### Round 3 — user-invoked /verify` tables.
 3. Dropped "split a long sentence rather than cut it" from the ninth line: the eighth line already points to the Writing Principles, whose Short Sentences row says "Split a long sentence, but keep its link word … Never drop a number or a 'not'" — FACT: `AGENTS.md` § Writing Principles (ASD-STE100). ⚠ decided for you — please review
