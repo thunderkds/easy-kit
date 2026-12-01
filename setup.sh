@@ -841,6 +841,17 @@ offer_board_mode() {
   [ -f ".claude/board.json" ] || log_warn "Board setup did not finish; the project stays in local mode. Re-run: python3 scripts/board_sync.py init"
 }
 
+# T406: a project that publishes a public mirror keeps PUBLISH_MANIFEST at its root. Without that
+# file the mirror is off and this does nothing. With it, the publish workflow is written again from
+# the kit's template, so an update keeps it current. Never fatal: the kit is installed either way.
+refresh_publish_mirror() {
+  [ -f "PUBLISH_MANIFEST" ] || return 0
+  if command -v python3 >/dev/null 2>&1 && python3 scripts/publish_mirror.py workflow; then
+    return 0
+  fi
+  log_warn "Publish mirror workflow not refreshed. Fix PUBLISH_MANIFEST, then run: python3 scripts/publish_mirror.py workflow"
+}
+
 # ── Main ──────────────────────────────────────────────────────────────────────
 main() {
   check_git
@@ -903,6 +914,7 @@ main() {
       # Update asks for no CLI: it keeps exactly what is present (T098).
       HARNESSES=""
       run_update "$LOCK_FILE" "$manifest" "$fresh_list"
+      refresh_publish_mirror
       offer_board_mode
       return
       ;;
@@ -915,6 +927,7 @@ main() {
       ;;
   esac
 
+  refresh_publish_mirror
   offer_board_mode
   log_info "Setup complete. Easy Kit copied into $(pwd)"
   log_info "CLAUDE source: $CLAUDE_SRC | lock: .claude/harness-lock.json"

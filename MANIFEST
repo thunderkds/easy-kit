@@ -52,6 +52,7 @@ scripts/lane_check.py
 scripts/board_view.py
 scripts/cleanup_task.py
 scripts/verify_trace.py
+scripts/publish_mirror.py
 templates
 docs/claude-md
 packs
