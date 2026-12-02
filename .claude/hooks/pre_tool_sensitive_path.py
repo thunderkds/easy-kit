@@ -83,7 +83,10 @@ builds (`$P`, `$(…)`, a glob) or a `pending` folder in any case.
 Shapes read since T382: a `$'…'` or `$"…"` redirect target; the path the OS reaches through
 `link/..`, which is never exempt; a folder or a walked file with a literal `\\` in its name; and the
 verdict that asks most when the forms of a path match different lines. A guide's prediction silences
-a Bash call only when the call names the predicted file as a word of its own.
+a Bash call only when the call names the predicted file as a word of its own. Since T397 a word whose
+piece before a `:` or `=` ends in `.` or `..` is also read whole (`infra/..:main.tf` is a file in
+`infra/`); one tree reached twice (a link and its target) is walked once; and the ask and the `[admin]` log name every
+path, a vetoed predicted one included (not in a command over `MAX_SECOND_READING` characters).
 
 Words (T375): a word that holds a quote, a backslash or `$'…'` is also read as the shell reads it
 (`sens''itive-paths.txt`, `sensitive-pa\ths.txt`, `-d$'elete'`). A part the shell still builds
@@ -121,9 +124,15 @@ Recorded limitations (cut list, TASK_GUIDE_T146; T363; T375):
 * A `cd` or `pushd` is followed as text (`cd link/..` stays where the shell's default `cd` stays);
   `cd -P` is not read (T382).
 * With a predicted file, a Bash command that holds `$(…)` or a backtick (but for the heredoc
-  commit message), or that names the file inside any other word (`git diff HEAD:infra/main.tf`,
-  `dd of=infra/main.tf`, `FILE=infra/main.tf make`, a `gh pr create --body` text, a comment with
-  an apostrophe), asks (T382).
+  message of a plain `git commit`, after `-m`, `-am`, `-qm`, `--message=` or `--message `; any other
+  command, `git tag -m` and `VAR=x git commit` included, asks, T397), or that names the
+  file inside any other word (`git diff HEAD:infra/main.tf`, `dd of=infra/main.tf`,
+  `FILE=infra/main.tf make`, a `gh pr create --body` text, a comment with an apostrophe) or through
+  a glob (`wc -l */main.tf`), asks (T382). So does the heredoc commit message when a pipe follows
+  its `)"` on that line: `shell_data` keeps that body, and the hook does not relax the shared
+  reader (T397 cut list).
+* A quoted folder before `:` or `=` (`echo z > 'infra/..':main.tf`) and `dd of=infra/..:main.tf` are
+  not read as a file in `infra/` (T397 review P2-2).
 * Globs are expanded against the project root (the hook's `cwd`), not against the
   directory a `cd` in the command moves to.
 """
@@ -198,6 +207,11 @@ except Exception as exc:  # pragma: no cover - exercised via subprocess test
 # quoted span T099 keeps as code (`bash -c "cat > .env"`) arrives with its quotes.
 # `:` too (T314): `git show :.env` and `HEAD:.env` read the file; splitting only adds asks.
 TOKEN_PATTERN = re.compile(r"[^\s;&|<>()`'\"=:]+")
+# T397: a word not split at `:` or `=` when a piece before one ends in `.` or `..`: `infra/..:main.tf`
+# is a file in `infra/`, though its piece `infra/..` names the root. Any other piece already names
+# the word's folder, so only these words are read whole (a whole `infra/main.tf:` is no prediction).
+WHOLE_WORD_PATTERN = re.compile(r"[^\s;&|<>()`'\"]*")
+DOT_PIECE_PATTERN = re.compile(r"(?:^|[/=:])\.\.?[=:]")
 GLOB_CHARS = re.compile(r"[*?\[]")
 # T375: a word the shell reads as one: plain characters, `\x` pairs, `$'…'`, and quoted spans with no space.
 SHELL_WORD_PATTERN = re.compile(r"""(?:[^\s;&|<>()`'"\\]|\\[\s\S]|\$?'[^'\s]*'|\$?"[^"\s]*")+""")
@@ -239,8 +253,14 @@ OPTION_PREFIX_PATTERN = re.compile(r"--?[A-Za-z][\w-]*=")
 COMMIT_MESSAGE_FLAG = re.compile(r"(?:-[A-Za-z]*m|--message)\Z")
 ATTACHED_MESSAGE_PATTERN = re.compile(r"""(?:-[A-Za-z]*m|--message=)(?=\$?["'])""")
 QUOTED_ONCE_PATTERN = re.compile(r"""\$?"[^"]*"|\$?'[^']*'""")
-# The kit's own message form once its heredoc body is stripped: only a quoted tag, only after `-m`.
-HEREDOC_MESSAGE_PATTERN = re.compile(r"""(?<=-m )"\$\(cat <<-?[ \t]*'\w+'\s*\)\"""")
+# The kit's own message form once its heredoc body is stripped: only a quoted tag, only after a
+# message flag (`-m `, `-am `, `--message=`, `--message `, T397).
+HEREDOC_MESSAGE_PATTERN = re.compile(
+    r"""(?<=[ \t])(-[A-Za-z]*m |--message[= ])"\$\(cat <<-?[ \t]*'\w+'\s*\)\"""")
+# What stands in for it; a word that holds this and is no `git commit` message ends the exemption.
+HEREDOC_MESSAGE = '"a heredoc message"'
+# With another hit already asking, a longer command is not read a second time: the ask never waits.
+MAX_SECOND_READING = 4000
 GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree"}
 # T363 (option C): a segment whose command deletes or moves a whole folder asks when one of its
 # arguments is a folder that holds a sensitive path. The verbs are C's list; any other verb is a
@@ -483,6 +503,7 @@ def command_tokens(command, cwd):
               if double or single]
     text = strip_quoted_spans(unheredoc)
     masked = unexpanded_globs(text)
+    tokens.extend(w for w in WHOLE_WORD_PATTERN.findall(text) if DOT_PIECE_PATTERN.search(w))
     for match in TOKEN_PATTERN.finditer(text):
         start, end = match.span()
         tokens.append(match.group())
@@ -657,7 +678,7 @@ def is_predicted(written, forms, predicted):
 
 def is_commit_message(segment, word):
     """True when `word` is the message of a `git commit` whose earlier words are `segment`: data to
-    git, never a file it writes. Only a quoted message with a blank counts."""
+    git, never a file it writes. Only one quoted atom counts; a blank in it is not needed (T397)."""
     if segment[:1] != ["git"]:
         return False
     at = 1
@@ -670,7 +691,7 @@ def is_commit_message(segment, word):
         word = word[attached.end():]
     elif not COMMIT_MESSAGE_FLAG.match(segment[-1]):
         return False
-    return bool(QUOTED_ONCE_PATTERN.fullmatch(word) and re.search(r"\s", word))
+    return bool(QUOTED_ONCE_PATTERN.fullmatch(word))
 
 
 def predicted_only_as_whole_words(command, cwd, roots, predicted):
@@ -680,10 +701,10 @@ def predicted_only_as_whole_words(command, cwd, roots, predicted):
     the call gets no exemption. A `git commit` message with a space is data. A `$(…)`, a backtick
     (but for the heredoc commit message) or an unmatched quote: False, because the words cannot be
     told apart."""
-    text = HEREDOC_MESSAGE_PATTERN.sub('"a message"', strip_heredoc_bodies(command))
+    text = HEREDOC_MESSAGE_PATTERN.sub(r"\1" + HEREDOC_MESSAGE, strip_heredoc_bodies(command))
     if "$(" in text or "`" in text or EXEMPT_WORD_PATTERN.sub("", text).strip(" \t"):
         return False
-    segment = []
+    segment, foreign = [], []
 
     def blank(match):
         word = match.group()
@@ -695,6 +716,8 @@ def predicted_only_as_whole_words(command, cwd, roots, predicted):
             segment.clear()
             return word
         message = is_commit_message(segment, word)
+        if HEREDOC_MESSAGE in word and not message:
+            foreign.append(word)  # T397: `touch -am "$(cat …)"` writes what the body names
         segment.append(word)
         value = unquoted_word(word)
         prefix = OPTION_PREFIX_PATTERN.match(value)
@@ -704,7 +727,7 @@ def predicted_only_as_whole_words(command, cwd, roots, predicted):
         return word
 
     rest = EXEMPT_WORD_PATTERN.sub(blank, text)
-    return not any(anchored and form in predicted
+    return not foreign and not any(anchored and form in predicted
                    for token in command_tokens(rest, cwd)
                    for anchored, form in path_forms(token, cwd, roots))
 
@@ -817,10 +840,11 @@ def capped_brace_expansion(token):
     return expand_braces(token)
 
 
-def held_sensitive_path(folder, cwd, roots, patterns, budget):
+def held_sensitive_path(folder, cwd, roots, patterns, budget, twin=None):
     """`(path, pattern)` of the first sensitive file under `folder`, or None. `.git` is skipped.
     `budget` (`[entries left]`) is shared by every folder of the call and counts folders and files.
-    A walk that runs out of budget, or cannot list a folder, counts as a hit (T363 AC 4)."""
+    A walk that runs out of budget, or cannot list a folder, counts as a hit (T363 AC 4).
+    `twin` is another name of the same folder: each file is judged by both names (T397)."""
     errors, literal_hit = [], None
     for top, dirs, files in os.walk(folder, onerror=errors.append):
         if errors:
@@ -831,8 +855,9 @@ def held_sensitive_path(folder, cwd, roots, patterns, budget):
             return literal_hit or (folder, f"more than {_walk_cap()} entries, not all checked")
         for name in files:
             path = os.path.join(top, name)
-            pattern = matching_pattern(path_forms(path, cwd, roots), patterns)
-            literal = matching_pattern(literal_forms(path, cwd, roots), patterns)  # T382
+            names = [path] + ([twin + path[len(folder):]] if twin else [])
+            pattern = matching_pattern([f for n in names for f in path_forms(n, cwd, roots)], patterns)
+            literal = matching_pattern([f for n in names for f in literal_forms(n, cwd, roots)], patterns)  # T382
             if pattern:
                 return (path, stricter(pattern, literal))
             if literal in PROTECTED_PATTERNS:
@@ -948,19 +973,19 @@ def folder_hits(command, cwd, roots, patterns):
             base = os.path.join(where, os.path.expanduser(arg))
             folders = ([base] if not GLOB_CHARS.search(arg) else
                        list(itertools.islice(glob.iglob(base), MAX_GLOB_MATCHES)))
-            # T382: also the folder the OS reaches through `link/..`
-            for folder in dict.fromkeys(g for f in folders
-                                        for g in (os.path.normpath(f), os.path.realpath(f))):
-                if folder in walked:
-                    continue
-                walked.add(folder)
-                if not os.path.isdir(folder) or not any(
-                        _within(folder, r) or os.path.realpath(folder) == os.path.realpath(r)
-                        for r in roots):
-                    continue
-                found = held_sensitive_path(folder, cwd, roots, patterns, budget)
-                if found:
-                    hits.append((arg, path_forms(folder, cwd, roots), found[1]))
+            for reached in folders:
+                # T382: also the folder the OS reaches through `link/..`
+                names = [f for f in dict.fromkeys((os.path.normpath(reached), os.path.realpath(reached)))
+                         if f not in walked and os.path.isdir(f) and any(
+                             _within(f, r) or os.path.realpath(f) == os.path.realpath(r) for r in roots)]
+                walked.update(names)
+                twin = None
+                if len(names) == 2 and os.path.realpath(names[0]) == names[1]:
+                    twin = names.pop()  # T397: a link and its target are one tree, walked once
+                for folder in names:
+                    found = held_sensitive_path(folder, cwd, roots, patterns, budget, twin)
+                    if found:
+                        hits.append((arg, path_forms(folder, cwd, roots), found[1]))
     return hits
 
 
@@ -1229,12 +1254,14 @@ def _gate():
             unpredicted_hits.append((p, forms, pat))
             if key and key not in keys:
                 keys.append(key)
-        # T382: read only when nothing else asks, so the extra work never delays another ask
-        if (not unpredicted and exempt and tool_name == "Bash"
+        # T382; T397: also when another hit asks, so the ask and the `[admin]` log name every path
+        others = len(unpredicted)
+        if (exempt and tool_name == "Bash"
+                and (not others or len(tool_input["command"]) <= MAX_SECOND_READING)
                 and not predicted_only_as_whole_words(tool_input["command"], cwd, roots, predicted)):
             vetoed = True
-            unpredicted = [(p, pat) for p, _, pat in exempt]
-            unpredicted_hits = exempt
+            unpredicted = unpredicted + [(p, pat) for p, _, pat in exempt]
+            unpredicted_hits = unpredicted_hits + exempt
         if not unpredicted:
             sys.exit(0)
         admin = admin_in_force(event)  # T377: "admin" or "ticket", else None
@@ -1264,8 +1291,9 @@ def _gate():
     owner = (f"the active task {task_id} does not list it under '## {PREDICTED_HEADING}'"
              if task_id else "no active task predicts it")
     if vetoed:
-        owner = ("a guide's prediction does not cover a command that names a listed file inside "
-                 "another word or holds `$(…)` or a backtick")
+        veto = ("a guide's prediction does not cover a command that names a listed file inside "
+                "another word or through a glob, or holds `$(…)` or a backtick")
+        owner = f"{owner}; and {veto}" if others else veto
     if board_text:
         owner = ("board mode is online, where guides come from the board and cannot "
                  "pre-authorise a sensitive path")

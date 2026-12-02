@@ -4,6 +4,11 @@
 
 ## Architecture
 
+### 2026-12-02 — T397: the sensitive-path hook closes the T382 round 2 gaps
+**Decision** ([ticket], extended track, not merged when written; Debate 3/3): a heredoc commit message followed by a pipe on the same line still asks, because the shared `shell_data` reader keeps that body and five other readers, the merge gate included, use it. AC 3 is narrowed and the limit is in the hook header. A word whose piece before `:` or `=` ends in `.` or `..` is also read whole; the ask and the `[admin]` log name every path; a link and its target are walked once.
+**Why**: an extra prompt is recoverable, a silent write is not. **Traps**: each relaxation opened a silent path that a review caught: the heredoc stand-in must count only for `git commit` (`touch -am "$(cat <<'EOF' …)" infra/main.tf` went silent), and a tree walked once must be judged by both its names (`rm -rf plain conf` went silent). Reading every `:` word whole asks on ordinary messages. `-k sensitive` alone misses most of the hook's tests. Follow-up: T409.
+**Files**: .claude/hooks/pre_tool_sensitive_path.py, .claude/hooks/tests/test_t397_sensitive_gaps.py
+
 ### 2026-11-29 — T325: a short yes binds only a question whose last clause asks to merge or push the task
 **Decision** ([admin], extended track; Debate 2 of 3 plus AGENTS.md Simplicity First): `_answered_task` also needs the last clause of the question to name the task and hold `merge` or `push` as its own word (`MERGE_ASK`, `ASK_SPLIT`). Rejected: a fixed ask form (not requested); a verb in any clause (leaves the defect). The Supervisor now ends a merge ask with `Merge <ID> into main?`.
 **Why**: a yes to "T900 passed verify. Should I wait?" bound T900. **Traps**: a plain reading of words ("Should I revert the merge of T900?" still binds); a bold question ends in `**` and binds nothing; three review rounds went into clause marks.

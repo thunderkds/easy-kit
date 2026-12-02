@@ -58,7 +58,7 @@ Board row (registered 2026-11-29 [admin] from `tasks/TASK_REVIEW_T382.md`): "a s
 |---|----------------------|-----------------------|
 | 1 | With `infra/main.tf` predicted, `git commit -m x # -m"` newline `tee infra/main.tf:evil` newline `# "` asks; so do the `--message="` form and `git commit # -m "` | R2-1 |
 | 2 | `cd 'g\x' && rm -rf d` (where `g\x/d` holds a `.pem`) asks; `rm -r 'g/c\d>e'` asks | R2-2 |
-| 3 | The R2-3 commit-message spellings with a predicted file stay silent (`-am`, `-qm`, `--message=`, `--message `, a pipe after the heredoc, a message with no blank) | R2-3 |
+| 3 | The R2-3 commit-message spellings with a predicted file stay silent (`-am`, `-qm`, `--message=`, `--message `, a message with no blank). Narrowed 2026-12-02: a pipe on the same line after the heredoc still asks, a limit recorded in the hook header (Questions Log) | R2-3 |
 | 4 | One folder tree is walked once: a link to a folder of 12,060 entries does not give "more than 20000 entries" | R2-4 |
 | 5 | `mv a.txt config/ \` newline `2>/dev/null` with nothing sensitive in the move stays silent | R2-5 |
 | 6 | `echo y > .env; tee infra/main.tf:evil` names both paths in the ask and in the `[admin]` log `paths` | R2-6 |
@@ -80,7 +80,7 @@ Board row (registered 2026-11-29 [admin] from `tasks/TASK_REVIEW_T382.md`): "a s
 ### Verification Command (exact, runnable)
 
 ```bash
-python3 scripts/agent_ws.py run -- python3 -B -m pytest .claude/hooks/tests/ -k "sensitive" -q -p no:cacheprovider
+python3 scripts/agent_ws.py run -- python3 -B -m pytest .claude/hooks/tests/ -k "sensitive or t382 or t397" -q -p no:cacheprovider
 ```
 
 ### Evidence
@@ -145,3 +145,9 @@ One parametrised test per AC row, hook run as a subprocess with a temp project; 
 - [ ] Tests written AND pass — output pasted into `tasks/TASK_REVIEW_T397.md` (Hard-Stop Gate 5)
 - [ ] `Skill({ skill: "verify" })` run
 - [ ] Supervisor notified: task ready for Stage 4 review
+
+---
+
+## Questions Log
+
+- 2026-12-02 DEBATE AC 3 names "a pipe after the heredoc" as silent, but the shared `shell_data` reader keeps that body: keep the prompt, relax the shared reader, or add a second reader in this hook? → keep the prompt, record it in the hook header and narrow AC 3 (Advocate 1: keep the prompt; Advocate 2: keep the prompt; Advocate 3: keep the prompt, two spellings avoid it today) ⚠ decided for you — please review
