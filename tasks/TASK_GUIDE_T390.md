@@ -91,7 +91,7 @@ python3 -m pytest .claude/hooks/tests/test_t390_failed_score_closeout.py tests/t
 **Pattern reference**: `.claude/hooks/lib/auto_closeout.py` `evidence_gaps` — the `Gate 6: the … row is ☑ fail` branch.
 
 **Vital slice**: the close-out refuses the move.
-**Cut list** (not covered, stated as limits): the merge gate reads the row only in Ready for Review (T400 holds the check on merged or pushed task branches). The PRD text is not edited.
+**Cut list** (not covered, stated as limits): the merge gate read the row only in Ready for Review (T400 since reads it in any column). The PRD text is not edited.
 
 ---
 
