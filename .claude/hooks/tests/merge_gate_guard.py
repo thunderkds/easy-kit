@@ -173,10 +173,14 @@ GATE_REL = ".claude/hooks/pre_bash_block_unsafe_merge.py"
 #          the kit safety, let remove it" (narrowed by the Supervisor to this one refusal).
 #   T404 — the guard (hook) fixes folded from T402, T403, T390, T382, T237, T162 and T381
 #          (`tasks/TASK_GUIDE_T404.md`). Owner sign-off, 2026-11-30.
+#   T400 — a ticked `☑ fail` Companion score row refuses a merge or push of its task's work in any
+#          board column, read in every row of every copy (`failed_score_blockers`, a second hold
+#          on the T380 reader; `tasks/TASK_GUIDE_T400.md`, AC 1-6). Requested by the user,
+#          2026-12-02: "Work only ticket T400".
 AUTHORISED_TASKS = ("T182", "T188", "T190", "T197", "T196", "T210", "T211", "T232", "T250", "T284",
                     "T289", "T291", "T296", "T295", "T308", "T309", "T317", "T323", "T326", "T341",
                     "T320", "T354", "T321", "T372", "T370", "T365", "T346", "T348", "T380", "T379",
-                    "T205", "T325", "T401", "T404")
+                    "T205", "T325", "T401", "T404", "T400")
 
 
 def _git(root, *args):

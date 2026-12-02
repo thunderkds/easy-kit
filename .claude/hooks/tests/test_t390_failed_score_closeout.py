@@ -69,7 +69,8 @@ def test_ac2_the_merge_gate_still_blocks_the_task_it_kept(tmp_path):
         capture_output=True, text=True, cwd=project, env=env, timeout=60)
 
     assert '"block"' in done.stdout, done.stdout + done.stderr
-    assert f"{task} (Companion score)" in done.stdout, done.stdout + done.stderr
+    # T400: the any-column check refuses first, before the Ready for Review read.
+    assert task in done.stdout and "(T400)" in done.stdout, done.stdout + done.stderr
 
 
 @pytest.mark.parametrize("line", [

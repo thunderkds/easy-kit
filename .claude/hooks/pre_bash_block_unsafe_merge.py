@@ -3375,6 +3375,15 @@ def _parked_at_tip(task_id, ref, where):
     return False
 
 
+def _failed_score_at_tip(task_id, ref, where):
+    """T400: True when a guide or review file committed on `ref` has a ticked failed score row."""
+    sha = _commit_of(where, ref)
+    if sha is None:
+        return False  # no commit: the command itself fails
+    return any(failed_score_in(_committed_report(where, sha, f"tasks/{prefix}{task_id}.md"))
+               for prefix in SCORE_FILE_PREFIXES)
+
+
 def _reports_changed(base, ref, where):
     """The task IDs whose report `ref` changes since it left `base`; empty when the two share no
     history. Raises `ParkedUnread` when they do and git still cannot compare them (a treeless
@@ -3410,32 +3419,116 @@ def _board_row(task_id):
     return ""
 
 
-def _parked_ref_blockers(command, cwd, parked, id_regex, directory, ref, head, base, held=None):
+def _parked_ref_blockers(command, cwd, parked, id_regex, directory, ref, head, base, held=None,
+                         hold=None):
     """The block lines for one ref a command brings in. `head` is what already holds the target's
-    work (None: unknown, so nothing is ruled out); `base` is where a changed report is judged from."""
+    work (None: unknown, so nothing is ruled out); `base` is where a changed report is judged from.
+    `hold` is what holds a task back (T400): `PARKED_HOLD` when None."""
+    hold = hold or PARKED_HOLD
     named = {m.group().upper() for m in id_regex.finditer(ref)}
     hit = {tid for tid in named if tid in parked}
     hit.update(tid for tid in named | _reports_changed(base, ref, directory)
-               if _parked_at_tip(tid, ref, directory))
-    found = [f"{tid} is parked: {ref} may not be merged or pushed to the default branch until the "
-             "user answers (T380)" for tid in sorted(hit)]
+               if hold["at_tip"](tid, ref, directory))
+    found = [hold["tip"].format(tid=tid, ref=ref) for tid in sorted(hit)]
     found.extend(
-        f"{tid} is parked ({parked[tid]}) and {ref} brings in commits of its branch, or that cannot "
-        "be ruled out; if the ticket is no longer parked, replace its line with `Resumed: …` (T380)"
+        hold["carried"].format(tid=tid, path=parked[tid], ref=ref)
         for tid in sorted(set(parked) - hit)
         if branch_carries_task_work(command, cwd, tid, _board_row(tid),
                                     refs=[(directory, ref)], head=head, held=held))
     return found
 
 
-def parked_blockers(command, cwd):
-    """The block lines for a command that brings a parked ticket's work in. Never raises."""
+# --- A failed Companion score row does not ship, in any column (T400) --------
+#
+# T190 read a ticked failed score row only for a task in Ready for Review, and only the first score
+# row of the first copy that held one (main checkout first). T390 made the close-out hold such a
+# task out of Done; T400 makes the gate refuse its work in any column. It is a second kind of hold
+# on the T380 reader: every command form that keeps a parked ticket's work out keeps a failed score
+# out too, and a push of the task's own branch is refused as well. Every score row of every copy is
+# read (main checkout and each worktree; guide and review file), and the copy committed on the ref.
+# Only a ticked `fail` in the Result cell holds (FR-006: absent, blank, unticked, `N/A` and `pass`
+# rows hold nothing). The `UI:` rows keep T190's Ready for Review read.
+SCORE_ROW_PATTERN = COMPANION_ROW_PATTERNS[0][1]
+SCORE_FILE_PREFIXES = ("TASK_GUIDE_", "TASK_REVIEW_")
+SCORE_FILE = re.compile(r"(?:TASK_GUIDE_|TASK_REVIEW_)(.+)\.md")
+
+
+def failed_score_in(text):
+    """True when `text` (a guide or review file) has a score row whose Result reads `☑ fail` in
+    its Evidence section (`## Evidence` or `### Evidence …`, as `read_guide_section` reads it)."""
+    section = slice_section(text, "Evidence") if isinstance(text, str) else None
+    return bool(section) and any(CHECKED_FAIL_PATTERN.search(row.group("result"))
+                                 for row in SCORE_ROW_PATTERN.finditer(section))
+
+
+def failed_score_reports(dirs):
+    """{task ID, upper-cased: the first file under `dirs` whose score row is `☑ fail`}. Every copy
+    and every row counts: this is the side that refuses. Raises `OSError` on an unreadable file."""
+    found = {}
+    id_regex = re.compile(task_id_pattern(ROOT), re.IGNORECASE)
+    for d in dirs:
+        for path in sorted(glob.glob(os.path.join(glob.escape(d), "TASK_*_*.md"))):
+            name = SCORE_FILE.fullmatch(os.path.basename(path))
+            if not name or not id_regex.fullmatch(name.group(1)):
+                continue
+            with open(path, encoding="utf-8", errors="replace") as f:
+                if failed_score_in(f.read()):
+                    found.setdefault(name.group(1).upper(), path)
+    return found
+
+
+PARKED_HOLD = {
+    "reports": lambda dirs: auto_mode.parked_reports(dirs),
+    "at_tip": lambda tid, ref, where: _parked_at_tip(tid, ref, where),
+    "task_pushes": False,
+    "unclear": PARKED_UNCLEAR,
+    "tip": ("{tid} is parked: {ref} may not be merged or pushed to the default branch until the "
+            "user answers (T380)"),
+    "carried": ("{tid} is parked ({path}) and {ref} brings in commits of its branch, or that cannot "
+                "be ruled out; if the ticket is no longer parked, replace its line with "
+                "`Resumed: …` (T380)"),
+    "named": "{tid} is parked ({path}) — `git {verb}` may not name it (T380)",
+    "unread": ("cannot read {exc} on an incoming ref without fetching, so a parked ticket cannot "
+               "be ruled out — read the file once with `git show <ref>:<path>`, then run the "
+               "command again (T380)"),
+    "failed": "the parked-ticket check failed ({name}: {exc}) (T380)",
+}
+SCORE_HOLD = {
+    "reports": failed_score_reports,
+    "at_tip": lambda tid, ref, where: _failed_score_at_tip(tid, ref, where),
+    "task_pushes": True,
+    "unclear": ("cannot tell what this command brings in while {ids} has a Companion score row "
+                "marked `☑ fail` (T400) — run `git merge <branch>` or `git push` on its own, or "
+                "score the task again"),
+    "tip": ("{tid} has a Companion score row marked `☑ fail` on {ref}: it may not be merged or "
+            "pushed until a new score passes (T400)"),
+    "carried": ("{tid} has a Companion score row marked `☑ fail` ({path}) and {ref} brings in "
+                "commits of its branch, or that cannot be ruled out; score the task again (T400)"),
+    "named": ("{tid} has a Companion score row marked `☑ fail` ({path}) — `git {verb}` may not "
+              "name it (T400)"),
+    "unread": ("cannot read {exc} on an incoming ref without fetching, so a failed score row "
+               "cannot be ruled out — read the file once with `git show <ref>:<path>`, then run "
+               "the command again (T400)"),
+    "failed": "the failed-score check failed ({name}: {exc}) (T400)",
+}
+
+
+def failed_score_blockers(command, cwd):
+    """T400: the block lines for a command that brings in the work of a task whose Companion score
+    row reads `☑ fail`, whatever column its board row is in. Never raises."""
+    return parked_blockers(command, cwd, SCORE_HOLD)
+
+
+def parked_blockers(command, cwd, hold=None):
+    """The block lines for a command that brings a parked ticket's work in. Never raises. `hold`
+    (T400) is what holds a task back: `PARKED_HOLD` when None, `SCORE_HOLD` for a failed score."""
     global OFFLINE
+    hold = hold or PARKED_HOLD
     try:
         OFFLINE = True
-        parked = auto_mode.parked_reports([TASKS_DIR, *worktree_tasks_dirs()])
+        parked = hold["reports"]([TASKS_DIR, *worktree_tasks_dirs()])
         id_regex = re.compile(task_id_pattern(ROOT, bounded=True), re.IGNORECASE)
-        unclear = [PARKED_UNCLEAR.format(ids=", ".join(sorted(parked)))] if parked else []
+        unclear = [hold["unclear"].format(ids=", ".join(sorted(parked)))] if parked else []
         actions = _git_actions(command, cwd)
         if gh_merge_hit(command) or actions is None:
             return unclear
@@ -3467,6 +3560,15 @@ def parked_blockers(command, cwd):
                     found.extend(unclear)
                     continue
                 head, base = None, default
+                if hold["task_pushes"] and parked:
+                    # T400: a push of the task's own branch, to any name, is refused too.
+                    pushed = []
+                    _push_task_id(rest, where, id_regex, pushed)
+                    found.extend(hold["tip"].format(tid=tid, ref=branch)
+                                 for _, branch in pushed
+                                 for tid in sorted({m.group().upper()
+                                                    for m in id_regex.finditer(branch)})
+                                 if tid in parked)
                 # The remote is contacted only for a repository the `[admin]` rule accepts: its
                 # config could otherwise make this hook run a command (`core.sshCommand`).
                 if refs and parked and _admin_repo_refusal(where) is None:
@@ -3475,7 +3577,7 @@ def parked_blockers(command, cwd):
                 moved = True
                 if verb not in ("rebase", "pull"):
                     continue
-                found.extend(f"{tid} is parked ({parked[tid]}) — `git {verb}` may not name it (T380)"
+                found.extend(hold["named"].format(tid=tid, path=parked[tid], verb=verb)
                              for tid in sorted({m.group().upper() for w in words
                                                 for m in id_regex.finditer(w)}) if tid in parked)
                 if where is None:
@@ -3488,14 +3590,12 @@ def parked_blockers(command, cwd):
                 refs = [(where, w) for w in words if _rev(where, f"{w}^{{commit}}")]
             for directory, ref in refs:
                 found.extend(_parked_ref_blockers(command, cwd, parked, id_regex, directory, ref,
-                                                  head, base, held))
+                                                  head, base, held, hold))
         return list(dict.fromkeys(found))
     except ParkedUnread as exc:
-        return [f"cannot read {exc} on an incoming ref without fetching, so a parked ticket cannot "
-                "be ruled out — read the file once with `git show <ref>:<path>`, then run the "
-                "command again (T380)"]
+        return [hold["unread"].format(exc=exc)]
     except Exception as exc:
-        return [f"the parked-ticket check failed ({type(exc).__name__}: {exc}) (T380)"]
+        return [hold["failed"].format(name=type(exc).__name__, exc=exc)]
     finally:
         OFFLINE = False
 
@@ -3650,6 +3750,14 @@ def _gate():
         print(json.dumps({"decision": "block", "reason": (
             "[hook:pre_bash] Parked-ticket gate — cannot push/merge:\n  • "
             + "\n  • ".join(parked))}))
+        sys.exit(0)
+
+    # T400: likewise, in any column, a task whose Companion score row reads `☑ fail`.
+    failed_score = failed_score_blockers(command, event.get("cwd"))
+    if failed_score:
+        print(json.dumps({"decision": "block", "reason": (
+            "[hook:pre_bash] Failed-score gate — cannot push/merge:\n  • "
+            + "\n  • ".join(failed_score))}))
         sys.exit(0)
 
     # T284: in auto mode a merge, push or pull is the user's, unless `[admin]` allows this one.
