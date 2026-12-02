@@ -3450,15 +3450,22 @@ def _parked_ref_blockers(command, cwd, parked, id_regex, directory, ref, head, b
 # rows hold nothing). The `UI:` rows keep T190's Ready for Review read.
 SCORE_ROW_PATTERN = COMPANION_ROW_PATTERNS[0][1]
 SCORE_FILE_PREFIXES = ("TASK_GUIDE_", "TASK_REVIEW_")
+EVIDENCE_HEADING = re.compile(r"^#{2,3}\s*Evidence\b", re.M)
 SCORE_FILE = re.compile(r"(?:TASK_GUIDE_|TASK_REVIEW_)(.+)\.md")
 
 
 def failed_score_in(text):
     """True when `text` (a guide or review file) has a score row whose Result reads `☑ fail` in
     its Evidence section (`## Evidence` or `### Evidence …`, as `read_guide_section` reads it)."""
-    section = slice_section(text, "Evidence") if isinstance(text, str) else None
-    return bool(section) and any(CHECKED_FAIL_PATTERN.search(row.group("result"))
-                                 for row in SCORE_ROW_PATTERN.finditer(section))
+    if not isinstance(text, str):
+        return False
+    # Every Evidence section, not only the first: a later review round may add its own (review r1).
+    for heading in EVIDENCE_HEADING.finditer(text):
+        section = slice_section(text[heading.start():], "Evidence") or ""
+        if any(CHECKED_FAIL_PATTERN.search(row.group("result"))
+               for row in SCORE_ROW_PATTERN.finditer(section)):
+            return True
+    return False
 
 
 def failed_score_reports(dirs):
@@ -3499,11 +3506,11 @@ SCORE_HOLD = {
     "task_pushes": True,
     "unclear": ("cannot tell what this command brings in while {ids} has a Companion score row "
                 "marked `☑ fail` (T400) — run `git merge <branch>` or `git push` on its own, or "
-                "score the task again"),
+                "score the task again and replace the row"),
     "tip": ("{tid} has a Companion score row marked `☑ fail` on {ref}: it may not be merged or "
-            "pushed until a new score passes (T400)"),
+            "pushed until that row no longer reads `☑ fail` (T400)"),
     "carried": ("{tid} has a Companion score row marked `☑ fail` ({path}) and {ref} brings in "
-                "commits of its branch, or that cannot be ruled out; score the task again (T400)"),
+                "commits of its branch, or that cannot be ruled out; score the task again and replace the row (T400)"),
     "named": ("{tid} has a Companion score row marked `☑ fail` ({path}) — `git {verb}` may not "
               "name it (T400)"),
     "unread": ("cannot read {exc} on an incoming ref without fetching, so a failed score row "

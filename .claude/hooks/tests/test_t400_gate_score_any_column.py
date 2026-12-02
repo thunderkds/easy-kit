@@ -144,6 +144,14 @@ def test_ac3_a_fail_in_a_later_score_row_refuses(gate, first):
     refused(f"{MERGE} {BRANCH}", fx.main)
 
 
+def test_ac3_a_fail_under_a_later_evidence_section_refuses(gate):
+    """Review round 1 P2-1: a later round's own `### Evidence` heading is read too."""
+    text = review(score("☑ pass")) + "\n## Round 2\n\n### Evidence\n\n| Check | Result | Notes |\n" \
+        "|---|---|---|\n" + score("☑ fail")
+    fx = fixture(gate, main=text)
+    refused(f"{MERGE} {BRANCH}", fx.main)
+
+
 # ── AC 4 — every copy is read ────────────────────────────────────────────────────────────────
 def test_ac4_a_worktree_fail_under_an_unticked_main_row_refuses(gate):
     fx = fixture(gate, main=review(score(TEMPLATE)), wt=FAIL)
