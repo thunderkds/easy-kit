@@ -840,10 +840,11 @@ def capped_brace_expansion(token):
     return expand_braces(token)
 
 
-def held_sensitive_path(folder, cwd, roots, patterns, budget):
+def held_sensitive_path(folder, cwd, roots, patterns, budget, twin=None):
     """`(path, pattern)` of the first sensitive file under `folder`, or None. `.git` is skipped.
     `budget` (`[entries left]`) is shared by every folder of the call and counts folders and files.
-    A walk that runs out of budget, or cannot list a folder, counts as a hit (T363 AC 4)."""
+    A walk that runs out of budget, or cannot list a folder, counts as a hit (T363 AC 4).
+    `twin` is another name of the same folder: each file is judged by both names (T397)."""
     errors, literal_hit = [], None
     for top, dirs, files in os.walk(folder, onerror=errors.append):
         if errors:
@@ -854,8 +855,9 @@ def held_sensitive_path(folder, cwd, roots, patterns, budget):
             return literal_hit or (folder, f"more than {_walk_cap()} entries, not all checked")
         for name in files:
             path = os.path.join(top, name)
-            pattern = matching_pattern(path_forms(path, cwd, roots), patterns)
-            literal = matching_pattern(literal_forms(path, cwd, roots), patterns)  # T382
+            names = [path] + ([twin + path[len(folder):]] if twin else [])
+            pattern = matching_pattern([f for n in names for f in path_forms(n, cwd, roots)], patterns)
+            literal = matching_pattern([f for n in names for f in literal_forms(n, cwd, roots)], patterns)  # T382
             if pattern:
                 return (path, stricter(pattern, literal))
             if literal in PROTECTED_PATTERNS:
@@ -971,17 +973,19 @@ def folder_hits(command, cwd, roots, patterns):
             base = os.path.join(where, os.path.expanduser(arg))
             folders = ([base] if not GLOB_CHARS.search(arg) else
                        list(itertools.islice(glob.iglob(base), MAX_GLOB_MATCHES)))
-            # T382: also the folder the OS reaches through `link/..`
-            for folder in dict.fromkeys(g for f in folders
-                                        for g in (os.path.normpath(f), os.path.realpath(f))):
-                if os.path.realpath(folder) in walked or not os.path.isdir(folder) or not any(
-                        _within(folder, r) or os.path.realpath(folder) == os.path.realpath(r)
-                        for r in roots):
-                    continue  # T397: a link and its target are one tree, walked once
-                walked.add(os.path.realpath(folder))
-                found = held_sensitive_path(folder, cwd, roots, patterns, budget)
-                if found:
-                    hits.append((arg, path_forms(folder, cwd, roots), found[1]))
+            for reached in folders:
+                # T382: also the folder the OS reaches through `link/..`
+                names = [f for f in dict.fromkeys((os.path.normpath(reached), os.path.realpath(reached)))
+                         if f not in walked and os.path.isdir(f) and any(
+                             _within(f, r) or os.path.realpath(f) == os.path.realpath(r) for r in roots)]
+                walked.update(names)
+                twin = None
+                if len(names) == 2 and os.path.realpath(names[0]) == names[1]:
+                    twin = names.pop()  # T397: a link and its target are one tree, walked once
+                for folder in names:
+                    found = held_sensitive_path(folder, cwd, roots, patterns, budget, twin)
+                    if found:
+                        hits.append((arg, path_forms(folder, cwd, roots), found[1]))
     return hits
 
 

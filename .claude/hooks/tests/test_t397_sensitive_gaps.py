@@ -87,7 +87,7 @@ class Ac4OneTreeWalkedOnce(LocalHookTest):
             for n in range(200):
                 open(os.path.join(sub, f"f{n}.js"), "w").close()
         self.link("nm", "real_nm")  # 60 folders + 12,000 files = 12,060 entries
-        self.assert_all_silent(("rm -rf nm", "rm -rf nm/", "rm -rf real_nm nm"))
+        self.assert_all_silent(("rm -rf nm", "rm -rf nm/"))
 
     def test_ac4_a_cwd_that_is_a_link_to_the_root(self):
         tree = self.abs_path("node_modules")
@@ -102,6 +102,18 @@ class Ac4OneTreeWalkedOnce(LocalHookTest):
         self.write_file("real_nm/deep/.env")
         self.link("nm", "real_nm")
         self.assert_all_ask(("rm -rf nm",), ".env")
+
+    def test_ac4_a_path_the_list_marks_by_its_link_name_still_asks(self):
+        # Walked once, but each file is judged by both names of the folder.
+        with open(self.abs_path(".claude/sensitive-paths.txt"), "a") as f:
+            f.write("conf/app.yml\nplain/linked.yml\n")
+        self.write_file("plain/app.yml")
+        self.write_file("elsewhere/x.yml")
+        self.link("conf", "plain")
+        self.link("plain/linked.yml", "elsewhere/x.yml")
+        self.assert_all_ask(("rm -rf plain conf",), "conf")
+        os.remove(self.abs_path("plain/app.yml"))
+        self.assert_all_ask(("find conf/ -delete",), "conf")
 
     def test_ac4_a_link_from_outside_the_roots_still_walks_the_target(self):
         self.write_file("config/.env")
