@@ -64,6 +64,13 @@ class Ac3CommitMessagesWithAPrediction(LocalHookTest):
         self.assert_all_silent(('git add infra/main.tf && git commit -m "tidy(infra/main.tf)"',
                                 "git commit -m 'infra/main.tf' infra/main.tf"))
 
+    def test_ac3_a_heredoc_is_a_message_only_for_git_commit(self):
+        # Review P1-1: `touch -am "$(cat …)" infra/main.tf` creates the file the body names.
+        self.assert_all_ask(tuple(
+            f"{verb} {flag}\"$(cat <<'EOF'\n.env\nEOF\n)\" infra/main.tf"
+            for verb in ("touch", "tee", "cp", "git checkout", "echo git commit")
+            for flag in ("-m ", "-am ", "-qm ", "--message=", "--message ")), "infra/main.tf")
+
     def test_ac3_the_comment_and_veto_asks_still_hold(self):
         self.assert_all_ask(("git commit -am \"$(cat <<'EOF'\nx\nEOF\n)\" ; tee infra/main.tf:evil",
                              "git commit -m \"$(touch infra/main.tf:evil)\" infra/main.tf",
@@ -119,6 +126,11 @@ class Ac6EveryPathInTheAsk(LocalHookTest):
         self.predict()
         reason = self.assert_ask(self.bash("echo y > .env; tee infra/main.tf:evil"), ".env")
         self.assertIn("infra/main.tf", reason)
+
+    def test_ac6_a_very_long_command_still_asks_without_the_second_reading(self):
+        self.predict()
+        command = "echo y > .env; tee infra/main.tf:evil; git " + "-c a=b " * 4000 + "status"
+        self.assert_ask(self.bash(command), ".env")
 
 
 class Ac6EveryPathInTheAdminLog(AdminApproval):
