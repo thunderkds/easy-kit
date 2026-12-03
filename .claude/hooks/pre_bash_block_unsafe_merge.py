@@ -32,6 +32,7 @@ a branch push goes only to the repository's own remote; `invokes_test_runner` re
 as the shell does.
 """
 import fnmatch
+import functools
 import glob
 import json
 import os
@@ -3298,15 +3299,23 @@ PARKED_UNCLEAR = ("cannot tell what this command brings in while {ids} is parked
 PUSH_DELETE_FLAGS = frozenset({"-d", "--delete"})
 
 
+def _only_deletes(args):
+    """T400: True when `git push <args>` only deletes remote names (`--delete <name>`, `:<name>`)."""
+    flags = {a for a in args if a.startswith("-")}
+    names = [a for a in args if not a.startswith("-")][1:]  # the first word is the remote
+    if not names or flags - SCOPED_PUSH_FLAGS - PUSH_DELETE_FLAGS:
+        return False
+    start = "" if flags & PUSH_DELETE_FLAGS else ":"
+    return all(n.startswith(start) and SAFE_REF_PATTERN.fullmatch(n[len(start):]) for n in names)
+
+
 def _push_sources(args, where, any_name=False):
     """`[(source ref, writes the default branch)]` for each refspec of `git push <args>`; None when
     that cannot be told. `any_name` (T400) is for the caller that judges a push to any name: a
-    delete sends no work and is left out, and a detached `HEAD` is a source."""
-    default, positionals, deletes = _main_branch(), [], False
+    `:<name>` delete sends no work and is left out, and a detached `HEAD` is a source."""
+    default, positionals = _main_branch(), []
     for arg in args:
-        if any_name and arg in PUSH_DELETE_FLAGS:
-            deletes = True
-        elif arg.startswith("-"):
+        if arg.startswith("-"):
             if arg not in SCOPED_PUSH_FLAGS:
                 return None
         else:
@@ -3314,8 +3323,6 @@ def _push_sources(args, where, any_name=False):
     if default is None or where is None:
         return None
     current, refspecs = _current_branch(where), positionals[1:]
-    if deletes:  # every refspec is then a name to delete; git refuses any other form
-        return [] if refspecs and all(SAFE_REF_PATTERN.fullmatch(s) for s in refspecs) else None
     if any_name:
         current = current or "HEAD"
     if not refspecs:
@@ -3395,17 +3402,53 @@ def _failed_score_at_tip(task_id, ref, where):
                for prefix in SCORE_FILE_PREFIXES)
 
 
-def _failed_tips_named(command, id_regex):
-    """T400: the block lines for each task branch a command the gate cannot read names, when the
-    copy committed on that branch has a failed score row."""
-    found, project = [], os.path.dirname(TASKS_DIR)
-    for word in sorted(set(re.split(r"[^A-Za-z0-9._/-]+", command))):
-        if word.startswith("-"):
+def _failed_unmerged():
+    """T400: the IDs of the tasks whose failed score row is committed on a local branch or tag that
+    is not on the default branch. Read only for a command whose refs cannot be told, when no working
+    copy holds a fail. A row a ref only inherited from the default branch is not its own. Raises
+    `ParkedUnread` when git cannot search them."""
+    project, default = os.path.dirname(TASKS_DIR), f"refs/heads/{_main_branch()}"
+    listed = ["for-each-ref", "--format=%(refname)", "refs/heads", "refs/tags"]
+    has_default = _commit_of(project, default) is not None
+    if has_default:
+        listed.insert(1, f"--no-merged={default}")
+    done = _git(project, *listed)
+    refs = done.stdout.split() if done is not None and done.returncode == 0 else []
+    if not refs:
+        return []
+    try:  # bytes, as in `_committed_report`
+        done = subprocess.run(
+            ["git", "-C", project, "grep", "-z", "-i", "-e", "companion score", *refs, "--",
+             *(f":(top)tasks/{prefix}*.md" for prefix in SCORE_FILE_PREFIXES)],
+            capture_output=True, timeout=GIT_WORKTREE_TIMEOUT_S, env={**os.environ, **OFFLINE_ENV})
+    except Exception:
+        raise ParkedUnread("tasks/")
+    if done.returncode > 1:
+        raise ParkedUnread("tasks/")
+    ids = set()
+    for line in done.stdout.decode("utf-8", errors="replace").split("\n"):
+        place, _, text = line.partition("\0")
+        ref, _, path = place.partition(":")
+        row, name = SCORE_ROW_PATTERN.search(text), SCORE_FILE.fullmatch(os.path.basename(path))
+        if not row or not name or not CHECKED_FAIL_PATTERN.search(row.group("result")):
             continue
-        for tid in sorted({m.group().upper() for m in id_regex.finditer(word)}):
-            if _failed_score_at_tip(tid, word, project):
-                found.append(SCORE_HOLD["tip"].format(tid=tid, ref=word))
-    return found
+        tid = name.group(1).upper()
+        if tid not in ids and _failed_score_at_tip(tid, ref, project) and (
+                not has_default or tid in _reports_changed(default, ref, project,
+                                                           SCORE_FILE_PREFIXES)):
+            ids.add(tid)
+    return sorted(ids)
+
+
+def _shares_no_history(where):
+    """T400: True only when `where` is proven to hold none of this project's first commits, so no
+    task's work can be in it (another project's repository)."""
+    roots = _git(os.path.dirname(TASKS_DIR), "rev-list", "--max-parents=0", "HEAD")
+    if roots is None or roots.returncode != 0 or not roots.stdout.split():
+        return False
+    if _commit_of(where, "HEAD") is None:
+        return False
+    return all(_commit_of(where, root) is None for root in roots.stdout.split())
 
 
 def _reports_changed(base, ref, where, prefixes=(auto_mode.REVIEW_PREFIX,)):
@@ -3513,6 +3556,7 @@ def failed_score_reports(dirs):
 PARKED_HOLD = {
     "reports": lambda dirs: auto_mode.parked_reports(dirs),
     "at_tip": lambda tid, ref, where: _parked_at_tip(tid, ref, where),
+    "unmerged": lambda: [],
     "prefixes": (auto_mode.REVIEW_PREFIX,),
     "task_pushes": False,
     "unclear": PARKED_UNCLEAR,
@@ -3530,6 +3574,7 @@ PARKED_HOLD = {
 SCORE_HOLD = {
     "reports": failed_score_reports,
     "at_tip": lambda tid, ref, where: _failed_score_at_tip(tid, ref, where),
+    "unmerged": _failed_unmerged,
     "prefixes": SCORE_FILE_PREFIXES,
     "task_pushes": True,
     "unclear": ("cannot tell what this command brings in while {ids} has a Companion score row "
@@ -3563,12 +3608,16 @@ def parked_blockers(command, cwd, hold=None):
         OFFLINE = True
         parked = hold["reports"]([TASKS_DIR, *worktree_tasks_dirs()])
         id_regex = re.compile(task_id_pattern(ROOT, bounded=True), re.IGNORECASE)
-        unclear = [hold["unclear"].format(ids=", ".join(sorted(parked)))] if parked else []
-        if hold["task_pushes"] and not parked and isinstance(command, str):
-            unclear = _failed_tips_named(command, id_regex)
+
+        @functools.lru_cache(maxsize=None)
+        def unclear():
+            """The line for a command whose refs cannot be told, when any task is held back."""
+            ids = sorted(parked) or hold["unmerged"]()
+            return [hold["unclear"].format(ids=", ".join(ids))] if ids else []
+
         actions = _git_actions(command, cwd)
         if gh_merge_hit(command) or actions is None:
-            return unclear
+            return unclear()
         default = f"refs/heads/{_main_branch()}"
         found, moved = [], False
         for args, where in actions:
@@ -3576,8 +3625,16 @@ def parked_blockers(command, cwd, hold=None):
             words = [a.split("=", 1)[1] if a.startswith("--onto=") else a for a in rest
                      if a.startswith("--onto=") or not a.startswith("-")]
             words = [w for w in words if not w.startswith("-")]  # never a git option
+            if verb == "push" and hold["task_pushes"]:
+                # T400: these send none of this project's work, whatever ran before them.
+                if _only_deletes(rest):
+                    continue
+                if where and _shares_no_history(where) and not any(
+                        m.group().upper() in parked for w in [*rest, _current_branch(where) or ""]
+                        for m in id_regex.finditer(w)):
+                    continue
             if verb in ("merge", "push") and moved:
-                found.extend(unclear)  # an earlier write may change what a ref or `HEAD` means
+                found.extend(unclear())  # an earlier write may change what a ref or `HEAD` means
             # T401: what a merge or `git pull .` brings into a branch is judged against the default
             # branch too: a commit already on it is never a parked ticket's own work.
             held = None
@@ -3589,12 +3646,12 @@ def parked_blockers(command, cwd, hold=None):
                         continue
                     refs = [(where, "MERGE_HEAD")]
                 if not refs or where is None:
-                    found.extend(unclear)
+                    found.extend(unclear())
                     continue
             elif verb == "push":
                 sources = _push_sources(rest, where, any_name=hold["task_pushes"])
                 if sources is None:
-                    found.extend(unclear)
+                    found.extend(unclear())
                     continue
                 refs = [(where, source) for source, to_default in sources if to_default]
                 head, base = None, default

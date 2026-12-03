@@ -235,6 +235,84 @@ def test_ac5_a_push_that_sends_none_of_the_failed_work_goes_through(gate, where)
     not_by_t400(f"{PUSH} origin chore/notes:{BRANCH}", fx.main)
 
 
+# ── AC 2, review round 3 — a fail only in a commit, and a command the gate cannot read ────────
+UNREAD = [
+    f"{PUSH} --all origin",
+    f"{PUSH} --mirror origin",
+    f"{PUSH} origin --tags",
+    f"{PUSH} origin :",
+    f"{PUSH} origin 'refs/heads/*:refs/heads/*'",
+    f"{PUSH} origin chore/carrier > push.log",
+    f"{PUSH} origin chore/carrier 2>&1 | tee log",
+    f"{PUSH} -o ci.skip origin chore/carrier",
+    f"timeout 60 {PUSH} origin chore/carrier",
+    f"echo x && {PUSH} origin chore/carrier",
+    f"git checkout chore/carrier && {PUSH} origin HEAD",
+    f"{PUSH} -fu origin chore/carrier",
+    f"X=chore/carrier; {PUSH} origin $X",
+    f"{MERGE} chore/carrier > merge.log",
+]
+
+
+@pytest.mark.parametrize("command", UNREAD)
+def test_ac2_an_unread_command_is_refused_while_an_unmerged_commit_holds_a_fail(gate, command):
+    refused(command, with_branches(tip_only(gate)).main)
+
+
+def test_ac2_a_fail_only_on_a_tag_is_seen(gate):
+    fx = tip_only(gate)
+    git(fx.main, "tag", "keep", BRANCH)
+    git(fx.main, "branch", "-q", "-D", BRANCH)
+    refused(f"{PUSH} origin --tags", fx.main)
+
+
+def test_ac2_a_branch_name_with_other_characters_is_refused(gate):
+    fx = tip_only(gate)
+    git(fx.main, "branch", "feat/t900+x", BRANCH)
+    refused(f"{PUSH} origin feat/t900+x", fx.main)
+
+
+def test_ac5_an_unread_command_goes_through_when_no_unmerged_commit_holds_a_fail(gate):
+    passed = review(score("☑ pass", "an earlier run read ☑ fail"))
+    fx = with_branches(tip_only(gate, text=passed))
+    for command in UNREAD:
+        not_by_t400(command, fx.main)
+
+
+def test_ac5_a_fail_the_branch_only_inherited_from_main_is_not_its_own(gate):
+    fx = fixture(gate)
+    write(os.path.join(fx.main, "tasks", "TASK_REVIEW_T901.md"), FAIL)
+    git(fx.main, "add", "-A")
+    git(fx.main, "commit", "-q", "-m", "old fail")
+    git(fx.main, "branch", "chore/later", "main")
+    git(fx.main, "rm", "-q", "tasks/TASK_REVIEW_T901.md")
+    git(fx.main, "commit", "-q", "-m", "gone")
+    git(fx.wt, "reset", "-q", "--hard", "chore/later")
+    git(fx.wt, "commit", "-q", "--allow-empty", "-m", "T900: work")
+    git(fx.main, "worktree", "remove", "--force", fx.wt)
+    not_by_t400(f"{PUSH} --all origin", fx.main)
+
+
+def test_deleting_the_remote_branch_after_the_local_one_sends_no_work(gate):
+    fx = fixture(gate, main=FAIL, wt=FAIL)
+    not_by_t400(f"git branch -D {BRANCH} && {PUSH} origin --delete {BRANCH}", fx.main)
+    not_by_t400(f"git branch -D {BRANCH} && {PUSH} origin :{BRANCH}", fx.main)
+
+
+def test_ac5_a_push_from_an_unrelated_repository_goes_through(gate, tmp_path):
+    fx = fixture(gate, main=FAIL, wt=FAIL)
+    other = str(tmp_path / "other")
+    os.makedirs(other)
+    git(other, "init", "-q", "-b", "main")
+    git(other, "commit", "-q", "--allow-empty", "-m", "another project")
+    git(other, "switch", "-q", "-c", "feature/y")
+    not_by_t400(f"git -C {other} push origin feature/y", fx.main)
+    clone = str(tmp_path / "clone")
+    git(fx.main, "clone", "-q", fx.main, clone)  # the same history: still judged
+    git(clone, "switch", "-q", BRANCH)
+    refused(f"git -C {clone} push origin {BRANCH}:other", fx.main)
+
+
 # ── AC 3 — every score row is read ───────────────────────────────────────────────────────────
 @pytest.mark.parametrize("first", ["☑ pass", TEMPLATE, "☑ N/A"])
 def test_ac3_a_fail_in_a_later_score_row_refuses(gate, first):
