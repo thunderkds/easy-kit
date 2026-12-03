@@ -99,8 +99,8 @@ def test_ac4_the_gate_limit_is_stated_truthfully():
     # T390: repointed. Close-out holds a failed row; the gate check on a merged branch moved to T400.
     # T400: the score row is read in any column; the `UI:` rows keep the Ready for Review read.
     assert "The merge gate enforces only a ticked `fail`: a blank, absent or `N/A` row never blocks it." in stage
-    assert ("A Companion score `fail`, in any score row of any copy, refuses a merge or push of the task's "
-            "work whatever column the task is in (T400).") in stage
+    assert ("A Companion score `fail`, in any score row on the merged or pushed ref, in the main checkout or in "
+            "the task's own worktree, refuses that merge or push whatever column the task is in (T400).") in stage
     assert "A `UI:` row `fail` refuses it only while the task is in Ready for Review." in stage
     assert "Auto close-out does not move a task to Done when its Companion score row reads a ticked `fail`" in stage
     assert "in the report's folder or in the first such row of the copy the merge gate reads" in stage

@@ -17,9 +17,10 @@ Mode: auto
 8. never pushed, never merged — RULE: user memory "Never push this repo" (2026-12-01) wins over `docs/claude-md/tracks.md` `### Session tags` step 4
 9. the safe side of decision 4 now covers pushes to any name too: with a failed task whose branch is not known, a push of another branch is refused on doubt, as a merge is — RULE: `tasks/TASK_GUIDE_T400.md` § Acceptance Criteria AC 2 ("A push of that branch is blocked the same way"); review rounds 3-5 list the cost as P2, open for the owner
 10. took out the exemption for unrelated repositories that `6f36853d` had added: nobody asked for it and it let the failed work through — RULE: `AGENTS.md` § Karpathy Engineering Principles (Simplicity First)
+11. after the owner's "T400: 1", put the T380 reader back to `main`'s exact text and made the score check a function of its own; this replaces what decisions 3, 4 and 9 built (a failed task whose branch is not known no longer holds other work; an unread command is still refused while a copy on disk reads `fail`) — RULE: `tasks/TASK_GUIDE_T400.md` § The rule
 Checks: tests `python3 scripts/agent_ws.py run -- python3 -B -m pytest .claude/hooks/tests/test_t400_gate_score_any_column.py .claude/hooks/tests/test_t390_failed_score_closeout.py -q -p no:cacheprovider` — see Evidence; reviews `code-review` (this session) no P0/P1; `security-review` (this session) no finding at confidence ≥ 8; `Reviewer: T400` round 1 PASS at `99f8e2b6`, round 2 PASS at `f409faa9` (code-review and security-review checklists applied by hand: the reviewer had no Skill tool); real run `python3 <scratchpad>/probe.py <worktree>` (the hook as its own process on a scratch clone) — printed `BLOCK (T400)` for `git merge --no-ff feat/t990-probe` and `git push origin feat/t990-probe` with a `☑ fail` in the second score row of a Done task, and no T400 line with that row unticked or for `git merge chore/none` (auto-checked, not /verify)
 Memory: nothing new
-Not done: merge (yours); auto verify: ☑ fail (session f6430274-d562-4f6e-8e4a-2ec2c6d5e465, commit 2f8e6124997a084550e14f9e656fcd287a3eb8fb, log .claude/verify-runs/T400-2f8e6124997a.log); review round 6 is FAIL at `19c15f35` (P1-1 open), no further fix by the owner's order: the owner chooses a design (section "Proposal: a simpler design"); a new auto verify run and /verify (yours) come after that; owner sign-off for AC 6 and for the new hook commits (yours)
+Not done: merge (yours); auto verify: ☑ fail (session f6430274-d562-4f6e-8e4a-2ec2c6d5e465, commit 2f8e6124997a084550e14f9e656fcd287a3eb8fb, log .claude/verify-runs/T400-2f8e6124997a.log); the simpler rule the owner chose ("T400: 1") is built and its review (round 7) is pending; a new auto verify run and /verify (yours) come after that; owner sign-off for AC 6 and for the new hook commits (yours)
 
 ## Evidence
 
@@ -224,7 +225,7 @@ T380: 98 command and folder pairs with the row on disk and 98 with the row only 
 - Red first: 18 of the new tests failed on `8ebe8014`.
 - T400 tests: 148 passed. Full suite on a scratch copy of these files: `3 failed, 9573 passed, 7 skipped` in 944.62s, the same three tests as at `8ebe8014` (see below).
 
-### Known limits (the owner's choice, 2026-12-03)
+### Known limits of the code up to `19c15f35` (replaced: the simpler rule has no search, so these no longer apply)
 
 - **P2-2** — while a failed row exists, a push of an unrelated branch is refused when local `main` is behind `origin/main` and both branches were cut from the newer commit. Updating local `main` clears it. An integration branch that holds the row can hold a good branch merged into it in the same way.
 - **P2-4** — the search finds nothing in a blobless clone, or when the project itself is a shallow clone. With the failed row only in a commit, a command the gate cannot parse passes there. In a shallow project a plain push or merge of another branch that carries the work passes too (round 6).
