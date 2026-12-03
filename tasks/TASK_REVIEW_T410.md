@@ -13,7 +13,7 @@ Mode: auto
 4. a plugin install and a worktree with no board file start nothing from the worktree — RULE: `tasks/TASK_GUIDE_T410.md` § The owner's answers of 2026-12-03 (T2: "If it is missing, nothing starts")
 5. a pass of the user's own `/verify` still ends with any board change — RULE: `tasks/TASK_GUIDE_T410.md` § The owner's answers of 2026-12-03 (T1 covers the close-out's own note only)
 6. no merge and no push — RULE: `tasks/TASK_GUIDE_T410.md` § Acceptance Criteria (AC 11) and the owner's request ("No merge, and push nothing")
-Checks: OPEN
+Checks: tests: the guide's command `443 passed` (before the round 1 fix) and the full suites at `3f193c66` `5 failed, 9665 passed, 7 skipped` (the five are explained in Evidence); reviews: `code-review` and `security-review` by the Supervisor, no P0 to P2; `Reviewer: T410` round 1 FAIL at `46435cda` (one P1, fixed), round 2 OPEN; real run: none on this repository (refused, see below), the end-to-end tests run the real hooks as their own processes (auto-checked, not /verify)
 Memory: `memory/decisions.md` "T410: evidence of a ticket counts from two checkouts", its line in `memory/MEMORY.md`, a note in the T203 entry of `memory/decisions.md`, and the merge-gate learning in `memory/learnings.md` corrected
 Not done: merge (yours, after your sign-off on the exact code commit); push (yours); auto verify: not started yet
 
@@ -35,7 +35,7 @@ None yet. The owner signs off on the exact code commit before its merge.
 | Negative cases hold | ☑ pass | first run of the new file before any hook change: `57 failed, 29 passed`; the three messages of the requirement came from the real hooks. AC 8 cases: `test_ac8_*`, `test_ac2_*`, `test_t1_*` |
 | verify | ☐ pass / ☐ fail / ☐ N/A | |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | `main...HEAD`: 5 hook files and their readers. `scripts/lane_check.py`: `lane: C3, 12 files, 1146 lines, FITS; unpredicted: tasks/TASK_GUIDE_T410.md, tests/test_auto_verify.py` (at `c736d1a5`; the second file is in the guide's pin-test row) |
-| Full smoke suite still green (no regression) | ☐ pass / ☐ fail | OPEN: runs on this commit |
+| Full smoke suite still green (no regression) | ☑ pass | at `3f193c66`, in this worktree, 2026-12-03: `5 failed, 9665 passed, 7 skipped, 679 subtests passed in 857.63s (0:14:17)`. Not fully green; none of the five is shown to come from T410: two fail on `main` too, two fail on every branch that edits a hook, one is the sometimes-failing test below, which fails on `main` as often |
 | **Companion score (easy-verifier)** | ☑ N/A | not run: the `score` skill is optional |
 | **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | no UI: a hook change |
 | **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | no UI: a hook change |
@@ -151,3 +151,31 @@ Refused: `grep -n "event-trace\|harness-anchors\|verify-runs" .claude/settings.j
 ### Full suites at `46435cda` (scratch copy, 2026-12-03)
 
 `34 failed, 9636 passed, 7 skipped, 679 subtests passed in 1918.72s (0:31:58)`. The run had `CLAUDE_PROJECT_DIR` set by the Supervisor, which sandbox tests do not expect. The same 34 tests without it, in this worktree with finding 1 fixed: `4 failed, 30 passed in 3.38s`. Of the four, two fail on `main` at `cec3cbac` too (run in the scratch copy: `2 failed, 229 passed`): `test_agent_guide_dedup.py::test_ac5_ac10_…[AGENTS.md-ea6ed03e]` and `test_kanban_section_parsing.py::test_find_kanban_section_on_real_current_board`. Two compare the hook files with `main`, so they fail on every branch that edits a hook, and passed on `main` in that run: `test_t356_middle_track.py::test_ac6_no_hook_or_settings_change` and `test_t324_test_run_not_work.py::test_ac3_the_merge_gate_is_byte_identical_to_main`.
+
+### Full suites at `3f193c66` (this worktree, 2026-12-03)
+
+`5 failed, 9665 passed, 7 skipped, 679 subtests passed in 857.63s (0:14:17)`. Four are the ones named under `46435cda` above. The fifth is `tests/test_auto_verify.py::test_t203_ac3_off_still_runs_a_marked_task[start]`.
+
+### Open point: a known sometimes-failing test (for the reviewer and the owner's sign-off)
+
+`tests/test_auto_verify.py::test_t203_ac3_off_still_runs_a_marked_task[start]` fails now and then, while the fixture copies the hooks folder: `[Errno 17] File exists: …/proj/.claude/hooks/lib`. The test was not changed in T410.
+
+Every run of the two cases `[stop]` and `[start]` together, 2026-12-03 ("busy" is the number of extra busy processes on 8 cores):
+
+| Run | `main` (`cec3cbac`) failed | T410 (`3f193c66`) failed |
+|-----|------|------|
+| by hand, right after the full suites | not run | 6 of 14 |
+| interleaved, busy 0 | 0 of 60 | 0 of 60 |
+| interleaved, busy 24 | 0 of 60 | 0 of 60 |
+| sweep, busy 0 | 3 of 40 | 3 of 40 |
+| sweep, busy 2 | 2 of 40 | 0 of 40 |
+| sweep, busy 4 | 0 of 40 | 1 of 40 |
+| sweep, busy 6 | 0 of 40 | 0 of 40 |
+| sweep, busy 8 | 0 of 40 | 0 of 40 |
+| sweep, busy 10 | 0 of 40 | 1 of 40 |
+| sweep, busy 14 | 0 of 40 | 0 of 40 |
+| sweep, total | 5 of 280 | 5 of 280 |
+
+In every comparison of the two versions the totals are equal. The 6 of 14 has no run on `main` beside it, so it says nothing about a difference.
+
+Likely cause, read from the code and not caught in the act: the shell sets `PYTEST_ADDOPTS=-o tmp_path_retention_policy=failed`, so pytest deletes the folder of `[stop]` when it passes, and `[start]` gets the same folder name. The test ends as soon as the `verify` row is written, while the detached run still goes on to the close-out. There it loads the merge gate and its modules, and Python writes their cache files, which makes `.claude/hooks/lib` again in the reused folder. `main` loads the same modules at the same step. Not fixed here: a follow-up can let the test wait for the end of the run.
