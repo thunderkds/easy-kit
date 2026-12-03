@@ -156,6 +156,7 @@ No findings at confidence ≥ 8. Checked: command injection (the task ID reaches
 - "approve": the branch at `2f8e6124`, before the verify run failed. It does not cover any later commit.
 - "yes, let T400 fix the gaps": fix both gaps of the verify run and the related cases, in the gate hook and its T400 tests only. Done in `f45fd80e`, `6f36853d` and `8ebe8014`.
 - One more fix round after review round 5, scope P1-1, P2-1, P2-3 and P2-5; P2-2 and P2-4 stay as known limits (the owner said yes; the brain chat passed it on without the exact words). If the next review fails too: no other fix, propose a simpler design.
+- "T400: 1" (exact words, after review round 6): build the simpler rule. The gate reads the score rows only of the sent ref, plus the copies in the main checkout and in the task's own worktree. AC 2 and the extra cases asked for earlier are narrowed to it. Two gaps are accepted: a command the gate cannot parse when the failed row is only in a commit, and a branch that carries the task's commits without the failed row. The gate must not become looser than the one on `main` in any case. The rule is in `tasks/TASK_GUIDE_T400.md` § "The rule"; it replaces what rounds 3-6 were checked against.
 - After the review, stop and report the commit hash and the verdict; no verify run, merge or push before the owner's sign-off. Stopped after round 5 (FAIL) until the owner's answer above.
 
 ---
@@ -252,7 +253,7 @@ T380: 98 command and folder pairs with the row on disk and 98 with the row only 
 - Tests by the reviewer: `170 passed`, `492 passed`, and `1 failed, 2254 passed` (the failure is `test_t324…byte_identical_to_main`).
 - The session gate refused one read-only command of the reviewer (its text held a `$(git log …)`); it was not run in another form.
 
-## Proposal: a simpler design (not built; the owner decides)
+## Proposal: a simpler design (chosen by the owner, 2026-12-03)
 
 Rounds 3-6 each failed on the same question: does this command bring in any commit of a task that failed anywhere? That needs a search of all refs, commit ancestry and a release rule, and each part opened the next gap. The simpler rule asks only what the sent ref itself says:
 
