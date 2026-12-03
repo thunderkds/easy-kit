@@ -76,7 +76,7 @@ try:
     from board.moments import (  # noqa: E402
         board_mode, my_blocking_tasks, my_review_tasks, pull_cache)
     from verify_record import (  # noqa: E402
-        AUTO_CHECKED_TAG, AUTO_ROW_TAG, MINIMAL_LOG_REL, ROW_COMMIT, ROW_SESSION, SHA_PATTERN,
+        AUTO_CHECKED_TAG, AUTO_ROW_TAG, CLOSE_OUT_NOTE, MINIMAL_LOG_REL, ROW_COMMIT, ROW_SESSION, SHA_PATTERN,
         auto_row_confirmed, head_commit, minimal_verify_lines, read_record, record_confirms_pass,
         record_path, record_verify_lines, same_code)
     import auto_mode  # noqa: E402
@@ -359,12 +359,26 @@ def invokes_test_runner(command):
     return False
 
 
+def trace_dirs(task_id):
+    """T410: `[(checkout, trace folder)]` that count for `task_id`: the main checkout's and the task's
+    own worktree's (`auto_mode.evidence_roots`). A `TRACE_DIR` outside ROOT is the only one read."""
+    if os.path.realpath(TRACE_DIR) != os.path.realpath(os.path.join(ROOT, "memory", "event-trace")):
+        return [(ROOT, TRACE_DIR)]
+    return [(root, os.path.join(root, "memory", "event-trace"))
+            for root in auto_mode.evidence_roots(ROOT, task_id)]
+
+
 def trace_shows_verification(task_id):
     """Check memory/event-trace/<task>.jsonl for a real, non-error `Bash` call
     that *invoked* a test runner — not text in the task guide claiming it
     passed, and not a command that merely mentions a runner's name.
-    Missing/empty/malformed trace = not verified (fail closed)."""
-    trace_path = os.path.join(TRACE_DIR, f"{task_id}.jsonl")
+    Missing/empty/malformed trace = not verified (fail closed).
+    T410: in the main checkout's trace or in the task's own worktree's."""
+    return any(_trace_holds_test_run(os.path.join(folder, f"{task_id}.jsonl"))
+               for _, folder in trace_dirs(task_id))
+
+
+def _trace_holds_test_run(trace_path):
     if not os.path.exists(trace_path):
         return False
     try:
@@ -761,7 +775,7 @@ def user_line_confirmed(checkout, task_id, notes, head, ref=None, report_rel=MIN
         transcript = os.path.join(TRANSCRIPTS_DIR, f"{sid}.jsonl")
         if not session_work.verify_typed(transcript, task_id, after, before):
             return False
-        return same_code(checkout, task_id, sha, head, report_rel)
+        return same_code(checkout, task_id, sha, head, report_rel, closed_out=False)
     except Exception:
         return False
 
@@ -2701,12 +2715,6 @@ def _session_holds(transcript_path, when, task_id):
 START_SCRIPT = ".claude/hooks/stop_auto_verify.py"
 
 
-# T354: the note the auto close-out appends to the end of a row it moves to Done
-# (`lib/auto_closeout.py`: `row + f" | {note}"`).
-CLOSE_OUT_NOTE = re.compile(
-    r"\| Done \d{4}-\d{2}-\d{2}: auto verify pass \(session ([^,()\s]+), commit ([0-9a-f]{40})\)$")
-
-
 def _closed_out_since(task_id, branch, where, when):
     """T354: True when `task_id` has exactly one row under `### Done`, the row ends with the
     close-out's note, and the note's commit has a hook run record that passes the
@@ -3127,8 +3135,9 @@ def _read_anchors(path, name):
     return anchors
 
 
-def _reviewed_commits(path, task_id):
-    """The commits named by the hook-written `ReviewerDone` records for `task_id` in one trace file:
+def _reviewed_commits(path, task_id, root=None):
+    """The commits named by the hook-written `ReviewerDone` records for `task_id` in one trace file of
+    the checkout `root` (ROOT by default; T410: its anchors are filed under its own slug):
     each line's hash matches its content, its `prev` is the chained line before it (genesis for the
     first), and its anchor line holds that hash. Raises on an unreadable file or anchor."""
     with open(path, "rb") as f:
@@ -3136,7 +3145,7 @@ def _reviewed_commits(path, task_id):
     if REVIEWER_DONE.encode() not in data:
         return []
     stem = os.path.basename(path)[:-len(".jsonl")]
-    anchors = _read_anchors(anchor_path(ROOT, stem), safe_name(stem, "_untagged"))
+    anchors = _read_anchors(anchor_path(root or ROOT, stem), safe_name(stem, "_untagged"))
     commits, prev = [], GENESIS
     for number, raw in enumerate(data.split(b"\n"), 1):
         try:
@@ -3172,16 +3181,17 @@ def _reviewed_code_is_tip(task_id, commit, tip, directory):
 
 
 def trace_shows_review(task_id, tip, directory):
-    """AC 5, AC 12: True only when some `ReviewerDone` record in `TRACE_DIR/*.jsonl` (the task's own
-    file first) proves a reviewer of `task_id` ended on a commit whose code is `tip`'s. Any doubt is
+    """AC 5, AC 12: True only when some `ReviewerDone` record in `*.jsonl` of `trace_dirs` (the task's
+    own file first) proves a reviewer of `task_id` ended on a commit whose code is `tip`'s. Any doubt is
     False."""
     try:
-        own = os.path.join(TRACE_DIR, f"{task_id}.jsonl")
-        paths = sorted(glob.glob(os.path.join(glob.escape(TRACE_DIR), "*.jsonl")))
-        for path in sorted(paths, key=lambda p: p != own):
-            for commit in _reviewed_commits(path, task_id):
-                if _reviewed_code_is_tip(task_id, commit, tip, directory):
-                    return True
+        for root, folder in trace_dirs(task_id):
+            own = os.path.join(folder, f"{task_id}.jsonl")
+            paths = sorted(glob.glob(os.path.join(glob.escape(folder), "*.jsonl")))
+            for path in sorted(paths, key=lambda p: p != own):
+                for commit in _reviewed_commits(path, task_id, root):
+                    if _reviewed_code_is_tip(task_id, commit, tip, directory):
+                        return True
     except Exception:
         return False
     return False

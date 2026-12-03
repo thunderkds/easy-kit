@@ -459,6 +459,100 @@ def find_for_task(name, dirs, task_id, holds=None, branch=None):
     return find(name, dirs), True
 
 
+# --- T410: the checkouts whose evidence counts for a task -------------------------------------
+#
+# Two checkouts of one repository each write their own trace, and a session in a linked worktree has
+# that worktree as its root. For one task the evidence of exactly two roots counts: the main checkout
+# and the task's own worktree. Own worktree: the one on the branch the main checkout's board row
+# names; with no branch there, the one worktree whose branch names the task; with none or several,
+# none. `git worktree list` order never decides, no `GIT_*` variable redirects the lookup, and the
+# chosen folder must itself be a linked worktree of the same repository on that branch.
+BOARD_NAME = "PROJECT_KANBAN.md"
+
+
+def _plain_git(checkout, *args):
+    """`git` in `checkout` with no `GIT_*` variable from the environment. Raises on any failure."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    done = subprocess.run(["git", "-C", checkout, *args], capture_output=True, text=True,
+                          timeout=GIT_TIMEOUT_S, env=env)
+    if done.returncode != 0:
+        raise OSError(done.stderr.strip())
+    return done.stdout
+
+
+def _git_dirs(checkout):
+    """The real paths `(git dir, common git dir)` of the repository `checkout` is the top folder of;
+    two equal paths are a main checkout. Raises when it is not such a folder."""
+    top, git_dir, common = _plain_git(checkout, "rev-parse", "--show-toplevel", "--git-dir",
+                                      "--git-common-dir").splitlines()
+    if os.path.realpath(top) != os.path.realpath(checkout):
+        raise OSError(f"{checkout} is not the top folder of a checkout")
+    return tuple(os.path.realpath(os.path.join(checkout, path)) for path in (git_dir, common))
+
+
+def _listed_worktrees(checkout):
+    """`[(path, branch or None)]` from `git worktree list`, the main checkout first."""
+    found = []
+    for block in _plain_git(checkout, "worktree", "list", "--porcelain").split("\n\n"):
+        lines = block.splitlines()
+        if lines and lines[0].startswith("worktree "):
+            branch = next((l[len("branch refs/heads/"):] for l in lines[1:]
+                           if l.startswith("branch refs/heads/")), None)
+            found.append((lines[0][len("worktree "):], branch))
+    return found
+
+
+def main_checkout(root):
+    """The main checkout of the repository whose checkout is `root` (`root` itself when it is the main
+    one), or None when that cannot be told: no git, a git failure, a bare repository."""
+    try:
+        git_dir, common = _git_dirs(root)
+        if git_dir == common:
+            return root
+        main = _listed_worktrees(root)[0][0]
+        return main if _git_dirs(main) == (common, common) else None
+    except Exception:
+        return None
+
+
+def own_worktree(main, task_id):
+    """The path of `task_id`'s own linked worktree (above), or None. `main` is the main checkout; its
+    board is the one that names the branch."""
+    try:
+        git_dir, common = _git_dirs(main)
+        if git_dir != common:
+            return None
+        rows = [line for line in (read(os.path.join(main, BOARD_NAME)) or "").splitlines()
+                if line.lstrip().startswith("- ")]
+        named = {row_branch(line) for line in rows
+                 if (ROW_ID.search(line) or [None, ""])[1].upper() == task_id.upper()} - {None}
+        if len(named) > 1:
+            return None
+        found = [(path, branch) for path, branch in _listed_worktrees(main)[1:]
+                 if branch and os.path.isdir(path)
+                 and (branch in named if named else names_task(branch, task_id))]
+        if len(found) != 1:
+            return None
+        path, branch = found[0]
+        git_dir, shared = _git_dirs(path)
+        head = _plain_git(path, "rev-parse", "--symbolic-full-name", "HEAD").strip()
+        return path if git_dir != common == shared and head == f"refs/heads/{branch}" else None
+    except Exception:
+        return None
+
+
+def evidence_roots(root, task_id):
+    """The checkouts whose trace counts for `task_id`, for a hook whose project root is `root`: the
+    main checkout, then the task's own worktree. Only `root` when the main checkout cannot be told.
+    A root that is `root` itself is spelled as `root`: its anchors are filed under that name."""
+    main = main_checkout(root)
+    if main is None:
+        return [root]
+    here = os.path.realpath(root)
+    return [root if os.path.realpath(path) == here else path
+            for path in (main, own_worktree(main, task_id)) if path]
+
+
 def _holds_record(task_id):
     def holds(path):
         try:

@@ -354,7 +354,7 @@ def test_t2_the_run_uses_the_main_checkouts_copy(world):
 
 def test_t2_no_copy_in_the_main_checkout_starts_nothing(world):
     (world.main / ".claude" / "hooks" / "stop_auto_verify.py").unlink()
-    refused(world, world.own)
+    assert "the main checkout has no" in refused(world, world.own)
 
 
 # ── AC 4 — the run record is found from both checkouts ────────────────────────────────────
@@ -440,12 +440,26 @@ def test_ac7_a_whole_ticket_from_its_own_worktree(world):
     assert len(world.ran()) == 1
 
 
-def test_ac7_the_main_board_row_at_ready_for_review_is_the_one_that_moves(tmp_path):
+@BOTH
+def test_ac7_the_row_moves_on_the_board_the_run_was_started_from(tmp_path, side):
     ready = board(ready=[row(branch=BRANCH)])
     world = World(tmp_path, main_board=ready, own_board=ready)
-    assert "moved to Done" in world.verified()
-    assert len(lane(world.board(world.main), "Done")) == 1
-    assert world.board(world.own) == ready
+    started, other = (world.own, world.main) if side == "own" else (world.main, world.own)
+    assert "moved to Done" in world.verified(started)
+    assert len(lane(world.board(started), "Done")) == 1
+    assert world.board(other) == ready
+
+
+def test_ac9_a_main_row_the_user_moved_during_the_run_is_left_alone_on_both_boards(tmp_path):
+    ready = board(ready=[row(branch=BRANCH)])
+    world = World(tmp_path, main_board=ready, own_board=ready)
+    world.answer("PASS", sleep=1)
+    world.test_run(world.own)
+    assert world.start(world.main, CLAUDE_AUTO_VERIFY_BOARD=str(world.own)).returncode == 0
+    pulled = board(progress=[row(branch=BRANCH)])
+    world.write_board(world.main, pulled)
+    assert "nothing moved" in world.finish()
+    assert world.board(world.main) == pulled and world.board(world.own) == ready
 
 
 def test_ac7_a_row_in_another_lane_is_never_moved(world):
@@ -456,6 +470,16 @@ def test_ac7_a_row_in_another_lane_is_never_moved(world):
     world.write_board(world.own, moved)
     assert "nothing moved" in world.finish()
     assert world.board(world.own) == moved
+
+
+def test_ac7_a_worktree_that_left_the_branch_during_the_run_gets_no_move(world):
+    world.answer("PASS", sleep=1)
+    world.test_run(world.own)
+    before = world.board(world.own)
+    assert world.start(world.own).returncode == 0
+    git(world.own, "checkout", "-q", "-b", "chore/else")
+    assert "nothing moved" in world.finish()
+    assert world.board(world.own) == before
 
 
 def moved_row(sha, session=SESSION, task=TASK):
@@ -504,6 +528,27 @@ def test_t1_any_other_board_change_undoes_the_pass(world, case):
         assert not verify_record.same_code(str(world.own), TASK, world.head, world.commit(world.own, "after"))
     else:
         assert not same(world, text)
+
+
+def test_t1_the_users_own_verify_line_gains_nothing(world):
+    """No close-out moves a row for the user's `/verify`, so a board change still undoes that pass."""
+    code = ("import sys; sys.path.insert(0, sys.argv[1]); import auto_closeout as ac; g = ac.load_gate(); "
+            "g.TRANSCRIPTS_DIR = '/x'; g.session_work.verify_typed = lambda *a: True; "
+            "print(g.user_line_confirmed(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], "
+            "report_rel=sys.argv[6]))")
+
+    def confirmed():
+        done = subprocess.run([sys.executable, "-B", "-c", code, str(world.main / ".claude" / "hooks" / "lib"),
+                               str(world.own), TASK, f"/verify by the user, session {SESSION}, commit {world.head}",
+                               git(world.own, "rev-parse", "HEAD"), f"tasks/TASK_REVIEW_{TASK}.md"],
+                              capture_output=True, text=True, env=world.env(world.own), timeout=30)
+        return done.stdout.strip()
+
+    (world.own / "tasks" / f"TASK_REVIEW_{TASK}.md").write_text("the row\n", encoding="utf-8")
+    world.commit(world.own, "the user's row")
+    assert confirmed() == "True"
+    assert same(world, board(todo=[row(OTHER)], done=[moved_row(world.head)]))
+    assert confirmed() == "False"
 
 
 def test_t1_a_code_change_beside_the_moved_row_undoes_the_pass(world):

@@ -2369,9 +2369,13 @@ def test_t203_p1_a_minimal_record_in_a_worktree_wins_over_main_without_it(tmp_pa
 
 
 # ── Stage 4 P2 — a session inside a linked worktree starts nothing ──────────────────────
+# T410: except `--start` in the task's own worktree (`test_t410_own_worktree_evidence.py`), so the
+# `start` case here runs in a worktree that is not the task's own.
 @pytest.mark.parametrize("entry", ["stop", "start"])
 def test_t203_p2_the_hook_in_a_linked_worktree_starts_nothing(tmp_path, entry):
     project, checkout = _project(tmp_path, review=_plain_review(), worktree=True)
+    if entry == "start":
+        _git(checkout, "checkout", "-q", "-b", "chore/not-the-task")
     stub_dir, calls = _stub(tmp_path)
     env = _env(tmp_path, checkout, stub_dir)
     hook = str(checkout / ".claude" / "hooks" / HOOK)

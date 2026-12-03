@@ -171,9 +171,13 @@ Kept here and not in `docs/brainstorming/`, because this guide is the file the t
 - *A resumed session gets its tag back.* `resume_mark_path` shares `record_dir` with the run records. `record_dir(root)` therefore stays as it is, and only the record functions resolve the main checkout.
 - *The Stop hook starts runs from a stale board.* It stays refused in a linked worktree, for every task. D1 is for `--start` only.
 
-**50% check.** No new module, no new argument for the detached run, no new store. `--start` hands the run to the main checkout, so the log, the lock, the record and the close-out already have the right root.
+**50% check.** No new module, no new argument for the detached run (one environment variable names the board, set by `start()` only), no new store. `--start` hands the run to the main checkout, so the log, the lock, the record and the close-out already have the right root.
 
-**Which board the close-out moves.** The main checkout's, when its row is at Ready for Review: as today. Otherwise the own worktree's, when its row is at Ready for Review and the report is in that worktree. Never both, and never a row in another lane.
+**Which board the close-out moves.** The one the run was started from: the main checkout's for a run started there (as today), the own worktree's for a run that `--start` began there. Never both, and never a row in another lane. A fallback from one board to the other was dropped: it could move a row that the user had pulled back on the main board during the run.
+
+**A plugin install** has no copy of the hook in the main checkout. By answer T2 nothing then starts from a worktree; `--start` in the main checkout works as today.
+
+**A pass of the user's own `/verify`** (T250, T308) has no close-out, so answer T1 does not cover it: a board change still undoes that pass.
 
 **The Stop check** (`stop_auto_mode_check.py`) needs no change: it checks the work of its own session, whose trace is in its own root.
 
