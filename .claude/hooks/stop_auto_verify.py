@@ -214,11 +214,11 @@ def eligible(task):
     return task.marker or every_task()
 
 
-def start(task, head, started_by=None, root=ROOT, script=os.path.abspath(__file__)):
+def start(task, head, started_by=None, root=ROOT, script=None):
     """Start the detached run; return its log path (relative to `root`) and whether this call started
-    it. `root` is the main checkout and `script` the hook file that does the run (T410: `own_start`).
-    The log is created exclusively first: it is the one lock the Stop hook and `--start` share, so one
-    task and commit never run twice.
+    it. `root` is the main checkout and `script` the hook file that does the run, this one by default
+    (T410: `own_start`). The log is created exclusively first: it is the one lock the Stop hook and
+    `--start` share, so one task and commit never run twice.
 
     T372: `started_by` (`--start` only) is the session that asked; the run writes it and the start
     time into its record as the start stamp. The Stop hook passes none, so its runs carry no stamp."""
@@ -235,7 +235,7 @@ def start(task, head, started_by=None, root=ROOT, script=os.path.abspath(__file_
         env[BOARD_ENV] = ROOT
     stamp = [started_by, datetime.now(timezone.utc).isoformat()] if started_by else []
     try:
-        subprocess.Popen([sys.executable, script, "--run", task.task_id,
+        subprocess.Popen([sys.executable, script or os.path.abspath(__file__), "--run", task.task_id,
                           task.report_path, task.checkout, head, log_rel, task.track,
                           "marked" if task.marker else "unmarked"] + stamp,
                          cwd=root, env=env, stdin=subprocess.DEVNULL, stdout=fd, stderr=fd,
@@ -343,7 +343,7 @@ def start_one(task_id):
     if os.environ.get(CHILD_ENV):
         print(f"{task_id}: inside an auto verify run ({CHILD_ENV}=1) — nothing started")
         return 1
-    linked, main, script = linked_worktree(ROOT), ROOT, os.path.abspath(__file__)
+    linked, main, script = linked_worktree(ROOT), ROOT, None
     if linked:
         main, script, reason = own_start(task_id)
         if reason:

@@ -115,7 +115,7 @@ The common cause: each hook takes its project root from `project_root()` (`.clau
 ### Verification Command (exact, runnable)
 
 ```bash
-python3 scripts/agent_ws.py run -- python3 -B -m pytest .claude/hooks/tests/test_t410_own_worktree_evidence.py tests/test_auto_verify.py .claude/hooks/tests/test_merge_gate_evidence.py .claude/hooks/tests/test_merge_gate_t210.py .claude/hooks/tests/test_t369_stable_slug.py -q -p no:cacheprovider
+python3 scripts/agent_ws.py run -- python3 -B -m pytest .claude/hooks/tests/test_t410_own_worktree_evidence.py tests/test_auto_verify.py .claude/hooks/tests/test_merge_gate_evidence.py .claude/hooks/tests/test_merge_gate_t210.py .claude/hooks/tests/test_t369_stable_slug.py tests/test_hooks_from_plugin.py -q -p no:cacheprovider
 ```
 
 ### Evidence (filled by reviewer at Stage 4/5)
@@ -181,7 +181,7 @@ Kept here and not in `docs/brainstorming/`, because this guide is the file the t
 
 **A pass of the user's own `/verify`** (T250, T308) has no close-out, so answer T1 does not cover it: a board change still undoes that pass.
 
-**The Stop check** (`stop_auto_mode_check.py`) needs no change: it checks the work of its own session, whose trace is in its own root.
+**The Stop check** (`stop_auto_mode_check.py`) needs no change: it checks the work of its own session, whose trace is in its own root. It asks the gate's `trace_shows_verification`, so one thing is stricter (review round 1, finding 2): a session in a linked worktree that is **not** the task's own one no longer proves the test run with its own trace. AC 8 asks for exactly that ("a test run … only in another task's worktree"), so it stays. The way out is a branch that names the task, or the branch on the main board's row.
 
 **Next actions.** Red tests for the three messages, the reviewer record, T1, T2 and AC 8; then the helper; then each reader.
 
@@ -201,7 +201,7 @@ Kept here and not in `docs/brainstorming/`, because this guide is the file the t
 - [x] A symlinked worktree path and a path with a space
 - [x] The kit run as a plugin, and an online board (`.claude/board.json`): a plugin has no copy of the hook in the main checkout, and an online board's cache is not in a new worktree; nothing starts from the worktree in both, with one line that says why
 - [x] `GIT_DIR`, `GIT_WORK_TREE` and `GIT_COMMON_DIR` in the environment do not redirect the root lookup
-- [x] The run's lock file `.claude/verify-runs/<ID>-<commit>.log` is one file for both checkouts (AC 3), and the log path in the row can be followed from both
+- [x] The run's lock file `.claude/verify-runs/<ID>-<commit>.log` is one file for both checkouts (AC 3), and the log path in the row can be followed from both: the path in the row is relative to the main checkout (`docs/claude-md/tracks.md` says so), and `--start` in the worktree prints the absolute path
 - [x] The main checkout is on another branch, or has uncommitted work of other sessions: the close-out touches only this ticket's row
 - [x] The Stop check `stop_auto_mode_check.py` reads the same trace folder (`TRACE_DIR`): no change needed, see Brainstorming
 - [x] Pin-test pre-flight: the `Pre-existing pin tests` row below is filled before work starts
