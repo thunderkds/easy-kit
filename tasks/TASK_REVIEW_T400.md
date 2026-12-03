@@ -155,7 +155,8 @@ No findings at confidence ≥ 8. Checked: command injection (the task ID reaches
 
 - "approve": the branch at `2f8e6124`, before the verify run failed. It does not cover any later commit.
 - "yes, let T400 fix the gaps": fix both gaps of the verify run and the related cases, in the gate hook and its T400 tests only. Done in `f45fd80e`, `6f36853d` and `8ebe8014`.
-- After the review, stop and report the commit hash and the verdict; no verify run, merge or push before the owner's sign-off. Stopped after round 5 (FAIL): the owner chooses between one more fix round and accepting the limits.
+- One more fix round after review round 5, scope P1-1, P2-1, P2-3 and P2-5; P2-2 and P2-4 stay as known limits (the owner said yes; the brain chat passed it on without the exact words). If the next review fails too: no other fix, propose a simpler design.
+- After the review, stop and report the commit hash and the verdict; no verify run, merge or push before the owner's sign-off. Stopped after round 5 (FAIL) until the owner's answer above.
 
 ---
 
@@ -211,6 +212,22 @@ T380: 98 command and folder pairs with the row on disk and 98 with the row only 
 - **P3 (open)** — deletes in an unparsed command are refused; a push of `tag <name>` is refused while any task fails; a committed file name with a lower-case ID is not found; work already on local `main` is not judged; `docs/claude-md/pipeline-stages.md:267` still says "This adds no new gate."; `lane_check`: `EXCEEDS (lines 737 > 500)`.
 - **Security** — no injection, path traversal or code execution finding. **Cost** — the new search 0.5-0.8 s here; the whole T400 check 4.1 s for one command. No failed row exists in this repo today, so nothing is held now.
 - The set-up of three probes ran a real push between two scratch repositories in a temp folder. No real remote was contacted.
+
+## Fix round after review round 5
+
+- **P1-1** — the search for committed rows also reads remote-tracking branches and the detached HEAD of each worktree.
+- **P2-1** — a copy no longer holds a ref that contains the commit of its failed row and has replaced that row. Refusals name the place that holds the row. A row in the main checkout, or one not committed, always holds (AC 4).
+- **P2-3** — every place that holds the row is checked, and the board row's branch beside it.
+- **P2-5** — the T400 entry in `merge_gate_guard.py` quotes the owner's answers. The sign-off on the final commit is not given and not quoted.
+- T380's own ref check is again the text `main` has; the failed-score check has its own.
+- Red first: 18 of the new tests failed on `8ebe8014`.
+- T400 tests: 148 passed. Full suite on a scratch copy of these files: `3 failed, 9573 passed, 7 skipped` in 944.62s, the same three tests as at `8ebe8014` (see below).
+
+### Known limits (the owner's choice, 2026-12-03)
+
+- **P2-2** — while a failed row exists, a push of an unrelated branch is refused when local `main` is behind `origin/main` and both branches were cut from the newer commit. Updating local `main` clears it. An integration branch that holds the row can hold a good branch merged into it in the same way.
+- **P2-4** — the search finds nothing in a blobless clone, or when the project itself is a shallow clone. With the failed row only in a commit, a command the gate cannot parse passes there.
+- A branch rewritten after the failed score (rebase, amend) does not contain the old commit, so an old ref still holds it; the message names that ref.
 
 ## Test state at `8ebe8014`
 

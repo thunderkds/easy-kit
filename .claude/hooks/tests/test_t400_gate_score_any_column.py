@@ -358,6 +358,148 @@ def test_ac2_another_repository_is_no_way_out(gate, tmp_path):
         refused(command, fx.main)
 
 
+# ── Review round 5 — P1-1: a fail only on a remote-tracking branch or a detached HEAD ─────────
+REMOTE = f"origin/{BRANCH}"
+
+
+def remote_only(gate_fixture):
+    """The failed commit is on `refs/remotes/origin/…` only: no working copy, no local branch."""
+    fx = tip_only(gate_fixture)
+    git(fx.main, "update-ref", f"refs/remotes/{REMOTE}", BRANCH)
+    git(fx.main, "branch", "-q", "-D", BRANCH)
+    return fx
+
+
+@pytest.mark.parametrize("command", [
+    f"{PUSH} origin {REMOTE}:main",
+    f"{PUSH} origin {REMOTE}:main > push.log",
+    f"timeout 60 {PUSH} origin {REMOTE}:main",
+    f"{PUSH} -o ci.skip origin {REMOTE}:main",
+    f"git checkout {BRANCH} && {PUSH} origin HEAD:main",
+    f"git switch {BRANCH} && {PUSH} origin {BRANCH}:main",
+    f"git checkout {BRANCH} && {PUSH}",
+    f"git checkout -b chore/zz {REMOTE} && {PUSH} -u origin chore/zz",
+    f"git checkout {BRANCH} && {PUSH} /srv/x.git HEAD",
+    f"{MERGE} {REMOTE} > merge.log",
+])
+def test_r5_a_fail_only_on_a_remote_tracking_branch_is_refused(gate, command):
+    refused(command, remote_only(gate).main)
+
+
+def detached_only(gate_fixture):
+    """The failed commit is the detached HEAD of T900's worktree, and its file is gone on disk."""
+    fx = fixture(gate_fixture)
+    git(fx.wt, "checkout", "-q", "--detach")
+    write(os.path.join(fx.wt, "tasks", "TASK_REVIEW_T900.md"), FAIL)
+    git(fx.wt, "add", "-A")
+    git(fx.wt, "commit", "-q", "-m", "T900: score")
+    os.remove(os.path.join(fx.wt, "tasks", "TASK_REVIEW_T900.md"))
+    return fx
+
+
+@pytest.mark.parametrize("command", [f"{PUSH} origin HEAD:main > push.log",
+                                     f"timeout 5 {PUSH} origin HEAD:other",
+                                     f"{PUSH} origin HEAD:other"])
+def test_r5_a_fail_only_on_a_detached_head_is_refused(gate, command):
+    refused(command, detached_only(gate).wt)
+
+
+# ── Review round 5 — P2-1: a new score releases the task; an old branch is named ──────────────
+PASS = review(score("☑ pass", "overall 88"))
+
+
+def rescored(gate_fixture, keep_stack_checked_out=False):
+    """T900 failed, `chore/stack` was cut from it, then T900 was scored again and passed."""
+    fx = fixture(gate_fixture, committed=FAIL)
+    git(fx.main, "branch", "chore/stack", BRANCH)
+    write(os.path.join(fx.wt, "tasks", "TASK_REVIEW_T900.md"), PASS)
+    git(fx.wt, "commit", "-q", "-am", "T900: scored again")
+    if keep_stack_checked_out:
+        git(fx.wt, "switch", "-q", "chore/stack")  # a live worktree whose copy reads `fail`
+    else:
+        git(fx.main, "worktree", "remove", "--force", fx.wt)
+    return fx
+
+
+@pytest.mark.parametrize("checked_out", [False, True])
+def test_r5_a_task_that_passes_later_is_not_held_by_an_older_branch(gate, checked_out):
+    fx = rescored(gate, checked_out)
+    for command in (f"{MERGE} --no-ff {BRANCH}", f"{PUSH} origin {BRANCH}",
+                    f"{PUSH} origin {BRANCH}:other", f"git rebase {BRANCH}", f"git pull . {BRANCH}"):
+        not_by_t400(command, fx.main)
+
+
+@pytest.mark.parametrize("checked_out", [False, True])
+def test_r5_the_old_commits_and_the_old_branch_stay_refused(gate, checked_out):
+    fx = rescored(gate, checked_out)
+    for command in (f"{PUSH} origin chore/stack", f"{MERGE} chore/stack",
+                    f"{PUSH} origin {BRANCH}~1:zz", f"{PUSH} origin {BRANCH}~2:zz",
+                    "git rebase chore/stack", f"git rebase {BRANCH}~2", "git pull . chore/stack"):
+        refused(command, fx.main)
+
+
+def test_r5_a_rebase_onto_a_name_git_does_not_know_here_is_refused_by_its_name(gate):
+    fx = rescored(gate)
+    refused("git rebase feat/t900-gone", fx.main)
+    refused(f"git pull origin {BRANCH}", fx.main)
+
+
+def test_r5_an_unread_command_names_the_branch_that_holds_the_failed_row(gate):
+    text = reason(f"{PUSH} --all origin", rescored(gate).main)
+    assert "(T400)" in text and "chore/stack" in text, text
+
+
+def test_r5_a_branch_that_does_not_hold_the_failed_commit_is_refused_and_told_where_it_is(gate):
+    """A rewritten branch: that the old row was replaced cannot be proven, so the message says
+    which ref holds it."""
+    fx = fixture(gate, committed=FAIL)
+    git(fx.main, "branch", "backup/old", BRANCH)
+    write(os.path.join(fx.wt, "tasks", "TASK_REVIEW_T900.md"), PASS)
+    git(fx.wt, "commit", "-q", "-a", "--amend", "-m", "T900: rewritten")
+    git(fx.main, "worktree", "remove", "--force", fx.wt)
+    text = reason(f"{MERGE} {BRANCH}", fx.main)
+    assert "(T400)" in text and "backup/old" in text, text
+
+
+def test_r5_a_deleted_report_does_not_release_the_task(gate):
+    fx = fixture(gate, committed=FAIL)
+    git(fx.main, "branch", "chore/stack", BRANCH)
+    git(fx.wt, "rm", "-q", "tasks/TASK_REVIEW_T900.md")
+    git(fx.wt, "commit", "-q", "-m", "T900: no report")
+    git(fx.main, "worktree", "remove", "--force", fx.wt)
+    refused(f"{PUSH} origin {BRANCH}", fx.main)
+
+
+# ── Review round 5 — P2-3: every ref that holds the failed row counts ─────────────────────────
+@pytest.mark.parametrize("section", ["Done", "no row"])
+def test_r5_the_row_on_two_refs_still_holds_the_earlier_commits(gate, section):
+    fx = fixture(gate, section)
+    git(fx.main, "branch", "chore/early", BRANCH)
+    write(os.path.join(fx.wt, "tasks", "TASK_REVIEW_T900.md"), FAIL)
+    git(fx.wt, "add", "-A")
+    git(fx.wt, "commit", "-q", "-m", "T900: score")
+    git(fx.main, "branch", "aaa/score", "main")
+    git(fx.wt, "switch", "-q", "aaa/score")
+    git(fx.wt, "cherry-pick", BRANCH)
+    git(fx.main, "worktree", "remove", "--force", fx.wt)
+    git(fx.main, "branch", "chore/notes", "main")
+    for command in (f"{PUSH} origin chore/early", f"{MERGE} chore/early"):
+        refused(command, fx.main)
+    not_by_t400(f"{PUSH} origin chore/notes", fx.main)
+
+
+def test_r5_the_board_rows_branch_counts_beside_the_ref_that_holds_the_row(gate):
+    fx = fixture(gate)
+    git(fx.main, "branch", "aaa/score", "main")
+    git(fx.main, "branch", "chore/early", BRANCH)
+    git(fx.wt, "switch", "-q", "aaa/score")
+    write(os.path.join(fx.wt, "tasks", "TASK_REVIEW_T900.md"), FAIL)
+    git(fx.wt, "add", "-A")
+    git(fx.wt, "commit", "-q", "-m", "score only")
+    git(fx.main, "worktree", "remove", "--force", fx.wt)
+    refused(f"{PUSH} origin chore/early", fx.main)
+
+
 # ── AC 3 — every score row is read ───────────────────────────────────────────────────────────
 @pytest.mark.parametrize("first", ["☑ pass", TEMPLATE, "☑ N/A"])
 def test_ac3_a_fail_in_a_later_score_row_refuses(gate, first):

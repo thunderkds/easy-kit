@@ -176,7 +176,10 @@ GATE_REL = ".claude/hooks/pre_bash_block_unsafe_merge.py"
 #   T400 — a ticked `☑ fail` Companion score row refuses a merge or push of its task's work in any
 #          board column, read in every row of every copy (`failed_score_blockers`, a second hold
 #          on the T380 reader; `tasks/TASK_GUIDE_T400.md`, AC 1-6). Requested by the user,
-#          2026-12-02: "Work only ticket T400".
+#          2026-12-02: "Work only ticket T400". The owner's answers, 2026-12-03, passed on by the
+#          brain chat: "approve" (the branch at 2f8e6124) and "yes, let T400 fix the gaps" (the
+#          gate's change after the failed verify run). The owner also said yes to one more fix
+#          round after review round 5. The sign-off on the final commit is not part of these.
 AUTHORISED_TASKS = ("T182", "T188", "T190", "T197", "T196", "T210", "T211", "T232", "T250", "T284",
                     "T289", "T291", "T296", "T295", "T308", "T309", "T317", "T323", "T326", "T341",
                     "T320", "T354", "T321", "T372", "T370", "T365", "T346", "T348", "T380", "T379",
