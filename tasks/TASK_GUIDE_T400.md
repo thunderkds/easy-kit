@@ -46,6 +46,15 @@ Board row (registered 2026-11-29 [admin]: T390 AC 6-7, dropped by the user's ans
 - A command the gate cannot parse, when the failed row is only in a commit.
 - A branch that carries the task's commits without the failed row (earlier commits, or a row that was reset).
 
+**Third gap, accepted by the owner on 2026-12-03** (after review round 7, which failed on it; exact words: "yes to all", passed on by the brain chat). It is an exception to point 3 of the rule, and no code or test changed for it:
+
+- One command that commits and then pushes or merges (`git add -A && git commit -m x && git push …`, also `commit -am` and `--amend`), on a branch that does not name the failed task, `main` included. The gate judges the commit from before the command, so it is allowed while a copy on disk reads `fail`. The gate on `main` allows it too. The same push on its own after the commit is refused.
+
+**Two limits, accepted with the same answer**:
+
+- Only score rows directly in an `Evidence` section (`##` or `###`) are read, not a row under a sub-heading of it or under another heading.
+- A bare `git push` with `push.default` set to `upstream` or `matching` passes when the failed row is only in the sent commit.
+
 **Out of scope**:
 - The close-out half (T390, merged first).
 - The `UI:` rows' split-copy gap (noted in T390, its own ticket if wanted).
@@ -75,7 +84,7 @@ Board row (registered 2026-11-29 [admin]: T390 AC 6-7, dropped by the user's ans
 | # | Criterion (testable) | Traces to requirement |
 |---|----------------------|-----------------------|
 | 1 | A merge of a task branch whose review file has a ticked fail score row is blocked with the task in Todo, In Progress, Ready for Review or Done | "in any column" |
-| 2 | A push of a ref is blocked when the rule above finds a ticked `fail`: in a score row the ref itself carries, to any target name or place; or in the main-checkout copy or own-worktree copy of a task the ref names, then also in each push form `tasks/TASK_REVIEW_T390.md` round 4 lists. The two known gaps above are allowed | "merged or pushed task branch", narrowed by the owner ("T400: 1") |
+| 2 | A push of a ref is blocked when the rule above finds a ticked `fail`: in a score row the ref itself carries, to any target name or place; or in the main-checkout copy or own-worktree copy of a task the ref names, then also in each push form `tasks/TASK_REVIEW_T390.md` round 4 lists. The three accepted gaps and the two accepted limits above are allowed | "merged or pushed task branch", narrowed by the owner ("T400: 1", then "yes to all") |
 | 3 | A fail in the second or a later score row blocks | "reads only the first score row" |
 | 4 | A fail in the task's own worktree copy under an unticked main-checkout row blocks | "main checkout first" |
 | 5 | One `pass` row, `N/A`, a blank row and an unticked template row do not block | negative |
