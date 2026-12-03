@@ -24,6 +24,7 @@
      run; read them there. The enforced gate is the whole-file character budget above. -->
 
 ### Decisions
+- [T400: the merge gate reads a failed Companion score in any column](decisions.md) — sent ref, main checkout, own worktree; accepted gaps listed
 - [T397: sensitive-path hook, T382 round 2 gaps](decisions.md) — heredoc message only for `git commit`; a link's tree judged by both names; pipe after the heredoc still asks; T409 open
 - [T395: board setup refuses a key in its stored form, a token, or a pasted key body](decisions.md) — 16+ key match, 32+ run with a digit; keep the run check linear
 - [T401: a commit already on `main` is not a parked ticket's work for a merge into a branch](decisions.md) — T380 narrowed, not removed; push check unchanged; `origin/main` not held
@@ -149,7 +150,7 @@
 - [T348/T380: `[admin]` runs up to 3 tickets](decisions.md) — a blocked one is parked, noted, never ships
 - [T379: agent-ws is used when on](decisions.md) — 4 hooks; gate counts `scripts/agent_ws.py run --`; leased clean-up
 - [T192: `ui-test` proves desktop only](decisions.md) — a new skill also trips six site/size pins (learnings.md)
-- [T193: probe the gate before the doctrine says what it blocks](learnings.md) — a failed Companion score reaches Done (T390); `AGENTS.md` has three pins
+- [T193: probe the gate before the doctrine says what it blocks](learnings.md) — a failed Companion score reached Done (closed: T390, T400); `AGENTS.md` has three pins
 
 ### Patterns & Gotchas
 - [`[admin]` can't self-merge a task it did not `--start`](learnings.md) — T348: ask about exactly one task; a short `yes` binds

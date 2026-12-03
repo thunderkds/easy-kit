@@ -4,6 +4,11 @@
 
 ## Architecture
 
+### 2026-12-03 — T400: the merge gate reads a failed Companion score in any column
+**Decision** (owner: "T400: 1", then "yes to all" and "yes to both"; merged as 48e20db6): a merge or push is refused when a score row reads `☑ fail` on the sent ref, or in the main-checkout or own-worktree copy of a task the ref names. A command the gate cannot parse is refused while such a copy on disk reads `fail`. The check only adds refusals; T380's reader is unchanged.
+**Why**: a wider search (all refs, commit ancestry, a release rule) failed four reviews in a row, and each part opened the next gap. **Accepted gaps**: an unparsed command with the row only in a commit; the task's commits without the row; commit and push in one command on a branch that does not name the task; a push of `main` with the failed row already on local `main`; a `:/` refspec; three rare forms. The corrected text of the third gap is in `tasks/TASK_REVIEW_T400.md` § "Owner's orders", not in the guide. **Trap**: a change to the task guide after the review makes the reviewer record stale; a change to the review file does not.
+**Files**: .claude/hooks/pre_bash_block_unsafe_merge.py, .claude/hooks/tests/test_t400_gate_score_any_column.py, docs/claude-md/pipeline-stages.md
+
 ### 2026-12-02 — T397: the sensitive-path hook closes the T382 round 2 gaps
 **Decision** ([ticket], extended track, not merged when written; Debate 3/3): a heredoc commit message followed by a pipe on the same line still asks, because the shared `shell_data` reader keeps that body and five other readers, the merge gate included, use it. AC 3 is narrowed and the limit is in the hook header. A word whose piece before `:` or `=` ends in `.` or `..` is also read whole; the ask and the `[admin]` log name every path; a link and its target are walked once.
 **Why**: an extra prompt is recoverable, a silent write is not. **Traps**: each relaxation opened a silent path that a review caught: the heredoc stand-in must count only for `git commit` (`touch -am "$(cat <<'EOF' …)" infra/main.tf` went silent), and a tree walked once must be judged by both its names (`rm -rf plain conf` went silent). Reading every `:` word whole asks on ordinary messages. `-k sensitive` alone misses most of the hook's tests. Follow-up: T409.
