@@ -20,7 +20,7 @@ Mode: auto
 11. after the owner's "T400: 1", put the T380 reader back to `main`'s exact text and made the score check a function of its own; this replaces what decisions 3, 4 and 9 built (a failed task whose branch is not known no longer holds other work; an unread command is still refused while a copy on disk reads `fail`) — RULE: `tasks/TASK_GUIDE_T400.md` § The rule
 Checks: tests `python3 scripts/agent_ws.py run -- python3 -B -m pytest .claude/hooks/tests/test_t400_gate_score_any_column.py .claude/hooks/tests/test_t390_failed_score_closeout.py -q -p no:cacheprovider` — see Evidence; reviews `code-review` (this session) no P0/P1; `security-review` (this session) no finding at confidence ≥ 8; `Reviewer: T400` round 1 PASS at `99f8e2b6`, round 2 PASS at `f409faa9` (code-review and security-review checklists applied by hand: the reviewer had no Skill tool); real run `python3 <scratchpad>/probe.py <worktree>` (the hook as its own process on a scratch clone) — printed `BLOCK (T400)` for `git merge --no-ff feat/t990-probe` and `git push origin feat/t990-probe` with a `☑ fail` in the second score row of a Done task, and no T400 line with that row unticked or for `git merge chore/none` (auto-checked, not /verify)
 Memory: nothing new
-Not done: merge (yours); auto verify: ☑ fail (session f6430274-d562-4f6e-8e4a-2ec2c6d5e465, commit 2f8e6124997a084550e14f9e656fcd287a3eb8fb, log .claude/verify-runs/T400-2f8e6124997a.log); that run is of the older code, a new one is due; review round 7 is FAIL at `edeaeb25` and stays a FAIL: the owner signed off that commit as it is and accepted its P1-1 as a third known gap (see "Owner's orders"); /verify (yours)
+Not done: merge (yours); auto verify: ☑ fail (session f6430274-d562-4f6e-8e4a-2ec2c6d5e465, commit 2f8e6124997a084550e14f9e656fcd287a3eb8fb, log .claude/verify-runs/T400-2f8e6124997a.log); that run is of the older code, a new one is due; review round 7 is FAIL at `edeaeb25` and stays a FAIL: the owner signed off that commit as it is and accepted its P1-1 as a third known gap (see "Owner's orders"); review round 8 is PASS at `0e4f5d0d`, with findings outside the accepted gaps that wait for the owner (P2-1, P2-2, P3-1 to P3-3); /verify (yours)
 
 ## Evidence
 
@@ -283,6 +283,24 @@ T380: 98 command and folder pairs with the row on disk and 98 with the row only 
 - `test_agent_guide_dedup.py::test_ac5_ac10_out_of_scope_files_are_byte_identical_to_the_baseline[AGENTS.md-ea6ed03e]`: T400 does not change `AGENTS.md`.
 - `test_kanban_section_parsing.py::test_find_kanban_section_on_real_current_board`: fails on the T378 board row.
 - The last two fail on `main` at `f1faa88b` too. The brain chat ran them there; this session did not.
+
+## Stage 4 review, round 8 (fresh-context reviewer, commit 0e4f5d0d9119cddf89ac06119479219feb5a6c84)
+
+**Verdict: PASS** (no P0 or P1; two P2 and six P3). Checked against the guide with the accepted gaps and limits in it. The code is that of `edeaeb25`. No code, test or guide changed after this round. The findings marked "outside" are in no accepted gap or limit and wait for the owner.
+
+- **AC** — 1, 3, 4, 5 and 6 pass; 2 passes except P2-1 and two P3 forms. Rule points 2 and 5 hold; 1 holds except P2-1, P3-1 and P3-2; 3 holds except the accepted gap 3 and P3-3; 4 holds for real deletes, but P2-1 is a send that is read as a delete.
+- **P2-1 (open, outside)** — a push refspec that starts with `:/` is taken for a delete (`_pushed_refs`: the split is at the first colon, git splits at the last). `git push origin ':/T900:refs/heads/viamsg'` is allowed with the fail on disk and in the commit; the reviewer ran it against a local bare repo and the failed row arrived. `main` allows it too. Fix: split at the last colon, or treat the form as unread; one test.
+- **P2-2 (open, outside)** — a false sentence in the guide's third gap: "The same push on its own after the commit is refused" is true on a side branch and false on `main`. With a failed row committed directly on `main`, `git push origin main` or a bare `git push` on its own is allowed, although the main-checkout copy reads `fail`: `main` changes nothing against itself and names no task. The code follows point 1 of the rule, and `main`'s gate allows it too. The owner accepted gap 3 on the false text. `pipeline-stages.md:267` has the same over-claim ("in any score row on the merged or pushed ref"). The same sentence in round 7 P1-1 above is false for `main` too.
+- **P3-1 (open, outside)** — `lstrip("+")` removes every plus and git removes one: a branch named `+plusb`, pushed as `++plusb`, passes.
+- **P3-2 (open, outside)** — a hand-made `refs/amb` is judged in place of `refs/heads/amb`, which the push sends.
+- **P3-3 (open, outside)** — `git merge --abort --no-abort` is taken for an abort, but git merges. T380 uses the same test.
+- **P3-4 (open)** — `git pull ./ <ref>`, and a bare `git pull` when the branch's remote is `.`, bring in a local ref with the fail. The rule names only `git pull .`, so its text is not broken.
+- **P3-5 (open)** — a report with an unpadded name (`TASK_REVIEW_T90.md`) is not matched to `T090`. No such file exists.
+- **P3-6 (open)** — `pipeline-stages.md:267` still ends "This adds no new gate."; AC 2 cites `tasks/TASK_REVIEW_T390.md`, which is only in git history; `lane_check`: `C2, 11 files, 767 lines, EXCEEDS (lines 767 > 500)`.
+- **Gap texts** — gaps 1 and 2 and limit 2 are true. Gap 3: see P2-2. Limit 1 is true for `###` sub-headings and other headings; a row under a `####` sub-heading is read, so the gate is stricter than the text there.
+- **Not looser than `main`** — 214 lines added, 0 removed; about 100 probe cases with the T400 check on and stubbed out gave none that was refused without it and allowed with it.
+- **Security** — no finding at confidence 8 or above.
+- Tests by the reviewer: `148 passed in 9.18s` (the guide's two files) and `2808 passed, 5 skipped, 71 subtests passed in 162.08s` (the gate-related files). Not run: the full suite and the byte-identical-to-`main` test. The reviewer applied both skills without sub-agents. No command was refused.
 
 ## Proposal: a simpler design (chosen by the owner, 2026-12-03)
 
