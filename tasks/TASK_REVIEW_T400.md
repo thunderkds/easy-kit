@@ -20,7 +20,7 @@ Mode: auto
 11. after the owner's "T400: 1", put the T380 reader back to `main`'s exact text and made the score check a function of its own; this replaces what decisions 3, 4 and 9 built (a failed task whose branch is not known no longer holds other work; an unread command is still refused while a copy on disk reads `fail`) — RULE: `tasks/TASK_GUIDE_T400.md` § The rule
 Checks: tests `python3 scripts/agent_ws.py run -- python3 -B -m pytest .claude/hooks/tests/test_t400_gate_score_any_column.py .claude/hooks/tests/test_t390_failed_score_closeout.py -q -p no:cacheprovider` — see Evidence; reviews `code-review` (this session) no P0/P1; `security-review` (this session) no finding at confidence ≥ 8; `Reviewer: T400` round 1 PASS at `99f8e2b6`, round 2 PASS at `f409faa9` (code-review and security-review checklists applied by hand: the reviewer had no Skill tool); real run `python3 <scratchpad>/probe.py <worktree>` (the hook as its own process on a scratch clone) — printed `BLOCK (T400)` for `git merge --no-ff feat/t990-probe` and `git push origin feat/t990-probe` with a `☑ fail` in the second score row of a Done task, and no T400 line with that row unticked or for `git merge chore/none` (auto-checked, not /verify)
 Memory: nothing new
-Not done: merge (yours); auto verify: ☑ fail (session f6430274-d562-4f6e-8e4a-2ec2c6d5e465, commit 2f8e6124997a084550e14f9e656fcd287a3eb8fb, log .claude/verify-runs/T400-2f8e6124997a.log); the simpler rule the owner chose ("T400: 1") is built and its review (round 7) is pending; a new auto verify run and /verify (yours) come after that; owner sign-off for AC 6 and for the new hook commits (yours)
+Not done: merge (yours); auto verify: ☑ fail (session f6430274-d562-4f6e-8e4a-2ec2c6d5e465, commit 2f8e6124997a084550e14f9e656fcd287a3eb8fb, log .claude/verify-runs/T400-2f8e6124997a.log); the simpler rule the owner chose ("T400: 1") is built, and review round 7 is FAIL at `edeaeb25` (P1-1 open: a push chained after `git commit`), no fix started by the owner's order; a new auto verify run and /verify (yours) come after that; owner sign-off for AC 6 and for the new hook commits (yours)
 
 ## Evidence
 
@@ -253,6 +253,28 @@ T380: 98 command and folder pairs with the row on disk and 98 with the row only 
 - **Security** — no injection, path traversal or untrusted execution finding at confidence 8 or above.
 - Tests by the reviewer: `170 passed`, `492 passed`, and `1 failed, 2254 passed` (the failure is `test_t324…byte_identical_to_main`).
 - The session gate refused one read-only command of the reviewer (its text held a `$(git log …)`); it was not run in another form.
+
+## Stage 4 review, round 7 (fresh-context reviewer, commit edeaeb25204af0549b38ed2edd08e871452c06d3)
+
+**Verdict: FAIL** (one P1). Checked against the narrowed rule in the guide. No code changed after this round.
+
+- **P1-1 (open)** — point 3 of the rule is broken, and so AC 2: `git add -A && git commit -m x && git push …` is allowed while a copy on disk reads `fail`, when the branch does not name the task. `_git_actions` leaves out `git add` and `git commit`, so the push is judged on the commit from before. The same push is refused when it is run on its own after the commit. `main` allows it too, so the gate is not looser. No test covers it.
+- **P2-1 (open)** — only score rows directly in an `Evidence` section (`##` or `###`) are read. A row under a sub-heading of it, or under another heading, is not.
+- **P2-2 (open)** — a bare push with `push.default` set to `upstream` or `matching` passes when the row is only in the sent commit. Either it belongs to accepted gap 1, or `HEAD` is judged too.
+- **P3 (open)** — a failed `git worktree list` hides a fail that is only in the own worktree; `git pull ./ <ref>` and a pull from this repository's own path pass with a committed fail; `git pull origin HEAD` in the failed task's worktree is refused; a local `git replace` hides the row; `pipeline-stages.md:267` still ends "This adds no new gate"; the Evidence table and the Demonstration above describe `f409faa9`; `lane_check`: `EXCEEDS (lines 758 > 500)`; `tasks/TASK_REVIEW_T390.md`, which AC 2 cites, is in no branch.
+- **Passed** — AC 1, 3, 4, 5 and 6 as instructed; points 2, 4 and 5 of the rule, and point 1 for what is committed when the gate reads it. Not looser than `main`: 214 lines added, 0 removed, and 2100 cases run on both gates gave 0 looser. The wider search is gone. Both accepted gaps are described truthfully.
+- **Security** — no finding at confidence 8 or above.
+- Tests by the reviewer: `148 passed` (the guide's command), and `1 failed, 1004 passed` (the failure is `test_ac3_the_merge_gate_is_byte_identical_to_main`). No command was refused.
+
+### Full suite at `edeaeb25`, run in this worktree
+
+`4 failed, 9550 passed, 7 skipped, 616 subtests passed in 967.47s`. It left no new files behind.
+
+- `test_t324_test_run_not_work.py::test_ac3_the_merge_gate_is_byte_identical_to_main`: fails on any branch that edits the gate hook.
+- `tests/test_t356_middle_track.py::test_ac6_no_hook_or_settings_change`: fails on any branch that changes hook files.
+- `test_agent_guide_dedup.py::test_ac5_ac10_out_of_scope_files_are_byte_identical_to_the_baseline[AGENTS.md-ea6ed03e]`: T400 does not change `AGENTS.md`.
+- `test_kanban_section_parsing.py::test_find_kanban_section_on_real_current_board`: fails on the T378 board row.
+- The last two were not run on `main` by name.
 
 ## Proposal: a simpler design (chosen by the owner, 2026-12-03)
 
