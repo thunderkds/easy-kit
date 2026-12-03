@@ -13,9 +13,9 @@ Mode: auto
 4. a plugin install and a worktree with no board file start nothing from the worktree — RULE: `tasks/TASK_GUIDE_T410.md` § The owner's answers of 2026-12-03 (T2: "If it is missing, nothing starts")
 5. a pass of the user's own `/verify` still ends with any board change — RULE: `tasks/TASK_GUIDE_T410.md` § The owner's answers of 2026-12-03 (T1 covers the close-out's own note only)
 6. no merge and no push — RULE: `tasks/TASK_GUIDE_T410.md` § Acceptance Criteria (AC 11) and the owner's request ("No merge, and push nothing")
-Checks: tests: the guide's command `443 passed` (before the round 1 fix) and the full suites at `3f193c66` `5 failed, 9665 passed, 7 skipped` (the five are explained in Evidence); reviews: `code-review` and `security-review` by the Supervisor, no P0 to P2; `Reviewer: T410` round 1 FAIL at `46435cda` (one P1, fixed), round 2 OPEN; real run: none on this repository (refused, see below), the end-to-end tests run the real hooks as their own processes (auto-checked, not /verify)
+Checks: tests: the guide's command `443 passed` (before the round 1 fix) and the full suites at `3f193c66` `5 failed, 9665 passed, 7 skipped` (the five are explained in Evidence); reviews: `code-review` and `security-review` by the Supervisor, no P0 to P2; `Reviewer: T410` round 1 FAIL at `46435cda` (one P1, fixed), round 2 PASS at `02b7b28b` (no P0 to P2, four P3; its run of the guide's command: `554 passed in 136.33s (0:02:16)`); real run: none on this repository (refused, see below), the end-to-end tests run the real hooks as their own processes (auto-checked, not /verify)
 Memory: `memory/decisions.md` "T410: evidence of a ticket counts from two checkouts", its line in `memory/MEMORY.md`, a note in the T203 entry of `memory/decisions.md`, and the merge-gate learning in `memory/learnings.md` corrected
-Not done: merge (yours, after your sign-off on the exact code commit); push (yours); auto verify: not started yet
+Not done: merge (yours, after your sign-off on the exact code commit); push (yours); auto verify: running (T182)
 
 ## Owner's sign-off (AC 11)
 
@@ -35,7 +35,7 @@ None yet. The owner signs off on the exact code commit before its merge.
 | Negative cases hold | ☑ pass | first run of the new file before any hook change: `57 failed, 29 passed`; the three messages of the requirement came from the real hooks. AC 8 cases: `test_ac8_*`, `test_ac2_*`, `test_t1_*` |
 | verify | ☐ pass / ☐ fail / ☐ N/A | |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | `main...HEAD`: 5 hook files and their readers. `scripts/lane_check.py`: `lane: C3, 12 files, 1146 lines, FITS; unpredicted: tasks/TASK_GUIDE_T410.md, tests/test_auto_verify.py` (at `c736d1a5`; the second file is in the guide's pin-test row) |
-| Full smoke suite still green (no regression) | ☑ pass | at `3f193c66`, in this worktree, 2026-12-03: `5 failed, 9665 passed, 7 skipped, 679 subtests passed in 857.63s (0:14:17)`. Not fully green; none of the five is shown to come from T410: two fail on `main` too, two fail on every branch that edits a hook, one is the sometimes-failing test below, which fails on `main` as often |
+| Full smoke suite still green (no regression) | ☑ pass | at `3f193c66`, in this worktree, 2026-12-03: `5 failed, 9665 passed, 7 skipped, 679 subtests passed in 857.63s (0:14:17)`. Not fully green; none of the five is shown to come from T410: two fail on `main` too, two fail on every branch that edits a hook, one is the sometimes-failing test below, which fails on `main` too (the rates are under "Open point" and in the answers to round 2) |
 | **Companion score (easy-verifier)** | ☑ N/A | not run: the `score` skill is optional |
 | **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | no UI: a hook change |
 | **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | no UI: a hook change |
@@ -179,3 +179,124 @@ Every run of the two cases `[stop]` and `[start]` together, 2026-12-03 ("busy" i
 In every comparison of the two versions the totals are equal. The 6 of 14 has no run on `main` beside it, so it says nothing about a difference.
 
 Likely cause, read from the code and not caught in the act: the shell sets `PYTEST_ADDOPTS=-o tmp_path_retention_policy=failed`, so pytest deletes the folder of `[stop]` when it passes, and `[start]` gets the same folder name. The test ends as soon as the `verify` row is written, while the detached run still goes on to the close-out. There it loads the merge gate and its modules, and Python writes their cache files, which makes `.claude/hooks/lib` again in the reused folder. `main` loads the same modules at the same step. Not fixed here: a follow-up can let the test wait for the end of the run.
+
+## Stage 4 review, round 2 (fresh-context reviewer, commit 02b7b28b)
+
+**Verdict: PASS.** No P0, P1 or P2 finding. The round 1 P1 is fixed (the Verification Command now includes `tests/test_hooks_from_plugin.py` and is green). Four new P3 notes, none blocks the merge. AC 11 (the owner's sign-off on the exact code commit) stays open, as the guide says. This PASS is for `02b7b28b` only; any later code or test change makes it stale (guide line 9).
+
+Startup reads: PROJECT_SPEC.md, tasks/TASK_GUIDE_T410.md, agents/qa.md, skills/code-review/SKILL.md, skills/code-review/references/security-reviewer.md (also tasks/TASK_REVIEW_T410.md, read only after the code, and the whole diff `main...02b7b28b`, 17 files). The `Skill` tool is not in this reviewer's tool list, so both checklists were applied by hand: code-review (correctness, testing, maintainability, standards, security, adversarial, over-engineering) and security-review (`security-reviewer.md`: boundary, three outcomes, hooks and installer section). No implementing sub-agent ran (the Supervisor wrote the code), so the startup-reads check of `code-review` has nothing to compare. Entry point `stop_auto_verify.py --start` is in the diff (reachable). `memory_search` was not used (the memory slice and the guide were enough).
+
+### Acceptance Criteria (checked against the code and the tests at 02b7b28b)
+
+| # | Result | Code | Test that shows it |
+|---|--------|------|--------------------|
+| 1 | met | `stop_auto_verify.py` `own_start` (265-278), `start_one` (339-395), `start` (217-245) | `test_ac1_start_in_the_own_worktree_starts_one_run_on_its_head`, `test_ac1_start_with_no_project_variable_finds_the_worktree_from_the_cwd` |
+| 2 | met | `own_start` refuses unless `own_worktree(main, id)` is `ROOT`; `stop_hook` keeps `linked_worktree` refusal (not edited) | `test_ac2_another_tasks_worktree_starts_nothing`, `_a_task_with_no_worktree_`, `_the_main_row_names_another_branch`, `_two_worktrees_name_the_task_...`, `_a_detached_head_`, `_the_stop_hook_in_the_own_worktree_starts_nothing`; narrowed `tests/test_auto_verify.py::test_t203_p2_the_hook_in_a_linked_worktree_starts_nothing[stop,start]` |
+| 3 | met | one `O_EXCL` log under the main checkout (`start(..., root=main)`) | `test_ac3_one_task_and_commit_is_run_once_from_both_checkouts` |
+| 4 | met | `verify_record.record_root`, `record_path`, `write_record` (main slug only); readers in the gate use `read_record(ROOT, ...)` which now resolves the main slug | `test_ac4_the_gate_finds_the_record_whoever_started_the_run`, `test_ac4_records_are_written_under_the_main_checkouts_slug_only` |
+| 5 | met | `pre_bash_block_unsafe_merge.py` `trace_dirs` (362), `trace_shows_verification` (371); `auto_closeout.evidence_gaps` calls the same function | `test_ac5_the_close_out_counts_a_test_run_in_either_trace`, `test_ac5_the_gates_ready_for_review_check_counts_either_trace` |
+| 6 | met | `_reviewed_commits(path, task_id, root)` reads anchors of the checkout that wrote the file; `trace_shows_review` loops `trace_dirs` | `test_ac6_the_gate_finds_the_reviewer_in_either_trace`, `test_ac6_the_anchors_are_those_of_the_checkout_that_wrote_the_trace` |
+| 7 | met | `auto_closeout.close_out(board_root=...)`, `verify_record._only_closed_out`, `same_code` (403-424) | `test_ac7_a_whole_ticket_from_its_own_worktree` (real hooks as processes: reviewer, run, close-out, commit, merge from both checkouts allowed), `test_ac7_the_row_moves_on_the_board_the_run_was_started_from` (2 sides), `test_ac7_a_row_in_another_lane_is_never_moved`, `test_ac7_a_worktree_that_left_the_branch_during_the_run_gets_no_move`, `test_ac9_a_main_row_the_user_moved_during_the_run_is_left_alone_on_both_boards` |
+| 8 | met | `auto_mode.own_worktree` (trusted row branch, else the one worktree naming the task; same common git dir; HEAD on that branch); `evidence_roots` | `test_ac8_no_test_run_in_either_trace_keeps_the_row`, `_evidence_of_any_other_worktree_does_not_count`, `_a_broken_chain_in_the_own_worktree_is_no_reviewer`, `_a_hand_written_line_...`, `_a_fail_or_blocked_run_counts_for_nothing`, `_a_record_for_another_task_commit_or_session_is_refused`, `test_roots_*` (9), `test_another_tasks_worktree_with_the_same_folder_name_gives_nothing` |
+| 9 | met | `main_checkout`/`evidence_roots` return the hook's own root on any git failure; `record_root` falls back to `root`; `linked_worktree` False on failure | `test_ac9_a_project_with_no_worktree_and_no_git_reads_its_own_root`, `test_ac9_when_git_fails_only_the_hooks_own_root_is_read`; the older suites in the command (554 passed) |
+| 10 | met | `record_dir` untouched (resume mark keeps its own root); `pin_slug` only for the main root | `test_ac10_the_slug_of_each_checkout_is_unchanged`, `.claude/hooks/tests/test_t369_stable_slug.py` (green, unchanged) |
+| 11 | open, as the guide says | the owner signs off on the exact commit; "None yet" above | not a reviewer's check |
+
+Owner decisions. **D1**: `start_one` reads the worktree's own `KANBAN` only after `own_start` passed, and a row branch must equal `branch_of(ROOT)`; the Stop hook is not changed; `test_ac2_only_the_own_row_at_ready_for_review_counts`, `test_ac2_the_worktrees_own_row_names_another_branch`, `test_ac2_a_worktree_with_no_board_file_starts_nothing`. **T1**: `same_code` + `_only_closed_out` + the `_raw_diff` allowlist (report and board only, regular files, no rename, no mode doubt); `test_t1_the_committed_moved_row_keeps_the_pass`, `_the_moved_row_alone_keeps_the_pass`, `_any_other_board_change_undoes_the_pass`, `_a_code_change_beside_the_moved_row_undoes_the_pass`, `_the_users_own_verify_line_gains_nothing` (`closed_out=False` in `user_line_confirmed`). **T2**: `own_start` returns `<main>/.claude/hooks/stop_auto_verify.py` or a refusal; `test_t2_the_run_uses_the_main_checkouts_copy`, `test_t2_no_copy_in_the_main_checkout_starts_nothing`. **T3**: `merge_gate_guard.py` and `test_merge_gate_guard.py` list T410 (the only edits to those two files); `test_t3_the_gate_allowlist_names_t410`.
+
+### The gate question (what does the gate, the auto verify start or the close-out accept now that it refused before?)
+
+Everything newly accepted, and the guide line that allows it:
+1. A trace in the task's own worktree counts for the test run and for `ReviewerDone` (AC 5, 6). The reviewer lines stay chained and anchored under that checkout's own slug. Other worktrees, another repository and a worktree not on the named branch give nothing (own probe, 11 cases: `OK` for all; a `GIT_DIR` in the environment does not redirect; two rows with two branches give none).
+2. A run record is read from the main slug by a hook whose root is any linked worktree (AC 4). A decoy worktree session can therefore read a genuine record of the main slug, but every reader still checks task, commit, session, the record's `pass`, that the branch holds the commit, and for `[admin]`/`[ticket]` the session's own `--start` call and a record written after it. A second session in the main checkout had the same reach before. No new pass can be made this way. Rejected as a finding.
+3. `same_code` now also accepts a committed board change (AC 7, T1). My own probe (11 cases, scratch repository): the close-out's move alone is True; a note for another commit, another row edited, a new row elsewhere, an unticked row, the row not first in Done, a copy left in Ready for Review, a junk `Last updated` line, and a code file beside the move are all False. Only the row text is free (N2 below).
+4. `--start` from the own worktree starts a run (D1). The run is `claude -p` under the budget cap, the verdict is the model's, and the close-out revalidates `own_worktree == board_root == checkout_of(report)` before it moves a row.
+
+I found no path that makes the merge gate, the auto verify start or the close-out accept a pass without the run record the agent cannot write, with another task's, a decoy's or another repository's evidence, or with a code change after the verified commit.
+
+### Round 1 findings, state at 02b7b28b
+
+| # | Round 1 | State | Reason |
+|---|---------|-------|--------|
+| 1 | P1 `__file__` lines | **fixed** | `grep -n __file__ stop_auto_verify.py`: lines 100 (`sys.path.insert`) and 238 (`subprocess.Popen`), both forms the plugin test allows; `tests/test_hooks_from_plugin.py` is in the command and passes |
+| 2 | P2 non-own worktree loses its own trace | **stays, sound** | AC 8 asks for it; the guide's Brainstorming "The Stop check" now says so; fail-closed |
+| 3 | P3 log path in the row | **fixed (text)** | the guide's checklist line and `tracks.md` say the path in the row is relative to the main checkout; `--start` prints an absolute path |
+| 4 | P3 `needs_validation` hand-written trace in a decoy named by the T203 rule | **open, stays `needs_validation`** | I did not read `.claude/settings.json` (not mine to touch); the Supervisor names it for the owner |
+| 5 | P3 two pickers | stays, sound | fail-closed; the cost is a paused close-out |
+| 6 | P3 one `try` for both roots | stays, sound | fail-closed, availability only; changing it makes the gate accept what it refuses today |
+| 7 | P3 third parser, up to 3 `git` per `record_path` | stays, sound | cost only; see my timing under the flaky test |
+
+### New findings
+
+| # | Sev | Conf | File:line | Finding and concrete failure scenario |
+|---|-----|------|-----------|--------------------------------------|
+| N1 | P3 | 75 | `.claude/hooks/lib/verify_record.py:403` (`same_code(..., closed_out=True)`); callers that use the default: `stop_auto_verify.py:183`, `pre_bash_block_unsafe_merge.py:530`, `:812`, `verify_record.py:469` | The default is the wider rule; only the user's `/verify` path (`:778`) opts out. A future caller that forgets the argument gets the T1 allowance for a pass T1 does not cover (T1 is for the close-out's own note only). Safer shape: default `False`, opt in at the four sites. Hardening, not a defect today. |
+| N2 | P3 | 75 | `.claude/hooks/lib/verify_record.py:378-399` (`_only_closed_out`) | The moved row is checked for its start (`- [x] `), its place (first under `### Done`) and its tail (the close-out's note for `verified`); the rest of the row is free, and the row need not have been in Ready for Review (or there) at the verified commit. Probe: after a genuine pass, a head whose row has `Risk: Low | Track: minimal` rewritten, or whose row is added from nowhere, keeps `same_code` True. Scenario: a commit on the task branch rewrites the Risk, Track or `Started … branch` text of the row in the same commit as the move; the pass counts, and after the merge `row_branch` and `Track: minimal` readers see the edited row. T1's words ("nothing differs except this ticket's row") allow it, and no pass is created, so this is hardening: the close-out changes exactly two things (`- [ ]` to `- [x]`, and the appended ` | note`), so `new_row == old_row` with those two changes is a cheap exact check. |
+| N3 | P3 | 75 | `.claude/hooks/stop_auto_verify.py:265-278` (`own_start`, answer T2) | Version skew, read from the code and not run. The worktree's copy of the hook starts the run, but the main checkout's copy does it. If the main copy is older than T410 (main on an older branch, or before this task is merged), it ignores `CLAUDE_AUTO_VERIFY_BOARD` and its older gate reads only main's trace: the close-out moves the main board's row if that row is in Ready for Review there, else pauses with "Gate 5: no test run". Fail-safe (no pass the gate refuses), but surprising. One line in `tracks.md` would settle it. |
+| N4 | P3 | 75 | `stop_auto_verify.py:253` (`am._plain_git`, a private name used across modules); `verify_record.py:368-375` (`_board_lines` repeats `_git` for bytes); `docs/claude-md/tracks.md:482-495` (the own-worktree rule is stated twice, the new paragraph and the older "The worktree is the one whose branch the task's board row names") | Maintainability and a doc repeat. Not wrong. |
+
+Other personas: standards (names, comments in the file's style, `[ticket]` commit tags, allowlist comment block) no finding; testing (52 new test functions, red first as recorded in Evidence, negative cases in the same file) no finding; over-engineering: the helper set (`_plain_git`, `_git_dirs`, `_listed_worktrees`, `main_checkout`, `own_worktree`, `evidence_roots`) has several callers each and is the vital slice the guide names; the cut list is respected (no copy of trace files, no new store, no slug change). Stale-reference sweep: `PROJECT_SPEC.md` glossary, `tracks.md` and the guide are updated; the remaining "starts nothing" hits (`tracks.md:560`, old task files, `tasks/MINIMAL_LOG.md`) are still true or history.
+
+### Security review (by hand), leads and verdicts
+
+- Hand-written Done row plus the close-out's note keeps a pass with no run: **rejected**. The record of the hook (task, commit, session, verdict) is still required (`_auto_row_confirmed_at`), and the diff may touch only the report and the board. Round 1 probe C showed it (`same_code` True, merge still refused with no record); I did not repeat it.
+- Forged `CLAUDE_AUTO_VERIFY_BOARD`: **rejected**. `start()` pops it and sets it only for a worktree start; `call_claude` drops it; `close_out` re-checks `own_worktree == board_root == checkout_of(tasks_dir)`.
+- A worktree list that lies (removed folder, other repository, detached HEAD, left branch, two rows, `GIT_DIR` in the environment): **rejected**, probes OK.
+- A session in a decoy worktree reads the main slug's record: **rejected** (above, item 2).
+- Main's copy of the hook runs (T2): accepted by the owner; the executed file is the main checkout's tracked copy, with fixed argv, no shell. A forged `--run` call by an agent is not new (it needs the same `claude -p` run).
+- A refused `--start` still counts as the session's "own start" in `_own_start_since`: not new (it did before T410); with T410 the sessions that can combine it with a record are the ones in linked worktrees too. `needs_validation` none; the loop conditions (row in Ready for Review on that session's board, committed row on the branch, `held` commit) still bind.
+- Round 1 lead 4 (hand-written trace in a decoy named by the T203 rule): `needs_validation`, unchanged. Missing fact: whether `.claude/settings.json` denies agent writes to `memory/event-trace/**` in a worktree. Safe check: read that deny list.
+
+### The sometimes-failing test: my answer (settled from the code and runs before I read the "Open point" section)
+
+`tests/test_auto_verify.py::test_t203_ac3_off_still_runs_a_marked_task[start]`, `[Errno 17] File exists` in `_project()`.
+
+Cause, caught in the act:
+1. The shell of this user sets `PYTEST_ADDOPTS=-o tmp_path_retention_policy=failed` (`~/.zshrc:180`; it shows twice in the environment, because the line appends on every shell start). With that policy pytest runs `rmtree` on a test's folder as soon as the test passes.
+2. `[stop]` passes as soon as the `verify` row is written (`_wait_row`). Its detached run (`start_new_session`) is still in the close-out, about 70 ms more.
+3. pytest deletes `.../test_t203_ac3_off_still_runs_a0`. The next test `[start]` asks for a numbered folder: if the zombie has not yet re-made the old name, `[start]` gets `a0` again, the same path as `[stop]`; if it has, `[start]` gets `a1` and passes.
+4. The zombie keeps writing into the path (`os.makedirs` for the close-out lock, `__pycache__` for modules it imports late, which makes `.claude/hooks/lib` again). `[start]`'s `_project()` then collides: `(project/".claude").mkdir(parents=True)` or `shutil.copytree` into `hooks/lib` raises `FileExistsError`. Both forms occurred. Proof: in the failing folders only `proj/.claude/hooks/lib/__pycache__/*.pyc` and `board/__pycache__` exist and the pytest folder holds `a0` and the `current` link only; in the passing ones both `a0` and `a1` exist with the same stray directories; a trivial two-test file with the same option leaves an empty base folder.
+5. With `PYTEST_ADDOPTS=` empty the failure did not occur in 30 runs (the T410 tree).
+
+Does the diff cause it, or make it more likely? It does not cause it: the copy of `main` (`cec3cbac`, also the merge base) fails the same way, 4 of 60 and 2 of 60 in two batches. T410 adds about 5 to 6 `git` processes to the run's tail (`main_checkout` in `record_root` and `trace_dirs`, `own_worktree`: 3 `git` each time): I measured the time from the `verify` row to the exit of the run, 15 runs per tree, two rounds, median 0.069 s and 0.071 s on the baseline against 0.075 s and 0.078 s on T410 (a 6 to 8 ms, about 10 percent, longer window). So it can make the failure slightly more likely, but my failure counts do not show how much: the batches that ran one after the other gave T410 27 of 289 and the baseline 6 of 250 (other sessions were loading the machine, load average 6 to 10), the one interleaved batch gave 0 of 100 for the baseline and 2 of 100 for T410. I cannot rule out a small increase; I do not call it a defect of the diff.
+
+Compared with the "Open point" section: I agree on the cause in every step (the retention option, the same folder name for `[start]`, the test that ends when the row is written, the detached run still going on to the close-out and its late `__pycache__` writes). I disagree on two points. (a) "`main` loads the same modules at the same step": T410 does more in that tail (the extra `git` processes above), so the window is a little longer, not equal; the table's equal totals (5 of 280 each) are one controlled measurement, and mine point the same way only within noise. (b) The cache files are one of two ways the zombie makes the path again; the `os.makedirs` of the lock folder is the other, so `-B` or `PYTHONDONTWRITEBYTECODE` would not cure it. The cure is the one the section names: the test (or the shared `_project` fixture) must wait for the end of the run before it ends (the log shows the last close-out line, and no process has the project as its working folder). The failure is also specific to a machine with that option: the default policy `all` never deletes the folder.
+
+### Commands run (tree clean at 02b7b28b; `CLAUDE_TRACE_ANCHOR_DIR` a temporary folder; probes in `/tmp/claude-1000/s/504876628071/scratchpad/`, outside the repository)
+
+```
+$ python3 scripts/lane_check.py tasks/TASK_GUIDE_T410.md main...02b7b28b0576f72a4284c0d2cfe28d556d259bf5
+lane: C3, 12 files, 1212 lines, FITS; unpredicted: tasks/TASK_GUIDE_T410.md, tests/test_auto_verify.py
+
+$ python3 scripts/agent_ws.py run -- python3 -B -m pytest .claude/hooks/tests/test_t410_own_worktree_evidence.py tests/test_auto_verify.py .claude/hooks/tests/test_merge_gate_evidence.py .claude/hooks/tests/test_merge_gate_t210.py .claude/hooks/tests/test_t369_stable_slug.py tests/test_hooks_from_plugin.py -q -p no:cacheprovider
+554 passed in 136.33s (0:02:16)
+
+$ python3 -B -I probe_same.py     (same_code on 11 boards in a scratch git repository)
+OK  x10 and "code change beside row: False (want False)"; N2 shown by "risk text rewritten in row (allowed by T1) True"
+
+$ python3 -B -I probe_roots.py    (own_worktree / evidence_roots, 11 cases: real, decoy, row-less, missing branch, two worktrees, two rows, GIT_DIR, left branch, not a repo, symlink)
+OK x11
+
+$ python3 -B -m pytest tests/test_auto_verify.py::test_t203_ac3_off_still_runs_a_marked_task -q -p no:cacheprovider --basetemp=<tmp>   (repeated)
+T410 tree, option as the shell sets it: 2/6, 0/8, 5/25, 2/30, 5/60, 11/60, 2/100 failed
+copy of main/merge base cec3cbac, same option: 0/30, 4/60, 2/60; interleaved 0/100 against T410 2/100
+T410 tree, PYTEST_ADDOPTS= (empty): 0/30
+```
+
+I ran no other suite (the guide's command once, the rest on request: other sessions share the machine). The 100-pair interleaved run was the heaviest thing I started; nothing is left running.
+
+### Not checked
+
+- `.claude/settings.json` deny rules (not read; lead 4 stays `needs_validation`).
+- A real headless `claude -p` run; Windows and macOS path behaviour; a plugin install beyond `test_t2_*`; an online board (`board.json`) beyond the tests that give a worktree no board file.
+- The full suites of the repository (the Supervisor's numbers above stand; I did not repeat them).
+- N3 (version skew) and the exact time cost of the extra `git` calls in the gate hook path were read from the code or measured on the run's tail only, not on a live gate call.
+- AC 11 (the owner's sign-off): not a reviewer's check.
+
+### Supervisor's answers to round 2
+
+- N1, N2, N4 (P3): left. They are hardening and tidiness; a code change now would need a new review and new suites. N2 is inside the wording of the owner's answer T1. All three are named for the owner at the sign-off.
+- N3 (P3): left. It describes this ticket's own run too: the main checkout's copy of the hook is older than T410 until the merge, so the close-out may pause. The guide says so in its Test Plan.
+- The sometimes-failing test: the reviewer is right that the two versions are not equal in the tail of the run. T410's is 6 to 8 ms longer (about 10 percent), because of its extra `git` processes. "`main` loads the same modules at the same step" above is true, and not the whole picture.
+- All counts of failures, `main` against T410. Interleaved, so under the same conditions: 0 of 60 and 0 of 60; 0 of 60 and 0 of 60; 5 of 280 and 5 of 280; the reviewer's 0 of 100 and 2 of 100. Together 5 of 500 and 7 of 500. Not interleaved, under the load of other sessions: the reviewer's 6 of 250 and 27 of 289, and the Supervisor's 6 of 14 on T410 alone.
+- The Supervisor's reading: the interleaved runs show no clear difference, so the code was not changed. The runs that were not interleaved look worse for T410, and they cannot be told apart from load. A slightly higher rate is possible. This stays open for the owner's sign-off. The cure is in the test: wait for the end of the run. The failure needs the pytest option that this computer sets.
