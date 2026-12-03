@@ -25,10 +25,11 @@ that may be stale, it starts nothing (one line). `--start <ID>` also works from 
 worktree (T410, the owner's D1), and from no other: that worktree's row for that one task counts as
 Ready for Review (`own_start`). The main checkout's copy of this hook then does the run, so the log,
 the lock, the run record and the trust are the same from both; with no copy there, nothing starts. The
-close-out moves the row on the board the run was started from. The task's report is read from its worktree copy first (`auto_mode.find_for_task`), so the
-run's cwd and head commit are the task's own. That worktree is the one whose branch the main board
-row names; with no branch in the row, the one worktree whose branch names the task; else the task
-is ambiguous and nothing starts (one line). `git worktree list` order never decides.
+close-out moves the row on the board the run was started from. The task's report is read from its
+worktree copy first (`auto_mode.find_for_task`), so the run's cwd and head commit are the task's
+own. That worktree is the one whose branch the main board row names; with no branch in the row, the
+one worktree whose branch names the task; else the task is ambiguous and nothing starts (one line).
+`git worktree list` order never decides.
 
 `lib/auto_mode.py` is the one reader of which tasks those are, on which track, and which file holds
 each one's report — `tasks/TASK_REVIEW_<ID>.md` (extended) or the task's record in

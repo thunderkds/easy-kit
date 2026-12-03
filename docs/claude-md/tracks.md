@@ -653,7 +653,7 @@ end of the hook-written result.
 
 Each line is added once. A line you wrote is never changed. The row moves on the
 board that the run was started from: the main checkout's board, or the own worktree's board when `--start` ran
-there (T410). The run reads that board again just before the write and finds the row by its task ID. A row you
+there (T410); it does not look at the row on the other board. The run reads that board again just before the write and finds the row by its task ID. A row you
 already moved is left alone. You may commit the moved row with the result: the pass still counts when nothing
 else in `PROJECT_KANBAN.md` changed except the `Last updated` line, and the row is first in Done and ends with
 the close-out's note for that commit. Any other board change undoes the pass. The run issues no git command that writes, and it writes no memory file.

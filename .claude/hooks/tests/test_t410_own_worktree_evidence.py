@@ -332,6 +332,12 @@ def test_ac2_only_the_own_row_at_ready_for_review_counts(tmp_path):
     assert "not at Ready for Review" in refused(world, world.own)
 
 
+def test_ac2_a_worktree_with_no_board_file_starts_nothing(world):
+    """An online board's cache is not in git, so a new worktree has none."""
+    (world.own / "PROJECT_KANBAN.md").unlink()
+    refused(world, world.own)
+
+
 def test_ac2_the_stop_hook_in_the_own_worktree_starts_nothing(world):
     done = world.hook(world.own, "stop_auto_verify.py", event={"hook_event_name": "Stop"})
     assert done.returncode == 0 and "nothing started" in done.stderr, done.stderr
@@ -685,6 +691,18 @@ def test_names_with_a_space_or_the_main_checkouts_own_name_work_end_to_end(tmp_p
     world.commit(world.own, "the result and the moved row")
     for root in (world.own, world.main):
         assert world.merge(root, f"[admin] merge {TASK}") == ""
+
+
+def test_another_tasks_worktree_with_the_same_folder_name_gives_nothing(world):
+    """Two folders of one name share one anchor folder; the trace of the other one still does not count."""
+    other = world.worktree(f"x/{world.own.name}", "feat/t952")
+    assert trace_chain.repo_slug(str(other)) == trace_chain.repo_slug(str(world.own))
+    world.reviewer(other)
+    world.test_run(other)
+    assert real(*world.roots(world.main)) == real(world.main, world.own)
+    assert world.start(world.own).returncode == 0
+    assert "Gate 5: no test run" in world.finish()
+    assert "eviewer" in world.merge(world.main)
 
 
 def test_a_symlinked_worktree_path_works_end_to_end(world):

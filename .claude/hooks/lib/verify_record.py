@@ -10,7 +10,8 @@ The record is JSON at
 
 with the same base as T148's trace anchors (`CLAUDE_TRACE_ANCHOR_DIR`, else
 `~/.claude/harness-anchors`). `<repo-slug>` is always the main checkout's, also for a hook whose
-root is a linked worktree (T410: `record_root`), so both checkouts find the same record. `.claude/settings.json` denies agents write access there:
+root is a linked worktree (T410: `record_root`), so both checkouts find the same record.
+`.claude/settings.json` denies agents write access there:
 `Edit(~/.claude/harness-anchors/**)` covers the Edit and Write tools, `Bash(*harness-anchors*)` any
 shell command that names the directory. A record anywhere else is never read. Like the anchors, this
 raises the bar, it is not a proof: the human operator can write there, a Bash deny rule is

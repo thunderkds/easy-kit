@@ -175,6 +175,8 @@ Kept here and not in `docs/brainstorming/`, because this guide is the file the t
 
 **Which board the close-out moves.** The one the run was started from: the main checkout's for a run started there (as today), the own worktree's for a run that `--start` began there. Never both, and never a row in another lane. A fallback from one board to the other was dropped: it could move a row that the user had pulled back on the main board during the run.
 
+**Known limit of that rule.** A run started in the own worktree does not look at the main board's lane: there the row is normally still in Todo or In Progress. A user who pulls the row back on the main board only does not stop the move in the worktree.
+
 **A plugin install** has no copy of the hook in the main checkout. By answer T2 nothing then starts from a worktree; `--start` in the main checkout works as today.
 
 **A pass of the user's own `/verify`** (T250, T308) has no close-out, so answer T1 does not cover it: a board change still undoes that pass.
@@ -185,19 +187,25 @@ Kept here and not in `docs/brainstorming/`, because this guide is the file the t
 
 ---
 
+## Questions Log
+
+- 2026-12-03 DEBATE on which board does the auto close-out move the row → A: the board of the checkout the run was started from, and no other (Advocate 1: A; Advocate 2: A; Advocate 3: A) ⚠ decided for you — please review (reports/question_T410_20261203T183212.html; the Advocates could see that the code and the guide already chose A)
+
+---
+
 ## Edge Case Checklist
 
-- [ ] The row is Ready for Review in the worktree and Todo or In Progress in the main checkout, and the other way round
-- [ ] A worktree with a detached HEAD, a removed worktree, a prunable entry in `git worktree list`
-- [ ] A worktree folder named like the main checkout (the same slug), and two worktrees with the same folder name
-- [ ] A symlinked worktree path and a path with a space
-- [ ] The kit run as a plugin, and an online board (`.claude/board.json`)
-- [ ] `GIT_DIR`, `GIT_WORK_TREE` and `GIT_COMMON_DIR` in the environment do not redirect the root lookup
-- [ ] The run's lock file `.claude/verify-runs/<ID>-<commit>.log` is one file for both checkouts (AC 3), and the log path in the row can be followed from both
-- [ ] The main checkout is on another branch, or has uncommitted work of other sessions: the close-out touches only this ticket's row
+- [x] The row is Ready for Review in the worktree and Todo or In Progress in the main checkout, and the other way round
+- [x] A worktree with a detached HEAD, a removed worktree, a prunable entry in `git worktree list`
+- [x] A worktree folder named like the main checkout (the same slug), and two worktrees with the same folder name
+- [x] A symlinked worktree path and a path with a space
+- [x] The kit run as a plugin, and an online board (`.claude/board.json`): a plugin has no copy of the hook in the main checkout, and an online board's cache is not in a new worktree; nothing starts from the worktree in both, with one line that says why
+- [x] `GIT_DIR`, `GIT_WORK_TREE` and `GIT_COMMON_DIR` in the environment do not redirect the root lookup
+- [x] The run's lock file `.claude/verify-runs/<ID>-<commit>.log` is one file for both checkouts (AC 3), and the log path in the row can be followed from both
+- [x] The main checkout is on another branch, or has uncommitted work of other sessions: the close-out touches only this ticket's row
 - [x] The Stop check `stop_auto_mode_check.py` reads the same trace folder (`TRACE_DIR`): no change needed, see Brainstorming
-- [ ] Pin-test pre-flight: the `Pre-existing pin tests` row below is filled before work starts
-- [ ] Stale references: grep the repo for "main checkout's board only", "linked worktree" and "start nothing" (`docs/claude-md/tracks.md`, the module docstrings, `PROJECT_SPEC.md` glossary, `site/`, `memory/`)
+- [x] Pin-test pre-flight: the `Pre-existing pin tests` row below is filled before work starts
+- [x] Stale references: grep the repo for "main checkout's board only", "linked worktree" and "start nothing" (`docs/claude-md/tracks.md`, the module docstrings, `PROJECT_SPEC.md` glossary, `site/`, `memory/`)
 
 ---
 
@@ -237,12 +245,14 @@ Until this task is merged, its own ticket has the same defect: auto verify is st
 ## Completion Checklist
 
 - [x] D1 settled and recorded before the first code (option A, 2026-12-03)
-- [ ] Implementation done
-- [ ] Self-review: `Skill({ skill: "code-review" })` run
-- [ ] Security review: `Skill({ skill: "security-review" })` run (High risk)
+- [x] Implementation done
+- [x] Self-review: `Skill({ skill: "code-review" })` run
+- [x] Security review: `Skill({ skill: "security-review" })` run (High risk)
+> The rows below are closed in `tasks/TASK_REVIEW_T410.md`, not here: a change to this guide after the review makes the reviewer record stale.
+
 - [ ] Fresh `Reviewer: T410` on the exact final commit
 - [ ] Tests written AND pass — output pasted into `tasks/TASK_REVIEW_T410.md`'s Evidence table (Hard-Stop Gate 5)
 - [ ] Auto verify passed on that code
 - [ ] **Owner sign-off on the exact code commit recorded, before the merge**
-- [ ] `memory/MEMORY.md` updated
+- [x] `memory/MEMORY.md` updated
 - [ ] Supervisor notified: task ready for Stage 4 review
