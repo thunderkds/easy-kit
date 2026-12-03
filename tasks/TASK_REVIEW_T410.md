@@ -15,7 +15,7 @@ Mode: auto
 6. no merge and no push — RULE: `tasks/TASK_GUIDE_T410.md` § Acceptance Criteria (AC 11) and the owner's request ("No merge, and push nothing")
 Checks: tests: the guide's command `443 passed` (before the round 1 fix) and the full suites at `3f193c66` `5 failed, 9665 passed, 7 skipped` (the five are explained in Evidence); reviews: `code-review` and `security-review` by the Supervisor, no P0 to P2; `Reviewer: T410` round 1 FAIL at `46435cda` (one P1, fixed), round 2 PASS at `02b7b28b` (no P0 to P2, four P3; its run of the guide's command: `554 passed in 136.33s (0:02:16)`); real run: none on this repository (refused, see below), the end-to-end tests run the real hooks as their own processes (auto-checked, not /verify)
 Memory: `memory/decisions.md` "T410: evidence of a ticket counts from two checkouts", its line in `memory/MEMORY.md`, a note in the T203 entry of `memory/decisions.md`, and the merge-gate learning in `memory/learnings.md` corrected
-Not done: merge (yours, after your sign-off on the exact code commit); push (yours); auto verify: running (T182)
+Not done: merge (yours, after your sign-off on the exact code commit); push (yours); `html-report` pages (Stage 4 step 6): not made yet; auto verify: not started yet
 
 ## Owner's sign-off (AC 11)
 
@@ -25,6 +25,7 @@ None yet. The owner signs off on the exact code commit before its merge.
 
 - A throwaway probe script (an inline heredoc with git commands): `[hook:pre_bash] Auto-mode gate — cannot push/merge: • cannot tell: the command may run git push, merge or pull in a hidden form …`. Not run in any form, as the owner ordered.
 - A real run in this worktree of `stop_auto_verify.py --start T410` and `--start T389` (both expected to refuse) with a print of `evidence_roots`: refused by the Claude Code auto mode classifier, "[Destructive or Unwanted Actions]". Not run in another form. The real behaviour is shown by the end-to-end tests only.
+- The auto verify start from the main checkout, as the guide orders for this ticket, 2026-12-03: `T410: not at Ready for Review on PROJECT_KANBAN.md — nothing started`. The row is at Ready for Review on this branch, and in Todo on the main checkout's board. Not tried in another form.
 
 ## Evidence
 
