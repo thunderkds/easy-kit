@@ -68,7 +68,7 @@ The common cause: each hook takes its project root from `project_root()` (`.clau
 - [x] Domain terms align with the `PROJECT_SPEC.md` glossary (Auto verify, Auto close-out)
 - [x] Every Acceptance Criterion below traces to a line in the Requirement
 - [x] Requirement Refs: none, with the reason above
-- [ ] Open decision D1 (see Approach) is settled and written here
+- [x] Decision D1 (see Approach) is settled and written here: option A, the owner, 2026-12-03 ("yes to all")
 
 ---
 
@@ -139,7 +139,7 @@ python3 scripts/agent_ws.py run -- python3 -B -m pytest .claude/hooks/tests/test
 
 **Recommended direction, to test in the mandatory brainstorming:** read from both roots, and keep each writer where it writes today. A trace line is chained and anchored under its own checkout's slug, so moving the writer would break existing chains. For run records, let the run always write under the main checkout's root, as today, and let the readers resolve the main checkout from git.
 
-**Open decision D1 — which board counts when `--start` runs in the own worktree.** Settle it before any code; it is a choice about trust, so the owner confirms it.
+**Decision D1 — which board counts when `--start` runs in the own worktree. SETTLED: option A.** The owner decided it on 2026-12-03 ("yes to all"): T410 may start, and for `--start <ID>` only, the own worktree's board row for that one ticket counts as Ready for Review, as option A below describes it. Any other choice about trust, or about what a gate accepts, goes to the owner as a question with a recommendation.
 - **A (recommended):** for `--start <ID>` only, the own worktree's board row for that one ticket counts as Ready for Review. The task's branch is still confirmed against the main board's row when that row names one. The close-out must then move the row in a way that AC 7 allows (see the trap above).
 - **B:** the main checkout's board stays the only authority and `--start` from a worktree reads it. Smaller, but a worktree session must first get a commit on `main` that moves its row, which is the hand-work this ticket removes.
 
@@ -194,7 +194,7 @@ Until this task is merged, its own ticket has the same defect: auto verify is st
 
 ## Completion Checklist
 
-- [ ] D1 settled and recorded before the first code
+- [x] D1 settled and recorded before the first code (option A, 2026-12-03)
 - [ ] Implementation done
 - [ ] Self-review: `Skill({ skill: "code-review" })` run
 - [ ] Security review: `Skill({ skill: "security-review" })` run (High risk)
