@@ -15,7 +15,8 @@ Mode: auto
 6. no merge and no push — RULE: `tasks/TASK_GUIDE_T410.md` § Acceptance Criteria (AC 11) and the owner's request ("No merge, and push nothing")
 Checks: tests: the guide's command `443 passed` (before the round 1 fix) and the full suites at `3f193c66` `5 failed, 9665 passed, 7 skipped` (the five are explained in Evidence); reviews: `code-review` and `security-review` by the Supervisor, no P0 to P2; `Reviewer: T410` round 1 FAIL at `46435cda` (one P1, fixed), round 2 PASS at `02b7b28b` (no P0 to P2, four P3; its run of the guide's command: `554 passed in 136.33s (0:02:16)`); real run: none on this repository (refused, see below), the end-to-end tests run the real hooks as their own processes (auto-checked, not /verify)
 Memory: `memory/decisions.md` "T410: evidence of a ticket counts from two checkouts", its line in `memory/MEMORY.md`, a note in the T203 entry of `memory/decisions.md`, and the merge-gate learning in `memory/learnings.md` corrected
-Not done: merge (yours, after your sign-off on the exact code commit); push (yours); auto verify: running (T182)
+Not done: merge (yours, after your sign-off on the exact code commit); push (yours); auto verify: ☑ pass (session f84f3f3b-e349-4a1d-b18e-edc48a4e9ecc, commit 49fc39d647e3bce41efd6a06a57d6ce8d0382f3c, log .claude/verify-runs/T410-49fc39d647e3.log)
+Paused: done not moved — Gate 5: no test run in memory/event-trace/T410.jsonl
 
 ## Owner's sign-off (AC 11)
 
@@ -34,7 +35,7 @@ None yet. The owner signs off on the exact code commit before its merge.
 | **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `.claude/hooks/tests/test_t410_own_worktree_evidence.py` (AC 1-10, T1-T3, the edge cases). With the four older files of the guide's command: `443 passed in 271.68s (0:04:31)`, 2026-12-03 |
 | Verification command run | ☑ pass | the guide's command, run on the code of this commit before one comment in `stop_auto_verify.py` was rewrapped: `443 passed in 271.68s (0:04:31)` |
 | Negative cases hold | ☑ pass | first run of the new file before any hook change: `57 failed, 29 passed`; the three messages of the requirement came from the real hooks. AC 8 cases: `test_ac8_*`, `test_ac2_*`, `test_t1_*` |
-| verify | ☐ pass / ☐ fail / ☐ N/A | |
+| verify | ☑ pass | auto-run by hook, session f84f3f3b-e349-4a1d-b18e-edc48a4e9ecc, commit 49fc39d647e3bce41efd6a06a57d6ce8d0382f3c, log .claude/verify-runs/T410-49fc39d647e3.log — pass; done not moved: Gate 5: no test run in memory/event-trace/T410.jsonl |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | `main...HEAD`: 5 hook files and their readers. `scripts/lane_check.py`: `lane: C3, 12 files, 1146 lines, FITS; unpredicted: tasks/TASK_GUIDE_T410.md, tests/test_auto_verify.py` (at `c736d1a5`; the second file is in the guide's pin-test row) |
 | Full smoke suite still green (no regression) | ☑ pass | at `3f193c66`, in this worktree, 2026-12-03: `5 failed, 9665 passed, 7 skipped, 679 subtests passed in 857.63s (0:14:17)`. Not fully green; none of the five is shown to come from T410: two fail on `main` too, two fail on every branch that edits a hook, one is the sometimes-failing test below, which fails on `main` too (the rates are under "Open point" and in the answers to round 2) |
 | **Companion score (easy-verifier)** | ☑ N/A | not run: the `score` skill is optional |
