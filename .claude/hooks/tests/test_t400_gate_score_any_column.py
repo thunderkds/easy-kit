@@ -22,6 +22,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_merge_gate_t210 import MERGE, PUSH, gate, git, kanban, write  # noqa: E402
 from test_merge_gate_t210 import reason  # noqa: E402
+from test_merge_gate_t210 import merge_gate  # noqa: E402
 import merge_gate_guard  # noqa: E402
 
 assert gate  # the fixture, imported for pytest
@@ -299,18 +300,62 @@ def test_deleting_the_remote_branch_after_the_local_one_sends_no_work(gate):
     not_by_t400(f"git branch -D {BRANCH} && {PUSH} origin :{BRANCH}", fx.main)
 
 
-def test_ac5_a_push_from_an_unrelated_repository_goes_through(gate, tmp_path):
-    fx = fixture(gate, main=FAIL, wt=FAIL)
-    other = str(tmp_path / "other")
+# ── AC 2, review round 4 ──────────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize("key, value", [("grep.lineNumber", "true"), ("grep.column", "true"),
+                                        ("color.ui", "always"), ("color.grep", "always"),
+                                        ("grep.patternType", "perl"), ("grep.fullName", "true")])
+def test_ac2_git_config_does_not_hide_a_committed_fail(gate, key, value):
+    fx = tip_only(gate)
+    git(fx.main, "config", key, value)
+    refused(f"{PUSH} --all origin", fx.main)
+
+
+def test_ac2_a_nul_byte_does_not_hide_a_committed_fail(gate):
+    refused(f"{PUSH} --all origin", tip_only(gate, text=FAIL + "\0\n").main)
+
+
+@pytest.mark.parametrize("failing", ["for-each-ref", "grep"])
+def test_ac2_a_git_failure_in_the_search_refuses(gate, monkeypatch, failing):
+    fx = tip_only(gate)
+    real = merge_gate.subprocess.run
+
+    def run(argv, *args, **kwargs):
+        if failing in argv:
+            raise merge_gate.subprocess.TimeoutExpired(argv, 5)
+        return real(argv, *args, **kwargs)
+    monkeypatch.setattr(merge_gate.subprocess, "run", run)
+    text = reason(f"{PUSH} --all origin", fx.main)
+    assert text is not None and "(T400)" in text
+
+
+@pytest.mark.parametrize("section", ["Done", "no row"])
+def test_ac2_earlier_commits_of_the_failed_task_are_its_work_too(gate, section):
+    fx = fixture(gate, section)
+    git(fx.main, "branch", "chore/early", BRANCH)
+    write(os.path.join(fx.wt, "tasks", "TASK_REVIEW_T900.md"), FAIL)
+    git(fx.wt, "add", "-A")
+    git(fx.wt, "commit", "-q", "-m", "T900: score")
+    git(fx.main, "worktree", "remove", "--force", fx.wt)
+    git(fx.main, "branch", "chore/notes", "main")
+    for command in (f"{PUSH} origin {BRANCH}~1:zz", f"{PUSH} origin chore/early",
+                    f"{MERGE} chore/early"):
+        refused(command, fx.main)
+    not_by_t400(f"{PUSH} origin chore/notes", fx.main)
+    not_by_t400(f"{MERGE} chore/notes", fx.main)
+
+
+def test_ac2_another_repository_is_no_way_out(gate, tmp_path):
+    fx = with_branches(fixture(gate, main=FAIL, wt=FAIL))
+    other, shallow = str(tmp_path / "other"), str(tmp_path / "shallow")
     os.makedirs(other)
     git(other, "init", "-q", "-b", "main")
     git(other, "commit", "-q", "--allow-empty", "-m", "another project")
-    git(other, "switch", "-q", "-c", "feature/y")
-    not_by_t400(f"git -C {other} push origin feature/y", fx.main)
-    clone = str(tmp_path / "clone")
-    git(fx.main, "clone", "-q", fx.main, clone)  # the same history: still judged
-    git(clone, "switch", "-q", BRANCH)
-    refused(f"git -C {clone} push origin {BRANCH}:other", fx.main)
+    git(fx.main, "clone", "-q", "--depth", "1", "-b", "chore/carrier", f"file://{fx.main}", shallow)
+    for command in (f"git -C {other} fetch {fx.main} {BRANCH} && "
+                    f"git -C {other} push origin FETCH_HEAD:refs/heads/zz",
+                    f"git -C {shallow} push origin HEAD:main",
+                    f"git -C {shallow} push --all origin"):
+        refused(command, fx.main)
 
 
 # ── AC 3 — every score row is read ───────────────────────────────────────────────────────────
