@@ -20,7 +20,7 @@ Mode: auto
 11. after the owner's "T400: 1", put the T380 reader back to `main`'s exact text and made the score check a function of its own; this replaces what decisions 3, 4 and 9 built (a failed task whose branch is not known no longer holds other work; an unread command is still refused while a copy on disk reads `fail`) — RULE: `tasks/TASK_GUIDE_T400.md` § The rule
 Checks: tests `python3 scripts/agent_ws.py run -- python3 -B -m pytest .claude/hooks/tests/test_t400_gate_score_any_column.py .claude/hooks/tests/test_t390_failed_score_closeout.py -q -p no:cacheprovider` — see Evidence; reviews `code-review` (this session) no P0/P1; `security-review` (this session) no finding at confidence ≥ 8; `Reviewer: T400` round 1 PASS at `99f8e2b6`, round 2 PASS at `f409faa9` (code-review and security-review checklists applied by hand: the reviewer had no Skill tool); real run `python3 <scratchpad>/probe.py <worktree>` (the hook as its own process on a scratch clone) — printed `BLOCK (T400)` for `git merge --no-ff feat/t990-probe` and `git push origin feat/t990-probe` with a `☑ fail` in the second score row of a Done task, and no T400 line with that row unticked or for `git merge chore/none` (auto-checked, not /verify)
 Memory: nothing new
-Not done: merge (yours); auto verify: ☑ fail (session f6430274-d562-4f6e-8e4a-2ec2c6d5e465, commit 2f8e6124997a084550e14f9e656fcd287a3eb8fb, log .claude/verify-runs/T400-2f8e6124997a.log); that run is of the older code, a new one is due; review round 7 is FAIL at `edeaeb25` and stays a FAIL: the owner signed off that commit as it is and accepted its P1-1 as a third known gap (see "Owner's orders"); review round 8 is PASS at `0e4f5d0d`, with findings outside the accepted gaps that wait for the owner (P2-1, P2-2, P3-1 to P3-3); /verify (yours)
+Not done: merge (yours); auto verify: ☑ fail (session f6430274-d562-4f6e-8e4a-2ec2c6d5e465, commit 2f8e6124997a084550e14f9e656fcd287a3eb8fb, log .claude/verify-runs/T400-2f8e6124997a.log); that run is of the older code, a new one is due; review round 7 is FAIL at `edeaeb25` and stays a FAIL: the owner signed off that commit as it is and accepted its P1-1 as a third known gap (see "Owner's orders"); review round 8 is PASS at `0e4f5d0d`, and the owner accepted its P2-1, P2-2 and P3-1 to P3-3 as they are; /verify (yours)
 
 ## Evidence
 
@@ -167,6 +167,11 @@ No findings at confidence ≥ 8. Checked: command injection (the task ID reaches
   3. Gap 3 (round 7 P1-1): one command that commits and then pushes, on a branch that does not name the failed task. `main`'s gate allows it too.
   4. Two limits: round 7 P2-1 (only rows directly in an `Evidence` section are read) and P2-2 (a bare push with `push.default` set to `upstream` or `matching`).
 - With the same answer: go on with the auto verify run as the kit starts it. No merge and no push by this session; the brain merges after a recorded verify pass.
+- **The gaps of review round 8 are accepted as they are** (exact words: "yes to both"; the brain chat passed on what the answer covers). No code, test or guide change. Accepted:
+  1. Gap 3 as corrected by round 8 P2-2. **Corrected sentence**, which replaces "The same push on its own after the commit is refused" in the guide's third gap: the same push on its own after the commit is refused on a branch other than the default branch; a push of `main` is not refused for a failed row that is already committed on local `main`, unless the row is that of a task the ref names. The guide keeps the old sentence, because a guide change would need another review; this line wins.
+  2. Round 8 P2-1: a push refspec that starts with `:/` is taken for a delete.
+  3. Round 8 P3-1 to P3-3: a branch name that starts with `+`, a hand-made ref with the name of a branch, and `git merge --abort --no-abort`.
+- With that answer: the brain starts the auto verify run from the main checkout. This session does not write to this file while that run goes.
 
 ---
 
@@ -286,7 +291,7 @@ T380: 98 command and folder pairs with the row on disk and 98 with the row only 
 
 ## Stage 4 review, round 8 (fresh-context reviewer, commit 0e4f5d0d9119cddf89ac06119479219feb5a6c84)
 
-**Verdict: PASS** (no P0 or P1; two P2 and six P3). Checked against the guide with the accepted gaps and limits in it. The code is that of `edeaeb25`. No code, test or guide changed after this round. The findings marked "outside" are in no accepted gap or limit and wait for the owner.
+**Verdict: PASS** (no P0 or P1; two P2 and six P3). Checked against the guide with the accepted gaps and limits in it. The code is that of `edeaeb25`. No code, test or guide changed after this round. The findings marked "outside" were in no accepted gap or limit at the review; the owner accepted them afterwards (see "Owner's orders").
 
 - **AC** — 1, 3, 4, 5 and 6 pass; 2 passes except P2-1 and two P3 forms. Rule points 2 and 5 hold; 1 holds except P2-1, P3-1 and P3-2; 3 holds except the accepted gap 3 and P3-3; 4 holds for real deletes, but P2-1 is a send that is read as a delete.
 - **P2-1 (open, outside)** — a push refspec that starts with `:/` is taken for a delete (`_pushed_refs`: the split is at the first colon, git splits at the last). `git push origin ':/T900:refs/heads/viamsg'` is allowed with the fail on disk and in the commit; the reviewer ran it against a local bare repo and the failed row arrived. `main` allows it too. Fix: split at the last colon, or treat the form as unread; one test.
