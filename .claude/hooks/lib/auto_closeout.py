@@ -25,7 +25,9 @@ re-reads the report, then moves the row (D4): `- [ ]` becomes `- [x]`, the row g
 updated**` is set to that date. Nothing else in the row is rewritten. Each line is added once; a line
 the user wrote is never rewritten.
 
-The registry is the main checkout's `PROJECT_KANBAN.md` (`root`), re-read just before the write and
+The registry is the main checkout's `PROJECT_KANBAN.md` (`root`), or, for a run that `--start` began in
+the task's own worktree, that worktree's copy (T410, `board_root`): the row moves on the board that
+counted as Ready for Review, and on no other. It is re-read just before the write and
 matched by task ID, never by line number. A row already gone from Ready for Review (the user moved it)
 is left alone, with no note. One lock file serialises close-outs, so two runs that end together cannot
 lose each other's board write. This module runs no git command that writes, writes no memory file,
@@ -47,7 +49,7 @@ import verify_record as vr
 
 HOOKS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GATE_FILE = os.path.join(HOOKS_DIR, "pre_bash_block_unsafe_merge.py")
-KANBAN_NAME = "PROJECT_KANBAN.md"
+KANBAN_NAME = am.BOARD_NAME
 LOCK_REL = os.path.join(".claude", "hooks", ".state", "closeout.lock")  # gitignored hook state
 
 PAUSED = "Paused: done not moved — "
@@ -294,10 +296,17 @@ def move_to_done(board_path, task_id, note, day):
     return True
 
 
-def close_out(root, task_id, report_path, head, session, minimal, say=print):
-    """After a pass: move the row to Done when D2, D3 and D9 all hold; else say why and pause."""
+def close_out(root, task_id, report_path, head, session, minimal, say=print, board_root=None):
+    """After a pass: move the row to Done when D2, D3 and D9 all hold; else say why and pause.
+    `board_root` (T410) is the own worktree the run was started in; None is the main checkout."""
     tasks_dir = os.path.dirname(os.path.abspath(report_path))
-    board_path = os.path.join(root, KANBAN_NAME)
+    if board_root is not None:
+        own = am.own_worktree(root, task_id)
+        if own is None or not (os.path.realpath(own) == os.path.realpath(board_root)
+                               == os.path.realpath(am.checkout_of(tasks_dir))):
+            say(f"{board_root} is no longer the own worktree of {task_id} — nothing moved")
+            return False
+    board_path = os.path.join(board_root or root, KANBAN_NAME)
     with _lock(root):
         text = am.read(report_path)
         if text is None:

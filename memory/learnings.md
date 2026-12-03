@@ -2635,6 +2635,7 @@ evidence the instruction channel works — **not** evidence the model changed.
   own; and a Ready-for-Review task needs a passing test-runner `Bash` call in the *main checkout's*
   `memory/event-trace/Txxx.jsonl` — an implementer's runs land in its worktree's trace, so re-run the
   suite from the Supervisor with `active_task` set to that task, then hand the file back.
+  (T410: the trace of the task's own worktree counts too, so this re-run is not needed for it.)
 - **Two tasks repointing the same byte pin (`T070_BASELINE_REF`) always conflict at merge.** Resolve by
   keeping both comment histories and pinning to the merge commit in a follow-up commit.
 - **`memory_slice.py` needs Files *tables*:** a guide that lists files as bullets (T123) yields no keys

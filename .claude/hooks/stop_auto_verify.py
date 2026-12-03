@@ -20,11 +20,16 @@ Two ways in, one lock (D2):
     prints one line — the log path, or why nothing started (not at Ready for Review, result already
     filled for this commit, a run for this commit already started, the switch is off) — and exits 0
     only when it started a run.
-Both read the main checkout's board only: run from a linked worktree, they start nothing (one
-line). The task's report is read from its worktree copy first (`auto_mode.find_for_task`), so the
-run's cwd and head commit are the task's own. That worktree is the one whose branch the main board
-row names; with no branch in the row, the one worktree whose branch names the task; else the task
-is ambiguous and nothing starts (one line). `git worktree list` order never decides.
+The Stop hook reads the main checkout's board only: in a linked worktree, whose board is a branch copy
+that may be stale, it starts nothing (one line). `--start <ID>` also works from the task's own
+worktree (T410, the owner's D1), and from no other: that worktree's row for that one task counts as
+Ready for Review (`own_start`). The main checkout's copy of this hook then does the run, so the log,
+the lock, the run record and the trust are the same from both; with no copy there, nothing starts. The
+close-out moves the row on the board the run was started from. The task's report is read from its
+worktree copy first (`auto_mode.find_for_task`), so the run's cwd and head commit are the task's
+own. That worktree is the one whose branch the main board row names; with no branch in the row, the
+one worktree whose branch names the task; else the task is ambiguous and nothing starts (one line).
+`git worktree list` order never decides.
 
 `lib/auto_mode.py` is the one reader of which tasks those are, on which track, and which file holds
 each one's report — `tasks/TASK_REVIEW_<ID>.md` (extended) or the task's record in
@@ -124,6 +129,7 @@ CHILD_ENV = "CLAUDE_AUTO_VERIFY_RUN"
 BUDGET_ENV, BUDGET_DEFAULT = "CLAUDE_AUTO_VERIFY_BUDGET_USD", "2"
 TIMEOUT_ENV, TIMEOUT_DEFAULT_S = "CLAUDE_AUTO_VERIFY_TIMEOUT_S", 1800
 SWITCH_ENV = "CLAUDE_AUTO_VERIFY"  # T203 D3: `off` -> only `Mode: auto` tasks run
+BOARD_ENV = "CLAUDE_AUTO_VERIFY_BOARD"  # T410: `--start`'s own worktree, set by `start()` alone for `--run`
 FILLED = "its result is already filled for commit"
 VERIFY_ROW = re.compile(r"^\|\s*verify\s*\|(?P<result>[^|\n]*)\|(?P<notes>[^|\n]*)\|?[^\n]*$", re.M | re.I)
 # T208: the verdict line starts a line with a bold `Verdict` label, then one upper-case word. The bold
@@ -208,27 +214,31 @@ def eligible(task):
     return task.marker or every_task()
 
 
-def start(task, head, started_by=None):
-    """Start the detached run; return its log path (relative to ROOT) and whether this call started
-    it. The log is created exclusively first: it is the one lock the Stop hook and `--start` share,
-    so one task and commit never run twice.
+def start(task, head, started_by=None, root=ROOT, script=None):
+    """Start the detached run; return its log path (relative to `root`) and whether this call started
+    it. `root` is the main checkout and `script` the hook file that does the run, this one by default
+    (T410: `own_start`). The log is created exclusively first: it is the one lock the Stop hook and
+    `--start` share, so one task and commit never run twice.
 
     T372: `started_by` (`--start` only) is the session that asked; the run writes it and the start
     time into its record as the start stamp. The Stop hook passes none, so its runs carry no stamp."""
     log_rel = os.path.join(RUNS_REL, f"{vr.safe_name(task.task_id, '_untagged')}-{head[:12]}.log")
-    log_path = os.path.join(ROOT, log_rel)
+    log_path = os.path.join(root, log_rel)
     os.makedirs(os.path.dirname(log_path), exist_ok=True)
     try:
         fd = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_APPEND, 0o644)
     except FileExistsError:
         return log_rel, False  # this task and commit already ran (or is running)
-    env = dict(os.environ, **{CHILD_ENV: "1", "CLAUDE_PROJECT_DIR": ROOT})
+    env = dict(os.environ, **{CHILD_ENV: "1", "CLAUDE_PROJECT_DIR": root})
+    env.pop(BOARD_ENV, None)
+    if root != ROOT:
+        env[BOARD_ENV] = ROOT
     stamp = [started_by, datetime.now(timezone.utc).isoformat()] if started_by else []
     try:
-        subprocess.Popen([sys.executable, os.path.abspath(__file__), "--run", task.task_id,
+        subprocess.Popen([sys.executable, script or os.path.abspath(__file__), "--run", task.task_id,
                           task.report_path, task.checkout, head, log_rel, task.track,
                           "marked" if task.marker else "unmarked"] + stamp,
-                         cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=fd, stderr=fd,
+                         cwd=root, env=env, stdin=subprocess.DEVNULL, stdout=fd, stderr=fd,
                          close_fds=True, start_new_session=True)  # setsid: survives this hook
     finally:
         os.close(fd)
@@ -238,17 +248,33 @@ def start(task, head, started_by=None):
 def linked_worktree(root):
     """T203 (Stage 4 P2): True when `root` is a linked worktree, not the main checkout — its
     `PROJECT_KANBAN.md` is a stale branch copy, so nothing may start from it. Any git failure is
-    False: the main-checkout behaviour, unchanged."""
+    False: the main-checkout behaviour, unchanged. T410: no `GIT_*` variable redirects the lookup."""
     try:
-        done = subprocess.run(["git", "-C", root, "rev-parse", "--git-dir", "--git-common-dir"],
-                              capture_output=True, text=True, timeout=5)
-        lines = done.stdout.splitlines() if done.returncode == 0 else []
-        if len(lines) != 2:
-            return False
-        git_dir, common = (os.path.realpath(os.path.join(root, l.strip())) for l in lines)
+        lines = am._plain_git(root, "rev-parse", "--git-dir", "--git-common-dir").splitlines()
+        git_dir, common = (os.path.realpath(os.path.join(root, line)) for line in lines)
         return git_dir != common
     except Exception:
         return False
+
+
+NOT_OWN = ("this checkout is a linked worktree, but not this task's own one (the one on the branch that "
+           "the main checkout's board row names; with no branch there, the one worktree whose branch "
+           "names the task) — nothing started")
+
+
+def own_start(task_id):
+    """T410: `(main checkout, hook file, "")` when ROOT, a linked worktree, is `task_id`'s own one, else
+    `(None, None, reason)`. The hook file is always the main checkout's copy (the owner's answer T2):
+    with none there, as in a plugin install, nothing starts from a worktree."""
+    main = am.main_checkout(ROOT)
+    own = am.own_worktree(main, task_id) if main else None
+    if own is None or os.path.realpath(own) != os.path.realpath(ROOT):
+        return None, None, NOT_OWN
+    script = os.path.join(main, ".claude", "hooks", "stop_auto_verify.py")
+    if os.path.isfile(script):
+        return main, script, ""
+    return None, None, (f"the main checkout has no {os.path.relpath(script, main)} to do the run — nothing "
+                        "started; run `--start` in the main checkout")
 
 
 AMBIGUOUS = ("its checkout is ambiguous — the board row names no branch (`Started …: branch `<name>``) "
@@ -317,9 +343,12 @@ def start_one(task_id):
     if os.environ.get(CHILD_ENV):
         print(f"{task_id}: inside an auto verify run ({CHILD_ENV}=1) — nothing started")
         return 1
-    if linked_worktree(ROOT):
-        print(f"{task_id}: {WORKTREE_NOTE}")
-        return 1
+    linked, main, script = linked_worktree(ROOT), ROOT, None
+    if linked:
+        main, script, reason = own_start(task_id)
+        if reason:
+            print(f"{task_id}: {reason}")
+            return 1
     try:
         with open(KANBAN, encoding="utf-8") as f:
             kanban = f.read()
@@ -331,7 +360,13 @@ def start_one(task_id):
         print(f"{task_id}: not at Ready for Review on PROJECT_KANBAN.md — nothing started")
         return 1
     try:
-        task = am.resolve(task_id, rows[0], am.tasks_dirs(ROOT))
+        branch = am.row_branch(rows[0]) if linked else None
+        if branch and branch != am.branch_of(ROOT):
+            print(f"{task_id}: its board row here names the branch {branch}, which is not checked out "
+                  "here — nothing started")
+            return 1
+        # T410: the own worktree is settled, so only its own report counts
+        task = am.resolve(task_id, rows[0], [os.path.join(ROOT, "tasks")] if linked else am.tasks_dirs(ROOT))
         if task.ambiguous:
             print(f"{task_id}: {AMBIGUOUS}")
             return 1
@@ -350,7 +385,8 @@ def start_one(task_id):
         if reason:
             print(f"{task_id}: {reason} — nothing started")
             return 1
-        log_rel, started = start(task, head, started_by=starting_session())
+        log_rel, started = start(task, head, starting_session(), main, script)
+        log_rel = os.path.join(main, log_rel) if linked else log_rel  # a path to follow from here
     except Exception as exc:  # fail open: one line, never a traceback
         print(f"{task_id}: nothing started ({type(exc).__name__}: {exc})")
         return 1
@@ -426,7 +462,7 @@ def call_claude(checkout, head=None):
     command = ["claude", "-p", verify_request(sys.argv[2], checkout, head), "--max-budget-usd", budget(),
                "--output-format", "json"]
     print("$ " + shlex.join(command), flush=True)
-    env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
+    env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_PROJECT_DIR", BOARD_ENV)}
     try:
         proc = subprocess.Popen(command, cwd=checkout, env=env, stdin=subprocess.DEVNULL,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
@@ -589,7 +625,7 @@ def run():
         return
     try:
         ac.close_out(ROOT, task_id, report_path, head, session, minimal,
-                     say=lambda line: print(line, flush=True))
+                     say=lambda line: print(line, flush=True), board_root=os.environ.get(BOARD_ENV))
     except Exception as exc:  # fail closed (no move), never a crash
         print(f"{ac.NOT_MOVED}close-out failed ({type(exc).__name__}: {exc})", flush=True)
 

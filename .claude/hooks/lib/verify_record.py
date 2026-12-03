@@ -9,7 +9,9 @@ The record is JSON at
     <anchor base>/<repo-slug>/verify-runs/<task>-<40-hex commit>.json
 
 with the same base as T148's trace anchors (`CLAUDE_TRACE_ANCHOR_DIR`, else
-`~/.claude/harness-anchors`). `.claude/settings.json` denies agents write access there:
+`~/.claude/harness-anchors`). `<repo-slug>` is always the main checkout's, also for a hook whose
+root is a linked worktree (T410: `record_root`), so both checkouts find the same record.
+`.claude/settings.json` denies agents write access there:
 `Edit(~/.claude/harness-anchors/**)` covers the Edit and Write tools, `Bash(*harness-anchors*)` any
 shell command that names the directory. A record anywhere else is never read. Like the anchors, this
 raises the bar, it is not a proof: the human operator can write there, a Bash deny rule is
@@ -145,10 +147,16 @@ def record_dir(root):
     return os.path.join(base, repo_slug(root), "verify-runs")
 
 
+def record_root(root):
+    """T410: the checkout whose slug holds the run records: the main one, or `root` when that cannot
+    be told. `record_dir(root)` does not use it: a session's resume mark is filed by its own root."""
+    return auto_mode.main_checkout(root) or root
+
+
 def record_path(root, task_id, sha):
     if not isinstance(sha, str) or not SHA_PATTERN.match(sha):
         raise ValueError("not a full commit hash: %r" % (sha,))
-    return os.path.join(record_dir(root), f"{safe_name(task_id, '_untagged')}-{sha}.json")
+    return os.path.join(record_dir(record_root(root)), f"{safe_name(task_id, '_untagged')}-{sha}.json")
 
 
 def write_record(root, task_id, sha, verdict, session, log, base=None, started_by=None,
@@ -159,6 +167,7 @@ def write_record(root, task_id, sha, verdict, session, log, base=None, started_b
     T372: `started_by` (the session id that ran `--start`) and `started_at` (its ISO time) are the
     run's start stamp, which the merge gate's session loop reads as that session's own start. Only
     a `--start` run carries them, and only both together are stored."""
+    root = record_root(root)
     pin_slug(root)  # T369: a writer pins the slug before its first record
     path = record_path(root, task_id, sha)
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -349,9 +358,53 @@ def record_confirms_pass(checkout, record):
         return False
 
 
-def same_code(checkout, task_id, verified, head, report_rel=None):
+# The note the auto close-out appends to the end of a row it moves to Done (T354, T410)
+# (`lib/auto_closeout.py`: `row + f" | {note}"`).
+CLOSE_OUT_NOTE = re.compile(
+    r"\| Done \d{4}-\d{2}-\d{2}: auto verify pass \(session ([^,()\s]+), commit ([0-9a-f]{40})\)$")
+LAST_UPDATED = re.compile(r"\*\*Last updated\*\*: \d{4}-\d{2}-\d{2}")
+
+
+def _board_lines(checkout, sha):
+    """The lines of the board at `sha`, byte for byte. Raises when there is none."""
+    done = subprocess.run(["git", "-C", checkout, "cat-file", "blob", f"{sha}:{auto_mode.BOARD_NAME}"],
+                          capture_output=True, timeout=GIT_TIMEOUT_S,
+                          env=dict(os.environ, GIT_NO_REPLACE_OBJECTS="1"))
+    if done.returncode != 0:
+        raise OSError("no board at that commit")
+    return done.stdout.decode("utf-8").split("\n")
+
+
+def _only_closed_out(checkout, task_id, verified, head):
+    """T410 (the owner's answer T1): True when the board at `head` is the one at `verified` with only
+    this task's row and the `Last updated` line changed, and that row stands where the close-out puts
+    it: first under `### Done`, ticked, ending with the close-out's note for `verified`. Raises or
+    returns False on any doubt."""
+    def split(lines):
+        mine = [i for i, line in enumerate(lines) if line.lstrip().startswith("- ")
+                and (auto_mode.ROW_ID.search(line) or [None, ""])[1] == task_id]
+        return mine, [line for i, line in enumerate(lines) if i not in mine]
+
+    before, after = _board_lines(checkout, verified), _board_lines(checkout, head)
+    old_rows, old_rest = split(before)
+    new_rows, new_rest = split(after)
+    if len(old_rows) > 1 or len(new_rows) != 1 or len(old_rest) != len(new_rest):
+        return False
+    at = new_rows[0]
+    note = CLOSE_OUT_NOTE.search(after[at])
+    if (note is None or note.group(2) != verified or not after[at].startswith("- [x] ")
+            or at == 0 or after[at - 1].rstrip() != "### Done"):
+        return False
+    stamp = next((i for i, line in enumerate(old_rest) if line.startswith("**Last updated**:")), None)
+    return all(old == new or (i == stamp and LAST_UPDATED.fullmatch(new) is not None)
+               for i, (old, new) in enumerate(zip(old_rest, new_rest)))
+
+
+def same_code(checkout, task_id, verified, head, report_rel=None, closed_out=True):
     """True when `head` is the verified commit, or differs from it only in the file that holds this
-    task's result (the Supervisor committed the hook-written row or line). Any doubt is False.
+    task's result (the Supervisor committed the hook-written row or line) and, since T410, in the
+    board row the close-out moved for that very commit (`_only_closed_out`). `closed_out=False` allows no
+    board change: a pass of the user's own `/verify` has no close-out. Any doubt is False.
 
     `report_rel` is that file, relative to the checkout: the task's review file by default, and
     `tasks/MINIMAL_LOG.md` for a minimal-track task (T188 D5).
@@ -360,11 +413,16 @@ def same_code(checkout, task_id, verified, head, report_rel=None):
         return False
     if verified == head:
         return True
+    report = report_rel or f"tasks/TASK_REVIEW_{task_id}.md"
     try:
-        changed = _git(checkout, "diff", "--name-only", verified, head).split()
+        changed = set(_git(checkout, "diff", "--name-only", verified, head).split())
+        if not closed_out or auto_mode.BOARD_NAME not in changed:
+            return changed <= {report}
+        allowed = (report, auto_mode.BOARD_NAME)
+        return (bool(_raw_diff(checkout, verified, head, accept=lambda path: path in allowed))
+                and _only_closed_out(checkout, task_id, verified, head))
     except Exception:
         return False
-    return set(changed) <= {report_rel or f"tasks/TASK_REVIEW_{task_id}.md"}
 
 
 def skip_note(paths):

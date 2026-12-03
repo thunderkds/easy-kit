@@ -24,6 +24,7 @@
      run; read them there. The enforced gate is the whole-file character budget above. -->
 
 ### Decisions
+- [T410: a ticket's evidence counts from the main checkout and its own worktree](decisions.md) — `evidence_roots`; `--start` works there; records under main's slug
 - [T400: the merge gate reads a failed Companion score in any column](decisions.md) — sent ref, main checkout, own worktree; accepted gaps listed
 - [T397: sensitive-path hook, T382 round 2 gaps](decisions.md) — heredoc message only for `git commit`; a link's tree judged by both names; pipe after the heredoc still asks; T409 open
 - [T395: board setup refuses a key in its stored form, a token, or a pasted key body](decisions.md) — 16+ key match, 32+ run with a digit; keep the run check linear

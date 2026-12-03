@@ -64,11 +64,11 @@ The common cause: each hook takes its project root from `project_root()` (`.clau
 
 ### Requirement Fidelity Gate (sign off BEFORE implementation)
 
-- [ ] Restated intent confirmed to match the owner's request
+- [x] Restated intent confirmed to match the owner's request (the owner let T410 start with this guide, 2026-12-03)
 - [x] Domain terms align with the `PROJECT_SPEC.md` glossary (Auto verify, Auto close-out)
 - [x] Every Acceptance Criterion below traces to a line in the Requirement
 - [x] Requirement Refs: none, with the reason above
-- [ ] Open decision D1 (see Approach) is settled and written here
+- [x] Decision D1 (see Approach) is settled and written here: option A, the owner, 2026-12-03 ("yes to all")
 
 ---
 
@@ -115,7 +115,7 @@ The common cause: each hook takes its project root from `project_root()` (`.clau
 ### Verification Command (exact, runnable)
 
 ```bash
-python3 scripts/agent_ws.py run -- python3 -B -m pytest .claude/hooks/tests/test_t410_own_worktree_evidence.py tests/test_auto_verify.py .claude/hooks/tests/test_merge_gate_evidence.py .claude/hooks/tests/test_merge_gate_t210.py .claude/hooks/tests/test_t369_stable_slug.py -q -p no:cacheprovider
+python3 scripts/agent_ws.py run -- python3 -B -m pytest .claude/hooks/tests/test_t410_own_worktree_evidence.py tests/test_auto_verify.py .claude/hooks/tests/test_merge_gate_evidence.py .claude/hooks/tests/test_merge_gate_t210.py .claude/hooks/tests/test_t369_stable_slug.py tests/test_hooks_from_plugin.py -q -p no:cacheprovider
 ```
 
 ### Evidence (filled by reviewer at Stage 4/5)
@@ -139,25 +139,73 @@ python3 scripts/agent_ws.py run -- python3 -B -m pytest .claude/hooks/tests/test
 
 **Recommended direction, to test in the mandatory brainstorming:** read from both roots, and keep each writer where it writes today. A trace line is chained and anchored under its own checkout's slug, so moving the writer would break existing chains. For run records, let the run always write under the main checkout's root, as today, and let the readers resolve the main checkout from git.
 
-**Open decision D1 — which board counts when `--start` runs in the own worktree.** Settle it before any code; it is a choice about trust, so the owner confirms it.
+**Decision D1 — which board counts when `--start` runs in the own worktree. SETTLED: option A.** The owner decided it on 2026-12-03 ("yes to all"): T410 may start, and for `--start <ID>` only, the own worktree's board row for that one ticket counts as Ready for Review, as option A below describes it. Any other choice about trust, or about what a gate accepts, goes to the owner as a question with a recommendation.
 - **A (recommended):** for `--start <ID>` only, the own worktree's board row for that one ticket counts as Ready for Review. The task's branch is still confirmed against the main board's row when that row names one. The close-out must then move the row in a way that AC 7 allows (see the trap above).
 - **B:** the main checkout's board stays the only authority and `--start` from a worktree reads it. Smaller, but a worktree session must first get a commit on `main` that moves its row, which is the hand-work this ticket removes.
+
+### The owner's answers of 2026-12-03 ("yes all", to the three trust questions this session asked)
+
+- **T1 — the moved board row.** The gate may still accept a pass after the board row is committed, only if nothing in `PROJECT_KANBAN.md` differs except this ticket's row and the `Last updated` line, and the row is in Done and ends with the close-out's own note for that exact commit.
+- **T2 — which copy of the hook runs.** The main checkout's copy of the hook does the verify run, as today. If it is missing, nothing starts.
+- **T3 — the allowlist.** T410 may be added to the list in `.claude/hooks/tests/merge_gate_guard.py`, and the second test that repeats the list (`test_merge_gate_guard.py`) may change. This is not the sign-off on the final code commit.
+
+---
+
+## Brainstorming (C3, 2026-12-03, tier Deep)
+
+Kept here and not in `docs/brainstorming/`, because this guide is the file the task may change. Checked by reading the code, not by a run: the tests come first and prove each cause.
+
+**The problem.** Two checkouts of one repository each write their own evidence. The readers look in one of them. The readers must find both, and must not start to accept a third.
+
+| Option | What it does | For | Against |
+|--------|--------------|-----|---------|
+| A — read from both roots (chosen) | One helper names the roots that count: the main checkout and the task's own worktree. Each writer stays where it is. Run records always live under the main checkout's slug | No chain or anchor moves, no migration, main-only work is unchanged | Each reader must be changed by hand |
+| B — write everything in the main checkout | The trace writer and the reviewer hook resolve the main checkout first | One place to read | Splits existing chains; two sessions write one file; the writers are not in this guide's file list |
+| C — search every worktree | The readers read all worktrees | Shortest code | A decoy worktree or another task's worktree becomes evidence: AC 8 fails |
+
+**Why A might fail, and the answer.**
+- *The wrong worktree is picked.* The branch on the main board's row decides. With no branch there, exactly one worktree may name the task. Two rows with two branches, or two worktrees that name the task: none.
+- *The wrong anchors are read.* A trace file is checked with the anchors of the root it was found in, never with the hook's own root.
+- *The environment redirects git.* The lookup drops every `GIT_*` variable.
+- *The worktree list lies* (a removed folder, another repository in its place, a newline in a path). The chosen folder must itself say that it is a linked worktree of the same common git folder and is on that branch.
+- *A resumed session gets its tag back.* `resume_mark_path` shares `record_dir` with the run records. `record_dir(root)` therefore stays as it is, and only the record functions resolve the main checkout.
+- *The Stop hook starts runs from a stale board.* It stays refused in a linked worktree, for every task. D1 is for `--start` only.
+
+**50% check.** No new module, no new argument for the detached run (one environment variable names the board, set by `start()` only), no new store. `--start` hands the run to the main checkout, so the log, the lock, the record and the close-out already have the right root.
+
+**Which board the close-out moves.** The one the run was started from: the main checkout's for a run started there (as today), the own worktree's for a run that `--start` began there. Never both, and never a row in another lane. A fallback from one board to the other was dropped: it could move a row that the user had pulled back on the main board during the run.
+
+**Known limit of that rule.** A run started in the own worktree does not look at the main board's lane: there the row is normally still in Todo or In Progress. A user who pulls the row back on the main board only does not stop the move in the worktree.
+
+**A plugin install** has no copy of the hook in the main checkout. By answer T2 nothing then starts from a worktree; `--start` in the main checkout works as today.
+
+**A pass of the user's own `/verify`** (T250, T308) has no close-out, so answer T1 does not cover it: a board change still undoes that pass.
+
+**The Stop check** (`stop_auto_mode_check.py`) needs no change: it checks the work of its own session, whose trace is in its own root. It asks the gate's `trace_shows_verification`, so one thing is stricter (review round 1, finding 2): a session in a linked worktree that is **not** the task's own one no longer proves the test run with its own trace. AC 8 asks for exactly that ("a test run … only in another task's worktree"), so it stays. The way out is a branch that names the task, or the branch on the main board's row.
+
+**Next actions.** Red tests for the three messages, the reviewer record, T1, T2 and AC 8; then the helper; then each reader.
+
+---
+
+## Questions Log
+
+- 2026-12-03 DEBATE on which board does the auto close-out move the row → A: the board of the checkout the run was started from, and no other (Advocate 1: A; Advocate 2: A; Advocate 3: A) ⚠ decided for you — please review (reports/question_T410_20261203T183212.html; the Advocates could see that the code and the guide already chose A)
 
 ---
 
 ## Edge Case Checklist
 
-- [ ] The row is Ready for Review in the worktree and Todo or In Progress in the main checkout, and the other way round
-- [ ] A worktree with a detached HEAD, a removed worktree, a prunable entry in `git worktree list`
-- [ ] A worktree folder named like the main checkout (the same slug), and two worktrees with the same folder name
-- [ ] A symlinked worktree path and a path with a space
-- [ ] The kit run as a plugin, and an online board (`.claude/board.json`)
-- [ ] `GIT_DIR`, `GIT_WORK_TREE` and `GIT_COMMON_DIR` in the environment do not redirect the root lookup
-- [ ] The run's lock file `.claude/verify-runs/<ID>-<commit>.log` is one file for both checkouts (AC 3), and the log path in the row can be followed from both
-- [ ] The main checkout is on another branch, or has uncommitted work of other sessions: the close-out touches only this ticket's row
-- [ ] The Stop check `stop_auto_mode_check.py` reads the same trace folder (`TRACE_DIR`): decide if it needs the same roots, and write down the answer
-- [ ] Pin-test pre-flight: the `Pre-existing pin tests` row below is filled before work starts
-- [ ] Stale references: grep the repo for "main checkout's board only", "linked worktree" and "start nothing" (`docs/claude-md/tracks.md`, the module docstrings, `PROJECT_SPEC.md` glossary, `site/`, `memory/`)
+- [x] The row is Ready for Review in the worktree and Todo or In Progress in the main checkout, and the other way round
+- [x] A worktree with a detached HEAD, a removed worktree, a prunable entry in `git worktree list`
+- [x] A worktree folder named like the main checkout (the same slug), and two worktrees with the same folder name
+- [x] A symlinked worktree path and a path with a space
+- [x] The kit run as a plugin, and an online board (`.claude/board.json`): a plugin has no copy of the hook in the main checkout, and an online board's cache is not in a new worktree; nothing starts from the worktree in both, with one line that says why
+- [x] `GIT_DIR`, `GIT_WORK_TREE` and `GIT_COMMON_DIR` in the environment do not redirect the root lookup
+- [x] The run's lock file `.claude/verify-runs/<ID>-<commit>.log` is one file for both checkouts (AC 3), and the log path in the row can be followed from both: the path in the row is relative to the main checkout (`docs/claude-md/tracks.md` says so), and `--start` in the worktree prints the absolute path
+- [x] The main checkout is on another branch, or has uncommitted work of other sessions: the close-out touches only this ticket's row
+- [x] The Stop check `stop_auto_mode_check.py` reads the same trace folder (`TRACE_DIR`): no change needed, see Brainstorming
+- [x] Pin-test pre-flight: the `Pre-existing pin tests` row below is filled before work starts
+- [x] Stale references: grep the repo for "main checkout's board only", "linked worktree" and "start nothing" (`docs/claude-md/tracks.md`, the module docstrings, `PROJECT_SPEC.md` glossary, `site/`, `memory/`)
 
 ---
 
@@ -172,6 +220,8 @@ python3 scripts/agent_ws.py run -- python3 -B -m pytest .claude/hooks/tests/test
 | `.claude/hooks/lib/auto_closeout.py` | the test-run check, and the board row per D1 |
 | `.claude/hooks/tests/test_t410_own_worktree_evidence.py` | new tests, written first |
 | `docs/claude-md/tracks.md`, `PROJECT_SPEC.md` (glossary: Auto verify, Auto close-out) | the new rule |
+| `.claude/hooks/tests/merge_gate_guard.py`, `.claude/hooks/tests/test_merge_gate_guard.py` | T410 on the allowlist (answer T3) |
+| `tasks/TASK_REVIEW_T410.md`, `PROJECT_KANBAN.md` (this row), `memory/` | the flow's own records |
 | Pre-existing pin tests | `tests/test_auto_verify.py` `test_t203_p2_the_hook_in_a_linked_worktree_starts_nothing` (narrow: `start` from the own worktree now starts; `stop` and other worktrees stay refused); the gate-unchanged tests, which share `.claude/hooks/tests/merge_gate_guard.py` (add T410 by name, with the owner's approval): `test_merge_gate_is_untouched`, `test_ac4_merge_gate_file_is_unchanged`, `test_ac7_every_gate_commit_since_the_base_names_an_authorised_task`; `test_t369_stable_slug.py` must stay green unchanged. Find the rest before work starts: grep `.claude/hooks/tests/` and `tests/` for the changed names |
 
 ## Files Must NOT Touch
@@ -194,13 +244,15 @@ Until this task is merged, its own ticket has the same defect: auto verify is st
 
 ## Completion Checklist
 
-- [ ] D1 settled and recorded before the first code
-- [ ] Implementation done
-- [ ] Self-review: `Skill({ skill: "code-review" })` run
-- [ ] Security review: `Skill({ skill: "security-review" })` run (High risk)
+- [x] D1 settled and recorded before the first code (option A, 2026-12-03)
+- [x] Implementation done
+- [x] Self-review: `Skill({ skill: "code-review" })` run
+- [x] Security review: `Skill({ skill: "security-review" })` run (High risk)
+> The rows below are closed in `tasks/TASK_REVIEW_T410.md`, not here: a change to this guide after the review makes the reviewer record stale.
+
 - [ ] Fresh `Reviewer: T410` on the exact final commit
 - [ ] Tests written AND pass — output pasted into `tasks/TASK_REVIEW_T410.md`'s Evidence table (Hard-Stop Gate 5)
 - [ ] Auto verify passed on that code
 - [ ] **Owner sign-off on the exact code commit recorded, before the merge**
-- [ ] `memory/MEMORY.md` updated
+- [x] `memory/MEMORY.md` updated
 - [ ] Supervisor notified: task ready for Stage 4 review

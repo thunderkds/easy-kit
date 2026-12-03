@@ -485,8 +485,14 @@ There are two ways in, and they share one lock:
 - **The Stop hook is the backstop.** It fires when the Supervisor stops and does the same for every task on
   the board.
 
-Both read the main checkout's board only. Run from a linked worktree, they start nothing and say so in one
-line. A task's report is read from its worktree first, so the run uses the task's own code and head commit,
+The Stop hook reads the main checkout's board only. In a linked worktree it starts nothing and says so in one
+line. `--start <ID>` also works in the task's own worktree (T410), and in no other one: there, that
+worktree's board row for that one task counts as Ready for Review. The own worktree is the one on the branch
+that the main checkout's board row names. If that row names no branch, it is the one worktree whose branch
+names the task; with none or several, the task has no own worktree. The main checkout's copy of the hook does
+the run. If that copy is missing, as in a plugin install, nothing starts: run `--start` in the main checkout. The log and
+the lock are in the main checkout for both, so one task and commit runs once. The log path in the result is
+relative to the main checkout. A task's report is read from its worktree first, so the run uses the task's own code and head commit,
 never a placeholder copy on main. The worktree is the one whose branch the task's board row names
 (`Started …: branch `<name>``). If the row names no branch, exactly one worktree whose branch names the task
 may be used. With none or several, nothing starts and one line says the checkout is ambiguous. The order of
@@ -513,7 +519,7 @@ task's result counts as the same code.
 
 When the run ends, the hook, never the Supervisor, writes three things:
 
-- A run record, in the directory that `.claude/settings.json` denies agents write access to (the trace
+- A run record, under the main checkout's name for both checkouts (T410), in the directory that `.claude/settings.json` denies agents write access to (the trace
   anchors' directory, `~/.claude/harness-anchors/`).
 - The result, where that track keeps its evidence:
   - **extended track** — the `verify` Evidence row: `☑ pass`, `☑ fail` or `☐ blocked`, with the Notes
@@ -556,6 +562,11 @@ it. A blocked hook line above it for other code still gets a new run, and that r
 line. After a pass, the same run closes out a task whose report has the `Mode: auto` line (`### Auto close-out`).
 A task without it stays in Ready for Review after its pass, and the Supervisor moves it to Done as before.
 The merge stays yours, unless the request carried `[admin]` (`### Admin tag`). You may still run `/verify` yourself at any time; when the run is blocked, you must (with `[admin]`, only after its one retry is blocked too: `### Admin tag`).
+
+**Evidence counts from two checkouts (T410).** Each checkout writes its own event trace. For one task the
+gate and the auto close-out read the trace of the main checkout and the trace of the task's own worktree
+(above), and no other. That holds for the test run and for the reviewer record. Each trace is checked with the
+anchors of the checkout that wrote it. If git fails, only the hook's own checkout is read.
 
 **A pass covers only the task's own code (T205).** The merge gate counts a pass that it reads from a working
 tree only when the verified commit is the code of the task's own branches: the branch its board row names, and
@@ -640,9 +651,12 @@ When a check fails, the row stays in Ready for Review. The run log says `done no
 names what still waits for you. A failed Gate 5 or 6 check also adds `done not moved: <reason>` to the
 end of the hook-written result.
 
-Each line is added once. A line you wrote is never changed. The board in the main checkout is the
-registry: the run reads it again just before the write and finds the row by its task ID. A row you
-already moved is left alone. The run issues no git command that writes, and it writes no memory file.
+Each line is added once. A line you wrote is never changed. The row moves on the
+board that the run was started from: the main checkout's board, or the own worktree's board when `--start` ran
+there (T410); it does not look at the row on the other board. The run reads that board again just before the write and finds the row by its task ID. A row you
+already moved is left alone. You may commit the moved row with the result: the pass still counts when nothing
+else in `PROJECT_KANBAN.md` changed except the `Last updated` line, and the row is first in Done and ends with
+the close-out's note for that commit. Any other board change undoes the pass. The run issues no git command that writes, and it writes no memory file.
 
 ### Stops that stay
 
