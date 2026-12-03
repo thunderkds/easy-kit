@@ -15,12 +15,16 @@ Mode: auto
 6. no merge and no push — RULE: `tasks/TASK_GUIDE_T410.md` § Acceptance Criteria (AC 11) and the owner's request ("No merge, and push nothing")
 Checks: tests: the guide's command `443 passed` (before the round 1 fix) and the full suites at `3f193c66` `5 failed, 9665 passed, 7 skipped` (the five are explained in Evidence); reviews: `code-review` and `security-review` by the Supervisor, no P0 to P2; `Reviewer: T410` round 1 FAIL at `46435cda` (one P1, fixed), round 2 PASS at `02b7b28b` (no P0 to P2, four P3; its run of the guide's command: `554 passed in 136.33s (0:02:16)`); real run: none on this repository (refused, see below), the end-to-end tests run the real hooks as their own processes (auto-checked, not /verify)
 Memory: `memory/decisions.md` "T410: evidence of a ticket counts from two checkouts", its line in `memory/MEMORY.md`, a note in the T203 entry of `memory/decisions.md`, and the merge-gate learning in `memory/learnings.md` corrected
-Not done: merge (yours, after your sign-off on the exact code commit); push (yours); auto verify: ☑ pass (session f84f3f3b-e349-4a1d-b18e-edc48a4e9ecc, commit 49fc39d647e3bce41efd6a06a57d6ce8d0382f3c, log .claude/verify-runs/T410-49fc39d647e3.log)
+Not done: merge (signed off by the owner on 2026-12-03; the brain does it locally after its checks); push (yours); auto verify: ☑ pass (session f84f3f3b-e349-4a1d-b18e-edc48a4e9ecc, commit 49fc39d647e3bce41efd6a06a57d6ce8d0382f3c, log .claude/verify-runs/T410-49fc39d647e3.log)
 Paused: done not moved — Gate 5: no test run in memory/event-trace/T410.jsonl
 
 ## Owner's sign-off (AC 11)
 
-None yet. The owner signs off on the exact code commit before its merge.
+Signed off on 2026-12-03, on code commit `3f193c66` (`3f193c668a710046b6a25eda40a408222e5c768a`). The owner's exact words, typed in the brain chat and passed on to this session by the brain:
+
+> T410: I sign off on 3f193c66, merge it
+
+Before that, the brain showed the owner the open points: the sometimes-failing test (it fails perhaps slightly more often with T410), and that an agent could write a false "tests ran" line by hand, today already and with T410 in one more place.
 
 ## What was refused during the work
 
