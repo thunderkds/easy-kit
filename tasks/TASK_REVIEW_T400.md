@@ -19,7 +19,7 @@ Mode: auto
 10. took out the exemption for unrelated repositories that `6f36853d` had added: nobody asked for it and it let the failed work through — RULE: `AGENTS.md` § Karpathy Engineering Principles (Simplicity First)
 Checks: tests `python3 scripts/agent_ws.py run -- python3 -B -m pytest .claude/hooks/tests/test_t400_gate_score_any_column.py .claude/hooks/tests/test_t390_failed_score_closeout.py -q -p no:cacheprovider` — see Evidence; reviews `code-review` (this session) no P0/P1; `security-review` (this session) no finding at confidence ≥ 8; `Reviewer: T400` round 1 PASS at `99f8e2b6`, round 2 PASS at `f409faa9` (code-review and security-review checklists applied by hand: the reviewer had no Skill tool); real run `python3 <scratchpad>/probe.py <worktree>` (the hook as its own process on a scratch clone) — printed `BLOCK (T400)` for `git merge --no-ff feat/t990-probe` and `git push origin feat/t990-probe` with a `☑ fail` in the second score row of a Done task, and no T400 line with that row unticked or for `git merge chore/none` (auto-checked, not /verify)
 Memory: nothing new
-Not done: merge (yours); auto verify: ☑ fail (session f6430274-d562-4f6e-8e4a-2ec2c6d5e465, commit 2f8e6124997a084550e14f9e656fcd287a3eb8fb, log .claude/verify-runs/T400-2f8e6124997a.log); review round 5 is FAIL at `8ebe8014` (P1-1 open): the owner decides; a new auto verify run and /verify (yours) come after that; owner sign-off for AC 6 and for the new hook commits (yours)
+Not done: merge (yours); auto verify: ☑ fail (session f6430274-d562-4f6e-8e4a-2ec2c6d5e465, commit 2f8e6124997a084550e14f9e656fcd287a3eb8fb, log .claude/verify-runs/T400-2f8e6124997a.log); review round 6 is FAIL at `19c15f35` (P1-1 open), no further fix by the owner's order: the owner chooses a design (section "Proposal: a simpler design"); a new auto verify run and /verify (yours) come after that; owner sign-off for AC 6 and for the new hook commits (yours)
 
 ## Evidence
 
@@ -226,8 +226,8 @@ T380: 98 command and folder pairs with the row on disk and 98 with the row only 
 ### Known limits (the owner's choice, 2026-12-03)
 
 - **P2-2** — while a failed row exists, a push of an unrelated branch is refused when local `main` is behind `origin/main` and both branches were cut from the newer commit. Updating local `main` clears it. An integration branch that holds the row can hold a good branch merged into it in the same way.
-- **P2-4** — the search finds nothing in a blobless clone, or when the project itself is a shallow clone. With the failed row only in a commit, a command the gate cannot parse passes there.
-- A branch rewritten after the failed score (rebase, amend) does not contain the old commit, so an old ref still holds it; the message names that ref.
+- **P2-4** — the search finds nothing in a blobless clone, or when the project itself is a shallow clone. With the failed row only in a commit, a command the gate cannot parse passes there. In a shallow project a plain push or merge of another branch that carries the work passes too (round 6).
+- Not part of the owner's choice, found in this round: a branch rewritten after the failed score (rebase, amend) does not contain the old commit, so an old ref still holds it; the message names that ref.
 
 ## Test state at `8ebe8014`
 
@@ -238,3 +238,28 @@ T380: 98 command and folder pairs with the row on disk and 98 with the row only 
   - `test_agent_guide_dedup…[AGENTS.md-ea6ed03e]`: compares `AGENTS.md` with a fixed baseline; no T400 commit touches that file.
   - `test_find_kanban_section_on_real_current_board`: fails on the T378 board row, not on T400's.
   - The last two were not rerun on `main` by name: the session gate refused that command.
+
+## Stage 4 review, round 6 (fresh-context reviewer, commit 19c15f35456ab5ed72b918fa8d0f4475d100eb2c)
+
+**Verdict: FAIL** (one P1, brought in by this commit). No code changed after this round.
+
+- **P1-1 (open)** — the release rule in `_failed_ref_blockers` frees a ref when its score row no longer reads `fail`, not only when it reads `pass`. A branch cut from the failed one with the row reset to the template, blank or `N/A` can be pushed and merged, also to `main`, while the failed branch and its worktree still read `fail`. `246b62dc` refused these. A branch with an older `pass` row that merges the failed work is freed too. No test covers these rows.
+- **P2-1 (open)** — a push of `main` is refused when the failed task was cut from a `main` commit the remote does not have yet.
+- **P2-2 (open)** — with about 2500 unmerged refs and 300 reports the search hits its 5-second limit and refuses an unrelated merge, with a remedy that cannot help. This repo has about 70 such refs (0.3 s).
+- **P3 (open)** — a failed row on a branch that shares no history with `main` is not found; `git log` in `_score_commit` obeys `log.showSignature`, so it can run the repo's `gpg.program`; a delete followed by `|| true` is refused; `lane_check`: `EXCEEDS (lines 938 > 500)`.
+- **Passed** — AC 1 for the task's own branch, AC 3, AC 5 and AC 6 as instructed; AC 4 as tested. The failed row only in a commit is refused in 28 command forms for a branch, a tag, a remote-tracking branch and a detached HEAD. T380: 424 command and folder pairs, identical output to `main`'s gate.
+- **Security** — no injection, path traversal or untrusted execution finding at confidence 8 or above.
+- Tests by the reviewer: `170 passed`, `492 passed`, and `1 failed, 2254 passed` (the failure is `test_t324…byte_identical_to_main`).
+- The session gate refused one read-only command of the reviewer (its text held a `$(git log …)`); it was not run in another form.
+
+## Proposal: a simpler design (not built; the owner decides)
+
+Rounds 3-6 each failed on the same question: does this command bring in any commit of a task that failed anywhere? That needs a search of all refs, commit ancestry and a release rule, and each part opened the next gap. The simpler rule asks only what the sent ref itself says:
+
+1. For each ref a merge or push sends, to any name or place, read every score row of every report that ref changes against the default branch, as committed on it. A ticked `fail` refuses.
+2. For a task the ref names, also read the copy in the main checkout and in that task's own worktree. A ticked `fail` refuses.
+3. A command the gate cannot parse is refused while one of those copies on disk reads `fail`. Deletes are allowed.
+
+Dropped: the search of all refs, the commit ancestry check, the release rule, and stale copies in other tasks' worktrees. A new score then frees a task with no extra rule, because no other branch is asked.
+
+Known gaps it would have: a command the gate cannot parse when the row is only in a commit; a branch that carries the task's commits without the failed row (earlier commits, or the row reset). A reset row on the task's own branch already passes under AC 5. The guide's AC 2 and the owner's extra cases must be narrowed to this rule before it is built, or a review will fail it again.
