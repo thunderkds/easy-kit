@@ -137,6 +137,104 @@ def test_ac2_a_push_from_the_task_worktree_is_refused(gate, command):
     refused(command, fx.wt)
 
 
+# ── AC 2, verify run 1 — what the push sends decides, not the name it is sent to ─────────────
+def tip_only(gate_fixture, name="TASK_REVIEW_T900.md", text=FAIL):
+    """The fail is in the branch's commit and in no working copy: T900's worktree is gone."""
+    fx = fixture(gate_fixture)
+    write(os.path.join(fx.wt, "tasks", name), text)
+    git(fx.wt, "add", "-A")
+    git(fx.wt, "commit", "-q", "-m", "T900: score")
+    git(fx.main, "worktree", "remove", "--force", fx.wt)
+    return fx
+
+
+OTHER_NAMES = [
+    f"{PUSH} origin {BRANCH}:other",
+    f"{PUSH} origin +{BRANCH}:refs/heads/other",
+    f"{PUSH} origin refs/heads/{BRANCH}:other",
+    f"{PUSH} origin main {BRANCH}",
+    f"{PUSH} origin chore/notes:notes {BRANCH}:other",
+    f"{PUSH} ../elsewhere.git {BRANCH}",
+    f"{PUSH} /srv/elsewhere.git {BRANCH}:other",
+    f"{PUSH} https://example.com/x.git {BRANCH}",
+    f"{PUSH} git@example.com:x/y.git {BRANCH}:other",
+    f"{PUSH} origin chore/carrier",
+    f"{PUSH} origin chore/carrier:other",
+]
+
+
+def with_branches(fx):
+    git(fx.main, "branch", "chore/notes", "main")
+    git(fx.main, "branch", "chore/carrier", BRANCH)
+    return fx
+
+
+@pytest.mark.parametrize("command", OTHER_NAMES)
+def test_ac2_a_push_to_any_name_or_place_is_refused(gate, command):
+    refused(command, with_branches(fixture(gate, main=FAIL, wt=FAIL)).main)
+
+
+@pytest.mark.parametrize("command", [
+    f"{PUSH} origin {BRANCH}",
+    f"{PUSH} -u origin {BRANCH}",
+    f"{PUSH} -o ci.skip origin {BRANCH}",
+    f"{PUSH} origin {BRANCH} > push.log 2>&1",
+    f"timeout 60 {PUSH} origin {BRANCH}",
+    f"{MERGE} {BRANCH} > merge.log",
+    *OTHER_NAMES,
+])
+def test_ac2_a_fail_only_in_the_pushed_commit_is_refused(gate, command):
+    refused(command, with_branches(tip_only(gate)).main)
+
+
+def test_ac2_a_guide_fail_only_in_a_carrier_branchs_commit_is_refused(gate):
+    guide = "# TASK_GUIDE — T900\n\n" + FAIL.split("\n\n", 1)[1]
+    fx = with_branches(tip_only(gate, "TASK_GUIDE_T900.md", guide))
+    refused(f"{PUSH} origin chore/carrier", fx.main)
+    refused(f"{MERGE} chore/carrier", fx.main)
+
+
+@pytest.mark.parametrize("command", [f"{PUSH} origin HEAD:other", f"{PUSH} ../elsewhere.git HEAD"])
+def test_ac2_a_push_of_head_to_another_name_is_refused(gate, command):
+    refused(command, fixture(gate, wt=FAIL).wt)
+
+
+def test_ac2_a_push_of_a_detached_head_is_refused(gate):
+    fx = fixture(gate, committed=FAIL)
+    git(fx.wt, "checkout", "-q", "--detach")
+    refused(f"{PUSH} origin HEAD:refs/heads/other", fx.wt)
+
+
+@pytest.mark.parametrize("command", [
+    f"{PUSH} origin --delete {BRANCH}",
+    f"{PUSH} --delete origin {BRANCH}",
+    f"{PUSH} -d origin {BRANCH}",
+    f"{PUSH} origin :{BRANCH}",
+    f"{PUSH} origin :refs/heads/{BRANCH}",
+])
+@pytest.mark.parametrize("where", ["on disk", "tip only"])
+def test_deleting_the_remote_task_branch_sends_no_work(gate, command, where):
+    fx = fixture(gate, main=FAIL, wt=FAIL) if where == "on disk" else tip_only(gate)
+    not_by_t400(command, fx.main)
+
+
+@pytest.mark.parametrize("command", [
+    f"{PUSH} origin :old {BRANCH}:other",     # a delete beside a real push
+    f"{PUSH} origin --delete",                # names nothing
+    f"{PUSH} origin :",                       # pushes every matching branch
+    f"{PUSH} origin --delete old --no-delete {BRANCH}",
+])
+def test_a_delete_does_not_hide_a_push(gate, command):
+    refused(command, fixture(gate, main=FAIL, wt=FAIL).main)
+
+
+@pytest.mark.parametrize("where", ["on disk", "tip only"])
+def test_ac5_a_push_that_sends_none_of_the_failed_work_goes_through(gate, where):
+    fx = with_branches(fixture(gate, main=FAIL, wt=FAIL) if where == "on disk" else tip_only(gate))
+    not_by_t400(f"{PUSH} origin chore/notes", fx.main)
+    not_by_t400(f"{PUSH} origin chore/notes:{BRANCH}", fx.main)
+
+
 # ── AC 3 — every score row is read ───────────────────────────────────────────────────────────
 @pytest.mark.parametrize("first", ["☑ pass", TEMPLATE, "☑ N/A"])
 def test_ac3_a_fail_in_a_later_score_row_refuses(gate, first):

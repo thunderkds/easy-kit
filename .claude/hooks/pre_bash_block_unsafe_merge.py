@@ -3295,12 +3295,18 @@ PARKED_UNCLEAR = ("cannot tell what this command brings in while {ids} is parked
                   "`git merge <branch>` or `git push` on its own, or resume the ticket")
 
 
-def _push_default_sources(args, where):
-    """`[(directory, source ref)]` for each refspec of `git push <args>` that writes the default
-    branch; `[]` when none does; None when that cannot be told."""
-    default, positionals = _main_branch(), []
+PUSH_DELETE_FLAGS = frozenset({"-d", "--delete"})
+
+
+def _push_sources(args, where, any_name=False):
+    """`[(source ref, writes the default branch)]` for each refspec of `git push <args>`; None when
+    that cannot be told. `any_name` (T400) is for the caller that judges a push to any name: a
+    delete sends no work and is left out, and a detached `HEAD` is a source."""
+    default, positionals, deletes = _main_branch(), [], False
     for arg in args:
-        if arg.startswith("-"):
+        if any_name and arg in PUSH_DELETE_FLAGS:
+            deletes = True
+        elif arg.startswith("-"):
             if arg not in SCOPED_PUSH_FLAGS:
                 return None
         else:
@@ -3308,6 +3314,10 @@ def _push_default_sources(args, where):
     if default is None or where is None:
         return None
     current, refspecs = _current_branch(where), positionals[1:]
+    if deletes:  # every refspec is then a name to delete; git refuses any other form
+        return [] if refspecs and all(SAFE_REF_PATTERN.fullmatch(s) for s in refspecs) else None
+    if any_name:
+        current = current or "HEAD"
     if not refspecs:
         refspecs = [current] if current else []
         if not refspecs:
@@ -3321,13 +3331,14 @@ def _push_default_sources(args, where):
         source, colon, target = spec.lstrip("+").partition(":")
         source = current if source == "HEAD" else source
         target = target if colon else source
+        if any_name and not source and SAFE_REF_PATTERN.fullmatch(target):
+            continue  # `:<name>` deletes it
         if not source or not target or not SAFE_REF_PATTERN.fullmatch(target):
             return None
         # The source reaches git as an argument: a word git could read as an option is no ref.
         if source.startswith("-"):
             return None
-        if target in (default, f"refs/heads/{default}", f"heads/{default}"):
-            found.append((where, source))
+        found.append((source, target in (default, f"refs/heads/{default}", f"heads/{default}")))
     return found
 
 
@@ -3384,9 +3395,22 @@ def _failed_score_at_tip(task_id, ref, where):
                for prefix in SCORE_FILE_PREFIXES)
 
 
-def _reports_changed(base, ref, where):
-    """The task IDs whose report `ref` changes since it left `base`; empty when the two share no
-    history. Raises `ParkedUnread` when they do and git still cannot compare them (a treeless
+def _failed_tips_named(command, id_regex):
+    """T400: the block lines for each task branch a command the gate cannot read names, when the
+    copy committed on that branch has a failed score row."""
+    found, project = [], os.path.dirname(TASKS_DIR)
+    for word in sorted(set(re.split(r"[^A-Za-z0-9._/-]+", command))):
+        if word.startswith("-"):
+            continue
+        for tid in sorted({m.group().upper() for m in id_regex.finditer(word)}):
+            if _failed_score_at_tip(tid, word, project):
+                found.append(SCORE_HOLD["tip"].format(tid=tid, ref=word))
+    return found
+
+
+def _reports_changed(base, ref, where, prefixes=(auto_mode.REVIEW_PREFIX,)):
+    """The task IDs whose report (a file named with one of `prefixes`) `ref` changes since it left
+    `base`; empty when the two share no history. Raises `ParkedUnread` when they do and git still cannot compare them (a treeless
     clone)."""
     done = _git(where, "diff", "--name-only", "--no-renames", f"{base}...{ref}", "--", ":/tasks")
     if done is None or done.returncode != 0:
@@ -3397,8 +3421,9 @@ def _reports_changed(base, ref, where):
     ids = set()
     for path in done.stdout.splitlines():
         name = os.path.basename(path)
-        if name.startswith(auto_mode.REVIEW_PREFIX) and name.endswith(".md"):
-            ids.add(name[len(auto_mode.REVIEW_PREFIX):-len(".md")].upper())
+        prefix = next((p for p in prefixes if name.startswith(p)), None)
+        if prefix and name.endswith(".md"):
+            ids.add(name[len(prefix):-len(".md")].upper())
         elif path == "tasks/MINIMAL_LOG.md":
             sha = _commit_of(where, ref)
             text = _committed_report(where, sha, path) if sha else None
@@ -3427,7 +3452,7 @@ def _parked_ref_blockers(command, cwd, parked, id_regex, directory, ref, head, b
     hold = hold or PARKED_HOLD
     named = {m.group().upper() for m in id_regex.finditer(ref)}
     hit = {tid for tid in named if tid in parked}
-    hit.update(tid for tid in named | _reports_changed(base, ref, directory)
+    hit.update(tid for tid in named | _reports_changed(base, ref, directory, hold["prefixes"])
                if hold["at_tip"](tid, ref, directory))
     found = [hold["tip"].format(tid=tid, ref=ref) for tid in sorted(hit)]
     found.extend(
@@ -3444,8 +3469,9 @@ def _parked_ref_blockers(command, cwd, parked, id_regex, directory, ref, head, b
 # row of the first copy that held one (main checkout first). T390 made the close-out hold such a
 # task out of Done; T400 makes the gate refuse its work in any column. It is a second kind of hold
 # on the T380 reader: every command form that keeps a parked ticket's work out keeps a failed score
-# out too, and a push of the task's own branch is refused as well. Every score row of every copy is
-# read (main checkout and each worktree; guide and review file), and the copy committed on the ref.
+# out too, and a push of its work is refused to any name or place (a delete sends none). Every
+# score row of every copy is read (main checkout and each worktree; guide and review file), and the
+# copy committed on the ref, also when no working copy is left.
 # Only a ticked `fail` in the Result cell holds (FR-006: absent, blank, unticked, `N/A` and `pass`
 # rows hold nothing). The `UI:` rows keep T190's Ready for Review read.
 SCORE_ROW_PATTERN = COMPANION_ROW_PATTERNS[0][1]
@@ -3487,6 +3513,7 @@ def failed_score_reports(dirs):
 PARKED_HOLD = {
     "reports": lambda dirs: auto_mode.parked_reports(dirs),
     "at_tip": lambda tid, ref, where: _parked_at_tip(tid, ref, where),
+    "prefixes": (auto_mode.REVIEW_PREFIX,),
     "task_pushes": False,
     "unclear": PARKED_UNCLEAR,
     "tip": ("{tid} is parked: {ref} may not be merged or pushed to the default branch until the "
@@ -3503,6 +3530,7 @@ PARKED_HOLD = {
 SCORE_HOLD = {
     "reports": failed_score_reports,
     "at_tip": lambda tid, ref, where: _failed_score_at_tip(tid, ref, where),
+    "prefixes": SCORE_FILE_PREFIXES,
     "task_pushes": True,
     "unclear": ("cannot tell what this command brings in while {ids} has a Companion score row "
                 "marked `☑ fail` (T400) — run `git merge <branch>` or `git push` on its own, or "
@@ -3536,6 +3564,8 @@ def parked_blockers(command, cwd, hold=None):
         parked = hold["reports"]([TASKS_DIR, *worktree_tasks_dirs()])
         id_regex = re.compile(task_id_pattern(ROOT, bounded=True), re.IGNORECASE)
         unclear = [hold["unclear"].format(ids=", ".join(sorted(parked)))] if parked else []
+        if hold["task_pushes"] and not parked and isinstance(command, str):
+            unclear = _failed_tips_named(command, id_regex)
         actions = _git_actions(command, cwd)
         if gh_merge_hit(command) or actions is None:
             return unclear
@@ -3562,20 +3592,19 @@ def parked_blockers(command, cwd, hold=None):
                     found.extend(unclear)
                     continue
             elif verb == "push":
-                refs = _push_default_sources(rest, where)
-                if refs is None:
+                sources = _push_sources(rest, where, any_name=hold["task_pushes"])
+                if sources is None:
                     found.extend(unclear)
                     continue
+                refs = [(where, source) for source, to_default in sources if to_default]
                 head, base = None, default
-                if hold["task_pushes"] and parked:
-                    # T400: a push of the task's own branch, to any name, is refused too.
-                    pushed = []
-                    _push_task_id(rest, where, id_regex, pushed)
-                    found.extend(hold["tip"].format(tid=tid, ref=branch)
-                                 for _, branch in pushed
-                                 for tid in sorted({m.group().upper()
-                                                    for m in id_regex.finditer(branch)})
-                                 if tid in parked)
+                if hold["task_pushes"]:
+                    # T400: what a push sends is judged, whatever name or place it is sent to. Work
+                    # already on the local default branch is not the failed task's own.
+                    for source, to_default in sources:
+                        if not to_default:
+                            found.extend(_parked_ref_blockers(command, cwd, parked, id_regex, where,
+                                                              source, default, base, held, hold))
                 # The remote is contacted only for a repository the `[admin]` rule accepts: its
                 # config could otherwise make this hook run a command (`core.sshCommand`).
                 if refs and parked and _admin_repo_refusal(where) is None:
