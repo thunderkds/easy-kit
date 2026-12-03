@@ -15,10 +15,8 @@ Mode: auto
 6. added T400 to `merge_gate_guard.AUTHORISED_TASKS`, recorded as "Requested by the user, 2026-12-02: \"Work only ticket T400\"" — RULE: `tasks/TASK_GUIDE_T400.md` § Acceptance Criteria AC 6 (the allowlist entry is the record; review round 1 P2-2 asks for the owner's own sign-off, on the `Not done:` line)
 7. fixed review round 1 P2-1 (every Evidence section is read) and P3-1 (refusal text says to replace the row); left P3-2 (repo-wide hold on doubt, same as decision 4), P3-3 (about 3.3 s per merge/push with 37 worktree copies) and round 2 P3-4 (one 119-character line) as noted — RULE: `docs/claude-md/pipeline-stages.md` § Stage 4 item 7 (a finding whose fix needs no choice is fixed)
 8. never pushed, never merged — RULE: user memory "Never push this repo" (2026-12-01) wins over `docs/claude-md/tracks.md` `### Session tags` step 4
-9. fixed the two gaps of the failed verify run and the related cases at `f45fd80e`, `6f36853d` and `8ebe8014`, in the gate hook and its T400 test file only — RULE: the owner's answer of 2026-12-03, passed on by the brain chat: "yes, let T400 fix the gaps"
-10. the safe side of decision 4 now covers pushes to any name too: with a failed task whose branch is not known, a push of another branch is refused on doubt — RULE: decision 4 (same doubt, same answer); review rounds 3-5 list it as P2 and the owner has been told
-11. took out the exemption for unrelated repositories that `6f36853d` had added: nobody asked for it and it let the failed work through — RULE: `AGENTS.md` § Karpathy Engineering Principles (Simplicity First)
-12. stopped after review round 5 (FAIL) with no further code change; the owner chooses between one more fix round and accepting the limits — RULE: the brain chat's order of 2026-12-03 (stop after the review and report the commit hash and the verdict)
+9. the safe side of decision 4 now covers pushes to any name too: with a failed task whose branch is not known, a push of another branch is refused on doubt, as a merge is — RULE: `tasks/TASK_GUIDE_T400.md` § Acceptance Criteria AC 2 ("A push of that branch is blocked the same way"); review rounds 3-5 list the cost as P2, open for the owner
+10. took out the exemption for unrelated repositories that `6f36853d` had added: nobody asked for it and it let the failed work through — RULE: `AGENTS.md` § Karpathy Engineering Principles (Simplicity First)
 Checks: tests `python3 scripts/agent_ws.py run -- python3 -B -m pytest .claude/hooks/tests/test_t400_gate_score_any_column.py .claude/hooks/tests/test_t390_failed_score_closeout.py -q -p no:cacheprovider` — see Evidence; reviews `code-review` (this session) no P0/P1; `security-review` (this session) no finding at confidence ≥ 8; `Reviewer: T400` round 1 PASS at `99f8e2b6`, round 2 PASS at `f409faa9` (code-review and security-review checklists applied by hand: the reviewer had no Skill tool); real run `python3 <scratchpad>/probe.py <worktree>` (the hook as its own process on a scratch clone) — printed `BLOCK (T400)` for `git merge --no-ff feat/t990-probe` and `git push origin feat/t990-probe` with a `☑ fail` in the second score row of a Done task, and no T400 line with that row unticked or for `git merge chore/none` (auto-checked, not /verify)
 Memory: nothing new
 Not done: merge (yours); auto verify: ☑ fail (session f6430274-d562-4f6e-8e4a-2ec2c6d5e465, commit 2f8e6124997a084550e14f9e656fcd287a3eb8fb, log .claude/verify-runs/T400-2f8e6124997a.log); review round 5 is FAIL at `8ebe8014` (P1-1 open): the owner decides; a new auto verify run and /verify (yours) come after that; owner sign-off for AC 6 and for the new hook commits (yours)
@@ -153,6 +151,14 @@ No findings at confidence ≥ 8. Checked: command injection (the task ID reaches
 
 ---
 
+## Owner's orders, 2026-12-03 (passed on by the brain chat; not Supervisor decisions)
+
+- "approve": the branch at `2f8e6124`, before the verify run failed. It does not cover any later commit.
+- "yes, let T400 fix the gaps": fix both gaps of the verify run and the related cases, in the gate hook and its T400 tests only. Done in `f45fd80e`, `6f36853d` and `8ebe8014`.
+- After the review, stop and report the commit hash and the verdict; no verify run, merge or push before the owner's sign-off. Stopped after round 5 (FAIL): the owner chooses between one more fix round and accepting the limits.
+
+---
+
 ## Auto verify run 1 (2026-12-03, commit `2f8e6124`): FAIL
 
 Kept here because a later run replaces the `verify` row. Session `f6430274-d562-4f6e-8e4a-2ec2c6d5e465`, log `.claude/verify-runs/T400-2f8e6124997a.log` (main checkout). Two gaps in AC 2:
@@ -170,7 +176,7 @@ Replay of that run's own script on the real hook, in scratch clones with the row
 
 - **P1-1** — with the failed row only in a commit, a push the gate cannot parse is allowed unless its text names the task branch (all branches, mirror, tags, a carrier branch with a redirect, a wrapper or an unread option). Fixed in `6f36853d`.
 - **P2-1** — a remote delete after another git command is refused: fixed in `6f36853d`. With a redirect or after `cd <dir>;` it is still refused.
-- **P2-2** — a failed task with no known branch holds almost every push: open (decision 10).
+- **P2-2** — a failed task with no known branch holds almost every push: open (decision 9).
 - **P2-3** — (a) a push from an unrelated repository, (b) an unrelated branch while local `main` is behind, are refused while a fail is on disk: open.
 - **P2-4** — a branch name with unusual characters passes: fixed in `6f36853d`.
 - One of the reviewer's commands was refused by the session gate (probe text held push and merge commands). The reviewer saved the same probe with the Write tool and ran it. No push or merge ran.
