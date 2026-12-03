@@ -276,7 +276,8 @@ def test_ac6_scoped_push_with_its_own_companion_row_failed_is_blocked(gate):
     cwd = fx.repo("wt-t900", "feat/t900-x")
     text = reason(f"{PUSH} origin feat/t900-x", cwd)
     assert text is not None
-    assert "T900 (Companion score)" in text
+    # T400: the any-column check refuses first, before the Ready for Review read.
+    assert "T900 has a Companion score row marked `☑ fail`" in text and "(T400)" in text
     assert "T901" not in text
 
 

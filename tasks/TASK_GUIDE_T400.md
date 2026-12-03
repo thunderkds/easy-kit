@@ -28,6 +28,33 @@ Board row (registered 2026-11-29 [admin]: T390 AC 6-7, dropped by the user's ans
 **Restated intent**:
 > A merge or push of a task branch whose review file holds a ticked failed Companion score row is blocked, whatever column the task's board row is in, and the gate reads every score row of both copies (main checkout and worktree).
 
+**Narrowed by the owner, 2026-12-03** (asked to choose between the simpler rule and dropping T400; exact words: "T400: 1"): the gate reads the score rows only of the sent ref, plus the copies in the main checkout and in the task's own worktree. T400 covers only that. AC 2 and the extra cases of the earlier fix rounds are narrowed to the rule below; where an older text in this guide or in `tasks/TASK_REVIEW_T400.md` asks for more, this rule wins.
+
+### The rule (what a review checks against)
+
+1. **The sent ref.** For each ref a `git merge`, `git pull .` or `git push` sends, to any target name, remote, path or URL: every score row of each guide or review file that the ref changes against the local default branch, and of each task the ref names, as committed on the ref. A ticked `fail` refuses.
+2. **The copies on disk.** For each task the ref names: every score row of its guide and review file in the main checkout and in its own worktree. A ticked `fail` refuses.
+   - A ref **names** a task when the ID is in the ref's name, or when the ref is the branch on the task's board row. `HEAD` stands for the checked-out branch.
+   - A task's **own worktree** is a linked worktree whose folder or checked-out branch names the task, or whose branch is the one on its board row.
+   - A pull from a remote is judged by this point only: what it brings in is not here yet.
+3. **A command the gate cannot parse** (a redirect to a file, a wrapper, an unread option, `gh pr merge`, a push after another git write) is refused while a copy of point 2 reads `fail` for any task.
+4. Deleting a remote branch sends nothing and is allowed when the gate can parse the command.
+5. The check only adds refusals: whatever the gate on `main` refuses stays refused.
+
+**Known gaps, accepted by the owner with that choice** (not defects of T400):
+
+- A command the gate cannot parse, when the failed row is only in a commit.
+- A branch that carries the task's commits without the failed row (earlier commits, or a row that was reset).
+
+**Third gap, accepted by the owner on 2026-12-03** (after review round 7, which failed on it; exact words: "yes to all", passed on by the brain chat). It is an exception to point 3 of the rule, and no code or test changed for it:
+
+- One command that commits and then pushes or merges (`git add -A && git commit -m x && git push …`, also `commit -am` and `--amend`), on a branch that does not name the failed task, `main` included. The gate judges the commit from before the command, so it is allowed while a copy on disk reads `fail`. The gate on `main` allows it too. The same push on its own after the commit is refused.
+
+**Two limits, accepted with the same answer**:
+
+- Only score rows directly in an `Evidence` section (`##` or `###`) are read, not a row under a sub-heading of it or under another heading.
+- A bare `git push` with `push.default` set to `upstream` or `matching` passes when the failed row is only in the sent commit.
+
 **Out of scope**:
 - The close-out half (T390, merged first).
 - The `UI:` rows' split-copy gap (noted in T390, its own ticket if wanted).
@@ -57,9 +84,9 @@ Board row (registered 2026-11-29 [admin]: T390 AC 6-7, dropped by the user's ans
 | # | Criterion (testable) | Traces to requirement |
 |---|----------------------|-----------------------|
 | 1 | A merge of a task branch whose review file has a ticked fail score row is blocked with the task in Todo, In Progress, Ready for Review or Done | "in any column" |
-| 2 | A push of that branch is blocked the same way, for each push form `tasks/TASK_REVIEW_T390.md` round 4 lists | "merged or pushed task branch" |
+| 2 | A push of a ref is blocked when the rule above finds a ticked `fail`: in a score row the ref itself carries, to any target name or place; or in the main-checkout copy or own-worktree copy of a task the ref names, then also in each push form `tasks/TASK_REVIEW_T390.md` round 4 lists. The three accepted gaps and the two accepted limits above are allowed | "merged or pushed task branch", narrowed by the owner ("T400: 1", then "yes to all") |
 | 3 | A fail in the second or a later score row blocks | "reads only the first score row" |
-| 4 | A fail in the worktree copy under an unticked main-checkout row blocks | "main checkout first" |
+| 4 | A fail in the task's own worktree copy under an unticked main-checkout row blocks | "main checkout first" |
 | 5 | One `pass` row, `N/A`, a blank row and an unticked template row do not block | negative |
 | 6 | The gate allowlist and gate-unchanged pin tests are updated by name, with the user's sign-off recorded (they pin the gate file) | the gate is a protected file |
 
@@ -97,7 +124,7 @@ python3 scripts/agent_ws.py run -- python3 -B -m pytest .claude/hooks/tests/test
 **Pattern reference**: the T390 close-out read (`evidence_gaps` in `.claude/hooks/lib/auto_closeout.py`, every score row of the report's folder, union with the gate's own read) — make the gate read the same rows.
 
 **Vital slice**: AC 1, 3, 4 — the gate reads every row of both copies, in any column.
-**Cut list**: push forms beyond round 4's list.
+**Cut list**: push forms beyond round 4's list; a search of other branches, commit ancestry and a release rule (built in rounds 3-6, removed by the owner's choice); `git rebase` (the later push is judged).
 
 ---
 

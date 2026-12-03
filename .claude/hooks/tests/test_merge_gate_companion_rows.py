@@ -596,15 +596,23 @@ def test_the_unchecked_template_guidance_is_still_not_a_verdict():
 # AC 7 — only a Ready-for-Review task is checked
 # ---------------------------------------------------------------------------
 
+# T400 reversed these two: a failed score row blocks in any column (and with no board row). The
+# `UI:` rows keep this section's rule (the test below).
 @pytest.mark.parametrize("kanban", [KANBAN_DONE, KANBAN_TODO], ids=["done", "todo"])
-def test_a_failed_row_outside_ready_for_review_does_not_block(kanban):
+def test_a_failed_row_outside_ready_for_review_blocks_since_t400(kanban):
     reason, _ = gate(review_with(row(COMPANION, "☑ fail", "overall 62")), kanban=kanban)
-    assert reason is None, reason
+    assert reason is not None and "T900" in reason and "(T400)" in reason, reason
 
 
-def test_a_failed_row_on_a_task_absent_from_the_board_does_not_block():
+def test_a_failed_row_on_a_task_absent_from_the_board_blocks_since_t400():
     empty_board = "# PROJECT_KANBAN\n\n### Todo\n\n### In Progress\n\n### Ready for Review\n\n### Done\n"
     reason, _ = gate(review_with(row(COMPANION, "☑ fail", "overall 62")), kanban=empty_board)
+    assert reason is not None and "(T400)" in reason, reason
+
+
+@pytest.mark.parametrize("kanban", [KANBAN_DONE, KANBAN_TODO], ids=["done", "todo"])
+def test_a_failed_ui_row_outside_ready_for_review_does_not_block(kanban):
+    reason, _ = gate(review_with(row("UI: Visual regression", "☑ fail", "diff")), kanban=kanban)
     assert reason is None, reason
 
 
@@ -719,12 +727,14 @@ def test_the_block_depends_on_the_new_check():
     failed = review_with(row(COMPANION, "☑ fail", "overall 62"))
     assert gate(failed)[0] is not None
 
-    saved = merge_gate.failed_companion_rows
+    saved = merge_gate.failed_companion_rows, merge_gate.failed_score_blockers
     try:
+        # T400: the any-column check reads the same row, so both are stubbed.
         merge_gate.failed_companion_rows = lambda task_id, tasks_dir=None: []
+        merge_gate.failed_score_blockers = lambda command, cwd: []
         assert gate(failed)[0] is None, "pre-change behaviour: no row is binding"
     finally:
-        merge_gate.failed_companion_rows = saved
+        merge_gate.failed_companion_rows, merge_gate.failed_score_blockers = saved
 
 
 def test_the_advisory_depends_on_the_new_check():
