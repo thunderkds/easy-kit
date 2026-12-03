@@ -15,7 +15,7 @@ Mode: auto
 6. no merge and no push — RULE: `tasks/TASK_GUIDE_T410.md` § Acceptance Criteria (AC 11) and the owner's request ("No merge, and push nothing")
 Checks: tests: the guide's command `443 passed` (before the round 1 fix) and the full suites at `3f193c66` `5 failed, 9665 passed, 7 skipped` (the five are explained in Evidence); reviews: `code-review` and `security-review` by the Supervisor, no P0 to P2; `Reviewer: T410` round 1 FAIL at `46435cda` (one P1, fixed), round 2 PASS at `02b7b28b` (no P0 to P2, four P3; its run of the guide's command: `554 passed in 136.33s (0:02:16)`); real run: none on this repository (refused, see below), the end-to-end tests run the real hooks as their own processes (auto-checked, not /verify)
 Memory: `memory/decisions.md` "T410: evidence of a ticket counts from two checkouts", its line in `memory/MEMORY.md`, a note in the T203 entry of `memory/decisions.md`, and the merge-gate learning in `memory/learnings.md` corrected
-Not done: merge (yours, after your sign-off on the exact code commit); push (yours); `html-report` pages (Stage 4 step 6): not made yet; auto verify: not started yet
+Not done: merge (yours, after your sign-off on the exact code commit); push (yours); auto verify: running (T182)
 
 ## Owner's sign-off (AC 11)
 
@@ -301,3 +301,9 @@ I ran no other suite (the guide's command once, the rest on request: other sessi
 - The sometimes-failing test: the reviewer is right that the two versions are not equal in the tail of the run. T410's is 6 to 8 ms longer (about 10 percent), because of its extra `git` processes. "`main` loads the same modules at the same step" above is true, and not the whole picture.
 - All counts of failures, `main` against T410. Interleaved, so under the same conditions: 0 of 60 and 0 of 60; 0 of 60 and 0 of 60; 5 of 280 and 5 of 280; the reviewer's 0 of 100 and 2 of 100. Together 5 of 500 and 7 of 500. Not interleaved, under the load of other sessions: the reviewer's 6 of 250 and 27 of 289, and the Supervisor's 6 of 14 on T410 alone.
 - The Supervisor's reading: the interleaved runs show no clear difference, so the code was not changed. The runs that were not interleaved look worse for T410, and they cannot be told apart from load. A slightly higher rate is possible. This stays open for the owner's sign-off. The cure is in the test: wait for the end of the run. The failure needs the pytest option that this computer sets.
+
+### HTML report pages (Stage 4 step 6)
+
+`reports/code-review_fix-t410-own-worktree-evidence_20261203T203322.html` and `reports/security-review_fix-t410-own-worktree-evidence_20261203T203322.html`, made 2026-12-03 from both review rounds. They are on disk in this worktree only and not committed: `.gitignore` keeps `reports/*` out ("local-only, never commit"), and a commit of them after `02b7b28b` would make the reviewer record stale (`pre_bash_block_unsafe_merge.py` `_review_free`).
+
+The slot `auto verify: running (T182)` above is the text that the run replaces with its result. At the time of this commit no run had started: it is started from the main checkout, not by this session.
