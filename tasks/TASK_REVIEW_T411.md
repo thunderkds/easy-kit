@@ -177,6 +177,45 @@ $ python3 -m pytest tests/test_t411_board_push_local.py tests/test_board_push.py
 
 Smoke suite: not repeated (docstring and guide text only; no code line changed). The round 1 `Full smoke suite` row stands and stays unticked for the Supervisor.
 
+## Stage 4 review, round 4 (Reviewer: T411, commit `22a69d56`, fix diff `c5f1da1f..22a69d56`)
+
+Verdict: **PASS** (no P0, P1, P2). The `Skill` tool was not available in the reviewer's context, so `code-review` and `security-review` were applied by hand to the diff. No `Skill` call is in the trace.
+
+Scope: `git diff c5f1da1f 22a69d56 --stat -- scripts .claude` = `scripts/board_sync.py` only (+6/-2). The changed lines are all inside the module docstring (`scripts/board_sync.py:65-71`, the `Exit codes:` paragraph). `.claude/` is untouched. The two new tests are `tests/test_t411_board_push_local.py:330` and `:336`. No executable line changed.
+
+Text against code:
+- "no folder at or above the cwd holds `PROJECT_KANBAN.md` or `.claude/board.json` and no other project is known (a plugin install) ... `no project found` and exits 2": `script_project_root()` (`.claude/hooks/lib/project_root.py`) returns the `$CLAUDE_PROJECT_DIR` directory if set, else the nearest folder at or above the cwd with `is_kit_project`, else `fallback`, which is `None` when `is_plugin_folder(_FILE_ROOT)` is true. `main()` (`scripts/board_sync.py:888`) prints `NO_PROJECT` and returns 2 when `root is None`, before `load_config` and before any `push` check. True. Real run: in an empty temp dir, with `CLAUDE_PROJECT_DIR` unset, `python3 scripts/board_sync.py push status T1 todo` printed `no project found: ...` and `exit=2`.
+- "a project found by `$CLAUDE_PROJECT_DIR`, `.claude/board.json` or a `setup.sh` install that has no `PROJECT_KANBAN.md`: exit 1": `push_status_local` (`scripts/board_sync.py:423-426`) prints `no PROJECT_KANBAN.md in this project; nothing moved` and returns 1. Real run: a temp dir with `.claude/board.json` = `{}` and no kanban gave that message and `exit=1`. True for a local-mode project. Wording gap: see finding 1.
+- The removed phrase "no board file or heading" is now "no heading", because the no-board-file case moved to its own sentence. Matches the code (`:455` heading count returns 1).
+- Order in `main()`: no project (2) -> unusable config (2) -> bad state (2) -> local move (`push_status_local`: bad ID 2, no file 1, ...). The docstring's "2 a bad ID or state" and "the script stops first" agree with this order.
+
+Findings:
+
+| # | Sev | Where | Finding | Conf. |
+|---|-----|-------|---------|-------|
+| 1 | P3 | `scripts/board_sync.py:70-71` | The text says a project "found by `.claude/board.json` ... that has no `PROJECT_KANBAN.md`: exit 1". That holds only when `.claude/board.json` has no `board` key (local mode). With a `board` key (online mode), `push status` goes to the online path and does not read `PROJECT_KANBAN.md`. An unusable `board.json` exits 2 before this. Optional wording fix; no behaviour affected. | 65 |
+| 2 | P3 | `tests/test_t411_board_push_local.py:336-339` | `test_docstring_names_both_no_board_exit_codes` checks three substrings (`no project found`, `exits 2`, `` `PROJECT_KANBAN.md`: exit 1``). It cannot tell that "exit 1" belongs to the no-board-file case or that "exits 2" belongs to the no-project case. It does fail on edits to the phrases (see mutations). A docstring pin test is weak by nature; accepted. | 60 |
+
+Earlier P3 items (rounds 1-3) are unchanged and still accepted.
+
+Security (`security-review`, by hand): the diff adds no executable line, so no new input, path, regex, command or file write. The new test sets `sync.ROOT` through `monkeypatch`, which restores it after the test. The `NO_PROJECT` text names no path and no secret. No finding.
+
+Tests run (reviewer, head `22a69d56`):
+
+```
+$ python3 -m pytest tests/test_t411_board_push_local.py tests/test_board_push.py tests/test_board_sync_pull.py -q
+........................................................................ [ 59%]
+..................................................                       [100%]
+122 passed in 1.72s
+```
+
+Mutations (each restored with `git checkout -- scripts/board_sync.py`; `git status --short` empty after):
+- `return 2` after `print(NO_PROJECT ...)` changed to `return 1`: `1 failed, 30 passed`, `FAILED tests/test_t411_board_push_local.py::test_no_project_at_all_exits_2`.
+- docstring `` `PROJECT_KANBAN.md`: exit 1. `` changed to `exit 3.`: `1 failed, 30 passed`, `FAILED ...::test_docstring_names_both_no_board_exit_codes`.
+- docstring `stops first with `no project found` and exits 2` changed to `stops first and exits 2`: `1 failed, 30 passed`, `FAILED ...::test_docstring_names_both_no_board_exit_codes`.
+
+Both new tests can fail. Smoke suite: not repeated (docstring and two tests only). The round 1 `Full smoke suite` row stands and stays unticked for the Supervisor.
+
 ## Supervisor's Stage 4 skills, 2026-12-09
 
 - `code-review` (Skill, on `main...9dd09cd8`): no P0/P1. P2 `scripts/board_sync.py:63` the `Exit codes:` line did not cover local `push status` — fixed in `f2244da5`. P2 `record_gaps` (round 1 P2-1) — settled by the brain (guide decision 6). P3 symlinked board and ungated `closed` — accepted, as in round 1. Lane: `C2, 4 files, 440 lines, FITS; unpredicted: tests/test_board_sync_pull.py` (the stdlib pin, covered by the guide's pin-test row).
