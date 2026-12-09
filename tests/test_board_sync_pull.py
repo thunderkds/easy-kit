@@ -472,6 +472,7 @@ def test_local_mode_pull_touches_nothing(tmp_path, monkeypatch, capsys):
 
 def test_board_package_and_cli_import_only_stdlib():
     # guide_sections.py (T160: board_sync's `triage` imports it) is checked here too.
+    # T411: local `push status` reuses auto close-out's lock and Gate 5/6 check (kit modules).
     files = sorted((LIB / "board").glob("*.py")) + [SCRIPT, LIB / "guide_sections.py"]
     for path in files:
         for item in ast.walk(ast.parse(path.read_text())):
@@ -486,7 +487,8 @@ def test_board_package_and_cli_import_only_stdlib():
             for name in names:
                 top = name.split(".")[0]
                 assert top in sys.stdlib_module_names or top in ("board", "guide_sections",
-                                                                 "project_root"), \
+                                                                 "project_root", "auto_closeout",
+                                                                 "auto_mode"), \
                     f"{path.name}: {name}"
 
 
