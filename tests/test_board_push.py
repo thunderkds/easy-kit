@@ -342,8 +342,8 @@ def test_wake_names_the_unsynced_line():
 
 # --- local mode, stdlib ----------------------------------------------------------------
 
-@pytest.mark.parametrize("argv", [("push", "comment", "T1", "green", "x"),
-                                  ("push", "status", "T1", "done"), ("flush",), ("status",)])
+# `push status` in local mode moves the row (T411): tests/test_t411_board_push_local.py
+@pytest.mark.parametrize("argv", [("push", "comment", "T1", "green", "x"), ("flush",), ("status",)])
 def test_local_mode_does_nothing(sync, tmp_path, capsys, argv):
     assert sync.main(list(argv), root=str(tmp_path)) == 0
     assert list(tmp_path.iterdir()) == []

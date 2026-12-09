@@ -2,7 +2,7 @@
 """Sync the board cache with the board: `pull` (T154), `push`, `flush`, `status` (T156).
 
     python3 scripts/board_sync.py pull
-    python3 scripts/board_sync.py push status <ID> {todo,in-progress,ready-for-review,done}
+    python3 scripts/board_sync.py push status <ID> {todo,in-progress,ready-for-review,done,closed}
     python3 scripts/board_sync.py push comment <ID> <milestone> <text...>
     python3 scripts/board_sync.py flush
     python3 scripts/board_sync.py status
@@ -51,13 +51,24 @@ configured team/project and rewrite the board cache in today's formats —
 `PROJECT_KANBAN.md` and `tasks/TASK_GUIDE_<ID>.md` (each issue description, verbatim).
 The board is the whole truth: local rows the board lacks are dropped, with a warning.
 
-Board mode `local` (no `.claude/board.json`, or no `board` in it): does nothing, exit 0.
+Board mode `local` (no `.claude/board.json`, or no `board` in it): does nothing, exit 0 — except
+`push status` (T411), which moves the row in `PROJECT_KANBAN.md` to the top of the state's section
+(`done` only when auto close-out's Gate 5/6 evidence check, `evidence_gaps`, passes; not its
+`record_gaps`: a CLI call has no verify run head or session, and the merge gate still demands the
+hook-written verify) and exits non-zero on an unknown
+ID or state, no board file, a missing heading or 2+ rows.
 
 Nothing is written until the whole board has been read; each file is then replaced via a
 temp file + `os.replace`. Any failure exits non-zero and leaves the cache untouched.
 `LINEAR_API_KEY` is read from the environment only and never printed (NFR-001).
 
-Exit codes: 0 pulled (or local mode), 1 the board could not be read, 2 bad config.
+Exit codes: 0 pulled (or local mode), 1 the board could not be read, 2 bad config. A local
+`push status`: 0 moved or already there, 1 not moved (no row, 2+ rows, no heading, a Gate 5/6 gap,
+a read or write error), 2 a bad ID or state. No board file: when no folder at or above the cwd
+holds `PROJECT_KANBAN.md` or `.claude/board.json` and no other project is known (a plugin install),
+the script stops first with `no project found` and exits 2; a project found by
+`$CLAUDE_PROJECT_DIR`, `.claude/board.json` or a `setup.sh` install that has no
+`PROJECT_KANBAN.md`: exit 1.
 """
 import argparse
 import hashlib
@@ -92,10 +103,10 @@ UNTRACK_HELP = (f"Run `git rm --cached {KANBAN}` and add the line `{KANBAN}` to 
 MILESTONES = ("started", "red", "green", "review", "verify", "merged", "blocked", "question")
 # CLI slug -> board cache section; the first two are what Linear's git integration moves.
 STATUS_SECTIONS = {"todo": "Todo", "in-progress": "In Progress",
-                   "ready-for-review": "Ready for Review", "done": "Done"}
+                   "ready-for-review": "Ready for Review", "done": "Done", "closed": "Closed"}
 GIT_OWNED = ("in-progress", "done")
 DEFAULT_BOARD_NAMES = {"Todo": "Todo", "In Progress": "In Progress",
-                       "Ready for Review": "In Review", "Done": "Done"}
+                       "Ready for Review": "In Review", "Done": "Done", "Closed": "Canceled"}
 
 
 API_KEY_PREFIX = "lin_api_"  # every Linear personal API key starts with it
@@ -384,6 +395,91 @@ def push(board, config, root, args):
               f"({outbox.count(root)} unsynced); run `board_sync.py flush` later")
         return 0
     print(f"[board] pushed {entry['kind']} for {task}")
+    return 0
+
+
+# T411: a board row is a list line that starts with its checkbox and its bold ID.
+BOARD_ROW = re.compile(r"^[ \t]*- \[.\] \*\*([^*\s]+)\*\*")
+
+
+def done_gaps(root, task_id, row):
+    """Hard-Stop Gate 5/6 for a local `done`: auto close-out's own evidence check, or []."""
+    try:
+        import auto_closeout as ac
+        import auto_mode as am
+        tasks_dir = os.path.join(root, "tasks")
+        task = am.resolve(task_id, row, [tasks_dir])
+        return ac.evidence_gaps(ac.load_gate(), task_id, tasks_dir, task.minimal, task.body)
+    except Exception as exc:  # fail closed: no evidence check, no Done
+        return [f"the evidence check failed ({type(exc).__name__})"]
+
+
+def push_status_local(root, args):
+    """T411: board mode local — move the task's row to the top of the state's section."""
+    task = normalize_task_id(args.id)
+    if not re.fullmatch(task_id_pattern(root), task):
+        print(f"[board] {render.one_line(args.id)!r} is not a task ID", file=sys.stderr)
+        return 2
+    path = os.path.join(root, KANBAN)
+    if not os.path.isfile(path):
+        print(f"[board] no {KANBAN} in this project; nothing moved", file=sys.stderr)
+        return 1
+    shown = args.id.strip()  # it matched the ID pattern, so it is safe to print
+    key = STATUS_SECTIONS[args.value]
+    title = render.HEADINGS.get(key, key)
+    import auto_closeout as ac
+    with ac._lock(root):
+        with open(path, encoding="utf-8", newline="") as f:
+            lines = f.read().splitlines(keepends=True)
+        hits, heading = [], None
+        for i, line in enumerate(lines):
+            if line.startswith("#"):
+                heading = line[4:].strip() if line.startswith("### ") else None
+                continue
+            m = BOARD_ROW.match(line)
+            if heading and m and normalize_task_id(m.group(1)) == task:
+                hits.append((i, heading, m.group(1)))
+        if not hits:
+            print(f"[board] no row for {shown} in {KANBAN}; nothing moved", file=sys.stderr)
+            return 1
+        if len(hits) > 1:
+            print(f"[board] {shown} has {len(hits)} rows in {KANBAN} "
+                  f"({', '.join(h for _, h, _ in hits)}); nothing moved", file=sys.stderr)
+            return 1
+        at, current, shown = hits[0]
+        if current == title:
+            print(f"[board] {shown} is already in {title}")
+            return 0
+        targets = [i for i, line in enumerate(lines) if line.rstrip() == f"### {title}"]
+        if len(targets) != 1:
+            print(f"[board] {KANBAN} has {len(targets)} `### {title}` headings, not 1; nothing moved",
+                  file=sys.stderr)
+            return 1
+        if args.value == "done":
+            gaps = done_gaps(root, shown, lines[at])
+            if gaps:
+                print(f"[board] {shown} not moved to Done (Hard-Stop Gates 5 and 6): " + "; ".join(gaps),
+                      file=sys.stderr)
+                return 1
+        target = targets[0]
+        eol = "\r\n" if lines[target].endswith("\r\n") else "\n"
+        if not lines[target].endswith("\n"):
+            lines[target] += eol
+        row = lines[at]
+        body = row.rstrip("\r\n")
+        row = re.sub(r"^([ \t]*- )\[.\]", rf"\g<1>[{render.CHECKBOX.get(key, ' ')}]", body, count=1) \
+            + (row[len(body):] or eol)
+        del lines[at]
+        lines.insert(target + (0 if at < target else 1), row)
+        tmp = f"{path}.{os.getpid()}.tmp"
+        try:
+            with open(tmp, "w", encoding="utf-8", newline="") as f:
+                f.write("".join(lines))
+            os.replace(tmp, path)
+        finally:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+    print(f"[board] moved {shown} to {title}")
     return 0
 
 
@@ -804,6 +900,17 @@ def main(argv=None, root=None):
         print(f"[board] {args.command} needs board mode online (no board in .claude/board.json)",
               file=sys.stderr)
         return 2
+    if args.command == "push" and args.kind == "status" and args.value not in STATUS_SECTIONS:
+        print(f"[board] status must be one of: {', '.join(STATUS_SECTIONS)}", file=sys.stderr)
+        return 2
+    if args.command == "push" and args.kind == "status" and not (config and config.get("board")):
+        try:
+            return push_status_local(root, args)
+        except (OSError, ImportError, UnicodeDecodeError) as exc:  # nothing was written
+            print(f"[board] push status failed: {getattr(exc, 'strerror', None) or type(exc).__name__}; "
+                  "nothing moved",
+                  file=sys.stderr)
+            return 1
     if not config or not config.get("board"):
         print(f"[board] board mode is local (no board in .claude/board.json); nothing to {args.command}",
               file=sys.stderr)
