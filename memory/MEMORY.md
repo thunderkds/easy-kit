@@ -340,3 +340,4 @@
 - [Exemption needs whole-word proof](learnings.md) — T382: split words may only add asks; keep git commands plain in auto mode
 - [T394/T117: parallel runs](learnings.md) — check lenient parsers against the strict one; memory notes go on main after merge; the verify retry is refused, so park
 - [T394: a hand verify kept finding new bold-pair cases after each fix](learnings.md) — fuzz both invariants against `main` before the first fix; name ambiguous shapes as limits
+- [T411: local `push status` moves the board row; a local `done` keeps Gates 5 and 6](decisions.md) — unknown ID, no board, missing heading or 2+ rows exit 1; bad state exits 2; compare normalised IDs
