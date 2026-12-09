@@ -898,8 +898,9 @@ def main(argv=None, root=None):
     if args.command == "push" and args.kind == "status" and not (config and config.get("board")):
         try:
             return push_status_local(root, args)
-        except OSError as exc:  # the temp file + `os.replace` leaves the board as it was
-            print(f"[board] push status failed: {exc.strerror or type(exc).__name__}; nothing moved",
+        except (OSError, ImportError, UnicodeDecodeError) as exc:  # nothing was written
+            print(f"[board] push status failed: {getattr(exc, 'strerror', None) or type(exc).__name__}; "
+                  "nothing moved",
                   file=sys.stderr)
             return 1
     if not config or not config.get("board"):

@@ -282,3 +282,44 @@ def test_write_error_is_a_board_message(sync, monkeypatch, tmp_path, capsys):
     assert "[board] push status failed: Permission denied; nothing moved" in capsys.readouterr().err
     assert path.read_bytes() == BOARD.encode()
     assert sorted(p.name for p in tmp_path.iterdir() if p.suffix == ".tmp") == []
+
+
+# --- Stage 4 round 1: P2-2, P2-3, P3-4 ------------------------------------------------------
+
+def test_done_check_that_raises_is_a_refusal(sync, monkeypatch, tmp_path, capsys):
+    import auto_closeout
+
+    def boom():
+        raise RuntimeError("gate unavailable")
+
+    monkeypatch.setattr(auto_closeout, "load_gate", boom)
+    path = kanban(tmp_path)
+    assert sync.main(["push", "status", "T1", "done"], root=str(tmp_path)) == 1
+    assert "the evidence check failed (RuntimeError)" in capsys.readouterr().err
+    assert path.read_bytes() == BOARD.encode()
+
+
+def test_done_moves_when_the_close_out_check_finds_no_gap(sync, monkeypatch, tmp_path):
+    import auto_closeout
+    monkeypatch.setattr(auto_closeout, "load_gate", lambda: object())
+    monkeypatch.setattr(auto_closeout, "evidence_gaps", lambda *a: [])
+    path = kanban(tmp_path)
+    assert sync.main(["push", "status", "T1", "done"], root=str(tmp_path)) == 0
+    assert section_rows(path.read_text(), "### Done")[0] == "- [x] **T1** — first task | C1 | Track: extended"
+
+
+def test_no_close_out_module_is_a_board_message(sync, monkeypatch, tmp_path, capsys):
+    monkeypatch.setitem(sys.modules, "auto_closeout", None)  # import fails, as with no `fcntl`
+    path = kanban(tmp_path)
+    assert sync.main(["push", "status", "T1", "in-progress"], root=str(tmp_path)) == 1
+    assert "[board] push status failed: ModuleNotFoundError; nothing moved" in capsys.readouterr().err
+    assert path.read_bytes() == BOARD.encode()
+
+
+def test_board_not_utf8_is_a_board_message(sync, tmp_path, capsys):
+    path = tmp_path / "PROJECT_KANBAN.md"
+    raw = BOARD.encode() + b"\xff\xfe\n"
+    path.write_bytes(raw)
+    assert sync.main(["push", "status", "T1", "in-progress"], root=str(tmp_path)) == 1
+    assert "[board] push status failed: UnicodeDecodeError; nothing moved" in capsys.readouterr().err
+    assert path.read_bytes() == raw
