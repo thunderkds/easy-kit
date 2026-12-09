@@ -60,7 +60,9 @@ Nothing is written until the whole board has been read; each file is then replac
 temp file + `os.replace`. Any failure exits non-zero and leaves the cache untouched.
 `LINEAR_API_KEY` is read from the environment only and never printed (NFR-001).
 
-Exit codes: 0 pulled (or local mode), 1 the board could not be read, 2 bad config.
+Exit codes: 0 pulled (or local mode), 1 the board could not be read, 2 bad config. A local
+`push status`: 0 moved or already there, 1 not moved (no row, 2+ rows, no board file or heading,
+a Gate 5/6 gap, a read or write error), 2 a bad ID or state.
 """
 import argparse
 import hashlib
