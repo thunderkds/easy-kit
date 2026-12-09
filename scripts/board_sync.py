@@ -53,7 +53,9 @@ The board is the whole truth: local rows the board lacks are dropped, with a war
 
 Board mode `local` (no `.claude/board.json`, or no `board` in it): does nothing, exit 0 — except
 `push status` (T411), which moves the row in `PROJECT_KANBAN.md` to the top of the state's section
-(`done` only when auto close-out's Gate 5/6 evidence check passes) and exits non-zero on an unknown
+(`done` only when auto close-out's Gate 5/6 evidence check, `evidence_gaps`, passes; not its
+`record_gaps`: a CLI call has no verify run head or session, and the merge gate still demands the
+hook-written verify) and exits non-zero on an unknown
 ID or state, no board file, a missing heading or 2+ rows.
 
 Nothing is written until the whole board has been read; each file is then replaced via a

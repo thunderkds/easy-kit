@@ -123,6 +123,7 @@ Decisions (Supervisor, owner-delegated, 2026-12-08):
 3. **`done` keeps Gate 5** (AC 8): reuse auto close-out's evidence check rather than invent one. If reuse needs more than a thin call, stop and ask the brain before widening scope.
 4. **Online `closed`**: add `"closed": "Closed"` to `STATUS_SECTIONS` and `"Closed": "Canceled"` to `DEFAULT_BOARD_NAMES`.
 5. **Target position**: top of the target section (same as `move_to_done`). `in-progress` targets `### In Progress`, never `### In Progress (blocked)`; a row found in `### In Progress (blocked)` may be moved out.
+6. **Local `done` checks `evidence_gaps` only, not `record_gaps`** (brain, 2026-12-09, after Stage 4 round 2 finding P2-1): a CLI call has no verify run head or session, and the merge gate still demands the hook-written verify. AC 8's `/ record_gaps` is read as this.
 
 ---
 
