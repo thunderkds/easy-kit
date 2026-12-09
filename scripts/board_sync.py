@@ -63,8 +63,12 @@ temp file + `os.replace`. Any failure exits non-zero and leaves the cache untouc
 `LINEAR_API_KEY` is read from the environment only and never printed (NFR-001).
 
 Exit codes: 0 pulled (or local mode), 1 the board could not be read, 2 bad config. A local
-`push status`: 0 moved or already there, 1 not moved (no row, 2+ rows, no board file or heading,
-a Gate 5/6 gap, a read or write error), 2 a bad ID or state.
+`push status`: 0 moved or already there, 1 not moved (no row, 2+ rows, no heading, a Gate 5/6 gap,
+a read or write error), 2 a bad ID or state. No board file: when no folder at or above the cwd
+holds `PROJECT_KANBAN.md` or `.claude/board.json` and no other project is known (a plugin install),
+the script stops first with `no project found` and exits 2; a project found by
+`$CLAUDE_PROJECT_DIR`, `.claude/board.json` or a `setup.sh` install that has no
+`PROJECT_KANBAN.md`: exit 1.
 """
 import argparse
 import hashlib

@@ -323,3 +323,17 @@ def test_board_not_utf8_is_a_board_message(sync, tmp_path, capsys):
     assert sync.main(["push", "status", "T1", "in-progress"], root=str(tmp_path)) == 1
     assert "[board] push status failed: UnicodeDecodeError; nothing moved" in capsys.readouterr().err
     assert path.read_bytes() == raw
+
+
+# --- verify finding: no board file and no project → exit 2 (the docstring says so) ----------
+
+def test_no_project_at_all_exits_2(sync, monkeypatch, capsys):
+    monkeypatch.setattr(sync, "ROOT", None)  # what script_project_root() gives with no board found
+    assert sync.main(["push", "status", "T1", "todo"]) == 2
+    assert "no project found" in capsys.readouterr().err
+
+
+def test_docstring_names_both_no_board_exit_codes():
+    doc = load_sync().__doc__
+    assert "no project found" in doc and "exits 2" in doc
+    assert "`PROJECT_KANBAN.md`: exit 1" in doc
