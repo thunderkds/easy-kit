@@ -18,17 +18,18 @@ Memory: memory/decisions.md — T411 entry (`### 2026-12-09 — T411: local push
 Not done: merge (yours); auto verify: running (T182); the brain decides whether a local `done` should also check `record_gaps` (AC 8 names it)
 
 ---
+Paused: auto-mode check failed — extended track, but the trace has no `code-review` Skill call (Stage 4 runs in auto mode); Risk High, but the trace has no `security-review` Skill call [report 85a942efc4ce]
 
 ## Evidence
 
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
-| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☐ pass / ☐ fail | [reviewer] |
-| Verification command run | ☐ pass / ☐ fail | [reviewer] |
-| Negative cases hold | ☐ pass / ☐ fail | [reviewer] |
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_t411_board_push_local.py` (25 tests) maps to AC 1-8: AC1/2 `test_moves_row_to_top_of_target[in-progress,ready-for-review,closed,done]`, `test_moves_back_to_todo_with_empty_box`, `test_blocked_row_moves_to_in_progress_not_blocked`, `test_lower_case_id_and_crlf_kept`, `test_no_trailing_newline_at_end`, `test_short_id_does_not_match_longer`; AC3 `test_unknown_state_local`, `test_unknown_state_online`; AC4 `test_unknown_id_no_row`, `test_bad_id_pattern`; AC5 `test_online_closed_default_canceled`, `test_online_closed_status_map`; AC6 `test_already_there`; AC7 `test_no_board_file`, `test_missing_target_heading`, `test_id_in_two_rows`; AC8 `test_done_without_evidence_is_refused`, `test_done_gaps_is_the_close_out_check`. Gap: the fail-closed `except` in `done_gaps` and the pass path of `done` (stubbed) are not proved end to end (P2-2). Output: `python3 -m pytest tests/test_t411_board_push_local.py tests/test_board_push.py -q` -> `76 passed in 0.26s` |
+| Verification command run | ☑ pass | reviewer, head `d38f29ee` (tree then `fb559521`): `python3 -m pytest tests/test_t411_board_push_local.py tests/test_board_push.py -q` -> `76 passed in 0.26s` (`........ [100%]`, no failure) |
+| Negative cases hold | ☑ pass | Mutation run by the reviewer on `scripts/board_sync.py`; each mutant had `git diff --stat` = `1 file changed, 1 insertion(+), 1 deletion(-)`, was run, then restored with `git checkout -- scripts/board_sync.py` (tree clean after). RED: M1 Gate 5 check removed -> `test_done_without_evidence_is_refused`; M3 2+ rows allowed -> `test_id_in_two_rows`; M4 checkbox kept -> 5 failed (`[closed-~]`, `[done-x]`, `test_moves_back_to_todo_with_empty_box`, ...); M5 state check removed -> `test_unknown_state_local`; M6 already-there removed -> `test_already_there`; M7 insert off by one -> 5 failed; M9 unknown ID exits 0 -> `test_unknown_id_no_row`; M10 no `Closed` default name -> `test_online_closed_default_canceled`; M11 heading check removed -> `test_missing_target_heading`; M13 `closed` out of `STATUS_SECTIONS` -> 7 failed; non-atomic write (`os.replace` -> in-place write) -> `test_lower_case_id_and_crlf_kept`, `test_write_error_is_a_board_message`. SURVIVED: M12 `done_gaps` fails open (`return []` in the `except`) -> 76 passed (P2-2). Prefix-match ID mutant is equivalent: `normalize_task_id` pads (`T11` -> `T011`), so `startswith` cannot over-match. |
 | verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
-| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☐ pass / ☐ fail | [reviewer] |
-| Full smoke suite still green (no regression) | ☐ pass / ☐ fail | [reviewer] |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | `git diff main...d38f29ee` = 5 files: `scripts/board_sync.py` (+106), `tests/test_t411_board_push_local.py` (new), `tests/test_board_push.py`, `tests/test_board_sync_pull.py`, `PROJECT_KANBAN.md` (T411 row). Callers read: `.claude/hooks/lib/auto_closeout.py` (`_lock`, `evidence_gaps`, `record_gaps`, `load_gate`), `auto_mode.resolve`, the merge gate's `trace_shows_verification` and its Done/Ready-for-Review readers (`pre_bash_block_unsafe_merge.py` 2690-2800). Stale-reference grep for `push status` / `nothing to push` over the repo: no doc, skill, README or site file needs a change. No file outside this set reviewed. |
+| Full smoke suite still green (no regression) | ☐ pass / ☐ fail | reviewer ran `python3 -m pytest tests/ .claude/hooks/tests/ -q -p no:cacheprovider` at `fb559521` (code = `d38f29ee`): `3 failed, 9691 passed, 7 skipped, 679 subtests passed in 641.46s`. Failures: `.claude/hooks/tests/test_agent_guide_dedup.py::test_ac5_ac10_out_of_scope_files_are_byte_identical_to_the_baseline[AGENTS.md-ea6ed03e]` and `.claude/hooks/tests/test_kanban_section_parsing.py::test_find_kanban_section_on_real_current_board` (both also fail on a `git archive main` copy; `AGENTS.md` is not in this diff); `tests/test_t362_board_view.py::test_ac4_watch_page_says_that_reload_closes_details` (passes alone on this branch: order-dependent). So 0 failures are new, but the suite is not fully green: left unticked for the Supervisor. |
 | **Companion score (easy-verifier)** | ☑ N/A | not run: the `score` skill is optional |
 | **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | no UI: a CLI script change |
 | **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | no UI: a CLI script change |
@@ -87,4 +88,25 @@ and `push status T411 in-progress` moved this ticket's own row (commit `269dd5c8
 an unknown ID or state, a duplicated row or a `done` without evidence fails with a `[board]` message and
 a non-zero exit instead of a silent exit 0.
 
-**WITNESS**: [reviewer, from `memory/event-trace/T411.jsonl`]
+**WITNESS**: `Reviewer: T411` (qa-expert, fresh context, not the implementer), 2026-12-09, in `memory/event-trace/T411.jsonl` (the `Reviewer: T411` Agent call and its Bash calls). It re-ran the AFTER behaviour on scratch boards through `main([...], root=<scratch dir>)`: `push status T411 done` -> `[board] T411 not moved to Done (Hard-Stop Gates 5 and 6): Gate 5: the tests row is not `☑ pass` with pasted output`, exit 1; `push status T411 closed` -> `[board] moved T411 to Closed (will not do)`, exit 0; `push status T411 todo` -> `[board] moved T411 to Todo`, exit 0; the real board file was not touched.
+
+---
+
+## Review findings (Reviewer: T411, commit `d38f29ee`, head `fb559521`)
+
+Verdict: **PASS** (no P0, no P1). `code-review` and `security-review` were applied by hand, to the diff's blast radius: the `Skill` tool was not available in the reviewer's context, so no `Skill` call is in the trace (the auto-mode check's `Paused:` line above says so; the Supervisor must run both skills or accept this).
+
+| # | Sev | Where | Finding | Conf. |
+|---|-----|-------|---------|-------|
+| 1 | P2 | `scripts/board_sync.py:397-406`, `:450-451` | AC 8 names `evidence_gaps` / `record_gaps`; `done` calls only `evidence_gaps`. So a hand-typed `☑ pass` tests row plus any test run in the trace opens `Done`, with no hook-written verify run record, which auto close-out also demands. The merge gate still needs the verify result at merge, so no gate is loosened, but local `done` is a weaker check than the close-out's. Already named under `Not done:` (the brain decides). Fix: decide it, and state it in the docstring and the guide. | 75 |
+| 2 | P2 | `scripts/board_sync.py:403-406`, `tests/test_t411_board_push_local.py:243-262` | The fail-closed `except` in `done_gaps` is untested: mutant `return []` there survives (76 passed). The pass path of `done` is covered only with `done_gaps` stubbed. For a High-risk gate, add a test that makes `load_gate`/`evidence_gaps` raise and expects a refusal, and one that lets `evidence_gaps` return `[]` and expects the move. | 100 |
+| 3 | P2 | `scripts/board_sync.py:422` (`import auto_closeout as ac`) | `auto_closeout` imports `fcntl` at module top (`.claude/hooks/lib/auto_closeout.py:40`), and this import sits outside every `try`. Where `fcntl` is missing (native Windows), local `push status` ends in an `ImportError` traceback; before T411 the call was a stdlib no-op. `scripts/verify_trace.py:40-42` guards `fcntl` the same way. Only matters if Windows is a supported host for this script. | 75 |
+| 4 | P3 | `scripts/board_sync.py:424` | A `PROJECT_KANBAN.md` that is not UTF-8 ends in a `UnicodeDecodeError` traceback (reproduced: exit 1, file unchanged), not a `[board]` line. `main()` catches only `OSError`. | 100 |
+| 5 | P3 | `scripts/board_sync.py:470` | `os.replace` over a symlinked `PROJECT_KANBAN.md` swaps the link for a file. Same as auto close-out's `_write`. By reading, not run. | 50 |
+| 6 | P3 | `scripts/board_sync.py:98`, `:450` | `closed` has no gate, and the merge gate ignores rows outside In Progress / Ready for Review, so `push status <ID> closed` clears a held task. Hand-editing the file does the same today (no hook guards `PROJECT_KANBAN.md`), so no new capability; worth a line in the docs. | 75 |
+
+Security notes (`security-review`): no shell, no `eval`, no SQL; the ID reaches only a regex-fullmatch (`task_id_pattern`) and an equality test, and is printed only after that match or via `render.one_line`; the row text is never used as a regex replacement string; the lock path is fixed under `<root>/.claude/hooks/.state/`; write is temp file + `os.replace` under the close-out lock, removed in `finally`. No secret read or printed. The state is validated before the board-mode branch (AC 3 online and local). The `done` check fails closed on any exception.
+
+Acceptance criteria: AC 1-8 each hold against the code and a named test above; AC 8's pass path is stubbed in tests (P2-2).
+
+Smoke suite: see the `Full smoke suite` row.
