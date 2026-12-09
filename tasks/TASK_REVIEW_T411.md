@@ -139,3 +139,39 @@ AC 1-8 re-checked: each holds against the code and a named test (list in the tes
 Security (`security-review`, by hand, fix diff): the new `except` prints only `strerror` or the exception type name, never the file text or path content; no shell, no `eval`; the `getattr(exc, 'strerror', None)` read is safe for `UnicodeDecodeError` (no attribute -> type name). The failing-closed `done` check is the only gate and it now has a test per branch. No new input reaches a regex, path or command.
 
 Smoke suite: the full run was not repeated in round 2 (10+ minutes). The round 1 `Full smoke suite` row stands for code `d38f29ee`; the fix diff touches `scripts/board_sync.py` (docstring and one `except` line) and one test file, and the board-related subset passes (`472 passed`). The row stays unticked for the Supervisor.
+
+---
+
+## Stage 4 review, round 3 (Reviewer: T411, commit `c5f1da1f`, fix diff `f2244da5..c5f1da1f`)
+
+Verdict: **PASS** (no P0, P1, P2). The `Skill` tool was not available in the reviewer's context, so `code-review` and `security-review` were applied by hand to the diff. No `Skill` call is in the trace.
+
+Scope: `git diff f2244da5 c5f1da1f --stat` = `scripts/board_sync.py` (+3/-1, docstring lines inside the module docstring), `tasks/TASK_GUIDE_T411.md` (+1, decision 6), `tasks/TASK_REVIEW_T411.md` (round 2 notes). `git diff f2244da5 c5f1da1f -- scripts/` shows only docstring lines changed; `python3 -c "import ast; ast.parse(...)"` -> `syntax-ok`. No behaviour change.
+
+Text against code:
+- `scripts/board_sync.py:401-410` `done_gaps` calls `ac.evidence_gaps(...)` only; it never calls `ac.record_gaps`. The docstring ("`evidence_gaps`, passes; not its `record_gaps`") and guide decision 6 match the code.
+- `record_gaps(gate, root, task_id, tasks_dir, head, session)` (`.claude/hooks/lib/auto_closeout.py:184`) needs a verify run head and session. A CLI call has neither, so the reason given is true. Its caller `auto_closeout.py:322` is the hook's own flow.
+- The merge gate keeps its own demand for the hook-written verify result (`.claude/hooks/pre_bash_block_unsafe_merge.py:556` `has_filled_verify_row`, the `auto-run by hook` rule). So skipping `record_gaps` in a local `done` does not let a merge pass without verify. Gate 5 (tests row `☑ pass` with output) and Gate 6 (UI rows) stay enforced by `evidence_gaps`.
+- Decision 6 is dated 2026-12-09 and credited to the brain, as the delegated owner decision.
+
+Findings:
+
+| # | Sev | Where | Finding | Conf. |
+|---|-----|-------|---------|-------|
+| 1 | P3 | `tasks/TASK_GUIDE_T411.md:72` (AC 8) | The AC 8 cell still reads `evidence_gaps` / `record_gaps`; decision 6 (line 126) narrows it to `evidence_gaps`. A reader of the table alone sees the wider rule. Decision 6 says "AC 8's `/ record_gaps` is read as this", so the link is stated; optional follow-up: edit the cell. | 70 |
+| 2 | P3 | `scripts/board_sync.py:54-59` | The docstring sentence is one long run-on (about 6 lines) and wraps unevenly ("... hook-written verify) and exits non-zero on an unknown"). Correct, only hard to read. | 60 |
+
+Round 1 P2-1 (`record_gaps` not checked): CLOSED by decision (guide decision 6, docstring). Round 1 and 2 P3 items (symlinked board, `closed` has no gate, `main()` except list, `decisions.md` entry) are unchanged and still accepted.
+
+Security (`security-review`, by hand): the diff adds no executable line. The decision lowers no gate that the merge gate does not itself keep: a hand-moved `Done` row was already possible, and the local `done` still fails closed on any error in `evidence_gaps` (`board_sync.py:409-410`). No new input, path, regex or command.
+
+Tests run (reviewer, head `c5f1da1f`):
+
+```
+$ python3 -m pytest tests/test_t411_board_push_local.py tests/test_board_push.py tests/test_board_sync_pull.py -q -p no:cacheprovider
+........................................................................ [ 60%]
+................................................                         [100%]
+120 passed in 1.93s
+```
+
+Smoke suite: not repeated (docstring and guide text only; no code line changed). The round 1 `Full smoke suite` row stands and stays unticked for the Supervisor.
