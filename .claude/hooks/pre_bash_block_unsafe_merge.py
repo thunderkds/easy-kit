@@ -3761,10 +3761,17 @@ def failed_score_blockers(command, cwd):
 # merged side that enters the verified commit's history only where the first parent does (or on the
 # default branch's first-parent line) is cleared from that list with no further git call.
 #
+# A pushed ref other than the local default branch itself (`sneaky:main`, `HEAD^2:main`, a hash) is
+# judged against the default branch's first-parent line only, not against the whole default branch:
+# a merge commit made outside the gate must not clear what is then pushed under another name. So
+# while a task waits with a pass, a branch that merged the default branch after the task's own merge
+# into it is refused when pushed as the default branch; push the default branch itself.
+#
 # Known limits, all judged as before T389: a command this resolver does not read (`bash -c`, a push
 # with no refspec word and a flag that is not read, no directory), a merge that names no ref, a ref
 # that does not resolve yet or that an earlier write in the same command makes or moves (the Debate
-# of 2026-12-10); commits on top of the verified commit once the default branch holds the verified
+# of 2026-12-10); the default branch moved by `git branch -f`, `git update-ref` or `git reset` and
+# then pushed; commits on top of the verified commit once the default branch holds the verified
 # commit; commits that reach the default branch with no merge commit (a fast-forward made outside
 # this gate, `git rebase`, a cherry-pick, a squash); a task already moved to Done; what a `git pull`
 # from a remote or a path, or a `gh` merge, brings in; a merge commit that the verified commit itself
@@ -3901,11 +3908,16 @@ def merged_ref_blockers(command, cwd, passes):
                     if tip is None or tip in judged:  # `main` and `refs/heads/main` are one commit
                         continue
                     judged.add(tip)
-                    found.extend(_merged_ref_line(tid, source, sha) for tid, sha in
-                                 _carries_unverified(where, tip, default, passes))
                     if line is None:
                         line = frozenset(_lines_of(where, "the default branch", "rev-list",
                                                    "--first-parent", default[0])) if default else frozenset()
+                    # Round 3: another ref pushed as the default branch (`sneaky:main`, `main^2:main`)
+                    # is not held by the local default branch: what it carries is judged against the
+                    # default branch's first-parent line only.
+                    own = bool(default) and tip == _incoming_commit(where, default[0])
+                    found.extend(_merged_ref_line(tid, source, sha) for tid, sha in
+                                 _carries_unverified(where, tip, default if own else [], passes,
+                                                     line=frozenset() if own else line))
                     for tid in sorted(passes):
                         for merge, first, side in _merged_sides(where, tip, passes[tid][0], line):
                             found.extend(

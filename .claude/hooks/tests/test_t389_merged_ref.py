@@ -438,7 +438,9 @@ def test_r2_a_branch_named_after_another_task_lifts_nothing(gate, name, how):
     PUSH + " --tags",
     PUSH + " --mirror origin",
     PUSH + " origin +main",
-], ids=["atomic", "follow-tags", "option-value", "lease", "head", "no-refspec", "mirror", "plus"])
+    PUSH + " --atomic origin",
+], ids=["atomic", "follow-tags", "option-value", "lease", "head", "no-refspec", "mirror", "plus",
+        "remote-only"])
 def test_r2_a_push_of_main_is_judged_whatever_the_flags(gate, command):
     fx, first, verified = verified_task(gate)
     merged_outside_the_gate(fx, first)
@@ -547,3 +549,75 @@ def test_r2_a_push_of_every_branch_from_another_checkout_judges_main(gate, flag)
     merged_outside_the_gate(fx, first)
     text = t210.reason(f"{PUSH} {flag} origin", fx.wt)  # `feat/t900-x` is checked out here
     assert refused_for_t900(text) and verified[:8] in text
+
+
+# --- Review round 3 (2026-12-10) ----------------------------------------------
+
+@pytest.mark.parametrize("source", ["sneaky", "main^2", "hash"])
+def test_r3_a_merged_part_pushed_under_another_name_is_judged(gate, source):
+    fx, _, verified = verified_task(gate)
+    past = one_past(fx)
+    merged_outside_the_gate(fx, "sneaky")
+    source = past if source == "hash" else source
+    text = t210.reason(f"{PUSH} origin {source}:main", fx.main)
+    assert refused_for_t900(text) and verified[:8] in text
+
+
+def test_r3_an_older_part_pushed_under_another_name_is_judged(gate):
+    fx, first, verified = verified_task(gate)
+    git(fx.main, "branch", "older", first)
+    merged_outside_the_gate(fx, "older")
+    text = t210.reason(PUSH + " origin older:main", fx.main)
+    assert refused_for_t900(text) and verified[:8] in text
+
+
+def test_r3_a_side_that_merged_an_older_part_is_not_cleared_unread(gate):
+    """`chore/s` merged T900's first commit into its own work, and main merged `chore/s`. The side
+    enters T900's history at the base and at that first commit; main's first parent only at the
+    base. Judged: the side carries an older part of T900."""
+    fx, first, verified = verified_task(gate)
+    path = os.path.join(fx.root, "wt-s")
+    git(fx.main, "worktree", "add", "-q", "-b", "chore/s", path, "main")
+    commit_code(path, "s.txt")
+    git(path, "merge", "-q", "-m", "older part in", first)
+    commit_code(fx.main, "on-main.txt")
+    merged_outside_the_gate(fx, "chore/s")
+    text = t210.reason(PUSH + " origin main", fx.main)
+    assert refused_for_t900(text) and verified[:8] in text
+
+
+@pytest.mark.parametrize("word", ["+sneaky", "sneaky:tmp"])
+def test_r3_a_local_pull_refspec_is_read(gate, word):
+    fx, _, verified = verified_task(gate)
+    one_past(fx)
+    text = t210.reason(f"{PULL} . {word}", fx.main)
+    assert refused_for_t900(text) and verified[:8] in text
+
+
+def test_r3_the_sides_of_every_waiting_task_are_judged(gate, monkeypatch):
+    """T900 waits with nothing merged; T901, another waiting task, has a part past its pass on main."""
+    fx = both_waiting(gate)
+    path = os.path.join(fx.root, "wt-t901")
+    git(fx.main, "worktree", "add", "-q", "-b", "feat/t901-y", path, "main")
+    commit_code(path, "t901.txt")
+    cells = fx.hook_pass(where=path, tid="T901")
+    t210.write(os.path.join(path, "tasks", "TASK_REVIEW_T901.md"),
+               t210.REVIEW.format(tid="T901", result=cells[0], notes=cells[1]))
+    monkeypatch.setattr(t210.merge_gate, "worktree_tasks_dirs",
+                        lambda: [os.path.join(fx.wt, "tasks"), os.path.join(path, "tasks")])
+    verified = git(path, "rev-parse", "HEAD")
+    past = os.path.join(fx.root, "wt-past")
+    git(fx.main, "worktree", "add", "-q", "-b", "chore/past", past, "feat/t901-y")
+    commit_code(past, "past.txt")
+    commit_code(fx.main, "on-main.txt")
+    merged_outside_the_gate(fx, "chore/past")
+    text = t210.reason(PUSH + " origin main", fx.main)
+    assert "T901: " in text and verified[:8] in text
+
+
+def test_r3_head_pushed_from_a_task_branch_does_not_judge_main(gate):
+    fx, first, _ = verified_task(gate)
+    pass_row(fx, fx.wt, commit=True)
+    fx.reviewed(git(fx.wt, "rev-parse", "HEAD"))
+    merged_outside_the_gate(fx, first)  # main now holds an older part
+    assert t210.reason(PUSH + " origin HEAD", fx.wt) is None

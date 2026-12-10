@@ -582,10 +582,13 @@ line merged. A ref that carries the task's commits passes only when it is the ve
 that commit, or later commits that change only the task's report. A commit that is already in `HEAD` or on the
 local default branch is not the task's own work. A branch below a stacked waiting task is an older part of that
 task: merge the waiting task's verified code first. An older part that a merge commit brought in is not judged
-once the pushed ref holds the verified commit itself. The refusal names the task, the ref and the verified commit.
+once the pushed ref holds the verified commit itself. Another ref pushed as the default branch (`sneaky:main`, a
+hash) is judged against the default branch's first-parent line only. The refusal names the task, the ref and the
+verified commit.
 A git read that fails is a refusal. Known limits, judged as before: a command the gate cannot read, a ref that an
-earlier git write in the same command makes or moves, commits on top of the verified commit once the default
-branch holds it, a fast-forward or `git rebase` made outside the gate, a cherry-pick or squash, a task already in
+earlier git write in the same command makes or moves, the default branch moved by `git branch -f`,
+`git update-ref` or `git reset` and then pushed, commits on top of the verified commit once the default branch
+holds it, a fast-forward or `git rebase` made outside the gate, a cherry-pick or squash, a task already in
 Done, and what a `git pull` from a remote or a path, or a `gh` merge, brings in.
 
 **A task with no runtime surface (T289).** A lone SKIP verdict is a pass in one case. The hook, never the
