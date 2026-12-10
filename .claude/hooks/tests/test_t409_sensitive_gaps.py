@@ -51,6 +51,12 @@ class Ac1Ac2ContinuationBeforeTheFolder(LocalHookTest):
                              "echo hi;# \\\nmv config gone"), "config")
         self.assert_all_ask(("echo a#b \\\n; rm -r config",), "config")  # `a#b` starts no comment
 
+    def test_ac2_a_quoted_hash_before_a_continuation_does_not_stop_the_join(self):
+        # Review round 3 (P2-1): bash joins these lines and removes `config`; silent on main too
+        self.assert_all_ask(('rm -r "a #b" \\\nconfig', "rm -r 'a #b' \\\nconfig",
+                             "rm -r a\\ #b \\\nconfig", 'mv "x #" \\\nconfig gone',
+                             'find "x #y" \\\nconfig -delete'), "config")
+
     def test_ac2_an_escaped_quote_cannot_hide_a_comment_from_the_join(self):
         # Security review round 2: the quote stripper pairs `\"` with a later quote and removes the
         # `#`; bash keeps the comment, ends it at the newline and runs `rm` (asked on main)
@@ -82,6 +88,8 @@ class Ac4LongCommandNamesThePredictedPath(LocalHookTest):
         self.assertGreater(len(command), 4000)
         reason = self.assert_ask(self.bash(command), ".env")
         self.assertIn("infra/main.tf", reason)
+        # D1 = A keeps the cost bound: the command is not read a second time (review round 3, P3-2)
+        self.assertIn("is not read a second time", reason)
 
 
 class Ac4LongCommandAdminLog(AdminApproval):

@@ -89,7 +89,7 @@ piece before a `:` or `=` ends in `.` or `..` is also read whole (`infra/..:main
 path, a vetoed predicted one included. Over `MAX_SECOND_READING` characters, with another hit
 already asking, the command is not read a second time and every predicted path is named unread
 (T409). Since T409 a folder call is read twice, split at each newline and with each `\\` line
-continuation joined (not after a comment), and both readings count; a `{a,b}` brace argument is
+continuation joined (a comment too: an extra ask at most), and both readings count; a `{a,b}` brace argument is
 walked as written and as each expansion (`rm -rf {link,other}`, `rm -rf "{q,x}"`).
 
 Words (T375): a word that holds a quote, a backslash or `$'…'` is also read as the shell reads it
@@ -265,10 +265,10 @@ HEREDOC_MESSAGE_PATTERN = re.compile(
 HEREDOC_MESSAGE = '"a heredoc message"'
 # With another hit already asking, a longer command is not read a second time: the ask never waits.
 MAX_SECOND_READING = 4000
-# T409: a line that ends in a `\` line continuation (an odd run of backslashes); a line with a
-# comment never continues (bash ends the comment at the newline, review round 1)
+# T409: a line that ends in a `\` line continuation (an odd run of backslashes). A comment line does
+# not continue in bash, but the joined reading only adds to the split one, so every such line is
+# joined: a quoted `#` (`rm -r "a #b" \`) is no comment (review round 3)
 CONTINUED_LINE_PATTERN = re.compile(r"(?<!\\)(?:\\\\)*\\\Z")
-COMMENT_START_PATTERN = re.compile(r"(?:^|[\s;&|()])#")
 GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree"}
 # T363 (option C): a segment whose command deletes or moves a whole folder asks when one of its
 # arguments is a folder that holds a sensitive path. The verbs are C's list; any other verb is a
@@ -947,11 +947,11 @@ def _literal_words(segment):
 
 def join_continuations(text):
     """T409: `text` with each `\\`+newline line continuation removed, as the shell removes it. Run
-    after quoted spans and heredoc bodies are stripped. A line holding a comment is not joined."""
+    after quoted spans and heredoc bodies are stripped. A comment is not recognised (see the pattern)."""
     lines = text.split("\n")
     out = []
     for line in lines[:-1]:
-        joined = CONTINUED_LINE_PATTERN.search(line) and not COMMENT_START_PATTERN.search(line)
+        joined = CONTINUED_LINE_PATTERN.search(line)
         out.append(line[:-1] if joined else line + "\n")
     return "".join(out) + lines[-1]
 
