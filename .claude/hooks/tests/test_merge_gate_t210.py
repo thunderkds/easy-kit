@@ -426,7 +426,12 @@ def test_ac5_a_git_failure_resolving_the_tip_reads_the_working_trees(gate, monke
                         and a[-1].endswith("^{commit}") else real(d, *a))
     assert merge_gate.committed_verify_row("T900", "feat/t900-x", fx.main) is None
     # The verify row still reads the working trees; T341's reviewer check fails closed (AC 5).
-    assert_only_unresolved_review_block(reason(MERGE + " feat/t900-x", fx.main), "feat/t900-x")
+    # T389 (AC 7) adds its own line: git did not answer for the incoming ref, so it cannot be
+    # compared with the verified code. With that line out, the rest is as before.
+    text = reason(MERGE + " feat/t900-x", fx.main)
+    unread = "  • cannot read feat/t900-x, so it cannot be compared with the verified code of T900 (T389)"
+    assert unread in text.splitlines()
+    assert_only_unresolved_review_block(text.replace(unread + "\n", ""), "feat/t900-x")
 
 
 def assert_only_unresolved_review_block(text, branch):

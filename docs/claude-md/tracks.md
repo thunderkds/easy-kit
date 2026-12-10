@@ -573,7 +573,17 @@ tree only when the verified commit is the code of the task's own branches: the b
 the local branches that name the task. The row's branch must be that code. Another of them may also be an older
 commit that the verified one contains. A row that names no branch requires every such branch to be that code.
 When the row's branch is gone, or no branch is known, only the main checkout's row counts. The refusal names the
-branch and the verified commit. The gate does not compare the merged ref with that commit.
+branch and the verified commit.
+
+**What a merge brings in is the verified code (T389).** For each Ready for Review task with a pass, the gate
+compares that verified commit with every ref that `git merge` or `git pull . <ref>` brings in. For a push that
+writes the default branch, it also compares the pushed ref and every side that a merge commit on its first-parent
+line merged. A ref that carries the task's commits passes only when it is the verified code of a waiting task:
+that commit, or later commits that change only the task's report. A commit that is already in `HEAD` or on the
+local default branch is not the task's own work. The refusal names the task, the ref and the verified commit. A
+git read that fails is a refusal. Known limits, judged as before: a command the gate cannot read, a fast-forward
+or `git rebase` made outside the gate, a cherry-pick or squash, a task already in Done, and what a remote
+`git pull` or a `gh` merge brings in.
 
 **A task with no runtime surface (T289).** A lone SKIP verdict is a pass in one case. The hook, never the
 model, asks git: it lists the files the task's branch changed since it left `main`

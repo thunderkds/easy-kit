@@ -553,7 +553,7 @@ def _is_older(directory, tip, sha):
     return done.returncode == 0
 
 
-def has_filled_verify_row(task_id, tasks_dir=None, refused=None):
+def has_filled_verify_row(task_id, tasks_dir=None, refused=None, passed=None):
     """True only when the task's Evidence table — wherever it resolves: the main
     checkout first, then each live worktree, and within each of those the guide
     first then `TASK_REVIEW_Txxx.md` — carries a filled `verify` row. The first
@@ -588,9 +588,10 @@ def has_filled_verify_row(task_id, tasks_dir=None, refused=None):
 
     **T205.** On the live read (no `tasks_dir`) a pass counts only when its commit is also the code
     of the task's own branches (`_task_code_doubt`). `refused`, when a list, collects why a
-    confirmed pass did not count.
+    confirmed pass did not count. T389: `passed`, when a list, gets the pass that counted, as
+    `(verified commit, report file, closed_out)`: what `same_code` needs to compare a ref with it.
     """
-    def covers(checkout, notes, rel):
+    def covers(checkout, notes, rel, closed_out=True):
         """T205: only the live read (no `tasks_dir`) binds the pass to the task's own code."""
         if tasks_dir is not None:
             return True
@@ -601,6 +602,8 @@ def has_filled_verify_row(task_id, tasks_dir=None, refused=None):
                  else "the row names no commit")
         if doubt and refused is not None and doubt not in refused:
             refused.append(doubt)
+        if doubt is None and passed is not None:
+            passed.append((sha, rel, closed_out))
         return doubt is None
 
     for directory in evidence_search_dirs(tasks_dir):
@@ -613,7 +616,7 @@ def has_filled_verify_row(task_id, tasks_dir=None, refused=None):
                                     and covers(checkout, notes, rel)),
                 confirm_user=lambda notes: (user_line_confirmed(
                     checkout, task_id, notes, head_commit(checkout), report_rel=user_rel)
-                    and covers(checkout, notes, user_rel))):
+                    and covers(checkout, notes, user_rel, closed_out=False))):
             return True
     for directory in evidence_search_dirs(tasks_dir):
         checkout = os.path.dirname(os.path.abspath(directory))
@@ -624,7 +627,7 @@ def has_filled_verify_row(task_id, tasks_dir=None, refused=None):
                                     and covers(checkout, notes, rel)),
                 lambda notes: (user_line_confirmed(checkout, task_id, notes,
                                                    head_commit(checkout))
-                               and covers(checkout, notes, MINIMAL_LOG_REL)))
+                               and covers(checkout, notes, MINIMAL_LOG_REL, closed_out=False)))
                for line in lines):
             return True
     return False
@@ -796,6 +799,7 @@ def user_line_confirmed(checkout, task_id, notes, head, ref=None, report_rel=MIN
 # Never weaker than before: when the tip cannot be resolved, the caller falls back to
 # `has_filled_verify_row` (the working trees): the pre-T210 rule, bound since T205 to the task's
 # own code.
+PASS_COMMIT = re.compile(r"\bcommit (?P<sha>[0-9a-f]{40})\b")  # T389: in either pass shape
 UNCOMMITTED_ROW_MESSAGE = "verify row for {tid} is not committed on {branch} — commit it, then merge"
 
 
@@ -812,11 +816,12 @@ def _auto_row_confirmed_at(directory, task_id, notes, tip, report_rel=None):
     return same_code(directory, task_id, sha, tip, report_rel)
 
 
-def committed_verify_row(task_id, branch, directory, hook_only=False):
+def committed_verify_row(task_id, branch, directory, hook_only=False, passed=None):
     """True/False: whether `branch`'s tip, read in `directory`, commits a filled `verify` row (or a
     confirmed minimal-track `verify:` line) for `task_id`. None when the tip cannot be resolved —
     the caller then keeps the pre-T210 working-tree read. `hook_only` (T284) accepts only the
-    hook's own `auto-run by hook` result, confirmed by its run record. Never raises."""
+    hook's own `auto-run by hook` result, confirmed by its run record. T389: `passed`, when a list,
+    gets the pass that counted, as in `has_filled_verify_row`. Never raises."""
     try:
         done = _git(directory, "rev-parse", "--verify", "--quiet", f"{branch}^{{commit}}")
         tip = done.stdout.strip() if done is not None and done.returncode == 0 else ""
@@ -828,22 +833,29 @@ def committed_verify_row(task_id, branch, directory, hook_only=False):
             shown = _git(directory, "show", f"{tip}:{rel}")
             return shown.stdout if shown is not None and shown.returncode == 0 else None
 
+        def note(found, commit, rel, closed_out):
+            if found and passed is not None:
+                passed.append((commit.group("sha"), rel, closed_out))
+            return found
+
         def confirm(notes, rel):
-            return _auto_row_confirmed_at(directory, task_id, notes, tip, rel)
+            return note(_auto_row_confirmed_at(directory, task_id, notes, tip, rel),
+                        PASS_COMMIT.search(notes or ""), rel, True)
+
+        def by_user(notes, rel):
+            return note(user_line_confirmed(directory, task_id, notes, tip, ref=tip, report_rel=rel),
+                        PASS_COMMIT.search(notes or ""), rel, False)
 
         sections = ((rel, slice_section(show(rel), "Evidence"))
                     for prefix in (GUIDE_PREFIX, REVIEW_PREFIX)
                     for rel in _candidate_paths("tasks", prefix, normalized))
         row_rel, section = next(((rel, s) for rel, s in sections if s is not None
                                  and not is_pointer_only(s)), (None, None))
-        user_row = None if hook_only else (
-            lambda notes: user_line_confirmed(directory, task_id, notes, tip, ref=tip,
-                                              report_rel=row_rel))
+        user_row = None if hook_only else (lambda notes: by_user(notes, row_rel))
         if verify_row_passes(section, confirm, hook_only, user_row):
             return True
         block = record_block(show(MINIMAL_LOG_REL) or "", task_id, skip_comments=True)
-        user = None if hook_only else (
-            lambda notes: user_line_confirmed(directory, task_id, notes, tip, ref=tip))
+        user = None if hook_only else (lambda notes: by_user(notes, MINIMAL_LOG_REL))
         return any(minimal_line_passes(line, confirm, user)
                    for line in (record_verify_lines(block[2]) if block else []))
     except Exception:
@@ -3716,6 +3728,137 @@ def failed_score_blockers(command, cwd):
         OFFLINE = False
 
 
+# --- What a merge brings in is the verified code (T389) ----------------------
+#
+# T205 binds a pass to the task's own branches, and T210 reads the row on the branch a command names.
+# Neither looked at the ref the command brings in. With a task verified at its branch tip, a ref one
+# commit past that tip, or an older commit of the same work, merged under another name, by hash, by
+# `git pull .`, and went out with the next default-branch push.
+#
+# Rule A (the owner, 2026-11-30: "T389: rule A, resume it"). For each task in Ready for Review whose
+# pass counted, this check judges every ref that `git merge` or `git pull . <ref>` brings in, every
+# source ref of a push that writes the default branch, and every side that a merge commit on that
+# source's first-parent line merged (the merge commits that the verified commit does not hold). A
+# ref carries the task's commits when it shares a commit with the verified commit that is in none of:
+# `HEAD`, the local default branch (T401: a commit there is never the task's own work), or, for a
+# merged side, the merge's first parent. Such a ref passes only when it is the verified code of a
+# waiting task (`same_code`: that commit, or later commits that change only the task's report or its
+# closed-out board row). So two stacked waiting tasks each merge their own verified code.
+#
+# It only adds refusals, and only for a ref it can read: a ref that resolves and a git read that then
+# fails is a refusal. After another git write in the same command `HEAD` is not trusted.
+#
+# Known limits, all judged as before T389: a command this resolver does not read (`bash -c`, an
+# unknown push flag, no directory), a merge that names no ref, a ref that does not resolve yet or
+# that an earlier write in the same command moves; commits that reach the default branch with no
+# merge commit (a fast-forward made outside this gate, `git rebase`, a cherry-pick, a squash); a task
+# already moved to Done; what a remote `git pull` or a `gh` merge brings in; a merge commit that the
+# verified commit itself holds.
+
+
+class MergedRefUnread(Exception):
+    """A git read the T389 check needs and did not get."""
+
+
+def _incoming_commit(where, ref):
+    """The commit `ref` names; None when it names none (the command itself then fails). Raises
+    `MergedRefUnread` when git does not answer."""
+    done = _git(where, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+    if done is None:
+        raise MergedRefUnread(ref)
+    return (done.stdout.strip() or None) if done.returncode == 0 else None
+
+
+def _carries_unverified(where, tip, heads, passes, tasks=None):
+    """`[(task ID, verified commit)]` for each task of `tasks` (all of `passes` by default) whose
+    commits `tip` carries, when `tip` is no waiting task's verified code. `heads` already hold the
+    target's work. Raises `MergedRefUnread` when git does not answer."""
+    if any(same_code(where, tid, sha, tip, rel, closed_out=closed_out)
+           for tid, (sha, rel, closed_out) in passes.items()):
+        return []
+    found = []
+    for tid in sorted(passes if tasks is None else tasks):
+        sha = passes[tid][0]
+        bases = _git(where, "merge-base", "--all", tip, sha)
+        if bases is None or bases.returncode not in (0, 1):  # 1: the two share no commit
+            raise MergedRefUnread(f"`git merge-base` of {tip[:12]} and {sha[:12]}")
+        if any(not any(_is_ancestor(where, base, head) for head in heads)
+               for base in bases.stdout.split()):
+            found.append((tid, sha))
+    return found
+
+
+def _merged_sides(where, source, sha):
+    """`[(merge commit, first parent, [merged sides])]` for each merge commit on the first-parent line
+    of `source` that the verified commit `sha` does not hold. Raises `MergedRefUnread`."""
+    done = _git(where, "rev-list", "--first-parent", "--merges", "--parents", source, "--not", sha)
+    if done is None or done.returncode != 0:
+        raise MergedRefUnread(f"`git rev-list` of {source[:12]}")
+    return [(words[0], words[1], words[2:]) for words in map(str.split, done.stdout.splitlines())
+            if len(words) > 2]
+
+
+def _merged_ref_line(tid, shown, sha):
+    return (f"{tid}: {shown} brings in commits of the task, but it is not the code its verify pass "
+            f"is for (commit {sha[:12]}) — merge the verified code first, or run the auto verify on "
+            "the code to merge (T389)")
+
+
+def merged_ref_blockers(command, cwd, passes):
+    """T389: the block lines for a command that brings in a waiting task's commits in a ref that is
+    not verified code. `passes` is `{task ID: (verified commit, report file, closed_out)}` for the
+    Ready for Review tasks whose pass counted. Never raises."""
+    global OFFLINE
+    try:
+        OFFLINE = True
+        actions = _git_actions(command, cwd) if passes else None
+        if not actions:
+            return []
+        main = _main_branch()
+        default = [f"refs/heads/{main}"] if main else []
+        found, head = [], ["HEAD"]
+        for args, where in actions:
+            verb, rest = args[0], args[1:]
+            refs, heads = [], head + default
+            head = []  # after this write `HEAD` may be another commit
+            if where is None:
+                continue
+            if verb == "merge":
+                refs = [name for _, name in _merge_sources(rest, where)]
+                if not refs and "--continue" in rest:
+                    refs = ["MERGE_HEAD"]
+            elif verb == "pull":
+                words = [w.lstrip("+").partition(":")[0] for w in rest if not w.startswith("-")]
+                refs = [w for w in words[1:] if w] if words[:1] == ["."] else []
+            elif verb == "push":
+                for _, source in _push_default_sources(rest, where) or []:
+                    tip = _incoming_commit(where, source)
+                    if tip is None:
+                        continue
+                    found.extend(_merged_ref_line(tid, source, sha) for tid, sha in
+                                 _carries_unverified(where, tip, default, passes))
+                    for tid in sorted(passes):
+                        for merge, first, sides in _merged_sides(where, tip, passes[tid][0]):
+                            found.extend(
+                                _merged_ref_line(tid, f"{side[:12]} (merged into {source} by "
+                                                 f"{merge[:12]})", sha)
+                                for side in sides for _, sha in
+                                _carries_unverified(where, side, [first], passes, [tid]))
+            for ref in refs:
+                tip = _incoming_commit(where, ref)
+                if tip is not None:
+                    found.extend(_merged_ref_line(tid, ref, sha) for tid, sha in
+                                 _carries_unverified(where, tip, heads, passes))
+        return list(dict.fromkeys(found))
+    except MergedRefUnread as exc:
+        return [f"cannot read {exc}, so it cannot be compared with the verified code of "
+                f"{', '.join(sorted(passes))} (T389)"]
+    except Exception as exc:
+        return [f"the merged-ref check failed ({type(exc).__name__}: {exc}) (T389)"]
+    finally:
+        OFFLINE = False
+
+
 # --- What to actually do about an unattributed Bash call (T095 defect B) ----
 #
 # This gate used to end its block with "a Bash command is attributed to a task
@@ -3997,6 +4140,7 @@ def _gate():
         unverified = []
         failed_rows = []
         uncommitted = []
+        passes = {}  # T389: the pass that counted, per task
         # T210 D4: the task branches this command merges or pushes, where they can be resolved;
         # T211 D2: every branch of an octopus merge, and the ones it cannot confirm.
         targets, doubts = branch_targets(command, event.get("cwd"))
@@ -4010,13 +4154,14 @@ def _gate():
             # T210 D4: for a merged or pushed task, the row must be committed on each of its
             # branches; a branch without it wins, and an unresolvable tip (None) otherwise keeps
             # the working-tree read.
-            verdicts = [(committed_verify_row(tid, branch, directory), branch)
+            passed = []
+            verdicts = [(committed_verify_row(tid, branch, directory, passed=passed), branch)
                         for task_id, branch, directory in targets if task_id == tid.upper()]
             missing_on = next((branch for found, branch in verdicts if found is False), None)
             committed = (False if missing_on is not None
                          else True if verdicts and all(found for found, _ in verdicts) else None)
             doubts_here = []
-            has_evidence_row = (has_filled_verify_row(tid, refused=doubts_here)
+            has_evidence_row = (has_filled_verify_row(tid, refused=doubts_here, passed=passed)
                                 if committed is None else committed)
             has_trace = trace_shows_verification(tid)
             if committed is False and has_filled_verify_row(tid, refused=doubts_here):
@@ -4027,6 +4172,8 @@ def _gate():
                     unverified[-1] = f"{tid} ({'; '.join(doubts_here)})"
                 if has_evidence_row and not has_trace:
                     unverified[-1] = f"{tid} (evidence row present but no verified tool call in memory/event-trace/{tid}.jsonl)"
+            elif passed:
+                passes[tid] = passed[0]
 
             # T190: a companion score row or a UI design row that explicitly
             # reads `☑ fail` is binding. Everything else about those four rows
@@ -4043,6 +4190,7 @@ def _gate():
             )
 
         blockers.extend(uncommitted)
+        blockers.extend(merged_ref_blockers(command, event.get("cwd"), passes))
 
         if failed_rows:
             blockers.append(

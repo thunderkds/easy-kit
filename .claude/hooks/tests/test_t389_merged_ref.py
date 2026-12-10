@@ -158,7 +158,10 @@ def test_edge_main_merged_into_another_branch_is_not_the_tasks_work(gate):
 
 
 def test_edge_an_octopus_merge_judges_every_ref(gate):
-    fx, _, verified = verified_task(gate)
+    fx = gate(t210.kanban(ready=("T900",)))
+    verified = commit_code(fx.wt, "work.txt")
+    pass_row(fx, fx.wt, commit=True)  # an octopus merge reads the row on the branch
+    fx.reviewed(git(fx.wt, "rev-parse", "HEAD"))
     one_past(fx)
     text = t210.reason(MERGE + " feat/t900-x sneaky", fx.main)
     assert refused_for_t900(text) and verified[:8] in text and "sneaky brings in" in text
@@ -178,31 +181,57 @@ def test_edge_the_task_branch_deleted_after_its_merge(gate):
 
 def test_ac7_a_git_read_that_fails_refuses(gate, monkeypatch):
     fx, _, _ = verified_task(gate)
-    git(fx.main, "branch", "feat/unnamed", "feat/t900-x")
+    git(fx.main, "branch", "chore/other", "main")  # carries nothing: only git can say so
     real = t210.merge_gate._git
     monkeypatch.setattr(t210.merge_gate, "_git", lambda where, *args: (
         None if args[:2] == ("merge-base", "--all") else real(where, *args)))
-    text = t210.reason(MERGE + " feat/unnamed", fx.main)
+    text = t210.reason(MERGE + " chore/other", fx.main)
     assert refused_for_t900(text) and "T389" in text
 
 
-def test_ac7_a_ref_that_does_not_resolve_refuses(gate):
+def test_ac7_a_failed_read_of_the_incoming_ref_refuses(gate, monkeypatch):
     fx, _, _ = verified_task(gate)
-    assert refused_for_t900(t210.reason(MERGE + " no-such-ref", fx.main))
+    one_past(fx)
+    real = t210.merge_gate._git
+    monkeypatch.setattr(t210.merge_gate, "_git", lambda where, *args: (
+        None if args[-1] == "sneaky^{commit}" else real(where, *args)))
+    text = t210.reason(PULL + " . sneaky", fx.main)
+    assert refused_for_t900(text) and "T389" in text
 
 
+def test_edge_a_merge_after_another_git_write_is_still_judged(gate):
+    fx, _, verified = verified_task(gate)
+    one_past(fx)
+    text = t210.reason(t210.G + "fetch origin && " + MERGE + " sneaky", fx.main)
+    assert refused_for_t900(text) and verified[:8] in text
+
+
+def test_edge_after_another_git_write_head_is_not_trusted(gate):
+    """`sneaky` is checked out, so `HEAD` holds its commits; the command leaves it first."""
+    fx, _, verified = verified_task(gate)
+    one_past(fx)
+    path = os.path.join(fx.root, "wt-sneaky")
+    text = t210.reason(t210.G + "checkout main && " + MERGE + " sneaky", path)
+    assert refused_for_t900(text) and verified[:8] in text
+
+
+# Known limits: a command the resolver does not read is judged as before T389. (T341 already
+# refuses a merge that is hidden in `bash -c` or names no ref.)
 @pytest.mark.parametrize("command", [
-    'bash -c "' + MERGE + ' sneaky"',
-    t210.G + "branch -f feat/unnamed sneaky && " + MERGE + " feat/unnamed",
-    MERGE,
+    MERGE + " no-such-ref",
     PUSH + " --all origin",
-], ids=["hidden", "after-a-write", "no-ref", "push-all"])
-def test_ac7_a_command_that_cannot_be_read_refuses(gate, command):
+    t210.G + "checkout main && " + MERGE + " feat/unnamed",
+    PUSH + " origin --delete old-branch",
+    PUSH + " origin feat/unnamed",
+    PULL + " origin main",
+    "cd . ; " + PULL + " . feat/unnamed",
+], ids=["no-such-ref", "push-all", "after-checkout", "push-delete",
+        "push-a-branch", "remote-pull", "unknown-directory"])
+def test_ac4_what_the_check_cannot_read_is_judged_as_before(gate, command):
     fx, _, _ = verified_task(gate)
     one_past(fx)
     git(fx.main, "branch", "feat/unnamed", "feat/t900-x")
-    text = t210.reason(command, fx.main)
-    assert refused_for_t900(text) and "cannot tell what this command brings in" in text
+    assert t210.reason(command, fx.main) is None
 
 
 def test_edge_merge_continue_is_judged_by_merge_head(gate):
@@ -213,20 +242,27 @@ def test_edge_merge_continue_is_judged_by_merge_head(gate):
     assert refused_for_t900(text) and verified[:8] in text
 
 
-@pytest.mark.parametrize("command", [
-    t210.G + "checkout main && " + MERGE + " feat/unnamed",
-    PUSH + " origin --delete old-branch",
-    PUSH + " origin feat/unnamed",
-    PULL + " origin main",
-], ids=["after-checkout", "push-delete", "push-a-branch", "remote-pull"])
-def test_ac4_plain_forms_are_judged_as_before(gate, command):
-    fx, _, _ = verified_task(gate)
-    git(fx.main, "branch", "feat/unnamed", "feat/t900-x")
-    assert t210.reason(command, fx.main) is None
-
-
 def test_ac6_a_task_with_no_pass_keeps_its_own_refusal(gate):
     fx = gate(t210.kanban(ready=("T900",)))
     commit_code(fx.wt, "work.txt")
     text = t210.reason(MERGE + " feat/t900-x", fx.main)
     assert "missing Stage 5 verify evidence: T900" in text and "T389" not in text
+
+
+def test_edge_a_merge_commit_the_verified_code_holds_is_not_judged_again(gate):
+    fx = gate(t210.kanban(ready=("T900",)))
+    path = os.path.join(fx.root, "wt-other")
+    git(fx.main, "worktree", "add", "-q", "-b", "chore/other", path, "main")
+    commit_code(path, "other.txt")
+    merged_outside_the_gate(fx, "chore/other")
+    git(fx.wt, "merge", "-q", "-m", "main in", "main")  # the task's history now holds that merge
+    commit_code(fx.wt, "work.txt")
+    pass_row(fx, fx.wt)
+    assert t210.reason(PUSH + " origin main", fx.main) is None
+
+
+def test_edge_the_main_push_of_a_stacked_tasks_verified_code_passes(gate, monkeypatch):
+    fx = both_waiting(gate)
+    second_task(fx, monkeypatch)
+    merged_outside_the_gate(fx, "feat/t901-y")  # its side also carries T900's commits
+    assert t210.reason(PUSH + " origin main", fx.main) is None
