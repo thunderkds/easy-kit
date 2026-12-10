@@ -86,7 +86,11 @@ verdict that asks most when the forms of a path match different lines. A guide's
 a Bash call only when the call names the predicted file as a word of its own. Since T397 a word whose
 piece before a `:` or `=` ends in `.` or `..` is also read whole (`infra/..:main.tf` is a file in
 `infra/`); one tree reached twice (a link and its target) is walked once; and the ask and the `[admin]` log name every
-path, a vetoed predicted one included (not in a command over `MAX_SECOND_READING` characters).
+path, a vetoed predicted one included. Over `MAX_SECOND_READING` characters, with another hit
+already asking, the command is not read a second time and every predicted path is named unread
+(T409). Since T409 a folder call is read twice, split at each newline and with each `\\` line
+continuation joined (a comment too: an extra ask at most), and both readings count; a `{a,b}` brace argument is
+walked as written and as each expansion (`rm -rf {link,other}`, `rm -rf "{q,x}"`).
 
 Words (T375): a word that holds a quote, a backslash or `$'…'` is also read as the shell reads it
 (`sens''itive-paths.txt`, `sensitive-pa\ths.txt`, `-d$'elete'`). A part the shell still builds
@@ -261,6 +265,10 @@ HEREDOC_MESSAGE_PATTERN = re.compile(
 HEREDOC_MESSAGE = '"a heredoc message"'
 # With another hit already asking, a longer command is not read a second time: the ask never waits.
 MAX_SECOND_READING = 4000
+# T409: a line that ends in a `\` line continuation (an odd run of backslashes). A comment line does
+# not continue in bash, but the joined reading only adds to the split one, so every such line is
+# joined: a quoted `#` (`rm -r "a #b" \`) is no comment (review round 3)
+CONTINUED_LINE_PATTERN = re.compile(r"(?<!\\)(?:\\\\)*\\\Z")
 GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree"}
 # T363 (option C): a segment whose command deletes or moves a whole folder asks when one of its
 # arguments is a folder that holds a sensitive path. The verbs are C's list; any other verb is a
@@ -937,13 +945,35 @@ def _literal_words(segment):
     return words
 
 
+def join_continuations(text):
+    """T409: `text` with each `\\`+newline line continuation removed, as the shell removes it. Run
+    after quoted spans and heredoc bodies are stripped. A comment is not recognised (see the pattern)."""
+    lines = text.split("\n")
+    out = []
+    for line in lines[:-1]:
+        joined = CONTINUED_LINE_PATTERN.search(line)
+        out.append(line[:-1] if joined else line + "\n")
+    return "".join(out) + lines[-1]
+
+
 def folder_hits(command, cwd, roots, patterns):
     """T363 (option C): `[(folder, forms, pattern)]` for each folder a destructive segment acts on
     that holds a sensitive path. A folder under neither root is skipped (a sibling worktree). A
     `cd`/`pushd` segment moves the folder later segments resolve against."""
     text = strip_quoted_spans(strip_heredoc_bodies(command))
+    # T409: the shell drops a `\` line continuation before it ends a command at the newline. The text
+    # is read twice, split and joined, and both readings count: the quote stripper can misread a
+    # comment (`echo \" #" \`), so the joined reading may only add asks (security review round 2).
+    # `None` between the readings starts the second one from the cwd again.
+    joined = join_continuations(text)
+    segments = SEGMENT_BOUNDARY_PATTERN.split(text)
+    if joined != text:
+        segments += [None] + SEGMENT_BOUNDARY_PATTERN.split(joined)
     hits, wheres, budget, walked = [], [cwd], [_walk_cap()], set()
-    for segment in SEGMENT_BOUNDARY_PATTERN.split(text):
+    for segment in segments:
+        if segment is None:
+            wheres = [cwd]
+            continue
         # the shell drops quotes and backslashes inside a word too (`-de''lete` is `-delete`, T371)
         words = _plain_words(segment, shell_word)
         readings = [_segment_command(words)]
@@ -968,6 +998,10 @@ def folder_hits(command, cwd, roots, patterns):
                         raise ValueError(f"the command changes folder into more than {MAX_CD_FOLDERS} "
                                          "possible folders")
         targets = [a for v, rest in readings if v in FOLDER_VERBS for a in _folder_arguments(v, rest)]
+        # T409: `rm -rf {lkreal,fine}` acts on each expansion; the word as written stays too, since a
+        # quoted or escaped brace is not expanded (`rm -rf "{q,x}"`, security review round 2)
+        targets = [e for a in targets
+                   for e in [a] + (capped_brace_expansion(a) if BRACE_PATTERN.search(a) else [])]
         for arg, where in dict.fromkeys((a, w) for a in targets for w in wheres):
             # each (argument, folder) once: both readings and every `cd` folder share the budget
             base = os.path.join(where, os.path.expanduser(arg))
@@ -1238,7 +1272,7 @@ def _gate():
         approved = (set(read_approvals(root).get(task_id, []))
                     if online_task and approvable else set())
         unpredicted, unpredicted_hits, keys = [], [], []
-        exempt, vetoed = [], False
+        exempt, vetoed, named_unread = [], False, False
         for p, forms, pat in hits:
             protected = pat in PROTECTED_PATTERNS
             key = None if protected else file_key(p, cwd, root)
@@ -1256,10 +1290,13 @@ def _gate():
                 keys.append(key)
         # T382; T397: also when another hit asks, so the ask and the `[admin]` log name every path
         others = len(unpredicted)
+        # T409 (owner D1 = A): over `MAX_SECOND_READING` with another hit asking, the call asks
+        # anyway, so the predicted paths are named unread rather than left out
+        unread = bool(others) and len(tool_input.get("command") or "") > MAX_SECOND_READING
         if (exempt and tool_name == "Bash"
-                and (not others or len(tool_input["command"]) <= MAX_SECOND_READING)
-                and not predicted_only_as_whole_words(tool_input["command"], cwd, roots, predicted)):
-            vetoed = True
+                and (unread or not predicted_only_as_whole_words(tool_input["command"], cwd, roots,
+                                                                  predicted))):
+            vetoed, named_unread = not unread, unread
             unpredicted = unpredicted + [(p, pat) for p, _, pat in exempt]
             unpredicted_hits = unpredicted_hits + exempt
         if not unpredicted:
@@ -1294,6 +1331,9 @@ def _gate():
         veto = ("a guide's prediction does not cover a command that names a listed file inside "
                 "another word or through a glob, or holds `$(…)` or a backtick")
         owner = f"{owner}; and {veto}" if others else veto
+    if named_unread:
+        owner += (f"; a predicted path is named too: a command over {MAX_SECOND_READING} characters "
+                  "is not read a second time")
     if board_text:
         owner = ("board mode is online, where guides come from the board and cannot "
                  "pre-authorise a sensitive path")
