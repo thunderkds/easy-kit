@@ -41,7 +41,9 @@ class Ac1Ac2ContinuationBeforeTheFolder(LocalHookTest):
     def test_ac2_an_escaped_backslash_or_a_crlf_still_ends_the_segment(self):
         # `\\` then a newline: the newline is a real command end, `config` is its own command.
         # `\` then CRLF: the shell escapes the `\r` and ends the command at the `\n` (no continuation).
-        self.assert_all_silent(("echo a\\\\\nconfig", "rm -r \\\r\nconfig"))
+        # `mv \\` newline `config gone`: bash moves a file named `\`; joining would read `mv config gone`
+        self.assert_all_silent(("echo a\\\\\nconfig", "mv \\\\\nconfig gone", "rm -r \\\r\nconfig",
+                                "mv \\\r\nconfig gone"))
 
     def test_ac2_a_backslash_ending_a_comment_is_no_continuation(self):
         # Review round 1: bash ends a comment at the newline, so `rm -r config` runs (asked on main)
