@@ -3,10 +3,12 @@
 > Sibling of `tasks/TASK_GUIDE_T378.md`. Independent review (qa-expert), 2026-11-26.
 > Commit `f6fff0add5bbf35ee87551d1820ddf217b11a8b1`, diff `main...f6fff0ad` (merge base `c16d3751`).
 
-> **Latest: Round 4 FAIL at `30bd5af6d73623e4190403668f692964abe1622f`** (`## Round 4`); the task is paused. Round 3 passed at `d7ed7e8f`;
+> **Latest: Round 5 PASS at `bae825c7d9654554e5d65f5c81a63519a7c41243`** (`## Round 5`; one P2 to fix before the merge). Round 4 FAILED at `30bd5af6`; round 3 passed at `d7ed7e8f`;
 > directly below are round 1. The Evidence and Demonstration blocks describe the final commit.
 
-## Verdict: FAIL
+## Verdict: PASS
+
+(Round 5, `bae825c7`. The paragraph below is round 1, at `f6fff0ad`, kept as written.)
 
 The literal AC 1-8 commands hold. Two P1 findings block the merge. P1-1 breaks Requirement line 3
 ("No call that asks today goes silent"). P1-2 leaves the plain form of an AC 5 spelling silent.
@@ -689,3 +691,172 @@ Copied from the run log `.claude/verify-runs/T378-99a54a0330f4.log` (gitignored)
 - The first two rows are R3-P3-1. The reviewer rated it non-blocking from the walk request alone. The run shows that a command that asks on `main` gets no answer in time on the branch, so Requirement line 3 does not hold.
 - The third row is R3-P2-1 (AC 1 sentence).
 - No fix started: the Supervisor had told the user it would stop and ask if the same defect came back. Waiting for the user's decision.
+
+---
+
+## Round 5
+
+> Independent review (qa-expert), 2026-12-10. Commit `bae825c7d9654554e5d65f5c81a63519a7c41243`,
+> diff `main...bae825c7` (branch holds the merge of `main`, `b664835b`). Whole diff of the hook reviewed;
+> the fix round alone is `30bd5af6..bae825c7` (hook +35/-13 lines, test +57, `tracks.md` +2, guide +4).
+> The banner and the Evidence rows above still describe `30bd5af6`; I did not edit them.
+
+### Verdict: PASS
+
+P0 0, P1 0, P2 1, P3 3. All round 4 findings are fixed. Requirement line 3 holds: the fix round only adds
+raises. AC 1-9 hold. One hole remains in the new single check (R5-P2-1): a `..` after a glob part leaves
+the current folder and is walked. It is not a regression (the merge base walks it too) and no AC names it,
+but the guide says "whatever the command and whoever typed the `**`", so fix it before the merge.
+
+### Method and limits
+
+- The `Skill` tool is not available in this session. I followed `skills/code-review/SKILL.md` and
+  `skills/code-review/references/security-reviewer.md` by hand, as one reviewer. No persona was spawned,
+  no second agent re-checked a finding, and the built-in `security-review` did not run.
+- No probed command ran in a shell. Probes loaded the hook with `glob.iglob` stubbed (a wildcard pattern
+  outside the scratch project, or with `..`, was recorded and answered empty), each with a timeout. The
+  test runs used a `sitecustomize.py` stub in `PYTHONPATH`; it refused one pattern, `/.???`
+  (the same one as round 4). "Walk" means "the hook requested this recursive pattern".
+- Limit: a hook blocked my first probe command (it held a `git archive main ...` step to export the `main`
+  hook). Exact text: `PreToolUse:Bash hook error: [hook:pre_bash] Auto-mode gate — cannot push/merge: • cannot tell:
+  the command may run git push, merge or pull in a hidden form (...)`. I did not run it in another form.
+  So this round has no old-hook (`main`) differential run. The ask-to-silent check rests on reading the
+  diff and on the round 4 differential runs (371,053 commands, no ask-to-silent case from `99a54a03`).
+- I did not run the real hook `main()` end to end: my one scratch attempt (project in the scratchpad)
+  gave no output even for `cat .env`, so it proved nothing; I did not debug it. `main()` is covered by
+  the suite (`test_t378_guard_gaps.py` `EverySearchAsks`, run below).
+- `memory_search` not called (review limited to the repo). Full suite not run by me.
+- Lane check not re-run; Entry point `main()` reachable (`_gate` -> `sensitive_hits` -> `command_tokens`).
+
+### Round 4 findings
+
+| Finding | State at `bae825c7` |
+|---|---|
+| R4-P1-1 data commands (`grep`, `rg`, `echo`, `printf`, `python -c`) walk `/` behind `"$D"/**` | Fixed. All six shapes raise before any `/` search: `grep -rn TODO "$PWD"/**/*.ts`, `rg foo "$D"/**`, `echo "$D"/**`, `printf '%s' "$DIR"/**/*.js`, `python3 -c "import sys" "$D"/**/x` ask, and the stub logs no `/**` pattern |
+| R4-P2-1 second reading walks `/**/zz` | Fixed. `cat "a /"**/zz` and `ls "x y /"**/zz` raise; the stub logs only the in-project `<P>/**/zz` |
+| R3-P2-2 `tracks.md` stale | Fixed. `docs/claude-md/tracks.md:816-817` names the ask under `[admin]` and `[ticket]` (no log line). The pointer at `:1109` ("the hook does not ask") sits in `### Session tags` and refers to `### Admin tag`; I count it as covered |
+| R4-P3-1 `$#`, `$$`, an apostrophe in a quoted span | Fixed: `cat "$#"/**/zz`, `cat "$$"/**/zz`, `cat "it's $ROOT's"/**/package.json` raise |
+| R4-P3-2 quadratic URL check | Fixed. `cat "$x"` + `://*` x 12000: `0.57s` total (round 4: `11.51 s` at `30bd5af6`) |
+| R3-P3-2 to R3-P3-4 | Unchanged, not re-measured |
+
+### Findings
+
+#### P0
+
+None.
+
+#### P1
+
+None.
+
+#### P2
+
+**R5-P2-1. A `..` after a glob part leaves the current folder, and `search_disk` does not see it.**
+`.claude/hooks/pre_tool_sensitive_path.py:609-613` (`search_disk`), confidence 100, security: confirmed
+(Medium: needs a deliberate spelling; the merge base walks it too, so not a regression).
+
+`fixed` holds the parts before the first part with a glob character. `start` is that prefix, so a
+`..` that comes after a `*` is never resolved. Probe (`sensitive_hits`, stub; project holds
+`certs/a/b/server.pem`, `src/a.ts`):
+
+| Command | answer | pattern the hook requested |
+|---|---|---|
+| `cat */../../**/x` | silent | `<P>/*/../../**/x` |
+| `cat */../../../../**/x` | silent | `<P>/*/../../../../**/x` |
+| `cat src/**/../../../**/x` | silent | `<P>/src/**/../../../**/x` |
+| `cat [s]rc/../../**/x`, `cat src/?/../../**/x` | silent | requested the same way |
+| `cat ../../**/x`, `ls src/../../**/x`, `cat ././../**/x` | ask (raise) | none: correct |
+
+Real `glob.iglob` in a scratch tree (`outer/proj/sub`, file `outer/other/x`): the pattern
+`<proj>/*/../../**/x` returned `['.../outer/proj/sub/../../other/x']`, so the walk starts in the parent of
+the project. With enough `..` it starts at `/`. The walk can outlast the hook time limit, and a call that
+names a listed path in the same command then passes unasked (lead `needs_validation`: the walk time against
+the limit; `.claude/settings.json` sets none for this hook). The docstring ("no command ... makes the hook
+walk the machine"), the header and the guide Approach ("whatever the command and whoever typed the `**`")
+are not true for this spelling. No test covers it: `EverySearch.TYPED` has `../../**/x` and `./../**/x`,
+both with `..` before the first glob.
+
+Action: resolve the whole fixed part of every `**` search, e.g. in `search_disk` also raise when the
+pattern holds a `..` part anywhere before a `**` part (a typed `..` after a glob is no ordinary name), and
+add `*/../../**/x` and `src/**/../../../**/x` to `EverySearch.TYPED`. Not tried (this round may edit only
+this file).
+
+#### P3
+
+- **R5-P3-1.** `.claude/hooks/pre_tool_sensitive_path.py:609-613`, confidence 75. The check judges the path
+  as written, so a link inside the project that points out (`ln -s / l; cat l/**/x`) is judged by its
+  `realpath` when it comes before the first glob (raises), but a link met after a glob (`cat */**/x`
+  with `*` matching a link to `/`) is followed. The header records "a link inside it is followed"; I only
+  note that it covers the second shape too. Not probed with a real link.
+- **R5-P3-2.** Line 613, confidence 100. A current folder whose own path holds `*`, `?` or `[` (or is
+  `/`) makes every `**` pattern ask: `fixed` stops inside the folder path, so `start` is an ancestor of
+  `home`. It fails toward asking, so no blocker. Tests cover `/` (`test_at_the_filesystem_root_a_relative_walk_asks`)
+  but not the glob-character folder.
+- **R5-P3-3.** Process. The Evidence table and the banner at the top still describe `30bd5af6` (rows
+  "New test(s)" and "Negative cases hold" are ticked `fail`; `verify` holds the fail for `99a54a03`). The
+  Supervisor updates them after this verdict.
+
+### Acceptance Criteria at `bae825c7`
+
+| AC | Result |
+|---|---|
+| 1 | Pass. `curl "http://${HOST}${PORT}/health"`, `ls /$a$b/x`, `ls "$a$b/x"` request no `**`; `ls /$a/$b/x` asks (`...beside /*/*/x makes it too wide a pattern`); `cat $ROOT/**/package.json`, `ls /var/log/*$D*` ask, unwalked (the stub logs only in-project patterns). The sentence round 4 failed (a quoted variable before a typed `**`, behind any command) now holds |
+| 2-7 | Pass (`test_t378_guard_gaps.py`) |
+| 8 | Pass. `echo "see $x.env file"`, `cat "$F"` and `curl "http://${HOST}${PORT}/health"` silent in the probe; older suites pass |
+| 9 | Pass. `cat ${D}rts/**` and `rm -rf certs/*$x` ask |
+
+### Requirement line 3 (no call that asks on main goes silent)
+
+- By reading `30bd5af6..bae825c7`: every change is a raise before a glob call or the same glob call through
+  `search_disk`. The three former `glob.iglob` call sites (lines 555, 713, 1120) now call `search_disk`;
+  `folder_hits` passes `recursive=False` (the old call had the default `False`) and `list(islice(...))` is
+  the old result. A raise is an ask (`main()` turns each exception into one). No token is removed, no
+  literal reading changed. The one new `only_reads` line only adds segments, so it can only turn True into False.
+- `grep -n "iglob("` finds exactly one call in the hook (line 614); `os.walk` (line 969, the folder rule) is
+  bounded by its budget and is not a glob.
+- Written exceptions unchanged (two variables with no typed `*`; a `scheme://` URL). New asks (not silence):
+  `ls /usr/**/x.h`, `cat ../../**/x`, `cat $HOME/**/x`, `ls $(pwd)/**/x` now raise, as `tracks.md:816-817` says.
+- Limit: no old-hook differential in this round (see Method and limits).
+
+### Merge resolution (`b664835b`, `.claude/hooks/pre_tool_sensitive_path.py`)
+
+Reviewed by reading `folder_hits`, `only_reads`, `join_continuations` and the diff against `main`.
+- `join_continued_lines` and `command_segments` are gone (grep: no hit); `join_continuations` (T409) is the
+  one reader, used in `folder_hits` (line 1080) and `only_reads` (line 1199).
+- `folder_hits` keeps T409's two readings (`None` between them resets `wheres`), brace expansion of targets
+  and the T397 twin logic; the branch change there is the single `search_disk(where, base, recursive=False)`
+  line. This also answers round 1 P3-1 (`cd` applied twice): `wheres` resets for the joined reading.
+- `only_reads` splits the stripped text and its joined form; both must be reads. No conflict marker is left;
+  `python3 -m py_compile` passes.
+- The file compiles and the 69 tests of `test_t409_*`, `test_t377_*`, `test_t382_*`, `test_t397_*` pass.
+
+### Leads rejected
+
+- "`search_disk` raises on a relative `**` inside the project": rejected. `cat certs/**`, `ls src/**/*.ts`,
+  `cat ./**/package.json`, `cat src/../**/*.ts` ask or stay silent as before, and the stub logs the
+  in-project pattern.
+- "`next(...)` in `search_disk` can raise `StopIteration`": rejected. The `**` part matches `GLOB_CHARS`, so
+  `next` always finds it.
+- "Brace words `cat {/,/}**/zz` are walked": rejected. Brace expansions are added as tokens, not globbed
+  (silent, as on the merge base).
+- "`~/**/x` is walked": rejected. The hook globs `<cwd>/~/**/x`; the shell expansion is a recorded gap of
+  the merge base, silent there too.
+
+### Runs
+
+- Verification Command (guide) in the worktree at `bae825c7`, stub in `PYTHONPATH`:
+  `216 passed, 492 subtests passed in 37.03s`. The stub refused one pattern: `/.???`.
+- Merged-in suites: `test_t409*.py test_t377*.py test_t382*.py test_t397*.py`:
+  `69 passed, 217 subtests passed in 17.77s`.
+- Probe (`sensitive_hits`, stub), selected lines:
+  - `grep -rn TODO "$PWD"/**/*.ts` -> `ask(raise: `/**/*.ts` would search the disk outside the current folder)`
+  - `rg foo "$D"/**` -> `ask(raise: `/**` would search the disk outside the current folder)`
+  - `cat "a /"**/zz` -> `ask(raise: `/**/zz` would search the disk outside the current folder)`
+  - `ls /usr/**/x.h` -> `ask(raise: ... outside the current folder)`
+  - `curl "http://${HOST}${PORT}/health"` -> `silent`, no `**` requested
+  - `cat */../../**/x` -> `silent`, requested `<P>/*/../../**/x` (R5-P2-1)
+  - `cat "$x"` + `://*` x 12000 -> `0.57s` total, no raise
+- Real glob check, scratch tree: `['/tmp/claude-1000/s/943816240042/scratchpad/gt/outer/proj/sub/../../other/x']`
+  for `<proj>/*/../../**/x`.
+- `verify`: not filled. Full suite: not run here.
+- WITNESS: qa-expert reviewer session, 2026-12-10.
