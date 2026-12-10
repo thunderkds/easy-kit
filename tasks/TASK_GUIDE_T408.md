@@ -48,16 +48,18 @@ Code today (`.claude/hooks/pre_bash_block_unsafe_merge.py`, around line 3891-391
 - [ ] Domain terms align with `PROJECT_SPEC.md` glossary (`grill-with-docs` run if terminology was fuzzy)
 - [ ] Every Acceptance Criterion below traces to a line in the Requirement
 - [ ] All Requirement Refs exist in `PRD.md` and are fully covered by the Acceptance Criteria above
-- [ ] Decision D1 below answered by the owner (the board row says "Decide")
+- [x] Decision D1 below answered by the owner (the board row says "Decide") — owner, 2026-12-10: A
 
 > An agent must NOT start implementing until this gate is checked. If anything here is unclear,
 > STOP and ask the Supervisor (Karpathy: Think Before Coding).
 
-### Open decision for the owner
+### Decision for the owner (answered 2026-12-10)
 
 **D1 — which modes block on a missing board file.**
 - **A (recommended):** every mode but `local` (`online` and `unusable`). Follows `moments.py:10` and matches the sensitive-path hook. T162 AC 5 still holds, because AC 5 is about `local` only.
 - **B:** keep `online` only (T404 decision 21 as debated) and close T408 with a written reason.
+
+**D1 resolved = A** (owner, 2026-12-10; asked as Q70). A broken `.claude/board.json` (mode `unusable`) with no `PROJECT_KANBAN.md` blocks merge and push in every mode except `local`, with a message that names `.claude/board.json`.
 
 ---
 

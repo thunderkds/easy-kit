@@ -48,17 +48,19 @@ Code today:
 - [ ] Domain terms align with `PROJECT_SPEC.md` glossary (`grill-with-docs` run if terminology was fuzzy)
 - [ ] Every Acceptance Criterion below traces to a line in the Requirement
 - [ ] All Requirement Refs exist in `PRD.md` and are fully covered by the Acceptance Criteria above
-- [ ] Decision D1 below answered by the owner
+- [x] Decision D1 below answered by the owner — owner, 2026-12-10: A
 
 > An agent must NOT start implementing until this gate is checked. If anything here is unclear,
 > STOP and ask the Supervisor (Karpathy: Think Before Coding).
 
-### Open decision for the owner
+### Decision for the owner (answered 2026-12-10)
 
 **D1 — P2-1, the long-command second reading.** `MAX_SECOND_READING` was added in T397 to bound the cost of a second tokenising pass (T397 review P3-3).
 - **A (recommended):** keep the cost bound, but when the second reading is skipped, still add the vetoed predicted paths to the ask and the `[admin]` log without the whole-word check (the call asks anyway, so naming one more path can only make the ask more complete). Measure the time on a 4000+ character command before and after.
 - **B:** remove the limit; accept the extra time (measure it and write the number in the review).
 - **C:** keep today's limit as an accepted gap; write it in `memory/decisions.md` and narrow T397 AC 6 in its text.
+
+**D1 resolved = A** (owner, 2026-12-10; asked as Q71). Keep the 4000-character limit (`MAX_SECOND_READING`), and still name the vetoed predicted path in the ask and the `[admin]` log when the second reading is skipped.
 
 ---
 
