@@ -3741,30 +3741,34 @@ def failed_score_blockers(command, cwd):
 # source's first-parent line merged (the merge commits that the verified commit does not hold).
 #
 # A ref carries the task's commits when it shares a commit with the verified commit that nothing
-# else holds. What else holds a commit: `HEAD`; the local default branch (T401: a commit there is
-# never the task's own work); a local branch that names one other task and that the verified commit
-# holds (the task is stacked on that branch, which its own task's rules judge). For a merged side these are: the merge's first parent,
-# the first-parent line of the local default branch (the default branch merged into the pushed
-# branch), and the other tasks' branches. A side that is an older part of the verified commit is not
-# judged once the pushed ref holds the verified commit itself.
+# else holds. What else holds a commit: `HEAD`, and the local default branch (T401: a commit there is
+# never the task's own work). For a merged side these are: the merge's first parent, and the
+# first-parent line of the local default branch (the default branch merged into the pushed branch).
+# A side that is an older part of the verified commit is not judged once the pushed ref holds the
+# verified commit itself.
 #
 # A ref that carries the task's commits passes only when it is the verified code of a waiting task
 # (`same_code`: that commit, or later commits that change only the task's report or its closed-out
-# board row). So two stacked waiting tasks each merge their own verified code.
+# board row). So two stacked waiting tasks each merge their own verified code. A branch below a
+# waiting task that is not itself a waiting task's verified code is an older part: the waiting
+# task's verified code goes in first (review round 2: a branch name is no proof of whose work it is).
 #
 # It only adds refusals, and only for a ref it can read: a ref that resolves and a git read that then
 # fails is a refusal. After another git write in the same command `HEAD` is not trusted.
 #
-# Cost: one `git merge-base` for each ref or merged side and each waiting task; for a push also one
-# `git rev-list` for each waiting task and one for the default branch's first-parent line.
+# Cost: one `git merge-base` for each ref and each waiting task. For a push, one `git rev-list` for
+# each waiting task lists every commit the pushed ref holds and the verified commit does not; a
+# merged side that enters the verified commit's history only where the first parent does (or on the
+# default branch's first-parent line) is cleared from that list with no further git call.
 #
 # Known limits, all judged as before T389: a command this resolver does not read (`bash -c`, a push
-# flag that hides the refspec, no directory), a merge that names no ref, a ref that does not resolve
-# yet or that an earlier write in the same command makes or moves (the Debate of 2026-12-10); a
-# branch named after another task that holds the commits; commits that reach the default branch with
-# no merge commit (a fast-forward made outside this gate, `git rebase`, a cherry-pick, a squash); a
-# task already moved to Done; what a `git pull` from a remote or a path, or a `gh` merge, brings in;
-# a merge commit that the verified commit itself holds.
+# with no refspec word and a flag that is not read, no directory), a merge that names no ref, a ref
+# that does not resolve yet or that an earlier write in the same command makes or moves (the Debate
+# of 2026-12-10); commits on top of the verified commit once the default branch holds the verified
+# commit; commits that reach the default branch with no merge commit (a fast-forward made outside
+# this gate, `git rebase`, a cherry-pick, a squash); a task already moved to Done; what a `git pull`
+# from a remote or a path, or a `gh` merge, brings in; a merge commit that the verified commit itself
+# holds.
 PUSH_EVERY_BRANCH = frozenset({"--all", "--mirror"})
 
 
@@ -3789,16 +3793,7 @@ def _lines_of(where, what, *args):
     return done.stdout.splitlines()
 
 
-def _branches_below(where, tid, sha, id_regex):
-    """The local branches that name exactly one task, not `tid`, and that the verified commit `sha`
-    holds: `tid` is stacked on them. A branch on top of the task is not one."""
-    names = _lines_of(where, "the local branches", "for-each-ref", "--format=%(refname)", "refs/heads")
-    return [name for name in names if _ref_task_id(name, id_regex) not in (None, tid.upper())
-            and _is_ancestor(where, name, sha)]
-
-
-def _carries_unverified(where, tip, heads, passes, id_regex, tasks=None, line=frozenset(),
-                        source=None):
+def _carries_unverified(where, tip, heads, passes, tasks=None, line=frozenset(), source=None):
     """`[(task ID, verified commit)]` for each task of `tasks` (all of `passes` by default) whose
     commits `tip` carries, when `tip` is no waiting task's verified code. `heads` and the commits of
     `line` already hold the target's work. `source` is the pushed commit that merged the side `tip`.
@@ -3815,34 +3810,53 @@ def _carries_unverified(where, tip, heads, passes, id_regex, tasks=None, line=fr
             continue
         if source and _is_ancestor(where, tip, sha) and _is_ancestor(where, sha, source):
             continue  # an older part, and the pushed ref holds the verified commit itself
-        below = _branches_below(where, tid, sha, id_regex)
-        if any(not any(_is_ancestor(where, base, head) for head in below) for base in loose):
-            found.append((tid, sha))
+        found.append((tid, sha))
     if found and any(same_code(where, tid, sha, tip, rel, closed_out=closed_out)
                      for tid, (sha, rel, closed_out) in passes.items()):
         return []
     return found
 
 
-def _merged_sides(where, source, sha):
-    """`[(merge commit, first parent, [merged sides])]` for each merge commit on the first-parent line
-    of `source` that the verified commit `sha` does not hold. Raises `MergedRefUnread`."""
-    rows = _lines_of(where, f"`git rev-list` of {source[:12]}", "rev-list", "--first-parent",
-                     "--merges", "--parents", source, "--not", sha)
-    return [(words[0], words[1], words[2:]) for words in map(str.split, rows) if len(words) > 2]
+def _merged_sides(where, source, sha, line):
+    """`[(merge commit, first parent, merged side)]` to judge: each side of each merge commit on the
+    first-parent line of `source` that the verified commit `sha` does not hold, less the sides that
+    one `git rev-list` already clears. That call lists the commits `source` holds and `sha` does not.
+    A side enters the history of `sha` at the listed commits' parents that are not listed; when the
+    merge's first parent enters at each of them too, or it is on `line`, the side shares nothing more
+    with `sha` than what was already there. Raises `MergedRefUnread`."""
+    rows = [row.split() for row in _lines_of(
+        where, f"`git rev-list` of {source[:12]}", "rev-list", "--topo-order", "--parents", source,
+        "--not", sha)]
+    parents = {row[0]: row[1:] for row in rows}
+    enters = {}
+    for row in reversed(rows):  # parents before children
+        enters[row[0]] = frozenset().union(*(enters.get(parent, {parent}) for parent in row[1:]))
+    found, commit = [], source
+    while commit in parents and parents[commit]:
+        first, sides = parents[commit][0], parents[commit][1:]
+        found.extend((commit, first, side) for side in sides
+                     if not enters.get(side, {side}) <= enters.get(first, {first}) | line)
+        commit = first
+    return found
 
 
 def _default_push_sources(rest, where, main):
     """The source refs of `git push <rest>` that write the default branch `main`, as far as they can
-    be read: `_push_default_sources`, any `<src>:<main>` word, and `main` itself for `--all`."""
+    be read, whatever the flags: `_push_default_sources`; a `<src>:<main>` word; a word that is
+    `main` (or `HEAD` while `main` is checked out); and `main` for `--all`, `--mirror`, or a push
+    from `main` with no refspec word."""
     sources = [source for _, source in _push_default_sources(rest, where) or []]
     if main:
-        for word in rest:
-            source, colon, target = word.lstrip("+").partition(":")
-            if (colon and source and not word.startswith("-")
-                    and target in (main, f"refs/heads/{main}", f"heads/{main}")):
+        names = (main, f"refs/heads/{main}", f"heads/{main}")
+        words = [word.lstrip("+") for word in rest if not word.startswith("-")]
+        on_main = _current_branch(where) == main
+        for word in words:
+            source, colon, target = word.partition(":")
+            if colon and source and not source.startswith("-") and target in names:
                 sources.append(source)
-        if PUSH_EVERY_BRANCH & set(rest):
+            elif not colon and (word in names or (word == "HEAD" and on_main)):
+                sources.append(f"refs/heads/{main}")
+        if PUSH_EVERY_BRANCH & set(rest) or (on_main and len(words) < 2):
             sources.append(f"refs/heads/{main}")
     return list(dict.fromkeys(sources))
 
@@ -3863,7 +3877,6 @@ def merged_ref_blockers(command, cwd, passes):
         actions = _git_actions(command, cwd) if passes else None
         if not actions:
             return []
-        id_regex = re.compile(task_id_pattern(ROOT, bounded=True), re.IGNORECASE)
         main = _main_branch()
         default = [f"refs/heads/{main}"] if main else []
         found, head = [], ["HEAD"]
@@ -3882,28 +3895,29 @@ def merged_ref_blockers(command, cwd, passes):
                 # As in the T400 check: an option value may come before the `.`.
                 refs = [w for w in words[words.index(".") + 1:] if w] if "." in words else []
             elif verb == "push":
-                line = None
+                line, judged = None, set()
                 for source in _default_push_sources(rest, where, main):
                     tip = _incoming_commit(where, source)
-                    if tip is None:
+                    if tip is None or tip in judged:  # `main` and `refs/heads/main` are one commit
                         continue
+                    judged.add(tip)
                     found.extend(_merged_ref_line(tid, source, sha) for tid, sha in
-                                 _carries_unverified(where, tip, default, passes, id_regex))
+                                 _carries_unverified(where, tip, default, passes))
                     if line is None:
                         line = frozenset(_lines_of(where, "the default branch", "rev-list",
                                                    "--first-parent", default[0])) if default else frozenset()
                     for tid in sorted(passes):
-                        for merge, first, sides in _merged_sides(where, tip, passes[tid][0]):
+                        for merge, first, side in _merged_sides(where, tip, passes[tid][0], line):
                             found.extend(
                                 _merged_ref_line(tid, f"{side[:12]} (merged into {source} by "
                                                  f"{merge[:12]})", sha)
-                                for side in sides for _, sha in _carries_unverified(
-                                    where, side, [first], passes, id_regex, [tid], line, tip))
+                                for _, sha in _carries_unverified(
+                                    where, side, [first], passes, [tid], line, tip))
             for ref in refs:
                 tip = _incoming_commit(where, ref)
                 if tip is not None:
                     found.extend(_merged_ref_line(tid, ref, sha) for tid, sha in
-                                 _carries_unverified(where, tip, heads, passes, id_regex))
+                                 _carries_unverified(where, tip, heads, passes))
         return list(dict.fromkeys(found))
     except MergedRefUnread as exc:
         return [f"cannot read {exc}, so it cannot be compared with the verified code of "

@@ -282,17 +282,18 @@ def stacked_on_a_lower_branch(gate, lower):
     return fx, verified
 
 
-def test_p1_1_the_lower_branch_of_a_stacked_task_merges_and_pushes(gate):
-    fx, _ = stacked_on_a_lower_branch(gate, "feat/t777-lower")
-    assert t210.reason(MERGE + " feat/t777-lower", fx.main) is None
-    merged_outside_the_gate(fx, "feat/t777-lower")
-    assert t210.reason(PUSH + " origin main", fx.main) is None
-
-
-def test_p1_1_a_lower_branch_that_names_no_task_is_still_an_older_part(gate):
-    fx, verified = stacked_on_a_lower_branch(gate, "chore/lower")
-    text = t210.reason(MERGE + " chore/lower", fx.main)
+@pytest.mark.parametrize("lower", ["feat/t777-lower", "chore/lower"])
+def test_p1_1_a_lower_branch_is_an_older_part_until_the_verified_code_is_in(gate, lower):
+    """Round 2: a branch name is no proof of whose work it is, so the lower branch of a stacked
+    task is refused; the task's verified code, which holds it, merges first."""
+    fx, verified = stacked_on_a_lower_branch(gate, lower)
+    text = t210.reason(MERGE + " " + lower, fx.main)
     assert refused_for_t900(text) and verified[:8] in text
+    git(fx.main, "branch", "feat/unnamed", "feat/t900-x")
+    assert t210.reason(MERGE + " feat/unnamed", fx.main) is None
+    merged_outside_the_gate(fx, lower)
+    merged_outside_the_gate(fx, "feat/unnamed")
+    assert t210.reason(PUSH + " origin main", fx.main) is None
 
 
 def test_p1_1_an_older_part_is_not_judged_once_the_verified_code_is_pushed_with_it(gate):
@@ -410,3 +411,139 @@ def test_edge_a_side_cut_from_a_commit_the_first_parent_holds_is_not_the_tasks_w
     commit_code(path, "c.txt")
     merged_outside_the_gate(fx, "chore/c")
     assert t210.reason(PUSH + " origin main", fx.main) is None
+
+
+# --- Review round 2 (2026-12-10) ----------------------------------------------
+
+@pytest.mark.parametrize("name", ["feat/t999-x", "x-t012"])
+@pytest.mark.parametrize("how", ["merge", "pull", "push"])
+def test_r2_a_branch_named_after_another_task_lifts_nothing(gate, name, how):
+    fx, first, verified = verified_task(gate)
+    one_past(fx)
+    git(fx.main, "branch", name, "feat/t900-x")
+    git(fx.main, "branch", name + "-old", first)
+    command = {"merge": MERGE + " sneaky", "pull": PULL + " . sneaky",
+               "push": PUSH + " origin sneaky:main"}[how]
+    text = t210.reason(command, fx.main)
+    assert refused_for_t900(text) and verified[:8] in text
+    assert refused_for_t900(t210.reason(MERGE + " " + first, fx.main))
+
+
+@pytest.mark.parametrize("command", [
+    PUSH + " --atomic origin main",
+    PUSH + " --follow-tags origin main",
+    PUSH + " -o ci.skip origin main",
+    PUSH + " --force-with-lease=main:abc origin main",
+    PUSH + " --prune origin HEAD",
+    PUSH + " --tags",
+    PUSH + " --mirror origin",
+    PUSH + " origin +main",
+], ids=["atomic", "follow-tags", "option-value", "lease", "head", "no-refspec", "mirror", "plus"])
+def test_r2_a_push_of_main_is_judged_whatever_the_flags(gate, command):
+    fx, first, verified = verified_task(gate)
+    merged_outside_the_gate(fx, first)
+    text = t210.reason(command, fx.main)
+    assert refused_for_t900(text) and verified[:8] in text
+
+
+def test_r2_a_plus_refspec_is_read(gate):
+    fx, _, verified = verified_task(gate)
+    one_past(fx)
+    text = t210.reason(PUSH + " --atomic origin +sneaky:main", fx.main)
+    assert refused_for_t900(text) and verified[:8] in text
+
+
+def test_r2_every_waiting_task_is_judged(gate, monkeypatch):
+    fx = both_waiting(gate)
+    path = second_task(fx, monkeypatch)
+    verified = git(path, "rev-parse", "HEAD")
+    merged_outside_the_gate(fx, "feat/t900-x")  # T900, judged first, now carries nothing
+    past = os.path.join(fx.root, "wt-past-t901")
+    git(fx.main, "worktree", "add", "-q", "-b", "unnamed", past, "feat/t901-y")
+    commit_code(past, "past-t901.txt")
+    text = t210.reason(MERGE + " unnamed", fx.main)
+    assert "T901: unnamed brings in commits of the task" in text and verified[:8] in text
+
+
+@pytest.mark.parametrize("failing", ["none", "status"])
+def test_r2_a_failed_history_read_of_a_push_refuses(gate, monkeypatch, failing):
+    fx, _, _ = verified_task(gate)
+    real = t210.merge_gate._git
+
+    def broken(where, *args):
+        done = real(where, *args)
+        if args[:2] == ("rev-list", "--topo-order"):
+            if failing == "none":
+                return None
+            done.returncode = 128
+        return done
+    monkeypatch.setattr(t210.merge_gate, "_git", broken)
+    text = t210.reason(PUSH + " origin main", fx.main)
+    assert refused_for_t900(text) and "cannot read `git rev-list`" in text
+
+
+def test_r2_a_merge_base_that_ends_in_an_error_refuses(gate, monkeypatch):
+    fx, _, _ = verified_task(gate)
+    git(fx.main, "branch", "chore/other", "main")
+    real = t210.merge_gate._git
+
+    def broken(where, *args):
+        done = real(where, *args)
+        if args[:2] == ("merge-base", "--all"):
+            done.returncode = 128
+        return done
+    monkeypatch.setattr(t210.merge_gate, "_git", broken)
+    text = t210.reason(MERGE + " chore/other", fx.main)
+    assert refused_for_t900(text) and "cannot read `git merge-base`" in text
+
+
+def test_r2_the_check_reads_git_offline(gate, monkeypatch):
+    fx, _, _ = verified_task(gate)
+    git(fx.main, "branch", "chore/other", "main")
+    seen, real = [], t210.merge_gate._carries_unverified
+
+    def spy(*args, **kwargs):
+        seen.append(t210.merge_gate.OFFLINE)
+        return real(*args, **kwargs)
+    monkeypatch.setattr(t210.merge_gate, "_carries_unverified", spy)
+    assert t210.reason(MERGE + " chore/other", fx.main) is None
+    assert seen == [True] and t210.merge_gate.OFFLINE is False
+
+
+def test_r2_only_the_first_parent_line_of_the_pushed_ref_is_judged(gate):
+    """A merge commit inside a merged side is that side's own history, not a merge into main: the
+    verified code of T900, itself holding a merge of an older part, still pushes."""
+    fx = gate(t210.kanban(ready=("T900",)))
+    first = commit_code(fx.wt, "first.txt")
+    path = os.path.join(fx.root, "wt-part")
+    git(fx.main, "worktree", "add", "-q", "-b", "chore/part", path, first)
+    commit_code(fx.wt, "second.txt")
+    commit_code(path, "part.txt")
+    git(fx.wt, "merge", "-q", "-m", "part in", "chore/part")
+    pass_row(fx, fx.wt)
+    commit_code(fx.main, "on-main.txt")
+    merged_outside_the_gate(fx, "feat/t900-x")
+    assert t210.reason(PUSH + " origin main", fx.main) is None
+
+
+def test_r2_a_push_of_many_clean_merges_costs_no_git_call_for_each(gate, monkeypatch):
+    fx, _, _ = verified_task(gate)
+    for number in range(6):
+        path = os.path.join(fx.root, f"wt-c{number}")
+        git(fx.main, "worktree", "add", "-q", "-b", f"chore/c{number}", path, "main")
+        commit_code(path, f"c{number}.txt")
+        merged_outside_the_gate(fx, f"chore/c{number}")
+    calls, real = [], t210.merge_gate._git
+    monkeypatch.setattr(t210.merge_gate, "_git", lambda where, *args: (
+        calls.append(args[:2]), real(where, *args))[1])
+    assert t210.reason(PUSH + " origin main", fx.main) is None
+    # One for the pushed ref, never one for each of the six merge commits.
+    assert calls.count(("merge-base", "--all")) == 1, calls
+
+
+@pytest.mark.parametrize("flag", ["--all", "--mirror"])
+def test_r2_a_push_of_every_branch_from_another_checkout_judges_main(gate, flag):
+    fx, first, verified = verified_task(gate)
+    merged_outside_the_gate(fx, first)
+    text = t210.reason(f"{PUSH} {flag} origin", fx.wt)  # `feat/t900-x` is checked out here
+    assert refused_for_t900(text) and verified[:8] in text
