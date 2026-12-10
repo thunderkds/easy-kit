@@ -49,6 +49,13 @@ class Ac1Ac2ContinuationBeforeTheFolder(LocalHookTest):
                              "echo hi;# \\\nmv config gone"), "config")
         self.assert_all_ask(("echo a#b \\\n; rm -r config",), "config")  # `a#b` starts no comment
 
+    def test_ac2_an_escaped_quote_cannot_hide_a_comment_from_the_join(self):
+        # Security review round 2: the quote stripper pairs `\"` with a later quote and removes the
+        # `#`; bash keeps the comment, ends it at the newline and runs `rm` (asked on main)
+        self.assert_all_ask(('echo \\" #" \\\nrm -rf config', 'echo "a\\"b" #" \\\nrm -rf config',
+                             "echo \\' #' \\\nrm -rf config", 'grep x \\" #" \\\nrm -rf config'),
+                            "config")
+
 
 @unittest.skipUnless(hasattr(os, "symlink"), "needs symlinks")
 class Ac3LinkInsideBraces(LocalHookTest):
@@ -58,6 +65,12 @@ class Ac3LinkInsideBraces(LocalHookTest):
         self.link("lkreal", "real")
         self.assert_all_ask(("rm -rf lkreal", "rm -rf {lkreal,fine}", "rm -rf {fine,lkreal}"),
                             "secrets")
+
+    def test_ac3_a_quoted_or_escaped_brace_folder_is_still_walked(self):
+        # Security review round 2: bash does not expand these; it removes the folder named `{q,x}`
+        self.write_file("{q,x}/.env")
+        self.assert_all_ask(('rm -rf "{q,x}"', "rm -rf '{q,x}'", "rm -rf \\{q,x\\}",
+                             "find \\{q,x} -delete"), "{q,x}")
 
 
 class Ac4LongCommandNamesThePredictedPath(LocalHookTest):

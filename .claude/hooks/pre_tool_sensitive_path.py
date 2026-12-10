@@ -88,8 +88,9 @@ piece before a `:` or `=` ends in `.` or `..` is also read whole (`infra/..:main
 `infra/`); one tree reached twice (a link and its target) is walked once; and the ask and the `[admin]` log name every
 path, a vetoed predicted one included. Over `MAX_SECOND_READING` characters, with another hit
 already asking, the command is not read a second time and every predicted path is named unread
-(T409). Since T409 a folder call also reads its folder after a `\\` line continuation, and expands
-a `{a,b}` brace argument before the walk (`rm -rf {link,other}`).
+(T409). Since T409 a folder call is read twice, split at each newline and with each `\\` line
+continuation joined (not after a comment), and both readings count; a `{a,b}` brace argument is
+walked as written and as each expansion (`rm -rf {link,other}`, `rm -rf "{q,x}"`).
 
 Words (T375): a word that holds a quote, a backslash or `$'…'` is also read as the shell reads it
 (`sens''itive-paths.txt`, `sensitive-pa\ths.txt`, `-d$'elete'`). A part the shell still builds
@@ -960,11 +961,19 @@ def folder_hits(command, cwd, roots, patterns):
     that holds a sensitive path. A folder under neither root is skipped (a sibling worktree). A
     `cd`/`pushd` segment moves the folder later segments resolve against."""
     text = strip_quoted_spans(strip_heredoc_bodies(command))
-    # T409: the shell drops a `\` line continuation before it ends a command at the newline; quoted
-    # spans and heredoc bodies are gone already, and an escaped `\\` before the newline still ends it
-    text = join_continuations(text)
+    # T409: the shell drops a `\` line continuation before it ends a command at the newline. The text
+    # is read twice, split and joined, and both readings count: the quote stripper can misread a
+    # comment (`echo \" #" \`), so the joined reading may only add asks (security review round 2).
+    # `None` between the readings starts the second one from the cwd again.
+    joined = join_continuations(text)
+    segments = SEGMENT_BOUNDARY_PATTERN.split(text)
+    if joined != text:
+        segments += [None] + SEGMENT_BOUNDARY_PATTERN.split(joined)
     hits, wheres, budget, walked = [], [cwd], [_walk_cap()], set()
-    for segment in SEGMENT_BOUNDARY_PATTERN.split(text):
+    for segment in segments:
+        if segment is None:
+            wheres = [cwd]
+            continue
         # the shell drops quotes and backslashes inside a word too (`-de''lete` is `-delete`, T371)
         words = _plain_words(segment, shell_word)
         readings = [_segment_command(words)]
@@ -989,9 +998,10 @@ def folder_hits(command, cwd, roots, patterns):
                         raise ValueError(f"the command changes folder into more than {MAX_CD_FOLDERS} "
                                          "possible folders")
         targets = [a for v, rest in readings if v in FOLDER_VERBS for a in _folder_arguments(v, rest)]
-        # T409: `rm -rf {lkreal,fine}` acts on each expansion
+        # T409: `rm -rf {lkreal,fine}` acts on each expansion; the word as written stays too, since a
+        # quoted or escaped brace is not expanded (`rm -rf "{q,x}"`, security review round 2)
         targets = [e for a in targets
-                   for e in (capped_brace_expansion(a) if BRACE_PATTERN.search(a) else [a])]
+                   for e in [a] + (capped_brace_expansion(a) if BRACE_PATTERN.search(a) else [])]
         for arg, where in dict.fromkeys((a, w) for a in targets for w in wheres):
             # each (argument, folder) once: both readings and every `cd` folder share the budget
             base = os.path.join(where, os.path.expanduser(arg))
