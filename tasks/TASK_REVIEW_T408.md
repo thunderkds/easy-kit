@@ -42,14 +42,52 @@
 |-------|--------|------------------------|
 | **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_board_untrack_kanban.py`: `test_unusable_board_json_missing_board_blocks` (2 params), `test_unusable_board_json_does_not_block_other_commands`. Verification command: `66 passed in 6.94s` |
 | Verification command run | ☑ pass | `python3 -m pytest tests/test_board_untrack_kanban.py .claude/hooks/tests/test_merge_gate_my_tasks.py tests/test_pull_moments.py -q` -> `66 passed in 6.94s` |
+| Verification command run (round 2) | ☑ pass | Same command at `23d72484` -> `66 passed in 7.09s` |
 | Negative cases hold | ☑ pass | Red run against the prior hook (`git show main:.claude/hooks/pre_bash_block_unsafe_merge.py` copied over the file, then restored; `git diff --stat` showed `1 file changed, 5 insertions(+), 10 deletions(-)` while swapped): `FAILED ...test_unusable_board_json_missing_board_blocks[git push origin main]`, `[git merge fix/t900-x]` -> `2 failed, 1 passed, 36 deselected`. Hook restored, `git status --short` empty |
 | verify | ☐ pass / ☐ fail / ☐ N/A | left for the auto verify hook |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | Reviewed: the diff, the `FileNotFoundError` branch, `board_mode`, the guard allowlist, a grep of tracked files for the old comment and message text. Skipped: `pre_tool_sensitive_path.py` (out of scope, T409) |
-| Full smoke suite still green (no regression) | ☑ fail | `python3 -m pytest -q` -> `3 failed, 2887 passed, 6 subtests passed in 180.51s`. Failed: `tests/test_auto_mode.py::test_ac4_merge_gate_file_is_unchanged`, `tests/test_t341_gate1_doctrine.py::test_ac7_every_gate_commit_since_the_base_names_an_authorised_task` (both from P1-1, caused by this commit), `tests/test_t356_middle_track.py::test_ac6_no_hook_or_settings_change` (P3-1, any hook edit; baseline on `main` not run) |
+| Full smoke suite still green (no regression) | ☑ pass | Round 2 at `23d72484`: `python3 -m pytest -q -p no:cacheprovider tests .claude/hooks/tests` -> `4 failed, 9700 passed, 7 skipped, 679 subtests passed in 688.26s`. Failed: `tests/test_t356_middle_track.py::test_ac6_no_hook_or_settings_change` and `.claude/hooks/tests/test_t324_test_run_not_work.py::test_ac3_the_merge_gate_is_byte_identical_to_main` (both compare the hook with `main`, so any branch that edits the gate fails them: branch artifacts, P3-1); `.claude/hooks/tests/test_agent_guide_dedup.py::test_ac5_ac10_out_of_scope_files_are_byte_identical_to_the_baseline[AGENTS.md-ea6ed03e]` and `.claude/hooks/tests/test_kanban_section_parsing.py::test_find_kanban_section_on_real_current_board` (the guide's 2 known `main` failures; both also fail on a `git archive main` copy, and this branch does not touch `AGENTS.md`). The 2 round 1 pin tests (`test_ac4_merge_gate_file_is_unchanged`, `test_ac7_every_gate_commit_since_the_base_names_an_authorised_task`) now pass |
 | **Companion score (easy-verifier)** | ☑ N/A | not run in this review spawn |
 | **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | no UI component |
 | **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | no UI component |
 | **UI: Responsiveness at target viewports** | ☑ N/A | no UI component |
+
+---
+
+## Review round 2
+
+Reviewer: qa-expert, fresh context, 2026-12-10, commit `23d7248462651f32c549aa4be32da3fc631d2406` (diff `main...23d72484`; round 1 was `0c69cea5`). The `Skill` tool is not available in this spawn: `code-review` and `security-review` were applied by hand.
+
+### Verdict: PASS (no P0, P1 or P2; two P3)
+
+### Findings
+
+- **P1-1 (round 1) is closed.** `23d72484` adds `"T408"` and a `#   T408 —` comment to `AUTHORISED_TASKS` in `.claude/hooks/tests/merge_gate_guard.py:188-194`, and repoints the tuple pin in `.claude/hooks/tests/test_merge_gate_guard.py:138-143`. The comment names the rule T408 owns and the owner's sign-off (Q75). `tests/test_auto_mode.py`, `tests/test_t341_gate1_doctrine.py` and `.claude/hooks/tests/test_merge_gate_guard.py` all pass (`185 passed` together with the T356 file, 1 expected failure, see P3-1).
+- **Round 2 code change (`b9853ac1`) is correct.** The `unusable` message now reads `... fix .claude/board.json, then retry (removing it switches the project to local mode and turns off this check: that is the user's decision, not a fix)`. AC 2 still holds (names `.claude/board.json` and `cannot be read`). The test pins the new text (`fix .claude/board.json, then retry`, `the user's decision, not a fix`) and the no-pull marker. The `online` message is byte-identical to the old text.
+- **P3-1 — two branch-artifact tests fail by design:** `tests/test_t356_middle_track.py::test_ac6_no_hook_or_settings_change` and `.claude/hooks/tests/test_t324_test_run_not_work.py::test_ac3_the_merge_gate_is_byte_identical_to_main`. Both diff the gate or `.claude/hooks` against `main` (merge-base is `main` itself, `df8ee783`), so they fail for any branch that edits the gate. They are not a logic defect of T408; the Supervisor should expect them red until the branch is merged.
+- **P3-2 — the commit subject `block message names no bypass` is slightly stronger than the text.** The message does mention removal of `.claude/board.json`, but frames it as the user's decision and not a fix. Debate decision 2 chose this wording on purpose; it is only a note so the owner reads the real text. Residual: an agent reading the message can still learn that deleting the file turns the check off. That bypass exists in `local` mode by T162 AC 5 and by D1 = A, and is not new.
+- Stale text: grep of `docs/`, `site/` and `.claude/hooks/lib` finds no text that says a missing board blocks only `online`. `moments.py:9-10` stays true.
+
+### Code review (by hand)
+
+Surgical (one branch, one message, one allowlist entry, tests). Matches D1 = A and the guide's Approach; the one deviation from the guide's wording (decision 2) keeps every AC. No new abstraction. Tests are real checks: `unusable_project` swaps `board_sync.py` for a marker script, and the round 1 red run on the old hook still holds (the hook branch logic is unchanged since `0c69cea5`, only the message text).
+
+### Security review (by hand, Risk High)
+
+The change only tightens a gate and now gives a message with no instruction to bypass. Reason strings are constants (no interpolation, no injection into the hook JSON). `unusable` starts no subprocess (`pull_cache` runs only for `online`; the marker test shows it). The allowlist edit widens what may change the gate file by one task, with the owner's recorded sign-off, and does not change gate logic. Residual (out of scope, unchanged from round 1): a valid `board.json` with no `board` key reads as `local` and allows, by T162 AC 5 and D1.
+
+### Acceptance Criteria trace (round 2)
+
+| AC | Check | Result |
+|----|-------|--------|
+| 1 | `test_unusable_board_json_missing_board_blocks[git push origin main]`, `[git merge fix/t900-x]` | pass |
+| 2 | same test: `.claude/board.json`, `cannot be read`, `fix .claude/board.json, then retry` in the reason | pass |
+| 3 | `test_local_missing_board_still_allows` | pass |
+| 4 | existing T162 online tests, unchanged | pass |
+| 5 | `test_unusable_board_json_does_not_block_other_commands` | pass |
+| 6 | marker file `scripts/pulled` absent | pass |
+
+The `verify` row stays empty (the auto verify hook writes it). The Supervisor must still resolve the worktree lookup noted under `## Auto decisions` before the auto verify run can count this worktree's test runs.
 
 ---
 
