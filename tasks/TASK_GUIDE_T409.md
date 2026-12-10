@@ -67,8 +67,7 @@ Code today:
 ## Dependencies & Reachability
 
 **Depends on**: T397 (Done)
-
-T397 is merged as `640a7ed3`; this task builds on its `MAX_SECOND_READING` and link-twin code.
+**Base**: T397 is merged as `640a7ed3`; this task builds on its `MAX_SECOND_READING` and link-twin code.
 
 **Entry point**: `folder_hits` and the `MAX_SECOND_READING` check in `.claude/hooks/pre_tool_sensitive_path.py` (PreToolUse hook on Bash, Edit, Write)
 
