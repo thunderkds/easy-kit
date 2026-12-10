@@ -3776,7 +3776,9 @@ def failed_score_blockers(command, cwd):
 # refspec word and a flag that is not read, no directory), a merge that names no ref, a ref word that
 # `rev-parse <word>^{commit}` does not resolve (`:/text`), a glob refspec (`refs/heads/*:refs/heads/*`,
 # `:`), a ref that does not resolve yet or that an earlier write in the same command makes or moves
-# (the Debate of 2026-12-10); the default branch moved by `git branch -f`, `git update-ref` or `git reset` and
+# (the Debate of 2026-12-10); a second pass row of the same task (the first one read counts); a
+# checked-out branch git cannot name (a plain `HEAD` word or a push with no refspec word then judges
+# no default branch); the default branch moved by `git branch -f`, `git update-ref` or `git reset` and
 # then pushed; commits on top of the verified commit once the default branch holds the verified
 # commit; commits that reach the default branch with no merge commit (a fast-forward made outside
 # this gate, `git rebase`, a cherry-pick, a squash); a task already moved to Done; what a `git pull`

@@ -673,3 +673,48 @@ def test_r4_limit_main_fast_forwarded_past_the_tasks_fork_point(gate):
     assert refused_for_t900(text) and verified[:8] in text
     merged_outside_the_gate(fx, "feat/t900-x")
     assert t210.reason(PUSH + " origin main", fx.main) is None
+
+
+# --- Review round 5 (2026-12-10) ----------------------------------------------
+
+@pytest.mark.parametrize("closed_out", [True, False])
+def test_r5_the_cover_reads_the_passes_own_close_out_rule(gate, monkeypatch, closed_out):
+    """A hook pass may cover a later commit that moved the board row (T410); the user's own
+    `/verify` pass may not (`closed_out=False`). The cover hands each pass's own rule to `same_code`."""
+    fx, _, verified = verified_task(gate)
+    past = one_past(fx)
+    seen = []
+    monkeypatch.setattr(t210.merge_gate, "same_code", lambda *args, **kwargs: (
+        seen.append(kwargs.get("closed_out")), True)[1])
+    found = t210.merge_gate._carries_unverified(
+        fx.main, past, [], {"T900": (verified, "tasks/TASK_REVIEW_T900.md", closed_out)})
+    assert found == [] and seen == [closed_out]
+
+
+def test_r5_head_holds_what_the_task_branch_already_has(gate):
+    """From the task's own worktree an older commit of the task is already in `HEAD`."""
+    fx, first, _ = verified_task(gate)
+    git(fx.main, "branch", "older", first)
+    assert t210.reason(MERGE + " older", fx.wt) is None
+    assert t210.reason(PULL + " . older", fx.wt) is None
+
+
+def older_part_on_main(gate):
+    fx, first, _ = verified_task(gate)
+    pass_row(fx, fx.wt, commit=True)
+    fx.reviewed(git(fx.wt, "rev-parse", "HEAD"))
+    merged_outside_the_gate(fx, first)  # a push of main would now be refused
+    return fx
+
+
+@pytest.mark.parametrize("command", [PUSH + " origin", PUSH, PUSH + " --atomic origin"])
+def test_r5_a_push_with_no_refspec_judges_main_only_from_main(gate, command):
+    fx = older_part_on_main(gate)
+    assert t210.reason(command, fx.wt) is None  # pushes `feat/t900-x`, not main
+    assert refused_for_t900(t210.reason(command, fx.main))
+
+
+def test_r5_a_push_that_names_another_branch_from_main_does_not_judge_main(gate):
+    fx = older_part_on_main(gate)
+    git(fx.main, "branch", "chore/other", "main~1")
+    assert t210.reason(PUSH + " origin chore/other", fx.main) is None
