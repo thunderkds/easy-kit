@@ -65,7 +65,8 @@ Code today (`.claude/hooks/pre_bash_block_unsafe_merge.py`, around line 3891-391
 
 ## Dependencies & Reachability
 
-**Depends on**: T404 — merged (Done); its decision 21 and the T162 tests in `tests/test_board_untrack_kanban.py` are the base.
+**Depends on**: T404 (Done)
+T404 is merged; its decision 21 and the T162 tests in `tests/test_board_untrack_kanban.py` are the base.
 
 **Entry point**: `pre_bash_block_unsafe_merge.py` (PreToolUse Bash hook; the `FileNotFoundError` branch after `mode = board_mode(ROOT)`)
 
