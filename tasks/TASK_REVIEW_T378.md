@@ -302,6 +302,7 @@ Not done: merge (admin: after the auto verify pass); auto verify: not started fo
 
 ---
 Paused: auto-mode check failed — Risk High, but no decision was DEBATED with 3 Advocates; extended track, but the trace has no `code-review` Skill call (Stage 4 runs in auto mode); Risk High, but the trace has no `security-review` Skill call [report 8c3be9bcbdc1]
+Paused: auto-mode check failed — Risk High, but no decision was DEBATED with 3 Advocates; 1 `DEBATED` line(s) need ≥3 Advocate `Agent` calls (description `Advocate <n>:` and a prompt starting `Using the repo, answer alone:`); the trace has 0 [report 886f90b3a54e]
 
 ## Evidence
 
