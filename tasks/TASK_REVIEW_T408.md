@@ -1,0 +1,64 @@
+# TASK_REVIEW — T408: Merge gate blocks a missing board file when `.claude/board.json` is unusable
+
+> Sibling of `tasks/TASK_GUIDE_T408.md`. Reviewer: fresh-context spawn, Stage 4, commit `0c69cea566adf8c4540ca9fe4c3c5752225ba7f0` (diff `main...0c69cea5`).
+
+## Verdict: FAIL (one P1: the change breaks 2 pin tests; the fix itself is correct)
+
+### Findings
+
+- **P1-1 — the commit is not on the merge-gate allowlist, so 2 pin tests go red.** `.claude/hooks/tests/merge_gate_guard.py:188-191` (`AUTHORISED_TASKS`) does not list `T408`. The guide's own "Pre-existing pin tests" row named `test_merge_gate_guard.py`. Full suite on this commit: `tests/test_auto_mode.py::test_ac4_merge_gate_file_is_unchanged` and `tests/test_t341_gate1_doctrine.py::test_ac7_every_gate_commit_since_the_base_names_an_authorised_task` fail with `commit names no task authorised to change .claude/hooks/pre_bash_block_unsafe_merge.py (...): 'fix(T408): merge gate blocks a missing board file when .claude/board.json cannot be read [ticket]'`. Both pass on `main` (no T408 commit there). That file is the guard's audit trail ("Adding a task is the record ... with the Supervisor's sign-off"), so the reviewer did not edit it. Fix: the Supervisor (with the owner's sign-off, the guide already records the owner's approval of the hook edit) adds `"T408"` and a comment line naming the rule it owns (the missing-board branch blocks in mode `unusable`) to `AUTHORISED_TASKS`, in a commit whose subject may name T408, then re-runs the full suite.
+- **P3-1 — `tests/test_t356_middle_track.py::test_ac6_no_hook_or_settings_change` also fails** (`hook or settings files changed: .claude/hooks/pre_bash_block_unsafe_merge.py`). It fails for any branch that edits a hook (it diffs the merge-base with `main` against `.claude/hooks`), so it is a branch artifact, not a T408 logic defect. I did not run the full suite on `main`, so I cannot say whether it is one of the two known failures; the Supervisor should compare against the main baseline before merge.
+- No P0, P2.
+
+### Code review (inline; the `Skill` tool is not available in this spawn, so the checklist was applied by hand)
+
+- Change is the one planned branch: `if mode != "local":` plus a mode-specific message. Matches D1 = A and the guide's Approach. Surgical: 15 lines in the hook, 28 in tests, plus the board row move (a Supervisor commit).
+- `online` message is byte-identical to the old text (checked in the diff); `notes` still appended. T162 tests unchanged and green.
+- Stale text: the T162 comment is updated. `Local and unusable configs never pull` (hook line 3890) stays true. Grep for `missing in board mode online` finds only the hook itself and no test or doc pins it. No `docs/` or `site/` text states "blocks only online".
+- Tests: `unusable_project` swaps `board_sync.py` for a marker script, so AC 6 (no pull) is a real check. The reason is asserted to contain `.claude/board.json` and `cannot be read`. Negative case `git status` present. Red-first confirmed (below).
+- Edge cases: empty file, a folder or unreadable file all go through `board_mode` -> `unusable` (guide allows one test). `board.json` valid with no `board` key stays `local`, still allows (AC 3), covered by the existing local test.
+
+### Security review (inline, Risk High)
+
+- The change only tightens a gate: a state that exited 0 silently now blocks. No new input is parsed; the reason strings are constants (no user data interpolated), so no injection into the hook's JSON output.
+- `unusable` runs no subprocess (`pull_cache` is called only for `online`), confirmed by the marker test.
+- The silent-pass path the task names (corrupt `board.json` and move the board file) is closed. Residual, out of scope by the guide: an agent that writes a valid `board.json` with no `board` key makes the project `local`, which still allows by T162 AC 5. That is the design choice of D1, not a defect of this change.
+- Fail-closed direction matches `moments.py:10` and the sensitive-path hook. No new file written, no permission or path handling touched.
+
+### Acceptance Criteria trace
+
+| AC | Check | Result |
+|----|-------|--------|
+| 1 push and merge block with `unusable` | `test_unusable_board_json_missing_board_blocks[git push origin main]`, `[git merge fix/t900-x]` | pass |
+| 2 reason names `.claude/board.json` | same test, asserts `.claude/board.json` and `cannot be read` in the reason | pass |
+| 3 local, no board file, still allows | existing `test_local_missing_board_still_allows` | pass |
+| 4 online, failed pull, still blocks with pull message | existing T162 tests, unchanged | pass |
+| 5 `unusable`, `git status`, no block | `test_unusable_board_json_does_not_block_other_commands` | pass |
+| 6 `unusable` runs no pull | marker file `scripts/pulled` absent in the AC 1 test | pass |
+
+## Evidence
+
+| Check | Result | Notes / output snippet |
+|-------|--------|------------------------|
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_board_untrack_kanban.py`: `test_unusable_board_json_missing_board_blocks` (2 params), `test_unusable_board_json_does_not_block_other_commands`. Verification command: `66 passed in 6.94s` |
+| Verification command run | ☑ pass | `python3 -m pytest tests/test_board_untrack_kanban.py .claude/hooks/tests/test_merge_gate_my_tasks.py tests/test_pull_moments.py -q` -> `66 passed in 6.94s` |
+| Negative cases hold | ☑ pass | Red run against the prior hook (`git show main:.claude/hooks/pre_bash_block_unsafe_merge.py` copied over the file, then restored; `git diff --stat` showed `1 file changed, 5 insertions(+), 10 deletions(-)` while swapped): `FAILED ...test_unusable_board_json_missing_board_blocks[git push origin main]`, `[git merge fix/t900-x]` -> `2 failed, 1 passed, 36 deselected`. Hook restored, `git status --short` empty |
+| verify | ☐ pass / ☐ fail / ☐ N/A | left for the auto verify hook |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | Reviewed: the diff, the `FileNotFoundError` branch, `board_mode`, the guard allowlist, a grep of tracked files for the old comment and message text. Skipped: `pre_tool_sensitive_path.py` (out of scope, T409) |
+| Full smoke suite still green (no regression) | ☑ fail | `python3 -m pytest -q` -> `3 failed, 2887 passed, 6 subtests passed in 180.51s`. Failed: `tests/test_auto_mode.py::test_ac4_merge_gate_file_is_unchanged`, `tests/test_t341_gate1_doctrine.py::test_ac7_every_gate_commit_since_the_base_names_an_authorised_task` (both from P1-1, caused by this commit), `tests/test_t356_middle_track.py::test_ac6_no_hook_or_settings_change` (P3-1, any hook edit; baseline on `main` not run) |
+| **Companion score (easy-verifier)** | ☑ N/A | not run in this review spawn |
+| **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | no UI component |
+| **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | no UI component |
+| **UI: Responsiveness at target viewports** | ☑ N/A | no UI component |
+
+---
+
+## Demonstration
+
+**BEFORE**: on the prior hook, `board.json` = `{not json`, no board file, `git push origin main`: the gate printed nothing and exited 0 (`json.decoder.JSONDecodeError: Expecting value` when the test parsed the empty stdout).
+
+**AFTER**: same state: `{"decision": "block", "reason": "[hook:pre_bash] Board gate — cannot push/merge:\n  • PROJECT_KANBAN.md is missing and .claude/board.json cannot be read: fix .claude/board.json, or remove it for local mode, then retry"}` (asserted by the new test).
+
+**DELTA**: a broken `.claude/board.json` plus a moved board file no longer gives a silent merge or push pass.
+
+**WITNESS**: qa-expert reviewer, 2026-12-10, in the T408 worktree.
