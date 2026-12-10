@@ -239,6 +239,34 @@ def test_local_missing_board_still_allows(tmp_path, command):
     assert (done.returncode, done.stdout) == (0, ""), done.stderr
 
 
+def unusable_project(tmp_path):
+    """T408: `.claude/board.json` exists but is not JSON (board mode `unusable`), no board file.
+    `board_sync.py` is swapped for a script that leaves a marker, so a pull would show."""
+    project = make_project(tmp_path, online=False)
+    (project / ".claude" / "board.json").write_text("{not json")
+    (project / "scripts" / "board_sync.py").write_text(
+        "from pathlib import Path\nPath(__file__).with_name('pulled').write_text('x')\n")
+    return project
+
+
+@pytest.mark.parametrize("command", COMMANDS)
+def test_unusable_board_json_missing_board_blocks(tmp_path, command):
+    project = unusable_project(tmp_path)
+    done = gate(project, command)
+    assert done.returncode == 0, done.stderr
+    verdict = json.loads(done.stdout)
+    assert verdict["decision"] == "block"
+    assert ".claude/board.json" in verdict["reason"]
+    assert "cannot be read" in verdict["reason"]
+    assert not (project / "scripts" / "pulled").exists()  # AC 6: no pull in `unusable`
+
+
+def test_unusable_board_json_does_not_block_other_commands(tmp_path):
+    project = unusable_project(tmp_path)
+    done = gate(project, "git status")
+    assert (done.returncode, done.stdout) == (0, ""), done.stderr
+
+
 def test_online_missing_board_does_not_block_other_commands(tmp_path):
     project = make_project(tmp_path)
     (project / "board.json").unlink()
