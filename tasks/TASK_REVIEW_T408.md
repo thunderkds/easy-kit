@@ -57,8 +57,24 @@
 
 **BEFORE**: on the prior hook, `board.json` = `{not json`, no board file, `git push origin main`: the gate printed nothing and exited 0 (`json.decoder.JSONDecodeError: Expecting value` when the test parsed the empty stdout).
 
-**AFTER**: same state: `{"decision": "block", "reason": "[hook:pre_bash] Board gate — cannot push/merge:\n  • PROJECT_KANBAN.md is missing and .claude/board.json cannot be read: fix .claude/board.json, or remove it for local mode, then retry"}` (asserted by the new test).
+**AFTER**: same state: `{"decision": "block", "reason": "[hook:pre_bash] Board gate — cannot push/merge:\n  • PROJECT_KANBAN.md is missing and .claude/board.json cannot be read: fix .claude/board.json, then retry (removing it switches the project to local mode and turns off this check: that is the user's decision, not a fix)"}` (asserted by the new test; wording from decision 2 below, after review round 1).
 
 **DELTA**: a broken `.claude/board.json` plus a moved board file no longer gives a silent merge or push pass.
 
 **WITNESS**: qa-expert reviewer, 2026-12-10, in the T408 worktree.
+
+## Auto decisions
+
+Mode: auto
+
+1. Ran T408 in auto mode on the extended track (Risk High, a merge-gate change) — RULE: `docs/claude-md/tracks.md` `### Session tags` (step 2: under `[ticket]`, "Run the ticket from Stage 0 to Stage 5 in auto mode")
+2. The `unusable` block message no longer offers "remove it for local mode" as a fix; it says fix `.claude/board.json`, and that removing it is the user's decision, not a fix — DEBATED: C (Advocate 1: C, fix first, removal only for a project with no online board, with its effect stated; Advocate 2: C, removal named as the user's decision, `.claude/hooks/lib/board/moments.py:10` "each picks the side that cannot loosen a gate"; Advocate 3: A, keep the guide's text, `tasks/TASK_GUIDE_T408.md:123`). Chosen by `moments.py:10`; a deviation from the guide's Approach note, not from an AC (AC 2 holds) ⚠ decided for you — please review
+3. `T408` is not added to `AUTHORISED_TASKS` until the owner signs off — RULE: `tasks/TASK_REVIEW_T408.md` § Auto decisions (user's answer 2026-12-10: "do not edit that file until the owner approves")
+4. The active-task state file goes in the main checkout `/home/hungnguyenhuu/workspace/pets/personal-agentic-claude`, own session file only — RULE: `tasks/TASK_REVIEW_T408.md` § Auto decisions (user's answer 2026-12-10: "go on")
+
+Paused: unsure — owner sign-off: `T408` in `AUTHORISED_TASKS` (`.claude/hooks/tests/merge_gate_guard.py:188`); 2 pin tests stay red until then (P1-1)
+Paused: the merge gate cannot find this ticket's worktree: two worktrees have a branch that names T408 (`fix/t408-unusable-board-blocks` here, and `docs/guides-t408-t409` at `/home/hungnguyenhuu/workspace/pets/wt-guides-t408-t409`), and the main checkout's board row names no branch, so `auto_mode.own_worktree` returns None and the test runs in this worktree's trace do not count (Gate 5)
+
+Checks: Supervisor `code-review` on `main...0c69cea5`: no P0, P1-1 (allowlist, waits for the owner), P3 (test docstring); Supervisor `security-review`: no finding ≥ 8; Reviewer: T408 round 1 FAIL at `0c69cea5` on P1-1 only; guide verification command after decision 2: `66 passed in 9.26s`; full suite at `0c69cea5`: `3 failed, 2887 passed` (P1-1 x2, P3-1); real run: the hook blocks in the test fixture, auto-checked, not /verify
+Memory: nothing new
+Not done: merge (yours); review round 2 on the commit after the owner's sign-off; auto verify: not started (needs review round 2 and the worktree fix above)

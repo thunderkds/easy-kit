@@ -3909,7 +3909,9 @@ def _gate():
                        "`python3 scripts/board_sync.py pull`, then retry")
             if mode == "unusable":
                 missing = ("PROJECT_KANBAN.md is missing and .claude/board.json cannot be read: "
-                           "fix .claude/board.json, or remove it for local mode, then retry")
+                           "fix .claude/board.json, then retry (removing it switches the project "
+                           "to local mode and turns off this check: that is the user's decision, "
+                           "not a fix)")
             print(json.dumps({"decision": "block", "reason": "\n  • ".join(
                 ["[hook:pre_bash] Board gate — cannot push/merge:", missing, *notes])}))
         sys.exit(0)

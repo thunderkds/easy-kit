@@ -258,6 +258,8 @@ def test_unusable_board_json_missing_board_blocks(tmp_path, command):
     assert verdict["decision"] == "block"
     assert ".claude/board.json" in verdict["reason"]
     assert "cannot be read" in verdict["reason"]
+    assert "fix .claude/board.json, then retry" in verdict["reason"]
+    assert "the user's decision, not a fix" in verdict["reason"]  # T408 decision 2: no bypass hint
     assert not (project / "scripts" / "pulled").exists()  # AC 6: no pull in `unusable`
 
 
