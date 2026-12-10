@@ -621,3 +621,55 @@ def test_r3_head_pushed_from_a_task_branch_does_not_judge_main(gate):
     fx.reviewed(git(fx.wt, "rev-parse", "HEAD"))
     merged_outside_the_gate(fx, first)  # main now holds an older part
     assert t210.reason(PUSH + " origin HEAD", fx.wt) is None
+
+
+# --- Review round 4 (2026-12-10) ----------------------------------------------
+
+def verified_code_merged(gate):
+    """T900 verified, and its verified code merged into main by a merge commit (outside the gate)."""
+    fx, _, verified = verified_task(gate)
+    commit_code(fx.main, "on-main.txt")
+    merged_outside_the_gate(fx, "feat/t900-x")
+    return fx, verified
+
+
+def test_r4_main_pushed_under_a_second_name_is_main(gate):
+    fx, _ = verified_code_merged(gate)
+    git(fx.main, "branch", "pushme", "main")
+    assert t210.reason(PUSH + " origin pushme:main", fx.main) is None
+
+
+def test_r4_main_pushed_from_another_checkout_is_main(gate):
+    fx, _ = verified_code_merged(gate)
+    assert t210.reason(PUSH + " origin main:main", fx.wt) is None
+
+
+def test_r4_the_whole_first_parent_line_holds_a_pushed_branch(gate):
+    """The task forked from an older main commit; `chore/b` is cut from main two commits later."""
+    fx, _, _ = verified_task(gate)
+    commit_code(fx.main, "m2.txt")
+    commit_code(fx.main, "m3.txt")
+    path = os.path.join(fx.root, "wt-b")
+    git(fx.main, "worktree", "add", "-q", "-b", "chore/b", path, "main")
+    commit_code(path, "b.txt")
+    assert t210.reason(PUSH + " origin chore/b:main", fx.main) is None
+
+
+def test_r4_limit_main_fast_forwarded_past_the_tasks_fork_point(gate):
+    """Stated limit: the task forked from main commit m1; a branch merged main and main was then
+    fast-forwarded to it, so m1 is only a second parent on main's first-parent line. The push is
+    refused (main's gate allows it); the remedy in the text, merge the verified code first, clears it."""
+    fx = gate(t210.kanban(ready=("T900",)))
+    commit_code(fx.main, "m1.txt")
+    git(fx.wt, "merge", "-q", "--ff-only", "main")
+    verified = commit_code(fx.wt, "work.txt")
+    pass_row(fx, fx.wt)
+    path = os.path.join(fx.root, "wt-b")
+    git(fx.main, "worktree", "add", "-q", "-b", "chore/b", path, "main~1")
+    commit_code(path, "b.txt")
+    git(path, "merge", "-q", "-m", "main in", "main")
+    git(fx.main, "merge", "-q", "--ff-only", "chore/b")  # outside the gate
+    text = t210.reason(PUSH + " origin main", fx.main)
+    assert refused_for_t900(text) and verified[:8] in text
+    merged_outside_the_gate(fx, "feat/t900-x")
+    assert t210.reason(PUSH + " origin main", fx.main) is None

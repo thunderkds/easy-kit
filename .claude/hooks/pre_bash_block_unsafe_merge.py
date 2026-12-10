@@ -3767,10 +3767,16 @@ def failed_score_blockers(command, cwd):
 # while a task waits with a pass, a branch that merged the default branch after the task's own merge
 # into it is refused when pushed as the default branch; push the default branch itself.
 #
-# Known limits, all judged as before T389: a command this resolver does not read (`bash -c`, a push
-# with no refspec word and a flag that is not read, no directory), a merge that names no ref, a ref
-# that does not resolve yet or that an earlier write in the same command makes or moves (the Debate
-# of 2026-12-10); the default branch moved by `git branch -f`, `git update-ref` or `git reset` and
+# A legitimate push this refuses (stated, review round 4): the default branch was fast-forwarded to a
+# branch that had merged it, so the commit the waiting task forked from is only a second parent on
+# the first-parent line. Merge the waiting task's verified code first; that clears it.
+#
+# Known limits, all judged as before T389: a command this resolver does not read (`bash -c`, any word
+# that is not git in the same command such as `&& echo done`, a brace or `@{` word, a push with no
+# refspec word and a flag that is not read, no directory), a merge that names no ref, a ref word that
+# `rev-parse <word>^{commit}` does not resolve (`:/text`), a glob refspec (`refs/heads/*:refs/heads/*`,
+# `:`), a ref that does not resolve yet or that an earlier write in the same command makes or moves
+# (the Debate of 2026-12-10); the default branch moved by `git branch -f`, `git update-ref` or `git reset` and
 # then pushed; commits on top of the verified commit once the default branch holds the verified
 # commit; commits that reach the default branch with no merge commit (a fast-forward made outside
 # this gate, `git rebase`, a cherry-pick, a squash); a task already moved to Done; what a `git pull`

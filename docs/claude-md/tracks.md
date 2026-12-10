@@ -584,12 +584,16 @@ local default branch is not the task's own work. A branch below a stacked waitin
 task: merge the waiting task's verified code first. An older part that a merge commit brought in is not judged
 once the pushed ref holds the verified commit itself. Another ref pushed as the default branch (`sneaky:main`, a
 hash) is judged against the default branch's first-parent line only. The refusal names the task, the ref and the
-verified commit.
-A git read that fails is a refusal. Known limits, judged as before: a command the gate cannot read, a ref that an
-earlier git write in the same command makes or moves, the default branch moved by `git branch -f`,
-`git update-ref` or `git reset` and then pushed, commits on top of the verified commit once the default branch
-holds it, a fast-forward or `git rebase` made outside the gate, a cherry-pick or squash, a task already in
-Done, and what a `git pull` from a remote or a path, or a `gh` merge, brings in.
+verified commit. A git read that fails is a refusal.
+
+One legitimate push is refused: the default branch was fast-forwarded to a branch that had merged it, after the
+task forked from it. Merge the task's verified code first; that clears it. Known limits, judged as before: a
+command the gate cannot read (with any word that is not git, a brace or `@{` word, a `:/text` ref, a glob
+refspec), a ref that an earlier git write in the same command makes or moves, the default branch moved by
+`git branch -f`, `git update-ref` or `git reset` and then pushed, commits on top of the verified commit once the
+default branch holds it, a fast-forward or `git rebase` made outside the gate, a cherry-pick or squash, a task
+already in Done, what a `git pull` from a remote or a path, or a `gh` merge, brings in, and a merge commit the
+verified commit itself holds.
 
 **A task with no runtime surface (T289).** A lone SKIP verdict is a pass in one case. The hook, never the
 model, asks git: it lists the files the task's branch changed since it left `main`
