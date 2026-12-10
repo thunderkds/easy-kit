@@ -107,7 +107,8 @@ when the command holds `${ …; }` code, for a path read from a quoted word (`ec
 A `scheme://` URL is not walked. Every disk search goes through `search_disk` (the owner's choice
 after review round 4): a `**` search that starts outside the current folder, or from the filesystem
 root, asks, unwalked, whatever the command and whoever typed the `**` (`grep -r K "$PWD"/**/*.ts`,
-`ls /usr/**/x.h`, `cat ../../**/x`). A `**` inside the current folder is still walked, a link
+`ls /usr/**/x.h`, `cat ../../**/x`), and so does one with a `..` after a wildcard part
+(`cat */../../**/x`). A `**` inside the current folder is still walked, a link
 inside it is followed, and a relative pattern with many variable folders can be slow. Unquoted
 `$D/**` is silent (a word of variables only).
 Code in `"${ …; }"` is read for paths, not by the folder rule (`echo "${ rm -rf config; }"` is
@@ -609,7 +610,8 @@ def search_disk(folder, pattern, recursive=True):
     if recursive and "**" in parts:
         fixed = parts[:next(i for i, part in enumerate(parts) if GLOB_CHARS.search(part))]
         start, home = os.path.realpath("/".join(fixed) or "/"), os.path.realpath(folder)
-        if home == "/" or not (start + "/").startswith(home + "/"):
+        # a `..` after a wildcard part climbs out unseen (`*/../../**/x`, review round 5)
+        if home == "/" or not (start + "/").startswith(home + "/") or ".." in parts[len(fixed):]:
             raise ValueError(f"`{pattern}` would search the disk outside the current folder")
     return list(itertools.islice(glob.iglob(full, recursive=recursive), MAX_GLOB_MATCHES))
 

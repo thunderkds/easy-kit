@@ -175,7 +175,8 @@ class EverySearch(unittest.TestCase):
                       'rm -rf config; ls "x y /"**/zz')  # R4-P2-1
     OTHER_VARIABLES = ('cat "$#"/**/zz', 'cat "$-"/**/zz', 'cat "$$"/**/zz',
                        'cat "it\'s $ROOT\'s"/**/package.json', "cat '$x'/**/zz")  # R4-P3-1
-    TYPED = ("ls /usr/**/x.h", "cat ../../**/x", "cat ./../**/x", "ls /**", "cat /nonexistent-t378/../**/x")
+    TYPED = ("ls /usr/**/x.h", "cat ../../**/x", "cat ./../**/x", "ls /**", "cat /nonexistent-t378/../**/x",
+             "cat */../../**/x", "cat */../../../../**/x", "cat src/**/../../../**/x")  # R5-P2-1: `..` after a glob
 
     def test_no_reading_searches_outside_the_current_folder(self):
         for command in self.DATA_COMMANDS + self.SECOND_READING + self.OTHER_VARIABLES + self.TYPED:
