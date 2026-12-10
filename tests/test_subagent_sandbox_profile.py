@@ -49,12 +49,22 @@ def _expand(pattern):
             for g in _expand(pattern[:match.start()] + opt + pattern[match.end():])]
 
 
+# T398: list lines that guard the hook itself get an Edit deny in any directory, no Read deny.
+CONTROL_LINES = ("sensitive-paths.txt", "sensitive-approvals.json", "sensitive-approvals.json.*",
+                 ".claude/state")
+
+
 def missing_denies(patterns_text, profile):
     deny = set(profile["permissions"]["deny"])
     missing = []
     for line in patterns_text.splitlines():
         raw = line.strip()
         if not raw or raw.startswith(("#", "!")):
+            continue
+        if raw in CONTROL_LINES:
+            glob = raw if "/" in raw else f"**/{raw}"
+            if f"Edit({glob})" not in deny:
+                missing.append(f"Edit({glob})")
             continue
         for glob in _expand(raw.replace("\\", "/").lstrip("/")):
             for tool in ("Read", "Edit"):
@@ -261,7 +271,7 @@ def test_t364_hook_protected_patterns_are_denied_for_edit():
         assert f"Edit({glob})" in deny, glob
     # the new denies sit after the list's own and before the memory deny (AC3)
     assert deny.index("Edit(**/sensitive-paths.txt)") < deny.index("Edit(memory/**)")
-    assert deny.index("Edit(terraform/**)") < deny.index("Edit(.claude/state/**)")
+    assert deny.index("Edit(**/*_production.properties)") < deny.index("Edit(.claude/state/**)")
 
 
 def test_t364_generator_reads_protected_patterns_from_the_hook():

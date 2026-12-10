@@ -6,7 +6,8 @@ Before T363 the hook matched each Bash token as a path only: `rm -rf .claude` na
 file, so it was silent although it deletes `.claude/sensitive-paths.txt`.
 
 Same harness as `test_t316_list_self_protect.py` (`FixRoundTest`: a temp kit project whose
-`.claude/sensitive-paths.txt` is the shipped list, cwd = the project root).
+`.claude/sensitive-paths.txt` is the broad test list of `write_broad_list`, cwd = the project
+root).
 
 Run with:
     python3 -m pytest .claude/hooks/tests/test_t363_folder_level.py -q -p no:cacheprovider

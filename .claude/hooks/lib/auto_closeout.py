@@ -10,7 +10,9 @@ reaches this module: the row stays where it is. The move happens only when all t
   * **D2, Hard-Stop Gates 5 and 6** — the tests row is `☑ pass` with pasted output (minimal track: a
     `New test` line under `Checked:`), the trace holds a real test run (`trace_shows_verification`),
     and each of the three UI design rows is `☑ pass` with evidence or N/A with a written reason. A
-    pure-backend task's three `☐ N/A` rows with a reason satisfy Gate 6. Auto mode never launders a gate.
+    pure-backend task's three `☐ N/A` rows with a reason satisfy Gate 6. A Companion score row ticked
+    `fail` also holds the row (T390); absent, blank or N/A it holds nothing. Auto mode never launders a
+    gate.
   * **D9, the report is complete** — `Mode: auto`, a numbered decision line, `Checks:` (minimal:
     `**Checked:**`), `Memory:`, the `Not done:` auto verify slot filled (T188 D7), and `Not done:`
     still naming the merge. A field that still holds a template `<...>` placeholder is missing.
@@ -23,7 +25,9 @@ re-reads the report, then moves the row (D4): `- [ ]` becomes `- [x]`, the row g
 updated**` is set to that date. Nothing else in the row is rewritten. Each line is added once; a line
 the user wrote is never rewritten.
 
-The registry is the main checkout's `PROJECT_KANBAN.md` (`root`), re-read just before the write and
+The registry is the main checkout's `PROJECT_KANBAN.md` (`root`), or, for a run that `--start` began in
+the task's own worktree, that worktree's copy (T410, `board_root`): the row moves on the board that
+counted as Ready for Review, and on no other. It is re-read just before the write and
 matched by task ID, never by line number. A row already gone from Ready for Review (the user moved it)
 is left alone, with no note. One lock file serialises close-outs, so two runs that end together cannot
 lose each other's board write. This module runs no git command that writes, writes no memory file,
@@ -45,7 +49,7 @@ import verify_record as vr
 
 HOOKS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GATE_FILE = os.path.join(HOOKS_DIR, "pre_bash_block_unsafe_merge.py")
-KANBAN_NAME = "PROJECT_KANBAN.md"
+KANBAN_NAME = am.BOARD_NAME
 LOCK_REL = os.path.join(".claude", "hooks", ".state", "closeout.lock")  # gitignored hook state
 
 PAUSED = "Paused: done not moved — "
@@ -152,10 +156,17 @@ def evidence_gaps(gate, task_id, tasks_dir, minimal, body):
                 or _unfilled_notes(tests.group("notes"))):
             gaps.append("Gate 5: the tests row is not `☑ pass` with pasted output")
         for name, pattern in gate.COMPANION_ROW_PATTERNS:
-            if not name.startswith("UI:"):
-                continue
             row = pattern.search(section)
             result, notes = (row.group("result"), row.group("notes")) if row else ("", "")
+            if not name.startswith("UI:"):
+                # T390: the score tool is optional, so only a ticked `fail` holds the row. A tool
+                # that ran is binding: a failed task is not Done. Two reads: every row in the report's
+                # folder, and the gate's own read (main checkout first), which may be another copy.
+                if (any(gate.CHECKED_FAIL_PATTERN.search(m.group("result"))
+                        for m in pattern.finditer(section))
+                        or name in gate.failed_companion_rows(task_id)):
+                    gaps.append(f"the `{name}` row is `☑ fail`")
+                continue
             if gate.CHECKED_FAIL_PATTERN.search(result):
                 gaps.append(f"Gate 6: the `{name}` row is `☑ fail`")
             elif gate.CHECKED_PASS_PATTERN.search(result) or NA_CHECKED.search(result) \
@@ -285,10 +296,17 @@ def move_to_done(board_path, task_id, note, day):
     return True
 
 
-def close_out(root, task_id, report_path, head, session, minimal, say=print):
-    """After a pass: move the row to Done when D2, D3 and D9 all hold; else say why and pause."""
+def close_out(root, task_id, report_path, head, session, minimal, say=print, board_root=None):
+    """After a pass: move the row to Done when D2, D3 and D9 all hold; else say why and pause.
+    `board_root` (T410) is the own worktree the run was started in; None is the main checkout."""
     tasks_dir = os.path.dirname(os.path.abspath(report_path))
-    board_path = os.path.join(root, KANBAN_NAME)
+    if board_root is not None:
+        own = am.own_worktree(root, task_id)
+        if own is None or not (os.path.realpath(own) == os.path.realpath(board_root)
+                               == os.path.realpath(am.checkout_of(tasks_dir))):
+            say(f"{board_root} is no longer the own worktree of {task_id} — nothing moved")
+            return False
+    board_path = os.path.join(board_root or root, KANBAN_NAME)
     with _lock(root):
         text = am.read(report_path)
         if text is None:

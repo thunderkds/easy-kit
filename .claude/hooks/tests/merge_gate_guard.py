@@ -126,6 +126,14 @@ GATE_REL = ".claude/hooks/pre_bash_block_unsafe_merge.py"
 #          (`auto_mode.session_onset`: a repeated same tag keeps it) (`tasks/TASK_GUIDE_T372.md`,
 #          AC 1-3). Authorised by the user, 2026-11-25 (gate sign-off question under session
 #          `[admin]`).
+#   T348 — port of local T327: the `[admin]` loop binds its task while the session holds up to 3
+#          tasks In Progress or Ready for Review (`LOOP_CAP`, `_session_holds` returns the held set,
+#          counted over the T372 onset window), and the other held tasks do not block a loop-bound
+#          merge or push unless it brings in their commits (`LOOP_BOUND`, `branch_carries_task_work`
+#          `refs`/`head`) (`tasks/TASK_GUIDE_T348.md`, AC 1-4). Supervisor sign-off under session
+#          `[admin]`, 2026-11-26 (the user's "continue the next tasks [admin]"); the T348 board row,
+#          registered on "yes, register T347–T349" (2026-11-24), names this file as the port's
+#          conflict, and the T327 design was settled by the user on 2026-11-16.
 #   T370 — the default branch is the setting `EASY_KIT_DEFAULT_BRANCH` (`.claude/settings.json`
 #          `"env"`, default `main`; `_main_branch`, `_default_branch_refusal`): the branch pushed
 #          after the merge, the remote ref `_remote_main` reads, and the review span base; a bad
@@ -141,9 +149,46 @@ GATE_REL = ".claude/hooks/pre_bash_block_unsafe_merge.py"
 #          names a `gh` merge command is data and not a hit; a real merge stays a hit
 #          (`tasks/TASK_GUIDE_T346.md`, AC 1-4). Authorised by the user, 2026-11-25 (gate sign-off
 #          question under session `[admin]`).
+#   T380 — a parked ticket does not ship: `parked_blockers` refuses any merge or default-branch push
+#          that brings in a parked ticket's work, with a tag or without; an `[admin]` loop does not
+#          count a parked In Progress ticket toward its cap (`_parked_in_progress`) and its row does
+#          not block the allowed command (`PARKED_FREE`) (`tasks/TASK_GUIDE_T380.md`, AC 3, 5, 6).
+#          Supervisor sign-off under session `[admin]`, 2026-11-27 (the user's "continue" on T380).
+#   T379 — `python3 [path/]scripts/agent_ws.py run --` is a benign wrapper, so the command behind
+#          it counts as a test run, or is read as a GitHub merge, as if bare
+#          (`tasks/TASK_GUIDE_T379.md`, AC 9). Supervisor sign-off under `[admin]`, 2026-11-27, after
+#          a 3-Advocate Debate.
+#   T205 — a working-tree verify pass counts only for the task's own code: `has_filled_verify_row`
+#          binds it to the task's branches (`_task_code_doubt`), so it only adds a refusal
+#          (`tasks/TASK_GUIDE_T205.md`, AC 1-3). Supervisor sign-off under session `[admin]`,
+#          2026-11-27 (the user's "let continuous to finish all tasks [admin]").
+#   T325 — the answered-question binding (T323) also needs the question's last clause to name the
+#          task and hold the verb `merge` or `push` (`MERGE_ASK`, `_answered_task`); it only adds a
+#          refusal (`tasks/TASK_GUIDE_T325.md`, AC 1-5). Supervisor sign-off under session `[admin]`,
+#          2026-11-29, after a 3-Advocate Debate.
+#   T401 — the parked-ticket check (T380) judges a merge or `git pull .` into a branch against the
+#          default branch too (`branch_carries_task_work` `held`): a commit already on `main` is not
+#          a parked ticket's own work. It removes one false refusal; the push check is unchanged
+#          (`tasks/TASK_GUIDE_T401.md`, AC 1-4). Requested by the user, 2026-11-29: "if belong to
+#          the kit safety, let remove it" (narrowed by the Supervisor to this one refusal).
+#   T404 — the guard (hook) fixes folded from T402, T403, T390, T382, T237, T162 and T381
+#          (`tasks/TASK_GUIDE_T404.md`). Owner sign-off, 2026-11-30.
+#   T400 — a ticked `☑ fail` Companion score row refuses a merge or push in any board column, read
+#          on the sent ref, in the main checkout and in the task's own worktree
+#          (`failed_score_blockers`; `tasks/TASK_GUIDE_T400.md` § "The rule", AC 1-6). Requested
+#          by the user, 2026-12-02: "Work only ticket T400". The owner's answers, 2026-12-03,
+#          passed on by the brain chat: "approve" (the branch at 2f8e6124), "yes, let T400 fix the
+#          gaps" (after the failed verify run) and "T400: 1" (build this simpler rule). The
+#          sign-off on the final commit is not part of these.
+#   T410 — a test run or a reviewer record counts in the main checkout's trace or in the task's own
+#          worktree's (`trace_dirs`), each with its own anchors; the run record is always the main
+#          checkout's; the committed row that the close-out moved keeps the pass (`same_code`)
+#          (`tasks/TASK_GUIDE_T410.md`, AC 4-8, answers T1-T3). The owner, 2026-12-03: "yes all" to the
+#          three trust questions. The sign-off on the final commit is not part of it.
 AUTHORISED_TASKS = ("T182", "T188", "T190", "T197", "T196", "T210", "T211", "T232", "T250", "T284",
                     "T289", "T291", "T296", "T295", "T308", "T309", "T317", "T323", "T326", "T341",
-                    "T320", "T354", "T321", "T372", "T370", "T365", "T346")
+                    "T320", "T354", "T321", "T372", "T370", "T365", "T346", "T348", "T380", "T379",
+                    "T205", "T325", "T401", "T404", "T400", "T410")
 
 
 def _git(root, *args):

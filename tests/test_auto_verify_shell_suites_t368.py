@@ -54,16 +54,16 @@ def _request(tmp_path, changes=()):
 
 # ── SC1 ────────────────────────────────────────────────────────────────────────────────────────
 def test_sc1_a_changed_shell_suite_is_named_with_a_pass_or_fail_ask(tmp_path):
-    ask = _request(tmp_path, ["tests/test_x.sh", ".claude/hooks/tests/test_y.sh", "tests/test_z.py"])
+    ask = _request(tmp_path, ["tests/test_x.sh", ".claude/hooks/tests/test_y.sh", "src/app2.py"])
     assert ask.startswith(f"/verify {tav.TASK} ")
     assert "tests/test_x.sh" in ask and ".claude/hooks/tests/test_y.sh" in ask
-    assert "tests/test_z.py" not in ask
+    assert "src/app2.py" not in ask  # a runtime file: the branch is not test-only (T403)
     assert "exit code" in ask and "PASS or FAIL" in ask
 
 
 # ── SC2 ────────────────────────────────────────────────────────────────────────────────────────
 def test_sc2_no_shell_suite_keeps_the_plain_request(tmp_path):
-    assert _request(tmp_path, ["tests/test_z.py", "docs/note.md"]) == f"/verify {tav.TASK}"
+    assert _request(tmp_path, ["tests/test_z.py", "src/app2.py"]) == f"/verify {tav.TASK}"
 
 
 # ── SC3 / SC4: the helper ──────────────────────────────────────────────────────────────────────

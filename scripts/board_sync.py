@@ -2,7 +2,7 @@
 """Sync the board cache with the board: `pull` (T154), `push`, `flush`, `status` (T156).
 
     python3 scripts/board_sync.py pull
-    python3 scripts/board_sync.py push status <ID> {todo,in-progress,ready-for-review,done}
+    python3 scripts/board_sync.py push status <ID> {todo,in-progress,ready-for-review,done,closed}
     python3 scripts/board_sync.py push comment <ID> <milestone> <text...>
     python3 scripts/board_sync.py flush
     python3 scripts/board_sync.py status
@@ -51,19 +51,31 @@ configured team/project and rewrite the board cache in today's formats —
 `PROJECT_KANBAN.md` and `tasks/TASK_GUIDE_<ID>.md` (each issue description, verbatim).
 The board is the whole truth: local rows the board lacks are dropped, with a warning.
 
-Board mode `local` (no `.claude/board.json`, or no `board` in it): does nothing, exit 0.
+Board mode `local` (no `.claude/board.json`, or no `board` in it): does nothing, exit 0 — except
+`push status` (T411), which moves the row in `PROJECT_KANBAN.md` to the top of the state's section
+(`done` only when auto close-out's Gate 5/6 evidence check, `evidence_gaps`, passes; not its
+`record_gaps`: a CLI call has no verify run head or session, and the merge gate still demands the
+hook-written verify) and exits non-zero on an unknown
+ID or state, no board file, a missing heading or 2+ rows.
 
 Nothing is written until the whole board has been read; each file is then replaced via a
 temp file + `os.replace`. Any failure exits non-zero and leaves the cache untouched.
 `LINEAR_API_KEY` is read from the environment only and never printed (NFR-001).
 
-Exit codes: 0 pulled (or local mode), 1 the board could not be read, 2 bad config.
+Exit codes: 0 pulled (or local mode), 1 the board could not be read, 2 bad config. A local
+`push status`: 0 moved or already there, 1 not moved (no row, 2+ rows, no heading, a Gate 5/6 gap,
+a read or write error), 2 a bad ID or state. No board file: when no folder at or above the cwd
+holds `PROJECT_KANBAN.md` or `.claude/board.json` and no other project is known (a plugin install),
+the script stops first with `no project found` and exits 2; a project found by
+`$CLAUDE_PROJECT_DIR`, `.claude/board.json` or a `setup.sh` install that has no
+`PROJECT_KANBAN.md`: exit 1.
 """
 import argparse
 import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 from datetime import date, datetime, timezone
@@ -85,13 +97,20 @@ from guide_sections import missing_guide_sections  # noqa: E402
 ROOT = script_project_root()
 
 KANBAN = "PROJECT_KANBAN.md"
+GIT_TIMEOUT_S = 10
+UNTRACK_HELP = (f"Run `git rm --cached {KANBAN}` and add the line `{KANBAN}` to .gitignore, "
+                "then commit.")
 MILESTONES = ("started", "red", "green", "review", "verify", "merged", "blocked", "question")
 # CLI slug -> board cache section; the first two are what Linear's git integration moves.
 STATUS_SECTIONS = {"todo": "Todo", "in-progress": "In Progress",
-                   "ready-for-review": "Ready for Review", "done": "Done"}
+                   "ready-for-review": "Ready for Review", "done": "Done", "closed": "Closed"}
 GIT_OWNED = ("in-progress", "done")
 DEFAULT_BOARD_NAMES = {"Todo": "Todo", "In Progress": "In Progress",
-                       "Ready for Review": "In Review", "Done": "Done"}
+                       "Ready for Review": "In Review", "Done": "Done", "Closed": "Canceled"}
+
+
+API_KEY_PREFIX = "lin_api_"  # every Linear personal API key starts with it
+TEAM_COMMANDS = ("pull", "create", "triage")  # the commands that send the team id
 
 
 class ConfigError(Exception):
@@ -108,11 +127,30 @@ def make_board(config, root):
                               "shell profile; the key is never stored in a file")
         team = config.get("team")
         if not isinstance(team, str) or not team:
-            raise ConfigError("`team` is missing from .claude/board.json")
+            team_key = config.get("team_key")
+            if not isinstance(team_key, str) or not team_key:
+                raise ConfigError("`team` is missing from .claude/board.json; run "
+                                  "`python3 scripts/board_sync.py init` again")
+            team = ""  # `resolve_team` looks it up, only for a command that sends it
         return LinearBoard(key, team, config.get("project") or None), key
     if kind == "fake":
         return FakeBoard.from_file(os.path.join(root, str(config.get("fake_board", "")))), None
     raise ConfigError(f"unknown board {render.one_line(kind)!r} in .claude/board.json")
+
+
+def resolve_team(board, config):
+    """Give a Linear board with no team id the id of the team whose key is `team_key`:
+    `init` with `mcp` stores the key only, because it makes no request (T383). It makes a
+    request, so a command that can queue its write offline never calls it."""
+    if config.get("board") != "linear" or board.team:
+        return
+    wanted = config["team_key"].strip()
+    for team in board.list_teams():
+        if team.get("id") and str(team.get("key", "")).casefold() == wanted.casefold():
+            board.team = str(team["id"])
+            return
+    raise ConfigError(f"no Linear team has the key {render.one_line(wanted)!r}; "
+                      f"check `team_key` in .claude/board.json")
 
 
 def write_atomically(root, files):
@@ -145,6 +183,71 @@ def dropped_local_rows(root, board_ids):
     return sorted(set(found) - set(board_ids))
 
 
+def _git(root, *args):
+    """One git call in `root`, or None when git cannot run. The `GIT_*` variables that name another
+    repository are removed, so `root` alone decides which index is read or changed."""
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR")}
+    try:
+        return subprocess.run(["git", *args], cwd=root, env=env, stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, timeout=GIT_TIMEOUT_S)
+    except (OSError, UnicodeError, subprocess.SubprocessError):
+        return None
+
+
+def board_file_tracked(root):
+    """True when git tracks the board file of the project at `root`; False on any doubt."""
+    done = _git(root, "ls-files", "--error-unmatch", "--", KANBAN)
+    return bool(done) and done.returncode == 0
+
+
+def ignore_board_file(root):
+    """Add the board file to `<root>/.gitignore` unless git already ignores it. True when this
+    call added the line, False when git ignored it already, None when the file cannot be read or
+    written. Git decides (`check-ignore --no-index`), not a line scan: a line with leading spaces,
+    or one a later `!` line undoes, does not ignore the file (T404, T162 review P2-1)."""
+    path = os.path.join(root, ".gitignore")
+    try:
+        try:
+            with open(path, "rb") as f:
+                old = f.read()
+        except FileNotFoundError:
+            old = b""
+        name = KANBAN.encode()
+        ignored = _git(root, "check-ignore", "-q", "--no-index", "--", KANBAN)
+        if ignored is not None and ignored.returncode == 0:
+            return False
+        with open(path, "ab") as f:
+            f.write((b"" if not old or old.endswith(b"\n") else b"\n") + name + b"\n")
+    except OSError:
+        return None
+    return True
+
+
+def untrack_board_file(root, out):
+    """T162: online, every pull rewrites the board file, so git stops tracking it. The working file
+    is never touched (`--cached`). Outside a git work tree nothing happens; a git or file failure
+    leaves the index alone and says what to run."""
+    inside = _git(root, "rev-parse", "--is-inside-work-tree")
+    if not inside or inside.returncode != 0 or inside.stdout.strip() != "true":
+        return
+    added = ignore_board_file(root)
+    if added is None:
+        out(f"[board] could not update .gitignore; git is left as it is. {UNTRACK_HELP}")
+        return
+    if added:
+        out(f"[board] added {KANBAN} to .gitignore (online, every pull rewrites it)")
+    if not board_file_tracked(root):
+        return
+    done = _git(root, "rm", "--cached", "--quiet", "--", KANBAN)
+    if not done or done.returncode != 0:
+        out(f"[board] git did not remove {KANBAN} from the index; it is left as it is. {UNTRACK_HELP}")
+        return
+    out(f"[board] removed {KANBAN} from the git index; the file stays on disk. Commit this with "
+        f".gitignore. A teammate who pulls that commit loses their copy until the next pull moment "
+        f"or `python3 scripts/board_sync.py pull`.")
+
+
 def pull(board, config, root):
     tasks = board.list_tasks()
     status_map = config.get("status_map")
@@ -158,6 +261,9 @@ def pull(board, config, root):
     extra = decisions_cache(board, config, root)
     write_atomically(root, {**guides, KANBAN: kanban, **extra})
     print(f"[board] pulled {len(tasks)} tasks: {KANBAN} and {len(guides)} guides written")
+    if board_file_tracked(root):
+        print(f"[board] git still tracks {KANBAN}, so every pull shows a diff. {UNTRACK_HELP}",
+              file=sys.stderr)
     return 0
 
 
@@ -289,6 +395,91 @@ def push(board, config, root, args):
               f"({outbox.count(root)} unsynced); run `board_sync.py flush` later")
         return 0
     print(f"[board] pushed {entry['kind']} for {task}")
+    return 0
+
+
+# T411: a board row is a list line that starts with its checkbox and its bold ID.
+BOARD_ROW = re.compile(r"^[ \t]*- \[.\] \*\*([^*\s]+)\*\*")
+
+
+def done_gaps(root, task_id, row):
+    """Hard-Stop Gate 5/6 for a local `done`: auto close-out's own evidence check, or []."""
+    try:
+        import auto_closeout as ac
+        import auto_mode as am
+        tasks_dir = os.path.join(root, "tasks")
+        task = am.resolve(task_id, row, [tasks_dir])
+        return ac.evidence_gaps(ac.load_gate(), task_id, tasks_dir, task.minimal, task.body)
+    except Exception as exc:  # fail closed: no evidence check, no Done
+        return [f"the evidence check failed ({type(exc).__name__})"]
+
+
+def push_status_local(root, args):
+    """T411: board mode local — move the task's row to the top of the state's section."""
+    task = normalize_task_id(args.id)
+    if not re.fullmatch(task_id_pattern(root), task):
+        print(f"[board] {render.one_line(args.id)!r} is not a task ID", file=sys.stderr)
+        return 2
+    path = os.path.join(root, KANBAN)
+    if not os.path.isfile(path):
+        print(f"[board] no {KANBAN} in this project; nothing moved", file=sys.stderr)
+        return 1
+    shown = args.id.strip()  # it matched the ID pattern, so it is safe to print
+    key = STATUS_SECTIONS[args.value]
+    title = render.HEADINGS.get(key, key)
+    import auto_closeout as ac
+    with ac._lock(root):
+        with open(path, encoding="utf-8", newline="") as f:
+            lines = f.read().splitlines(keepends=True)
+        hits, heading = [], None
+        for i, line in enumerate(lines):
+            if line.startswith("#"):
+                heading = line[4:].strip() if line.startswith("### ") else None
+                continue
+            m = BOARD_ROW.match(line)
+            if heading and m and normalize_task_id(m.group(1)) == task:
+                hits.append((i, heading, m.group(1)))
+        if not hits:
+            print(f"[board] no row for {shown} in {KANBAN}; nothing moved", file=sys.stderr)
+            return 1
+        if len(hits) > 1:
+            print(f"[board] {shown} has {len(hits)} rows in {KANBAN} "
+                  f"({', '.join(h for _, h, _ in hits)}); nothing moved", file=sys.stderr)
+            return 1
+        at, current, shown = hits[0]
+        if current == title:
+            print(f"[board] {shown} is already in {title}")
+            return 0
+        targets = [i for i, line in enumerate(lines) if line.rstrip() == f"### {title}"]
+        if len(targets) != 1:
+            print(f"[board] {KANBAN} has {len(targets)} `### {title}` headings, not 1; nothing moved",
+                  file=sys.stderr)
+            return 1
+        if args.value == "done":
+            gaps = done_gaps(root, shown, lines[at])
+            if gaps:
+                print(f"[board] {shown} not moved to Done (Hard-Stop Gates 5 and 6): " + "; ".join(gaps),
+                      file=sys.stderr)
+                return 1
+        target = targets[0]
+        eol = "\r\n" if lines[target].endswith("\r\n") else "\n"
+        if not lines[target].endswith("\n"):
+            lines[target] += eol
+        row = lines[at]
+        body = row.rstrip("\r\n")
+        row = re.sub(r"^([ \t]*- )\[.\]", rf"\g<1>[{render.CHECKBOX.get(key, ' ')}]", body, count=1) \
+            + (row[len(body):] or eol)
+        del lines[at]
+        lines.insert(target + (0 if at < target else 1), row)
+        tmp = f"{path}.{os.getpid()}.tmp"
+        try:
+            with open(tmp, "w", encoding="utf-8", newline="") as f:
+                f.write("".join(lines))
+            os.replace(tmp, path)
+        finally:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+    print(f"[board] moved {shown} to {title}")
     return 0
 
 
@@ -563,6 +754,27 @@ def _fetch_choices(adapter, ask):
     return {"team": team["id"], "project": project, "me": me, "status_map": status_map}, team["key"]
 
 
+SECRET_PREFIXES = (API_KEY_PREFIX, "lin_oauth_")
+MIN_KEY_MATCH = 16  # T395 option B: a shorter LINEAR_API_KEY is not looked for in an answer
+KEY_BODY_RUN = re.compile(r"[A-Za-z0-9]{32,}")  # 32+; a run counts only with a digit (linear: review P3-1)
+
+
+def _holds_secret(answer, key):
+    """T395: True when a typed answer, or the form `init` would store (`assignee_token`), holds a
+    Linear key or token: a `lin_api_`/`lin_oauth_` start, the set key (16+ characters, also
+    without its start), or a 32+ run of letters and digits with a digit (a key pasted without
+    its start)."""
+    forms = [answer.casefold(), (render.assignee_token(answer) or "").casefold()]
+    if any(prefix in form for form in forms for prefix in SECRET_PREFIXES):
+        return True
+    key = key.strip().casefold()
+    needles = [k for k in (key, key[len(API_KEY_PREFIX):] if key.startswith(API_KEY_PREFIX) else "")
+               if len(k) >= MIN_KEY_MATCH]
+    if any(needle in form for form in forms for needle in needles):
+        return True
+    return any(any(c.isdigit() for c in run) for form in forms for run in KEY_BODY_RUN.findall(form))
+
+
 def init(root, ask, make_adapter, env, out, err):
     """Ask the board questions and write `.claude/board.json`. 0 done or declined, 1 could not
     finish, 2 the answers would give a config board.config rejects. Never writes the API key."""
@@ -587,16 +799,22 @@ def init(root, ask, make_adapter, env, out, err):
             out("To add Linear's official MCP server, run this yourself (Easy Kit installs nothing):")
             out(f"  {MCP_COMMAND}")
         if connection == "mcp":
+            out("The hooks sync the board cache through Linear's API, not the MCP server, so "
+                "set the key in your shell profile: `export LINEAR_API_KEY=...`")
             team_key = guarded("Your Linear team key (for example ENG): ")
             name = guarded("Your Linear display name: ")
             if team_key is None or name is None:
                 raise InitAbort("no answer")
             team_key = team_key.strip()
+            if _holds_secret(name, key):
+                err("[board] init: the display name holds an API key; nothing written. Keep the key "
+                    "in LINEAR_API_KEY only")
+                return 1
             me = render.assignee_token(name)
             if not me:
                 err("[board] init: no usable user name; nothing written")
                 return 1
-            chosen = {"me": me, "status_map": {}}
+            chosen = {"team_key": team_key, "me": me, "status_map": {}}
         else:
             if not key:
                 out("LINEAR_API_KEY is not set. Create a key in Linear (Settings > API) and add "
@@ -606,9 +824,14 @@ def init(root, ask, make_adapter, env, out, err):
             chosen, team_key = _fetch_choices(make_adapter(key), guarded)
         pattern = _id_pattern_for(team_key)
         if pattern is None:
-            err(f"[board] init: the team key {render.one_line(team_key)!r} gives a task-ID pattern "
-                f"board.json would reject; nothing written")
+            # T393: never echo the value: it is what the user typed, which can be the API key.
+            err("[board] init: the team key must be letters and digits only (for example ENG); "
+                "nothing written")
             return 2
+        if connection == "mcp" and _holds_secret(team_key, key):  # T395: a key body is letters+digits
+            err("[board] init: the team key holds an API key; nothing written. Keep the key "
+                "in LINEAR_API_KEY only")
+            return 1
         auto = _yes(guarded, "Does Linear's GitHub integration move issues to In Progress/Done "
                              "itself? [y/N] ")
     except InitAbort:
@@ -630,6 +853,7 @@ def init(root, ask, make_adapter, env, out, err):
                             json.dumps(config, indent=2, ensure_ascii=False) + "\n"})
     out("[board] wrote .claude/board.json (board mode online). Your API key is not stored; "
         "keep LINEAR_API_KEY in your shell profile.")
+    untrack_board_file(root, out)
     return 0
 
 
@@ -676,6 +900,17 @@ def main(argv=None, root=None):
         print(f"[board] {args.command} needs board mode online (no board in .claude/board.json)",
               file=sys.stderr)
         return 2
+    if args.command == "push" and args.kind == "status" and args.value not in STATUS_SECTIONS:
+        print(f"[board] status must be one of: {', '.join(STATUS_SECTIONS)}", file=sys.stderr)
+        return 2
+    if args.command == "push" and args.kind == "status" and not (config and config.get("board")):
+        try:
+            return push_status_local(root, args)
+        except (OSError, ImportError, UnicodeDecodeError) as exc:  # nothing was written
+            print(f"[board] push status failed: {getattr(exc, 'strerror', None) or type(exc).__name__}; "
+                  "nothing moved",
+                  file=sys.stderr)
+            return 1
     if not config or not config.get("board"):
         print(f"[board] board mode is local (no board in .claude/board.json); nothing to {args.command}",
               file=sys.stderr)
@@ -690,6 +925,8 @@ def main(argv=None, root=None):
     try:
         board, secret = make_board(config, root)
         use_decision_doc(board, config)
+        if args.command in TEAM_COMMANDS:
+            resolve_team(board, config)
         if args.command == "pull":
             return pull(board, config, root)
         if args.command == "flush":

@@ -99,6 +99,12 @@ packs are "Installed via `setup.sh --pack=<name>`" (`docs/claude-md/folder-struc
 | 6 | client picks `mobile` in that run | `agents/mobile-developer.md` and `skills/{platform-compatibility,ui-accessibility}` present, byte-identical to `packs/mobile/…`; lock unchanged | agent run + `cmp` |
 | 7 | subsequent `setup.sh` Update | activated files untouched; Codex projection now includes the pack skills if Codex is present | automated |
 
+> **2026-11-29:** the Codex half of criterion 7 and the Codex-only edge case below are **not met** and move
+> to T396. Install and Update project `.codex/skills/` from the fetched kit, and this task may not edit the
+> installer. "Where every CLI sees them" holds for Claude Code only until T396. Yours to accept or reject at
+> the HITL review.
+> **2026-11-30:** T396 is merged on `main` (`17587ea0`): Update and Reinstall now project activated pack skills into `.codex/skills/`. The `select-packs` Step 5 text says so; the Codex half of criterion 7 is met by T396's test `tests/test_t396_codex_pack_skills.sh`, not by a test of this task.
+
 ### Verification Command (exact, runnable)
 
 ```bash
@@ -208,3 +214,9 @@ control).
 - [ ] `/verify` — user-invoked
 - [ ] Learnings flagged to the Supervisor
 - [ ] Supervisor notified: task ready for Stage 4 review
+
+---
+
+## Questions Log
+
+- 2026-11-29 DEBATE Codex never receives an activated pack's skills: change the installer, or say so and register a follow-up? → say so and register T396 (Advocate 1: B, say so, record criterion 7 as unmet, follow-up; Advocate 2: B, say so, amend the guide visibly, follow-up) ⚠ decided for you — please review

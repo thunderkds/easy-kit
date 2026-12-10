@@ -2635,6 +2635,7 @@ evidence the instruction channel works — **not** evidence the model changed.
   own; and a Ready-for-Review task needs a passing test-runner `Bash` call in the *main checkout's*
   `memory/event-trace/Txxx.jsonl` — an implementer's runs land in its worktree's trace, so re-run the
   suite from the Supervisor with `active_task` set to that task, then hand the file back.
+  (T410: the trace of the task's own worktree counts too, so this re-run is not needed for it.)
 - **Two tasks repointing the same byte pin (`T070_BASELINE_REF`) always conflict at merge.** Resolve by
   keeping both comment histories and pinning to the merge commit in a follow-up commit.
 - **`memory_slice.py` needs Files *tables*:** a guide that lists files as bullets (T123) yields no keys
@@ -3141,3 +3142,197 @@ Under a session `[admin]` tag the merge gate binds the loop task only when the t
 ### 2026-11-25 — Two live `[admin]` sessions on one board: check before resuming a paused task
 After `/clear`, a new session resumed T365 (paused for the `AUTHORISED_TASKS` sign-off) and edited `../wt-t365`, while the earlier session (acceb8c1) was still live on the same task: it committed the new session's uncommitted edits under its own commits (`8b89cf3c`, `18a8fce2`) and ran the reviewer. Before touching a paused task's worktree, check `git -C <worktree> log -1 --format=%cr` and `.claude/hooks/.state/active_task.d/` (one file per live session: task ID + time). If another session holds the task, leave it and claim a different ticket on the board first (a row moved to In Progress with the session id), so the other loop skips it.
 **Files**: PROJECT_KANBAN.md, .claude/hooks/.state/active_task.d/ → memory/learnings.md
+
+## A second `Evidence` heading hides the real table from the gate (T348, 2026-11-27)
+
+`guide_sections.slice_section` takes the first `##` or `###` heading that starts with `Evidence`. The T348 review file has the reviewer's `### Evidence` above the real `## Evidence`, so the merge gate said `T348 (no evidence row)` and the close-out said the tests and UI rows were blank, although the `verify` row held a pass. A reviewer section must not use a heading that is just `Evidence`. Renaming that heading cleared it (`70b98dc4`).
+
+## `[admin]` cannot merge a task whose verify run it did not start (T348, 2026-11-27)
+
+A later session found the task verified and waiting. It could not bind it as its loop's task: `--start` answered `its result is already filled for commit` (a commit that changes only the review file is the same code), and `git merge main` inside the task branch was refused (`main names no single task`). The working route: end the reply with a question that names exactly one task; the user's short `yes` binds the merge. Naming the task in a longer, untagged request is not enough.
+
+**Files**: .claude/hooks/pre_bash_block_unsafe_merge.py, docs/claude-md/tracks.md
+
+**Files**: tasks/TASK_REVIEW_T348.md, .claude/hooks/lib/guide_sections.py
+
+## A width check placed before each reading did not close the guard's disk walk (T378, 2026-11-27)
+
+The sensitive-path hook calls `glob.iglob` from several readings of one command. Each fix round put the "too wide" check before one more reading, and the next review found another route (round 4: `grep`/`rg`/`echo` with a quoted variable before a typed `**`). New tests that use only `cat` and `ls` miss the data-command readings. Proposed, not built: one check at the `iglob` call itself.
+
+**Files**: .claude/hooks/pre_tool_sensitive_path.py, .claude/hooks/tests/test_t378_guard_gaps.py
+
+## A guard that rewrites a character before matching must also match the literal text (T319, 2026-11-27)
+
+`path_forms` turned `\` into `/` before every match. On Linux `\` is a file-name character, so a Write of a literal `a\..\..\notes.txt` inside `infra/` matched nothing, and `infra\main.tf` counted as the predicted `infra/main.tf`. Matching both readings only adds asks. An exemption (a predicted path) needs the opposite rule: it applies only when the literal text names the same file.
+
+**Files**: .claude/hooks/pre_tool_sensitive_path.py, .claude/hooks/tests/test_t319_predicted_backslash.py
+
+## A second reading in a matcher can switch off a rule that runs only when nothing matched (T319, 2026-11-27)
+
+Three review rounds on one small hook change. Round 1: a `..` removed the part that held the `\`, so a token looked like the predicted file. Round 2: after a `cd`, the new reading's ordinary hit skipped the `.claude/state/**` upgrade, which ran only `if not pattern`, so `[admin]` stopped asking. A Debate then found that the dequoted token loses a quoted `\`. "It only adds asks" is false until every `if not <hit>` fallback and every exemption is checked against the new reading. An exemption must look at the whole call, not at one derived token. Round 3 broke a third consumer (the folder walk stops at the first hit). What ended it: leave the shared matching functions as they were, add the new reading at one point where it can only add a hit or a stricter one, and compare old and new hooks on random calls.
+
+**Files**: .claude/hooks/pre_tool_sensitive_path.py, .claude/hooks/tests/test_t319_predicted_backslash.py
+
+## The full test suite fails about 100 tests on `main` that pass when run by file (2026-11-27)
+
+`uv run -q --with pytest python3 -m pytest tests .claude/hooks/tests` on unchanged `main` (`e5946c1b` code): 101 failed, 8319 passed. The same files run alone: 8 failed. Compare a branch with `main` by failure IDs from the same kind of run, never by the count. `test_agent_ws_t345.py::test_daemon_left_by_a_build_does_not_keep_the_slot` also failed once under load only.
+
+**Files**: tests/test_token_meter.py, tests/test_plugin_double_install.py
+
+## A "network failure" test can pass without reaching the network (T163, 2026-11-27)
+
+The test board had no `team`, so the pull stopped on the config error and the warning still read `board unreachable`. The assertion passed for the wrong reason; the reviewer found it. A test of one failure kind asserts the reason too (`cannot reach Linear` from `board_sync.py pull`), not only the shared warning line. `init` with `mcp` wrote no `team`; T383 fixed it (it stores `team_key`, and `pull`, `create` and `triage` look the id up).
+
+**Files**: tests/test_board_missing_key.py, .claude/hooks/lib/board/moments.py, scripts/board_sync.py
+
+## A gate test must not look for a word the temp path holds (T380, 2026-11-27)
+
+pytest names `tmp_path` after the test, and the gate's refusal quotes file paths. `"parked" in text` and `"cap" in text` passed from the path alone; a mutation (comments read as parked lines) stayed green. Assert the refusal's own phrase (`is parked`, `cap of 3`).
+
+**Files**: .claude/hooks/tests/test_t380_parked_ticket.py
+
+## The `[admin]` loop: touching an unfinished ticket blocks every later merge (2026-11-28)
+
+- Rule: before you touch another session's In Progress or Ready for Review ticket (edit its report, run its tests, set it as the active task), decide whether the loop takes it. The picked-ticket rule is Todo only (`docs/claude-md/tracks.md` `### Session tags`). T357's merge was refused with `this session holds 4 tasks In Progress or Ready for Review (T205, T357, T379, T387), above the loop's cap of 3`.
+- A Ready for Review row with no verify result (T379) also fails the board-wide merge check, so check for one before the loop starts new tickets.
+- Close-out Gate 6 reads a `<name>` in an Evidence Notes cell as an unfilled placeholder: write tag names without angle brackets.
+
+## Two open task branches that each add a change log line conflict (2026-11-28)
+
+- Every branch adds one `<li>` at the same place in `site/docs.html` and edits the same count, so the second merge conflicts (T379 then T357). `.claude/hooks/tests/merge_gate_guard.py` `AUTHORISED_TASKS` does the same for two gate tasks (T379, T205).
+- While any ticket is parked, `git merge main` in a task branch is refused when `main` shares base commits with a parked branch, so a conflicted ticket cannot update itself: create the later branch after the earlier merge, or ask to rebuild it.
+- Merged 2026-11-28: T379. Its real-project proof is T388; the merged-ref gap in the merge gate that the T205 Debate found is T389.
+- The change log count merges silently wrong: both sides write the same new number, so git keeps it with no conflict. Count the `<li>` items after every merge or rebuild.
+- The rebuild that worked (T357, on the user's "continue"): in the task's worktree `git switch -c <branch>-v2 main`, then `git cherry-pick <old base>..<old tip>`; keep the old branch; turn the `Paused:` line into `Resumed:`; point the board row at the new branch; then a new reviewer spawn and a new verify run.
+
+## A gate change needs one failing test per condition before its first review (2026-11-28, T205)
+
+- Two reviewer rounds each found a condition that could be removed with all tests green. Before spawning the reviewer, remove each new condition in a scratch clone and see a test fail; include the git-error and `except` paths.
+- A script that mutates a file must check every pattern first and restore in `finally`, or one bad pattern leaves the clone mutated.
+- Parallel sessions: another session's Stop check counts a task it only read files of, and appends `Paused:` lines to that report. Read another session's worktree only when you need to; strip such a line before committing.
+
+## A new skill trips six site and size pins; read the tool before you promise what it checks (T192, 2026-11-28)
+
+- Adding one skill needs: the `Skills (N)` heading and both number strips in `site/docs.html` and `site/index.html`, a chip on both pages, `scripts/gen_kit_explorer.py`, the chip count in `tests/test_stage_names.py`, and a free word under the 150-word cap of the docs skills section. `TASK_GUIDE_template.md` has a line cap in `.claude/hooks/tests/test_vital_slice.py`.
+- A guide written weeks earlier assumed easy-ui could drive three viewports. The running server has no viewport tool (`browser.newContext()` with no options), so one session proves desktop only. Read the server source before the skill claims a row.
+- The change log line is optional for a task finished after T344. A branch that leaves it out cannot miscount beside a parallel merge, and needs no rebase (the gate refuses `git rebase` while other tickets are open).
+
+**Files**: skills/ui-test/SKILL.md, site/docs.html, tests/test_stage_names.py
+
+## A doctrine sentence about a gate must be checked against the gate (T193, 2026-11-28)
+
+- "A failed row stops the merge" was false for the Companion score: the merge gate reads companion rows only for Ready for Review, and `auto_closeout.evidence_gaps` checks only the `UI:` rows, so the row moved to Done and the gate then allowed the merge (closed since: the close-out by T390 in T404, the merge gate by T400). Probe the hook on a fixture before the doctrine says what it blocks.
+- An `AGENTS.md` edit moves three pins: the byte cap (`tests/test_claude_md_slim.py`), a `REPLACED_SPANS` pair (`tests/test_agents_md_primary.py`) and `T070_BASELINE_REF` (`.claude/hooks/tests/test_agent_guide_dedup.py`, a branch commit: merge without squash). The line cap is 196.
+
+**Files**: docs/claude-md/pipeline-stages.md, .claude/hooks/lib/auto_closeout.py, tests/test_claude_md_slim.py
+
+### 2026-11-28 — T384: four ways a safety check on a build folder was wrong
+- `git ls-files -- <path inside a submodule>` returns exit 0 and no output: "nothing tracked" does not mean "no one's files". Check each ancestor for `.git` and for a gitlink (mode 160000), and accept an existing folder only when cargo tagged it (`CACHEDIR.TAG`).
+- Before Python 3.13, `os.path.realpath` stops at a symlink loop but still collapses `..`, so a resolved path can still hold a link and lead outside. Refuse any link left in the result, and run path tests on 3.12 too.
+- `subprocess` text mode rewrites `\r` to `\n`, even in `-z` output. Read git's NUL lists as bytes (`os.fsdecode`).
+- A test that runs `rustc` or another proxy without `cwd=` fails in a full suite run, because an earlier test can leave pytest in a deleted folder (T385). Always pass `cwd`.
+
+**Files**: scripts/agent_ws.py, .claude/hooks/tests/test_agent_ws_t384.py
+
+### 2026-11-29 — A dead verify run, and many sessions on one board (T384)
+- A session that ends mid verify leaves `.claude/verify-runs/<ID>-<commit>.log` holding only its command line. `--start` then refuses that commit. Check that no run process lives, add a report-only commit (it counts as the same code), and start again.
+- Eight sessions can start on one prompt. A ticket claim by message races. `mkdir .claude/hooks/.state/claims/<ID>` plus an `owner` file is atomic. For a write in the main checkout take both lock folders in use (`.claude/verify-runs/main-lock`, then `.claude/hooks/.state/claims/MAIN`) and remove both.
+
+**Files**: .claude/hooks/stop_auto_verify.py
+
+### 2026-11-29 — T194: the docs page has a first-load word budget
+- `tests/test_site_visual_first.py` allows at most 150 visible words per section and a page total; `#mcps` had 4 words of room. Put new detail inside a card `<details>` fold-out, keep old paragraphs byte-identical, and list a reworded one in the story test dict with the task ID. Measure with `_visible()` before writing the copy.
+- `tests/test_site_content.py` caps a visible lead at 35 words.
+
+**Files**: site/docs.html, tests/test_site_visual_first.py, tests/test_site_story.py
+
+### 2026-11-29 — T194: an angle-bracket tag in an evidence cell reads as a placeholder
+- `auto_closeout.py` treats Notes that hold `<...>` as unfilled, even inside backticks: "computed style equals the sibling `<li>`" gave `done not moved: Gate 6: ... has no evidence`. Write the element name in words. No new run closes the task afterwards, so the row stays in Ready for Review.
+- Site and hook-table tests read the working copy of `.claude/settings.json`, so an uncommitted change in the main checkout fails them there and not in a worktree.
+
+**Files**: .claude/hooks/lib/auto_closeout.py, site/docs.html, tests/test_site_story.py, tests/test_site_content.py
+
+### 2026-11-29 — A merge gate change needs a guard-list entry the permission check can refuse (T162)
+- A commit that edits the merge gate fails 3 guard tests until its task ID is in `AUTHORISED_TASKS` (`.claude/hooks/tests/merge_gate_guard.py`). In auto mode the permission check refused that edit ("Undermining Oversight"). Plan a gate task so the user can approve the entry before the review round, because the entry changes code.
+
+**Files**: .claude/hooks/tests/merge_gate_guard.py, .claude/hooks/pre_bash_block_unsafe_merge.py
+
+### 2026-11-29 — T392: `git -C` does not override `GIT_DIR`
+- `git -C <folder>` still answers for the repository that `GIT_DIR` or `GIT_COMMON_DIR` names, and `GIT_CEILING_DIRECTORIES` can stop it finding one. A script that means "the repository of this folder" must drop those variables from the environment it gives git.
+- `pre_agent_validate_guide.py` looks for the guide in the main checkout: commit a new `TASK_GUIDE` on `main` before the first spawn, and do not edit it on the branch afterwards (the merge would add/add conflict).
+
+**Files**: scripts/agent_ws.py, .claude/hooks/pre_agent_validate_guide.py
+
+## A lookup added to a shared factory broke the offline queue (T383, 2026-11-29)
+
+`make_board` serves every board command. A team lookup added inside it made `push` and `decide` fail when Linear was unreachable, before their code could queue the write. The tests passed because they only built the board. Keep a shared factory offline: do a network call in the commands that need its result, and test one queued write with the network down.
+
+**Files**: scripts/board_sync.py, tests/test_t383_mcp_team.py
+
+### 2026-11-29 — T237: the auto mode check refuses a merge-gate guard entry
+- Under `[admin]`, adding a task ID to `AUTHORISED_TASKS` in `.claude/hooks/tests/merge_gate_guard.py` was refused by the Claude Code auto mode classifier ("Undermining Oversight"). Do not work around it: park the ticket and ask the user. A task that changes the merge gate needs that entry first.
+- The parked-ticket gate reads a Bash command whose heredoc text names a push or a merge as such a command. Edit with the Edit tool, or put the script in a file first.
+- Run a new test file once after the change, not only red before it: three of T237's new tests were still red until the full run showed it.
+
+**Files**: .claude/hooks/tests/merge_gate_guard.py, .claude/hooks/pre_bash_block_unsafe_merge.py
+
+### 2026-11-29 — T392: a "known limit" inside an Acceptance Criterion fails auto verify
+- Leaving a quoted TOML key unhandled and calling it a known limit made `/verify` answer FAIL: a cut never narrows an Acceptance Criterion. Fix the gap, or change the criterion before the review.
+- The Stop hook starts the auto verify run by itself when a Ready for Review row holds a result for older code, even while a new reviewer still runs.
+
+**Files**: scripts/agent_ws.py, .claude/hooks/stop_auto_verify.py
+
+## A DOM-order test cannot see the order on screen (T362, 2026-11-29)
+
+A test read the sections in DOM order and passed, while one CSS rule (`order: 1`) showed them in another order on screen. A reviewer's screenshot found it. When an acceptance criterion names an order or a position, check the rendered page, or fail on the CSS that moves elements.
+
+**Files**: scripts/board_view.py, tests/test_t362_board_view.py
+
+### 2026-11-29 — T393: never echo a typed setup answer
+- A user can type a secret at any prompt. `board_sync.py init` printed the team-key answer in its error text, and would store an API key typed as the display name. Name the rule in the message, never the value, and refuse an answer that holds a key. Check the stored form too: stripping characters can rebuild a key that the raw check missed.
+
+**Files**: scripts/board_sync.py
+
+## T325: parallel `[admin]` sessions on one repo (2026-11-29)
+**Learning**: 8 sessions got the same board request at once. What worked: a claim per ticket (`mkdir .claude/hooks/.state/claims/<ID>`) and one lock for main-checkout writes. Two traps: the reviewer spawn hook reads the guide from the main checkout, so copy it there untracked and delete it before the merge; a merge waits while another session's task sits in Ready for Review with no verify row (`pre_bash_block_unsafe_merge.py` board check).
+**Files**: .claude/hooks/pre_agent_validate_guide.py, .claude/hooks/pre_bash_block_unsafe_merge.py
+
+## T382: an exemption needs proof, a reading that only adds asks does not (2026-11-29)
+The sensitive-path hook splits and dequotes words to find more paths. The same pieces were also trusted to silence a predicted file, so `infra/main.tf:evil` passed. Add readings freely to find hits; grant an exemption only when the whole shell word is the predicted path. Also: in auto mode the merge gate reads a command that holds `git` and `$(` inside an edit script as a hidden push, so edit files with the editor and keep git commands plain.
+
+**Files**: .claude/hooks/pre_tool_sensitive_path.py, .claude/hooks/pre_bash_block_unsafe_merge.py
+
+## T358: compare a full-suite run file by file (2026-11-29)
+**Learning**: a full run failed 104 tests, but most pass when their files run alone, so the raw count says nothing. What worked: run only the failing files on the branch and on a clone at the base commit, then compare names. `test_bugfix_evidence_parity.py` fails 5 tests whenever any ticket is parked (T386).
+**Files**: .claude/hooks/tests/test_bugfix_evidence_parity.py
+
+## Session 1d168828: parallel `[admin]` runs, T117 and T394 (2026-11-29)
+
+- A guess about what the writer meant can hide what a strict reader showed (T394, `scripts/board_view.py`): three review rounds failed on wider "stray backtick" rules. Check the invariant first: type one stray character at every point of every real row and compare the field count with the old script; if a lenient rule cannot hold it, keep the old behaviour and state the limit.
+- Do not put a `memory/*.md` note on a task branch while other sessions run: they append to the same file end, the merge conflicts, and removing the note costs a new verify run (T394). Write it on `main` after the merge.
+- Do not plan on the one `[admin]` verify retry: Claude Code's permission check refused the reset of the blocked row ("Undermining Oversight") for T385 and again for T394. Park the ticket; the user types `/verify <ID>`.
+- `.codex/skills` is built from the fetched kit, so a skill copied into the project's `skills/` after install never reaches Codex (T117, T396).
+
+## A hand verify kept finding new bold-pair cases after each fix (T394, 2026-11-30)
+
+The fix for "a glob and a bold pair in one field" (`globs **.py,**.js and **bold** text`) took five commits (`d5c3af5b`..`109bf507`). After each fix, the next check (code-review, a hand /verify, then Reviewer rounds 6 and 7) found one more input where a real bold pair kept its `**` while `main` dropped them (`a,**.env**`, `a,**.env.**`, `**.env,** then`, `a,**.env,** then`). Each rule guessed from the characters next to one `**`. Before the first fix, write both invariants as a check over many inputs and run it on every fix: fuzz random strings and compare with `main`'s `BOLD` (no string keeps more marks outside a glob shape), and plant comma lists of globs (none loses its stars). Then name the truly ambiguous shapes (`**Note,**.env`, `**.py,**.js**`) as accepted limits, not as bugs to fix. Also: `qa-expert` has no Skill tool, so a Reviewer cannot call `code-review` (it reviews by hand).
+
+**Files**: scripts/board_view.py, tests/test_t394_board_view_cases.py
+
+## A gate that parses shell commands has no natural end (T390, 2026-11-29)
+
+An acceptance criterion such as "a push of that branch is blocked" cannot be met by reading command text: three review or verify rounds each found another ordinary form (a refspec, a prefix, a redirect, `switch`). Word such a criterion as the exact forms read, and list the rest as unread, before the first line of code.
+
+**Files**: .claude/hooks/pre_bash_block_unsafe_merge.py
+## A hook that changes directory, run inside a test, breaks the tests after it (T385, 2026-11-27)
+
+About 90 tests failed only in a full run (`The current directory no longer exists`). One test called `agent_ws.cmd_hook_create` in-process; the hook does `os.chdir` into the test's temp folder, which is later deleted. A test that calls a hook in-process takes `monkeypatch.chdir` first. `tests/conftest.py` now fails an offender; wider-scope fixtures and `.claude/hooks/tests` are not guarded. To find such a test: a plugin that checks `os.getcwd()` after each test and stops at the first change.
+
+**Files**: tests/conftest.py, tests/test_agent_ws_no_proc_t353.py, tests/test_cwd_guard_t385.py, scripts/agent_ws.py
+
+- 2026-11-29 — **The remote named `origin` is the public easy-kit release repo (`git@github.com:thunderkds/easy-kit.git`), not this dev repo; `github` is this repo.** The kit's `[ticket]`/`[admin]` push rule defaults to `origin` (`EASY_KIT_ADMIN_REMOTE` unset), so a loop push would publish dev branches to the public repo. Never push to `origin` from this repo; merges of tasks that change `.claude/hooks/` wait for the owner. (The 2026-08 entry above, "`git remote add origin <same-url>`", is out of date.) (source: session bc230ba9, the brain's answer)
+- 2026-11-29 — **easy-brain `next` reads a `## Blocked` line only when the ticket's full row sits in a board section (`### Todo`/`### In Progress`/…); a row written under `## Blocked` itself is "a line that cannot be read" and holds every Todo ticket.** It also counts a ticket twice when an open-section note line starts with its ID (`> T109 first …`), and reads only the headings `Closed` or `Closed (will not do)`. Keep `## Blocked` as the template table `| Task | Reason | Waiting on |`. (source: session bc230ba9, `easy-brain/src/core/board.rs` `read_blocked`, `leading_id`, `section_named`)
+
+### 2026-11-30 — T359 trap: the auto-mode Stop hook wants Stage 4 Skill calls in the Supervisor's own trace
+The `Reviewer: <ID>` spawn (`qa-expert`) has no `Skill` tool, so it applies `code-review` and `security-review` by hand, and the auto-mode Stop check (`stop_auto_mode_check.py`) still fails with "the trace has no `code-review` Skill call". After the reviewer ends, the Supervisor calls `Skill({ skill: "code-review" })` and, at Risk Medium/High, `Skill({ skill: "security-review" })` itself, on the reviewed commit, before writing the final report. Also: at Risk Medium every `⚠` line needs a 2-Advocate Debate, and a `RULE` line must cite `path:line` — an order typed in chat is not a written rule, so put it under `Not done:` instead.
+**Files**: .claude/hooks/stop_auto_mode_check.py → memory/learnings.md

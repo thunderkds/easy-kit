@@ -42,6 +42,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import traceback
 from datetime import datetime, timezone
 
 HOOKS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -75,7 +76,7 @@ try:
     from board.moments import (  # noqa: E402
         board_mode, my_blocking_tasks, my_review_tasks, pull_cache)
     from verify_record import (  # noqa: E402
-        AUTO_CHECKED_TAG, AUTO_ROW_TAG, MINIMAL_LOG_REL, ROW_COMMIT, ROW_SESSION, SHA_PATTERN,
+        AUTO_CHECKED_TAG, AUTO_ROW_TAG, CLOSE_OUT_NOTE, MINIMAL_LOG_REL, ROW_COMMIT, ROW_SESSION, SHA_PATTERN,
         auto_row_confirmed, head_commit, minimal_verify_lines, read_record, record_confirms_pass,
         record_path, record_verify_lines, same_code)
     import auto_mode  # noqa: E402
@@ -251,7 +252,9 @@ ENV_ASSIGNMENT_PREFIX = re.compile(r"^(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+")
 BENIGN_COMMAND_PREFIX = re.compile(
     r"^(?:(?:sudo|env|time|nohup|npx|uv\s+run|poetry\s+run|pipenv\s+run|"
     r"pnpm\s+exec|yarn\s+exec|"
-    r"timeout(?:\s+(?:-[ks]\s+\S+|-[-\w=]+))*\s+\d+(?:\.\d+)?[smhd]?)\s+)+",
+    r"timeout(?:\s+(?:-[ks]\s+\S+|-[-\w=]+))*\s+\d+(?:\.\d+)?[smhd]?|"
+    # T379: agent-ws execs the command or returns its exit code. Only this form, case exact.
+    r"(?-i:python3\s+(?:(?!-)\S*/)?scripts/agent_ws\.py\s+run\s+--))\s+)+",
     re.IGNORECASE,
 )
 
@@ -356,12 +359,26 @@ def invokes_test_runner(command):
     return False
 
 
+def trace_dirs(task_id):
+    """T410: `[(checkout, trace folder)]` that count for `task_id`: the main checkout's and the task's
+    own worktree's (`auto_mode.evidence_roots`). A `TRACE_DIR` outside ROOT is the only one read."""
+    if os.path.realpath(TRACE_DIR) != os.path.realpath(os.path.join(ROOT, "memory", "event-trace")):
+        return [(ROOT, TRACE_DIR)]
+    return [(root, os.path.join(root, "memory", "event-trace"))
+            for root in auto_mode.evidence_roots(ROOT, task_id)]
+
+
 def trace_shows_verification(task_id):
     """Check memory/event-trace/<task>.jsonl for a real, non-error `Bash` call
     that *invoked* a test runner — not text in the task guide claiming it
     passed, and not a command that merely mentions a runner's name.
-    Missing/empty/malformed trace = not verified (fail closed)."""
-    trace_path = os.path.join(TRACE_DIR, f"{task_id}.jsonl")
+    Missing/empty/malformed trace = not verified (fail closed).
+    T410: in the main checkout's trace or in the task's own worktree's."""
+    return any(_trace_holds_test_run(os.path.join(folder, f"{task_id}.jsonl"))
+               for _, folder in trace_dirs(task_id))
+
+
+def _trace_holds_test_run(trace_path):
     if not os.path.exists(trace_path):
         return False
     try:
@@ -480,7 +497,63 @@ def evidence_search_dirs(tasks_dir=None):
         return [TASKS_DIR]
 
 
-def has_filled_verify_row(task_id, tasks_dir=None):
+# --- A working-tree pass counts only for the task's own code (T205) ----------
+#
+# The reads below confirm a row against the head of the checkout that holds it. That proves the
+# commit was verified, not that it is this task's code: a genuine pass in an unrelated worktree
+# cleared a merge by another name, by hash, by `pull .`, and the later `main` push. So on the live
+# read the verified commit must also be the code of the task's own branches: its local branches
+# that name it, and the one its main-checkout board row names.
+#   * the row's branch exists: it is that code; every other one is that code or an older commit;
+#   * the row names no branch: every branch that names the task is that code;
+#   * no branch is known, or the row's branch is gone: only the main checkout's own row counts,
+#     and every branch left that names the task is that code or an older commit.
+# Any doubt refuses. This only adds a condition to the checks that were there.
+
+
+def _task_code_doubt(task_id, checkout, sha, report_rel):
+    """Why a pass for commit `sha`, read in `checkout`, does not cover `task_id`'s own code, or
+    None when it does."""
+    try:
+        main_dir = os.path.dirname(os.path.abspath(TASKS_DIR))
+        listed = _git(main_dir, "for-each-ref", "--format=%(objectname) %(refname)", "refs/heads")
+        if listed is None or listed.returncode != 0:
+            return "the local branches cannot be read"
+        tips = {ref[len("refs/heads/"):]: tip for tip, ref in
+                (line.split(" ", 1) for line in listed.stdout.splitlines())}
+        named = auto_mode.row_branch(_board_row(task_id.upper()))
+        known = {branch for branch in tips if auto_mode.names_task(branch, task_id)}
+        if named in tips:
+            known.add(named)
+        exact = {named} if named in tips else (set() if named else known)
+        for branch in sorted(known):
+            if same_code(main_dir, task_id, sha, tips[branch], report_rel):
+                continue
+            if branch not in exact and _is_older(main_dir, tips[branch], sha):
+                continue
+            return (f"the pass is for commit {sha[:12]}, but branch {branch} is at "
+                    f"{tips[branch][:12]}")
+        if (named not in tips and (named or not known)
+                and os.path.realpath(checkout) != os.path.realpath(main_dir)):
+            return (f"the pass is for commit {sha[:12]} in {checkout}, and "
+                    + (f"the board row's branch {named} does not exist" if named
+                       else "no branch of the task is known")
+                    + ": only the main checkout's row counts, or name the branch on the board row")
+        return None
+    except Exception as exc:
+        return f"the task's branches cannot be checked ({type(exc).__name__})"
+
+
+def _is_older(directory, tip, sha):
+    """True only when `tip` is an ancestor of `sha`, with `git replace` refs off."""
+    done = subprocess.run(["git", "-C", directory, "merge-base", "--is-ancestor", tip, sha],
+                          capture_output=True, timeout=GIT_WORKTREE_TIMEOUT_S,
+                          env={**os.environ, **(OFFLINE_ENV if OFFLINE else {}),
+                               "GIT_NO_REPLACE_OBJECTS": "1"})
+    return done.returncode == 0
+
+
+def has_filled_verify_row(task_id, tasks_dir=None, refused=None):
     """True only when the task's Evidence table — wherever it resolves: the main
     checkout first, then each live worktree, and within each of those the guide
     first then `TASK_REVIEW_Txxx.md` — carries a filled `verify` row. The first
@@ -512,25 +585,46 @@ def has_filled_verify_row(task_id, tasks_dir=None):
     with the same proof; the upper date is the commit that added the row to the
     file it was read from (the guide or the review file), and only that file may
     differ from `<sha>`.
+
+    **T205.** On the live read (no `tasks_dir`) a pass counts only when its commit is also the code
+    of the task's own branches (`_task_code_doubt`). `refused`, when a list, collects why a
+    confirmed pass did not count.
     """
+    def covers(checkout, notes, rel):
+        """T205: only the live read (no `tasks_dir`) binds the pass to the task's own code."""
+        if tasks_dir is not None:
+            return True
+        user = USER_LINE.match((notes or "").strip())
+        commit = ROW_COMMIT.search(notes or "")
+        sha = user.group(2) if user else commit.group(1) if commit else None
+        doubt = (_task_code_doubt(task_id, checkout, sha, rel) if sha
+                 else "the row names no commit")
+        if doubt and refused is not None and doubt not in refused:
+            refused.append(doubt)
+        return doubt is None
+
     for directory in evidence_search_dirs(tasks_dir):
         checkout = os.path.dirname(os.path.abspath(directory))
         section = read_guide_section(task_id, "Evidence", directory)
+        user_rel = _evidence_rel(task_id, directory, section)
         if verify_row_passes(
                 section,
-                lambda notes, rel: auto_row_confirmed(ROOT, checkout, task_id, notes, rel),
-                confirm_user=lambda notes: user_line_confirmed(
-                    checkout, task_id, notes, head_commit(checkout),
-                    report_rel=_evidence_rel(task_id, directory, section))):
+                lambda notes, rel: (auto_row_confirmed(ROOT, checkout, task_id, notes, rel)
+                                    and covers(checkout, notes, rel)),
+                confirm_user=lambda notes: (user_line_confirmed(
+                    checkout, task_id, notes, head_commit(checkout), report_rel=user_rel)
+                    and covers(checkout, notes, user_rel))):
             return True
     for directory in evidence_search_dirs(tasks_dir):
         checkout = os.path.dirname(os.path.abspath(directory))
         lines = minimal_verify_lines(task_id, directory)
         if any(minimal_line_passes(
                 line,
-                lambda notes, rel: auto_row_confirmed(ROOT, checkout, task_id, notes, rel),
-                lambda notes: user_line_confirmed(checkout, task_id, notes,
-                                                  head_commit(checkout)))
+                lambda notes, rel: (auto_row_confirmed(ROOT, checkout, task_id, notes, rel)
+                                    and covers(checkout, notes, rel)),
+                lambda notes: (user_line_confirmed(checkout, task_id, notes,
+                                                   head_commit(checkout))
+                               and covers(checkout, notes, MINIMAL_LOG_REL)))
                for line in lines):
             return True
     return False
@@ -681,7 +775,7 @@ def user_line_confirmed(checkout, task_id, notes, head, ref=None, report_rel=MIN
         transcript = os.path.join(TRANSCRIPTS_DIR, f"{sid}.jsonl")
         if not session_work.verify_typed(transcript, task_id, after, before):
             return False
-        return same_code(checkout, task_id, sha, head, report_rel)
+        return same_code(checkout, task_id, sha, head, report_rel, closed_out=False)
     except Exception:
         return False
 
@@ -700,7 +794,8 @@ def user_line_confirmed(checkout, task_id, notes, head, ref=None, report_rel=MIN
 # pushed ref must resolve for the command itself to work.
 #
 # Never weaker than before: when the tip cannot be resolved, the caller falls back to
-# `has_filled_verify_row` (the working trees), exactly the pre-T210 rule.
+# `has_filled_verify_row` (the working trees): the pre-T210 rule, bound since T205 to the task's
+# own code.
 UNCOMMITTED_ROW_MESSAGE = "verify row for {tid} is not committed on {branch} — commit it, then merge"
 
 
@@ -1044,11 +1139,19 @@ SAFE_PUSH_DEFAULTS = frozenset({"simple", "current"})
 PUSH_CONFIG_KEYS = r"^(push\.default|remote\..*\.(push|mirror))$"
 
 
+# T380: while `OFFLINE` holds (the parked-ticket check), git fetches nothing: in a partial clone a
+# missing object would otherwise be fetched, which runs what the repository config names. The second
+# variable also stops a git too old to know the first one.
+OFFLINE_ENV = {"GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": "none"}
+OFFLINE = False
+
+
 def _git(directory, *args):
     """`git -C <directory> <args>` with the 5-second timeout, or None on any failure."""
     try:
         return subprocess.run(["git", "-C", directory, *args], capture_output=True,
-                              text=True, timeout=GIT_WORKTREE_TIMEOUT_S)
+                              text=True, timeout=GIT_WORKTREE_TIMEOUT_S,
+                              env={**os.environ, **OFFLINE_ENV} if OFFLINE else None)
     except Exception:
         return None
 
@@ -1376,18 +1479,22 @@ def _merged_refs(command, cwd):
     return sources
 
 
-def branch_carries_task_work(command, cwd, task_id, row):
+def branch_carries_task_work(command, cwd, task_id, row, refs=None, head="HEAD", held=None):
     """False only when every merged ref is proven to bring in none of the task's own commits: for
     each merged ref M and each branch B of the task (its board row's, and each of its worktrees'),
     `git merge-base M B` is already in HEAD. True on any doubt — no branch known, no merged ref, a
-    missing ref, a git error (fail closed)."""
+    missing ref, a git error (fail closed). T348: `refs` (`[(directory, ref)]`) replaces the refs
+    the command merges, and `head` replaces HEAD; for the `main` push after a loop merge they are
+    the merged task branch and the remote's real `main` (None, unread: True). T401: a merge base
+    that is already in `held` (the default branch, for a merge into a task branch) is a commit of
+    that branch, not the task's own work."""
     try:
         branches = {auto_mode.row_branch(row or "")}
         branches.update(auto_mode.branch_of(path)
                         for path in session_work.task_worktrees(ROOT, task_id, row))
         branches.discard(None)
-        refs = _merged_refs(command, cwd)
-        if not branches or not refs:
+        refs = _merged_refs(command, cwd) if refs is None else refs
+        if not branches or not refs or head is None:
             return True
         for where, ref in refs:
             if where is None:
@@ -1396,12 +1503,18 @@ def branch_carries_task_work(command, cwd, task_id, row):
                 base = _git(where, "merge-base", f"{ref}^{{commit}}", f"{branch}^{{commit}}")
                 if base is None or base.returncode != 0 or not base.stdout.strip():
                     return True
-                held = _git(where, "merge-base", "--is-ancestor", base.stdout.strip(), "HEAD")
-                if held is None or held.returncode != 0:
+                if not any(_is_ancestor(where, base.stdout.strip(), tip)
+                           for tip in (head, held) if tip):
                     return True
         return False
     except Exception:
         return True
+
+
+def _is_ancestor(where, commit, tip):
+    """True only when git says `commit` is in `tip` (T401: any error is False, so it refuses)."""
+    found = _git(where, "merge-base", "--is-ancestor", commit, tip)
+    return found is not None and found.returncode == 0
 
 
 def session_owned_in_progress(rows, command, cwd, transcript_path):
@@ -1454,7 +1567,8 @@ def session_owned_in_progress(rows, command, cwd, transcript_path):
 #   * every branch names the same one task, and that task is the request's: the request names it
 #     with no negation in its clause, or it is the one task whose guide was first added after the
 #     request (`_named_tasks`, `_guides_added_since`), or (T323) the latest request is a short yes
-#     to the Supervisor's question directly before it, which named that one task (`_answered_task`);
+#     to the Supervisor's question directly before it, which named that one task and (T325) whose
+#     last clause names it and says `merge` or `push` (`_answered_task`);
 #   * a push of `main` (round 2): the remote's real `main` comes from `git ls-remote origin`, the
 #     local `main` is that sha plus only this session's merge of the task branch (run with `main`
 #     checked out), and the merge commit's tree is `git merge-tree --write-tree`'s result;
@@ -2428,8 +2542,15 @@ def _named_tasks(text, id_regex):
 # T323: a reply that is only a short yes (AC 2), and the hint every unbound `[admin]` refusal carries.
 SHORT_YES = re.compile(r"\s*(?:yes|y|ok|okay|sure|go(?: ahead)?|do it|merge(?: it)?)\W*", re.I)
 SHORT_YES_MAX = 40
+# T325: the verb as a word of its own, so `fix/t900-merge-gate`, `pre-push` and `merged` do not count.
+MERGE_ASK = re.compile(r"(?<![\w/-])(?:merge|push)(?![\w/-])", re.I)
+# T325: what ends a clause of the question: `CLAUSE_END`'s marks, and the colon, brackets, pipe,
+# long dashes, ellipsis, spaced hyphens and arrows that also join a status sentence to another question.
+ASK_SPLIT = re.compile(CLAUSE_END.pattern
+                       + r"|[:()\[\]{}|—–―…→←⇒⟶➡]|\s-{1,3}\s|[-=]+>|<[-=]+")
 ANSWER_HINT = ("a bare yes binds only when the Supervisor's last message asked about exactly one "
-               "task; else reply with the task ID and `[admin]`")
+               "task; else reply with the task ID and `[admin]`. The question's last clause must "
+               "name that task and say `merge` or `push`")
 
 
 def _short_yes(text):
@@ -2445,8 +2566,11 @@ def _answered_task(transcript_path, request_entry, id_regex):
     session's latest human request, a short yes) named, or None. The question is the newest
     non-sidechain assistant entry with a `text` block after the previous human request; only its
     `text` blocks are read. It names exactly one task (`_named_tasks`, so a negated ID drops out) and
-    its last non-empty line ends with `?`. A compact summary, an unreadable line or a malformed
-    assistant entry after the previous request leaves no question. Never raises: any doubt is None."""
+    its last non-empty line ends with `?`. T325: the last clause of that line (after the final
+    `ASK_SPLIT` mark before the `?`) names the same task and holds `MERGE_ASK`. A plain reading of
+    words: "Should I revert the merge of T900?" still binds (documented limit). A compact summary,
+    an unreadable line or a malformed assistant entry after the previous request leaves no question.
+    Never raises: any doubt is None."""
     try:
         if (not isinstance(transcript_path, str) or not os.path.isabs(transcript_path)
                 or not isinstance(request_entry, dict)
@@ -2488,7 +2612,12 @@ def _answered_task(transcript_path, request_entry, id_regex):
         if not lines or not lines[-1].endswith("?"):
             return None
         named = _named_tasks(answered, id_regex)
-        return named.pop() if len(named) == 1 else None
+        ask = ASK_SPLIT.split(lines[-1][:-1])[-1]
+        # `_named_tasks` on the clause too: an earlier clean mention must not carry a negated ask.
+        if (len(named) != 1 or _named_tasks(ask, id_regex) != named
+                or not MERGE_ASK.search(ask)):
+            return None
+        return named.pop()
     except Exception:
         return None
 
@@ -2513,35 +2642,77 @@ def _guides_added_since(directory, when):
     return {task for task, at in first.items() if at >= when.timestamp()}
 
 
+# T348: how many tasks a session tag's loop may hold In Progress or Ready for Review at once.
+LOOP_CAP = {"admin": 3, "ticket": 1}
+# T348: set by `admin_refusal` when the `[admin]` loop binding allowed a merge or push:
+# `(task ID, [(directory, task branch)], other tasks this session holds, the commit their work is
+# judged against: "HEAD", or for the `main` push the remote's real `main`)`. `main()` resets it.
+LOOP_BOUND = None
+# T380: the parked tickets this session worked on, set by `admin_refusal` when it allowed an
+# `[admin]` command: their In Progress rows do not block it (`parked_blockers` already proved the
+# command brings in none of their work). `main()` resets it.
+PARKED_FREE = frozenset()
+
+
+def _parked_in_progress():
+    """T380: the task IDs (upper-cased) whose row is In Progress and whose own report copy parks
+    them. This is the side that loosens a check, so it is empty on any doubt."""
+    try:
+        with open(KANBAN, encoding="utf-8") as f:
+            kanban = f.read()
+        dirs = [TASKS_DIR, *worktree_tasks_dirs()]
+        found = set()
+        for task_id, row in auto_mode.board_rows(kanban, ("In Progress",)):
+            task = auto_mode.resolve(task_id, row, dirs)
+            if not task.ambiguous and auto_mode.PARKED_LINE.search(task.body):
+                found.add(task_id.upper())
+        return found
+    except Exception:
+        return set()
+
+
+def _session_parked(transcript_path, when):
+    """T380: the parked In Progress tickets this session changed since `when`; empty on any doubt."""
+    try:
+        parked = _parked_in_progress()
+        calls = session_work.load_work(transcript_path, since=when) if parked else None
+        if calls is None:
+            return frozenset()
+        with open(KANBAN, encoding="utf-8") as f:
+            rows = auto_mode.board_rows(f.read(), ("In Progress",))
+        return frozenset(tid.upper() for tid, row in rows if tid.upper() in parked
+                         and session_work.worked_on(
+                             calls, tid, session_work.task_worktrees(ROOT, tid, row)))
+    except Exception:
+        return frozenset()
+
+
 def _session_holds(transcript_path, when, task_id):
-    """T317 G1: True when this session (or a sub-agent of it) changed task `task_id` since `when`, the
-    time of the request that set the session tag, and changed no other task that the board shows In
-    Progress or Ready for Review. False on any doubt (no transcript, no board, an error)."""
+    """T317 G1, T348: the other tasks this session holds, or None. None unless this session (or a
+    sub-agent of it) changed task `task_id` since `when`, the time of the request that set the
+    session tag; else the set of every other task (upper-cased) that the board shows In Progress or
+    Ready for Review and that this session changed since `when`. A Done task is never held. The
+    caller compares the count with the tag's `LOOP_CAP`. None on any doubt (no transcript, no
+    board, an error)."""
     try:
         calls = session_work.load_work(transcript_path, since=when)
         with open(KANBAN, encoding="utf-8") as f:
             kanban = f.read()
     except Exception:
-        return False
+        return None
     if calls is None:
-        return False
+        return None
     rows = auto_mode.board_rows(kanban, ("In Progress", "Ready for Review", "Done"))
     own_row = next((row for tid, row in rows if tid.upper() == task_id), None)
     if not session_work.worked_on(calls, task_id,
                                   session_work.task_worktrees(ROOT, task_id, own_row)):
-        return False
-    return not any(tid.upper() != task_id and session_work.worked_on(
-        calls, tid, session_work.task_worktrees(ROOT, tid, row))
-        for tid, row in auto_mode.board_rows(kanban))
+        return None
+    return {tid.upper() for tid, row in auto_mode.board_rows(kanban)
+            if tid.upper() != task_id and session_work.worked_on(
+                calls, tid, session_work.task_worktrees(ROOT, tid, row))}
 
 
 START_SCRIPT = ".claude/hooks/stop_auto_verify.py"
-
-
-# T354: the note the auto close-out appends to the end of a row it moves to Done
-# (`lib/auto_closeout.py`: `row + f" | {note}"`).
-CLOSE_OUT_NOTE = re.compile(
-    r"\| Done \d{4}-\d{2}-\d{2}: auto verify pass \(session ([^,()\s]+), commit ([0-9a-f]{40})\)$")
 
 
 def _closed_out_since(task_id, branch, where, when):
@@ -2794,6 +2965,7 @@ def admin_refusal(command, cwd, transcript_path, admin, tag=None):
 
         bound = tag != "ticket" and (task_id in _named_tasks(text, id_regex) or _guides_added_since(
             sorted(targets)[0][2], when) == {task_id} or answered())
+        loop_bound = None
         if not bound and tag is not None:
             # R1: the loop binds only through this session's own `--start` call after the tag
             # request, and a pass record written after that call. R4: for the merge and the task
@@ -2802,6 +2974,8 @@ def admin_refusal(command, cwd, transcript_path, admin, tag=None):
             # hook's close-out of that same run, which moves a `Mode: auto` row at once.
             # T372: the window starts at the tag's onset (a repeated same tag keeps it), and the
             # own start is the transcript's `--start` call or the run record's start stamp.
+            # T348: the session holds at most `LOOP_CAP[tag]` tasks In Progress or Ready for
+            # Review, this one included.
             _, branch, where = sorted(targets)[0]
             onset = auto_mode.session_onset(transcript_path)
             since = onset[1] if onset is not None and onset[0] == tag and onset[1] <= when else when
@@ -2809,15 +2983,35 @@ def admin_refusal(command, cwd, transcript_path, admin, tag=None):
                                     _stamped_start_since(transcript_path, since, task_id, branch,
                                                          where)) if at is not None]
             started = min(starts) if starts else None
+            others = _session_holds(transcript_path, since, task_id)
+            cap = LOOP_CAP[tag]
+            # T380: a parked ticket does not count under `[admin]`. It stays in `others`, so the
+            # carried-commit check below still judges it.
+            counted = others
+            if tag == "admin" and others is not None:
+                counted = others - _parked_in_progress()
+            if tag == "admin" and counted is not None and len(counted) + 1 > cap:
+                return (f"{task_id} is not bound by the `[admin]` loop: this session holds "
+                        f"{len(counted) + 1} tasks In Progress or Ready for Review "
+                        f"({', '.join(sorted(counted | {task_id}))}), above the loop's cap of {cap} "
+                        "tickets at once (a parked ticket does not count)")
             bound = (started is not None
                      and (main_push or _ready_for_review(task_id)
                           or _closed_out_since(task_id, branch, where, started))
-                     and _session_holds(transcript_path, since, task_id)
+                     and counted is not None and len(counted) + 1 <= cap
                      and _pass_recorded_since(task_id, branch, where, started))
+            if bound and tag == "admin":
+                # The `main` push publishes the merged branch on top of the remote's real `main`, so
+                # another task's work is judged against that commit, not the local HEAD.
+                loop_bound = (task_id, [(w, b) for _, b, w in sorted(targets)], frozenset(others),
+                              _remote_main(where) if main_push else "HEAD")
         if not bound:
+            held = ("its only task In Progress or Ready for Review" if tag == "ticket" else
+                    f"one of at most {LOOP_CAP['admin']} tasks it holds In Progress or Ready for "
+                    "Review")
             loop = ("the task of this session's loop (its row in Ready for Review, or in Done by the "
                     "hook's close-out of that same pass, changed by this "
-                    "session since the tag request, its only task In Progress or Ready for Review, "
+                    f"session since the tag request, {held}, "
                     "its auto verify started by this session's own `python3 "
                     ".claude/hooks/stop_auto_verify.py --start <ID>` call after the request, and "
                     "the pass recorded after that call)")
@@ -2830,6 +3024,13 @@ def admin_refusal(command, cwd, transcript_path, admin, tag=None):
             if committed_verify_row(task_id, branch, where, hook_only=True) is not True:
                 return (f"{task_id} has no passed auto verify committed on {branch} (a hook-written "
                         "`auto-run by hook` row with its run record for that commit)")
+        global LOOP_BOUND, PARKED_FREE
+        LOOP_BOUND = loop_bound
+        # Only the commands the parked check judges: a task-branch push keeps every lane check.
+        if tag == "admin" and (main_push or actions[0][0][0] == "merge"):
+            onset = auto_mode.session_onset(transcript_path)
+            since = onset[1] if onset is not None and onset[0] == tag and onset[1] <= when else when
+            PARKED_FREE = _session_parked(transcript_path, since)
         return None
     except Exception as exc:
         return f"the `[admin]` check failed ({type(exc).__name__})"
@@ -2934,8 +3135,9 @@ def _read_anchors(path, name):
     return anchors
 
 
-def _reviewed_commits(path, task_id):
-    """The commits named by the hook-written `ReviewerDone` records for `task_id` in one trace file:
+def _reviewed_commits(path, task_id, root=None):
+    """The commits named by the hook-written `ReviewerDone` records for `task_id` in one trace file of
+    the checkout `root` (ROOT by default; T410: its anchors are filed under its own slug):
     each line's hash matches its content, its `prev` is the chained line before it (genesis for the
     first), and its anchor line holds that hash. Raises on an unreadable file or anchor."""
     with open(path, "rb") as f:
@@ -2943,7 +3145,7 @@ def _reviewed_commits(path, task_id):
     if REVIEWER_DONE.encode() not in data:
         return []
     stem = os.path.basename(path)[:-len(".jsonl")]
-    anchors = _read_anchors(anchor_path(ROOT, stem), safe_name(stem, "_untagged"))
+    anchors = _read_anchors(anchor_path(root or ROOT, stem), safe_name(stem, "_untagged"))
     commits, prev = [], GENESIS
     for number, raw in enumerate(data.split(b"\n"), 1):
         try:
@@ -2979,16 +3181,17 @@ def _reviewed_code_is_tip(task_id, commit, tip, directory):
 
 
 def trace_shows_review(task_id, tip, directory):
-    """AC 5, AC 12: True only when some `ReviewerDone` record in `TRACE_DIR/*.jsonl` (the task's own
-    file first) proves a reviewer of `task_id` ended on a commit whose code is `tip`'s. Any doubt is
+    """AC 5, AC 12: True only when some `ReviewerDone` record in `*.jsonl` of `trace_dirs` (the task's
+    own file first) proves a reviewer of `task_id` ended on a commit whose code is `tip`'s. Any doubt is
     False."""
     try:
-        own = os.path.join(TRACE_DIR, f"{task_id}.jsonl")
-        paths = sorted(glob.glob(os.path.join(glob.escape(TRACE_DIR), "*.jsonl")))
-        for path in sorted(paths, key=lambda p: p != own):
-            for commit in _reviewed_commits(path, task_id):
-                if _reviewed_code_is_tip(task_id, commit, tip, directory):
-                    return True
+        for root, folder in trace_dirs(task_id):
+            own = os.path.join(folder, f"{task_id}.jsonl")
+            paths = sorted(glob.glob(os.path.join(glob.escape(folder), "*.jsonl")))
+            for path in sorted(paths, key=lambda p: p != own):
+                for commit in _reviewed_commits(path, task_id, root):
+                    if _reviewed_code_is_tip(task_id, commit, tip, directory):
+                        return True
     except Exception:
         return False
     return False
@@ -3089,6 +3292,430 @@ def review_blockers(command, cwd, scannable, narrowed_push):
         return [f"the reviewer check failed ({type(exc).__name__}) (T341)"]
 
 
+# --- A parked ticket does not ship (T380) ------------------------------------
+#
+# The `[admin]` loop parks a ticket it cannot take further and goes on (`docs/claude-md/tracks.md`
+# `### Session tags`). While a report parks it (a working-tree copy, or one that a merged, pulled,
+# rebased or default-pushed ref changes), no merge and no push to the default branch may bring in its
+# work: with a tag or without one, whatever lane its row is in. `git pull . <ref>` and
+# `git rebase <ref>` are judged the same way. A command whose refs cannot be read, a `gh` merge, and a merge or push that
+# follows another git write are refused while a working-tree copy parks anything. Like the rest of
+# this gate it reads only agent `Bash` commands; a cherry-pick or the user's own terminal is not seen.
+PARKED_UNCLEAR = ("cannot tell what this command brings in while {ids} is parked (T380) — run "
+                  "`git merge <branch>` or `git push` on its own, or resume the ticket")
+
+
+def _push_default_sources(args, where):
+    """`[(directory, source ref)]` for each refspec of `git push <args>` that writes the default
+    branch; `[]` when none does; None when that cannot be told."""
+    default, positionals = _main_branch(), []
+    for arg in args:
+        if arg.startswith("-"):
+            if arg not in SCOPED_PUSH_FLAGS:
+                return None
+        else:
+            positionals.append(arg)
+    if default is None or where is None:
+        return None
+    current, refspecs = _current_branch(where), positionals[1:]
+    if not refspecs:
+        refspecs = [current] if current else []
+        if not refspecs:
+            return None
+    # A refspec with no destination goes where the push config says.
+    if (len(positionals) < 2 or any(":" not in s for s in refspecs)) \
+            and not _push_config_is_plain(where, PUSH_CONFIG_KEYS):
+        return None
+    found = []
+    for spec in refspecs:
+        source, colon, target = spec.lstrip("+").partition(":")
+        source = current if source == "HEAD" else source
+        target = target if colon else source
+        if not source or not target or not SAFE_REF_PATTERN.fullmatch(target):
+            return None
+        # The source reaches git as an argument: a word git could read as an option is no ref.
+        if source.startswith("-"):
+            return None
+        if target in (default, f"refs/heads/{default}", f"heads/{default}"):
+            found.append((where, source))
+    return found
+
+
+class ParkedUnread(Exception):
+    """A report a commit lists that git cannot read without fetching."""
+
+
+def _committed_report(where, sha, path):
+    """The text of `path` in commit `sha`, or None when the commit has no such file. Raises
+    `ParkedUnread` when that cannot be read here."""
+    listed = _git(where, "ls-tree", "--full-tree", "--name-only", sha, "--", path)
+    if listed is None or listed.returncode != 0:
+        raise ParkedUnread(path)
+    if not listed.stdout.strip():
+        return None
+    try:  # bytes: one that is not UTF-8 must not make the report read as absent
+        done = subprocess.run(["git", "-C", where, "cat-file", "blob", f"{sha}:{path}"],
+                              capture_output=True, timeout=GIT_WORKTREE_TIMEOUT_S,
+                              env={**os.environ, **OFFLINE_ENV})
+    except Exception:
+        raise ParkedUnread(path)
+    if done.returncode != 0:
+        raise ParkedUnread(path)
+    return done.stdout.decode("utf-8", errors="replace")
+
+
+def _commit_of(where, ref):
+    """The full commit hash `ref` names, of either hash length (`_rev` reads only SHA-1), or None."""
+    done = _git(where, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+    if done is None or done.returncode != 0:
+        return None
+    return done.stdout.strip() or None
+
+
+def _parked_at_tip(task_id, ref, where):
+    """True when the report committed on `ref` parks `task_id`."""
+    sha = _commit_of(where, ref)
+    if sha is None:
+        return False  # no commit: the command itself fails
+    for path, minimal in ((f"tasks/TASK_REVIEW_{task_id}.md", False),
+                          ("tasks/MINIMAL_LOG.md", True)):
+        text = _committed_report(where, sha, path)
+        if text is not None and auto_mode.parked_in(text, task_id, minimal):
+            return True
+    return False
+
+
+def _reports_changed(base, ref, where):
+    """The task IDs whose report `ref` changes since it left `base`; empty when the two share no
+    history. Raises `ParkedUnread` when they do and git still cannot compare them (a treeless
+    clone)."""
+    done = _git(where, "diff", "--name-only", "--no-renames", f"{base}...{ref}", "--", ":/tasks")
+    if done is None or done.returncode != 0:
+        shared = _git(where, "merge-base", base, ref)
+        if shared is not None and shared.returncode == 0:
+            raise ParkedUnread("tasks/")
+        return set()
+    ids = set()
+    for path in done.stdout.splitlines():
+        name = os.path.basename(path)
+        if name.startswith(auto_mode.REVIEW_PREFIX) and name.endswith(".md"):
+            ids.add(name[len(auto_mode.REVIEW_PREFIX):-len(".md")].upper())
+        elif path == "tasks/MINIMAL_LOG.md":
+            sha = _commit_of(where, ref)
+            text = _committed_report(where, sha, path) if sha else None
+            ids.update(m.group(1).upper() for m in auto_mode.NEWEST_RECORD.finditer(text or ""))
+    return ids
+
+
+def _board_row(task_id):
+    """`task_id`'s own board row, in any section, or ""."""
+    try:
+        with open(KANBAN, encoding="utf-8") as f:
+            for line in f.read().splitlines():
+                hit = auto_mode.ROW_ID.search(line)
+                if line.lstrip().startswith("- ") and hit and hit.group(1).upper() == task_id:
+                    return line
+    except Exception:
+        pass
+    return ""
+
+
+def _parked_ref_blockers(command, cwd, parked, id_regex, directory, ref, head, base, held=None):
+    """The block lines for one ref a command brings in. `head` is what already holds the target's
+    work (None: unknown, so nothing is ruled out); `base` is where a changed report is judged from."""
+    named = {m.group().upper() for m in id_regex.finditer(ref)}
+    hit = {tid for tid in named if tid in parked}
+    hit.update(tid for tid in named | _reports_changed(base, ref, directory)
+               if _parked_at_tip(tid, ref, directory))
+    found = [f"{tid} is parked: {ref} may not be merged or pushed to the default branch until the "
+             "user answers (T380)" for tid in sorted(hit)]
+    found.extend(
+        f"{tid} is parked ({parked[tid]}) and {ref} brings in commits of its branch, or that cannot "
+        "be ruled out; if the ticket is no longer parked, replace its line with `Resumed: …` (T380)"
+        for tid in sorted(set(parked) - hit)
+        if branch_carries_task_work(command, cwd, tid, _board_row(tid),
+                                    refs=[(directory, ref)], head=head, held=held))
+    return found
+
+
+def parked_blockers(command, cwd):
+    """The block lines for a command that brings a parked ticket's work in. Never raises."""
+    global OFFLINE
+    try:
+        OFFLINE = True
+        parked = auto_mode.parked_reports([TASKS_DIR, *worktree_tasks_dirs()])
+        id_regex = re.compile(task_id_pattern(ROOT, bounded=True), re.IGNORECASE)
+        unclear = [PARKED_UNCLEAR.format(ids=", ".join(sorted(parked)))] if parked else []
+        actions = _git_actions(command, cwd)
+        if gh_merge_hit(command) or actions is None:
+            return unclear
+        default = f"refs/heads/{_main_branch()}"
+        found, moved = [], False
+        for args, where in actions:
+            verb, rest = args[0], args[1:]
+            words = [a.split("=", 1)[1] if a.startswith("--onto=") else a for a in rest
+                     if a.startswith("--onto=") or not a.startswith("-")]
+            words = [w for w in words if not w.startswith("-")]  # never a git option
+            if verb in ("merge", "push") and moved:
+                found.extend(unclear)  # an earlier write may change what a ref or `HEAD` means
+            # T401: what a merge or `git pull .` brings into a branch is judged against the default
+            # branch too: a commit already on it is never a parked ticket's own work.
+            held = None
+            if verb == "merge":
+                refs, head, base, held = _merge_sources(rest, where), "HEAD", "HEAD", default
+                if not refs and set(rest) & MERGE_CONTROL_FLAGS:
+                    # Only with no branch named: `-m --abort <branch>` is a merge.
+                    if "--continue" not in rest or where is None or not _rev(where, "MERGE_HEAD"):
+                        continue
+                    refs = [(where, "MERGE_HEAD")]
+                if not refs or where is None:
+                    found.extend(unclear)
+                    continue
+            elif verb == "push":
+                refs = _push_default_sources(rest, where)
+                if refs is None:
+                    found.extend(unclear)
+                    continue
+                head, base = None, default
+                # The remote is contacted only for a repository the `[admin]` rule accepts: its
+                # config could otherwise make this hook run a command (`core.sshCommand`).
+                if refs and parked and _admin_repo_refusal(where) is None:
+                    head = _remote_main(where)
+            else:
+                moved = True
+                if verb not in ("rebase", "pull"):
+                    continue
+                found.extend(f"{tid} is parked ({parked[tid]}) — `git {verb}` may not name it (T380)"
+                             for tid in sorted({m.group().upper() for w in words
+                                                for m in id_regex.finditer(w)}) if tid in parked)
+                if where is None:
+                    continue
+                if verb == "pull":
+                    words, head, base = (words[1:] if words[:1] == ["."] else []), "HEAD", "HEAD"
+                    held = default
+                else:
+                    head = base = default
+                refs = [(where, w) for w in words if _rev(where, f"{w}^{{commit}}")]
+            for directory, ref in refs:
+                found.extend(_parked_ref_blockers(command, cwd, parked, id_regex, directory, ref,
+                                                  head, base, held))
+        return list(dict.fromkeys(found))
+    except ParkedUnread as exc:
+        return [f"cannot read {exc} on an incoming ref without fetching, so a parked ticket cannot "
+                "be ruled out — read the file once with `git show <ref>:<path>`, then run the "
+                "command again (T380)"]
+    except Exception as exc:
+        return [f"the parked-ticket check failed ({type(exc).__name__}: {exc}) (T380)"]
+    finally:
+        OFFLINE = False
+
+
+# --- A failed Companion score row does not ship, in any column (T400) --------
+#
+# The rule is `tasks/TASK_GUIDE_T400.md` § "The rule". T190 reads a ticked failed score row only for
+# a task in Ready for Review, and only the first score row of the first copy that holds one. This
+# check adds, in any column: (1) every score row of each guide or review file that a merged, pulled
+# (`git pull .`) or pushed ref changes against the default branch, as committed on it; (2) every
+# score row of each task the ref names, in the main checkout and in the task's own worktree; (3) a
+# command that cannot be read is refused while a copy of point 2 reads `fail`. Other branches,
+# commit ancestry and other tasks' worktrees are not asked, so a new score frees a task. Only a
+# ticked `fail` in the Result cell counts (FR-006). It shares no state with the T380 check above and
+# only adds refusals. The `UI:` rows keep T190's Ready for Review read.
+SCORE_ROW_PATTERN = COMPANION_ROW_PATTERNS[0][1]
+SCORE_FILE_PREFIXES = ("TASK_GUIDE_", "TASK_REVIEW_")
+SCORE_FILE = re.compile(r"(?:TASK_GUIDE_|TASK_REVIEW_)(.+)\.md")
+EVIDENCE_HEADING = re.compile(r"^#{2,3}\s*Evidence\b", re.M)
+PUSH_DELETE_FLAGS = frozenset({"-d", "--delete"})
+
+
+def score_failed(text):
+    """True when a score row in any Evidence section of `text` (a guide or review file) is a ticked
+    `fail`. Every section, not only the first: a later review round may add its own."""
+    return any(CHECKED_FAIL_PATTERN.search(row.group("result"))
+               for heading in EVIDENCE_HEADING.finditer(text or "")
+               for row in SCORE_ROW_PATTERN.finditer(
+                   slice_section(text[heading.start():], "Evidence") or ""))
+
+
+def _tasks_in(names, id_regex):
+    """The task IDs, upper-cased, that `names` (branch or folder names) hold, or whose board row names
+    one of them as its branch."""
+    ids = {m.group().upper() for name in names for m in id_regex.finditer(name)}
+    try:
+        with open(KANBAN, encoding="utf-8") as f:
+            rows = f.read().splitlines()
+    except Exception:
+        rows = []
+    ids.update(hit.group(1).upper() for row in rows for hit in [auto_mode.ROW_ID.search(row)]
+               if hit and row.lstrip().startswith("- ") and auto_mode.row_branch(row) in names)
+    return ids
+
+
+def _worktree_tasks(checkout, id_regex):
+    """The tasks whose own worktree `checkout` is; None for the main checkout, or when git cannot
+    tell: every task's copy counts there."""
+    done = _git(checkout, "rev-parse", "--git-dir", "--git-common-dir")
+    dirs = done.stdout.splitlines() if done is not None and done.returncode == 0 else []
+    if len(dirs) != 2 or len({os.path.realpath(os.path.join(checkout, d)) for d in dirs}) == 1:
+        return None
+    return _tasks_in({os.path.basename(checkout), _current_branch(checkout) or ""}, id_regex)
+
+
+def _failed_on_disk(id_regex):
+    """{task ID, upper-cased: path} for each failed score row in the main checkout or in the task's
+    own worktree. Raises `OSError` on an unreadable file: this is the side that refuses."""
+    found = {}
+    for tasks_dir in (TASKS_DIR, *worktree_tasks_dirs()):
+        own = _worktree_tasks(os.path.dirname(tasks_dir), id_regex)
+        for path in sorted(glob.glob(os.path.join(glob.escape(tasks_dir), "TASK_*_*.md"))):
+            name = SCORE_FILE.fullmatch(os.path.basename(path))
+            tid = name.group(1).upper() if name and id_regex.fullmatch(name.group(1)) else None
+            if tid is None or tid in found or (own is not None and tid not in own):
+                continue
+            with open(path, encoding="utf-8", errors="replace") as f:
+                if score_failed(f.read()):
+                    found[tid] = path
+    return found
+
+
+def _pushed_refs(args, where):
+    """The source ref of each refspec of `git push <args>`, whatever it is sent to; `[]` when it only
+    deletes remote names; None when that cannot be told."""
+    flags = {a for a in args if a.startswith("-")}
+    specs = [a for a in args if not a.startswith("-")][1:]  # the first word is the remote
+    if flags - SCOPED_PUSH_FLAGS - PUSH_DELETE_FLAGS:
+        return None
+    if flags & PUSH_DELETE_FLAGS:
+        return [] if specs else None
+    if specs and all(re.fullmatch(r":[^:*]+", spec) for spec in specs):
+        return []  # `:<name>` deletes it
+    if where is None:
+        return None
+    if not specs:  # what is sent is then the push config's choice
+        return ["HEAD"] if _push_config_is_plain(where) else None
+    refs = []
+    for spec in specs:
+        source, _, target = spec.lstrip("+").partition(":")
+        if not source and target:
+            continue
+        if not source or source.startswith("-") or "*" in source:
+            return None
+        refs.append(source)
+    return refs
+
+
+def _tasks_named(ref, where, id_regex):
+    """The task IDs `ref` names: in its name, or as the branch on a board row. `HEAD`, `@` and a
+    `~<n>`/`^` suffix stand for the branch they are taken from."""
+    start = re.split(r"[~^]", ref, maxsplit=1)[0]
+    full = _git(where, "rev-parse", "--symbolic-full-name", start) if where and start else None
+    full = full.stdout.strip() if full is not None and full.returncode == 0 else ""
+    return _tasks_in({re.sub(r"^refs/(heads/|remotes/[^/]+/)", "", name) for name in (ref, start, full)},
+                     id_regex)
+
+
+def _score_files(ref, sha, where, named):
+    """The guide and review files to read on commit `sha`: those it changes against the default
+    branch (all of them when the two share no history), and those of the tasks in `named`. Raises
+    `ParkedUnread` when git cannot list them."""
+    base = f"refs/heads/{_main_branch()}"
+    # The output must not follow the user's `diff.relative` or `core.quotePath`.
+    plain = ("-c", "core.quotePath=true", "-c", "diff.relative=false")
+    done = _git(where, *plain, "diff", "--name-only", "--no-renames", f"{base}...{sha}", "--", ":/tasks")
+    if done is not None and done.returncode != 0:
+        shared = _git(where, "merge-base", base, sha)
+        if shared is None or shared.returncode == 0:
+            raise ParkedUnread("tasks/")
+        done = _git(where, *plain, "ls-tree", "--full-tree", "--name-only", sha, "tasks/")
+    if done is None or done.returncode != 0:
+        raise ParkedUnread("tasks/")
+    paths = {path for path in done.stdout.splitlines()
+             if os.path.dirname(path) == "tasks" and SCORE_FILE.fullmatch(os.path.basename(path))}
+    return sorted(paths | {f"tasks/{prefix}{tid}.md" for tid in named for prefix in SCORE_FILE_PREFIXES})
+
+
+def _score_ref_blockers(ref, where, failed, id_regex):
+    """The block lines for one ref a command sends. `failed` is `_failed_on_disk`'s answer."""
+    named = _tasks_named(ref, where, id_regex)
+    found = [f"{tid} has a Companion score row marked `☑ fail` ({failed[tid]}): {ref} may not be "
+             "merged or pushed until the task is scored again and that row is replaced (T400)"
+             for tid in sorted(named & set(failed))]
+    done = _git(where, "rev-list", "-1", ref, "--")
+    if done is None and _git(where, "--version") is not None:
+        raise ParkedUnread(ref)
+    sha = done.stdout.strip() if done is not None and done.returncode == 0 else ""
+    if not sha:  # no commit: the command itself fails. With no git at all, the board read decides.
+        return found
+    for path in _score_files(ref, sha, where, named):
+        if score_failed(_committed_report(where, sha, path)):
+            tid = SCORE_FILE.fullmatch(os.path.basename(path)).group(1).upper()
+            found.append(f"{tid} has a Companion score row marked `☑ fail` in {path} on {ref}: it may "
+                         "not be merged or pushed until that row is replaced there (T400)")
+    return found
+
+
+def failed_score_blockers(command, cwd):
+    """T400: the block lines for a command that sends a failed Companion score, whatever column the
+    task's board row is in. Never raises."""
+    global OFFLINE
+    try:
+        OFFLINE = True
+        id_regex = re.compile(task_id_pattern(ROOT, bounded=True), re.IGNORECASE)
+        failed = _failed_on_disk(id_regex)
+        unclear = ["cannot tell what this command brings in while "
+                   + ", ".join(f"{tid} ({failed[tid]})" for tid in sorted(failed))
+                   + " has a Companion score row marked `☑ fail` (T400) — run `git merge <branch>` or "
+                   "`git push` on its own, or score the task again and replace the row"] if failed else []
+        actions = _git_actions(command, cwd)
+        if gh_merge_hit(command) or actions is None:
+            return unclear
+        found, moved = [], False
+        for args, where in actions:
+            verb, rest = args[0], args[1:]
+            if verb == "push":
+                refs = _pushed_refs(rest, where)
+                if refs == []:
+                    continue  # a delete sends no work, whatever ran before it
+            elif verb == "merge":
+                refs = [name for _, name in _merge_sources(rest, where)] if where else None
+                if not refs and set(rest) & MERGE_CONTROL_FLAGS:
+                    # As in the T380 check: only with no branch named.
+                    if "--continue" not in rest or where is None or not _rev(where, "MERGE_HEAD"):
+                        continue
+                    refs = ["MERGE_HEAD"]
+            else:
+                moved = True  # this write may change what a later ref or `HEAD` means
+                if verb != "pull":
+                    continue
+                words = [w.lstrip("+").partition(":")[0] for w in rest if not w.startswith("-")]
+                if "." not in words:  # what a remote brings in is not here: only its name is judged
+                    found.extend(
+                        f"{tid} has a Companion score row marked `☑ fail` ({failed[tid]}) — `git pull` "
+                        "may not name it (T400)" for tid in sorted(
+                            {tid for w in words for tid in _tasks_named(w, where, id_regex)}
+                            & set(failed)))
+                    continue
+                refs = [w for w in words[words.index(".") + 1:] if w] if where else None
+                if refs == []:
+                    continue
+            if moved and verb != "pull":
+                found.extend(unclear)
+            if not refs:
+                found.extend(unclear)
+                continue
+            for ref in refs:
+                found.extend(_score_ref_blockers(ref, where, failed, id_regex))
+        return list(dict.fromkeys(found))
+    except ParkedUnread as exc:
+        return [f"cannot read {exc} on an incoming ref without fetching, so a failed score row cannot "
+                "be ruled out — read the file once with `git show <ref>:<path>`, then run the command "
+                "again (T400)"]
+    except Exception as exc:
+        return [f"the failed-score check failed ({type(exc).__name__}: {exc}) (T400)"]
+    finally:
+        OFFLINE = False
+
+
 # --- What to actually do about an unattributed Bash call (T095 defect B) ----
 #
 # This gate used to end its block with "a Bash command is attributed to a task
@@ -3144,7 +3771,30 @@ def block_unreadable_input(detail):
     sys.exit(0)
 
 
+def block_crash(exc):
+    """T237: the gate crashed on input it could read, so it cannot tell what the call does. Exit 1
+    with no decision would let the call run, so the answer is a block, for every command the crash
+    reaches (a command that matches no publishing pattern has already exited)."""
+    traceback.print_exc()
+    print(json.dumps({
+        "decision": "block",
+        "reason": (f"[hook:pre_bash] Merge gate crashed ({type(exc).__name__}) — cannot tell whether "
+                   "this call is a push or a merge, so it is blocked. Retrying will not help. Repair "
+                   "the file the traceback names (`.claude/hooks/pre_bash_block_unsafe_merge.py`, "
+                   "`.claude/hooks/lib/` or the board) with Read and Edit, which this hook does not "
+                   "gate, or ask the user."),
+    }))
+    sys.exit(0)
+
+
 def main():
+    try:
+        _gate()
+    except Exception as exc:  # `SystemExit` is not an `Exception`: every normal exit passes through
+        block_crash(exc)
+
+
+def _gate():
     try:
         event = json.load(sys.stdin)
     except Exception as exc:
@@ -3157,7 +3807,9 @@ def main():
 
     # T250 G1: the folder holding this session's transcript, where a user `/verify` line's own
     # session file is looked up. No path, no folder: such a line never passes.
-    global TRANSCRIPTS_DIR
+    global TRANSCRIPTS_DIR, LOOP_BOUND, PARKED_FREE
+    LOOP_BOUND = None  # T348: only this call's `[admin]` check may set it
+    PARKED_FREE = frozenset()  # T380: the same
     transcript_path = event.get("transcript_path")
     if isinstance(transcript_path, str) and os.path.isabs(transcript_path):
         TRANSCRIPTS_DIR = os.path.dirname(transcript_path)
@@ -3208,6 +3860,22 @@ def main():
         if not any(re.search(p, scannable) for p in BLOCKED_PATTERNS):
             sys.exit(0)
 
+    # T380: before any tag rule and before the board is read — a parked ticket's work never ships.
+    parked = parked_blockers(command, event.get("cwd"))
+    if parked:
+        print(json.dumps({"decision": "block", "reason": (
+            "[hook:pre_bash] Parked-ticket gate — cannot push/merge:\n  • "
+            + "\n  • ".join(parked))}))
+        sys.exit(0)
+
+    # T400: likewise, in any column, a task whose Companion score row reads `☑ fail`.
+    failed_score = failed_score_blockers(command, event.get("cwd"))
+    if failed_score:
+        print(json.dumps({"decision": "block", "reason": (
+            "[hook:pre_bash] Failed-score gate — cannot push/merge:\n  • "
+            + "\n  • ".join(failed_score))}))
+        sys.exit(0)
+
     # T284: in auto mode a merge, push or pull is the user's, unless `[admin]` allows this one.
     if auto_pattern:
         auto_block = auto_mode_blocker(command, event.get("cwd"), transcript_path)
@@ -3232,6 +3900,13 @@ def main():
         with open(KANBAN) as f:
             kanban = f.read()
     except FileNotFoundError:
+        # T162: online, git does not track the cache, so a fresh clone whose pull failed has no
+        # board to judge by: block. Local mode tracks the file, and a project with none is no gate.
+        if mode == "online":
+            print(json.dumps({"decision": "block", "reason": "\n  • ".join(
+                ["[hook:pre_bash] Board gate — cannot push/merge:",
+                 "PROJECT_KANBAN.md is missing in board mode online: run "
+                 "`python3 scripts/board_sync.py pull`, then retry", *notes])}))
         sys.exit(0)
 
     def tasks_in_section(section_title, id_pattern=r"T\d+", with_lines=False):
@@ -3287,6 +3962,24 @@ def main():
         in_progress = [tid for tid in in_progress if tid.upper() == scoped]
         ready_review = [tid for tid in ready_review if tid.upper() == scoped]
 
+    # T348: the `[admin]` loop runs up to 3 tickets at once. When its binding allowed this merge or
+    # push, the other tasks this session holds do not block it, unless the command brings in their
+    # commits (`branch_carries_task_work`, true on any doubt). Every other task keeps every check.
+    if LOOP_BOUND is not None:
+        _, loop_refs, loop_others, loop_head = LOOP_BOUND
+        loop_rows = dict(tasks_in_section("In Progress", id_pattern, with_lines=True))
+        loop_rows.update(tasks_in_section("Ready for Review", id_pattern, with_lines=True))
+
+        def carried(tid):
+            return (tid.upper() not in loop_others or branch_carries_task_work(
+                command, event.get("cwd"), tid, loop_rows.get(tid, ""), refs=loop_refs,
+                head=loop_head))
+        in_progress = [tid for tid in in_progress if carried(tid)]
+        ready_review = [tid for tid in ready_review if carried(tid)]
+
+    # T380: a parked ticket of this `[admin]` session does not block the command it allowed.
+    in_progress = [tid for tid in in_progress if tid.upper() not in PARKED_FREE]
+
     # T250 G2: of the In Progress tasks left, only this session's work blocks a merge.
     if in_progress:
         rows = dict(tasks_in_section("In Progress", id_pattern, with_lines=True))
@@ -3322,12 +4015,16 @@ def main():
             missing_on = next((branch for found, branch in verdicts if found is False), None)
             committed = (False if missing_on is not None
                          else True if verdicts and all(found for found, _ in verdicts) else None)
-            has_evidence_row = has_filled_verify_row(tid) if committed is None else committed
+            doubts_here = []
+            has_evidence_row = (has_filled_verify_row(tid, refused=doubts_here)
+                                if committed is None else committed)
             has_trace = trace_shows_verification(tid)
-            if committed is False and has_filled_verify_row(tid):
+            if committed is False and has_filled_verify_row(tid, refused=doubts_here):
                 uncommitted.append(UNCOMMITTED_ROW_MESSAGE.format(tid=tid, branch=missing_on))
             elif not has_evidence_row or not has_trace:
                 unverified.append(tid if has_evidence_row else f"{tid} (no evidence row)")
+                if not has_evidence_row and doubts_here:  # T205: say which code the pass is for
+                    unverified[-1] = f"{tid} ({'; '.join(doubts_here)})"
                 if has_evidence_row and not has_trace:
                     unverified[-1] = f"{tid} (evidence row present but no verified tool call in memory/event-trace/{tid}.jsonl)"
 

@@ -49,8 +49,11 @@ scripts/board_sync.py
 scripts/pull_moment.py
 scripts/gen_sandbox_profile.py
 scripts/lane_check.py
+scripts/board_view.py
 scripts/cleanup_task.py
 scripts/verify_trace.py
+scripts/publish_mirror.py
+scripts/token_meter.py
 templates
 docs/claude-md
 packs

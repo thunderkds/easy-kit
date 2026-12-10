@@ -105,10 +105,13 @@ class GateSandbox:
         os.makedirs(self.trace_dir)
         self.kanban_path = os.path.join(self.root, "PROJECT_KANBAN.md")
 
-        self._saved = (merge_gate.KANBAN, merge_gate.TASKS_DIR, merge_gate.TRACE_DIR)
+        self._saved = (merge_gate.KANBAN, merge_gate.TASKS_DIR, merge_gate.TRACE_DIR,
+                       merge_gate.worktree_tasks_dirs)
         merge_gate.KANBAN = self.kanban_path
         merge_gate.TASKS_DIR = self.tasks_dir
         merge_gate.TRACE_DIR = self.trace_dir
+        # T386: the live `../wt-*/tasks/` folders hold real parked reports; read none of them.
+        merge_gate.worktree_tasks_dirs = lambda: []
 
     def write_kanban(self, task_id):
         with open(self.kanban_path, "w") as f:
@@ -129,7 +132,8 @@ class GateSandbox:
                 f.write(line + "\n")
 
     def cleanup(self):
-        merge_gate.KANBAN, merge_gate.TASKS_DIR, merge_gate.TRACE_DIR = self._saved
+        (merge_gate.KANBAN, merge_gate.TASKS_DIR, merge_gate.TRACE_DIR,
+         merge_gate.worktree_tasks_dirs) = self._saved
         shutil.rmtree(self.root, ignore_errors=True)
 
 
@@ -261,3 +265,21 @@ def test_ac7_gate_finds_verify_row_in_real_skeleton_shaped_guide():
         template_row, hook_verify_row.hook_row(hook_verify_row.CODE_SHA, result="pass"))
     result = _run_gate(filled)
     assert result is None, f"expected gate to allow a filled real-skeleton guide, got: {result}"
+
+
+# ---------------------------------------------------------------------------
+# T386 AC 1 — a parked report in a live worktree does not reach the sandbox
+# ---------------------------------------------------------------------------
+
+def test_t386_ac1_a_parked_worktree_report_is_not_read_by_the_sandbox(tmp_path):
+    (tmp_path / "TASK_REVIEW_T901.md").write_text(
+        "# r\n\n## Auto decisions\n\nMode: auto\nPaused: parked — waits — needs: an answer\n")
+    real = merge_gate.worktree_tasks_dirs
+    merge_gate.worktree_tasks_dirs = lambda: [str(tmp_path)]  # a live worktree holding T901 parked
+    try:
+        table = _new_table(*hook_verify_row.hook_cells(hook_verify_row.CODE_SHA,
+                                                       result="pass / fail").split(" | ", 1))
+        assert _run_gate(table) is None, "the sandbox read the parked worktree report"
+        assert merge_gate.worktree_tasks_dirs() == [str(tmp_path)], "the sandbox did not restore it"
+    finally:
+        merge_gate.worktree_tasks_dirs = real

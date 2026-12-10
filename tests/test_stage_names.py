@@ -30,6 +30,8 @@ HOOK = ".claude/hooks/pre_agent_validate_guide.py"
 # The commit just before T239 (the board commit that opened it). Repoint when a later task edits the
 # compared parts: the hook (AC3) or the `## Auto mode` stop table (AC4).
 BASE_REF = "055b9c6b"
+# T404/T237: the spawn gate answers a crash (`_gate` wrapper), so AC3 compares the hook with this commit.
+HOOK_BASE_REF = "0cacf1d2"
 
 OLD_NAMES = [
     r"Stage 0\.5", r"Stage 1\.5", r"0\.5a", r"0\.5b", r"Phase 0(?!\.\d)", r"Step 1\.5",
@@ -180,7 +182,7 @@ def _tree_without_warning(src):
 
 
 def test_ac3_readiness_lines_and_every_check_are_unchanged():
-    now, base = _read(HOOK), _at_base(HOOK)
+    now, base = _read(HOOK), _git("show", f"{HOOK_BASE_REF}:{HOOK}")
     assert _tree_without_warning(now) == _tree_without_warning(base), "more than the warning text changed"
     assert "READINESS_LINES" in now and "def check_readiness_warning" in now
 
@@ -217,6 +219,9 @@ T306_ROW18_OLD = "a blocked run falls back to `/verify (yours)`."
 T306_ROW18_NEW = ("a blocked run falls back to `/verify (yours)` (with `[admin]`, after its one retry: "
                   "`### Admin tag`).")
 
+T117_ROW9_ADD = (" `select-packs` asks nothing and copies nothing: one line per recommended pack under "
+                 "`Not done:`.")
+
 
 def test_ac4_each_auto_mode_row_keeps_its_rule_and_its_log_label():
     now, base = _stop_table(_read("docs/claude-md/tracks.md")), _stop_table(_at_base("docs/claude-md/tracks.md"))
@@ -235,6 +240,10 @@ def test_ac4_each_auto_mode_row_keeps_its_rule_and_its_log_label():
             assert a[2] == b[2].replace(T284_ROW19_OLD, T284_ROW19_NEW + T307_ROW19_ADD).replace(
                 "`ship`", "`release-plan`"), \
                 f"row {a[0]}: the rule changed"
+            continue
+        if a[0] == "9":  # T117 (review R2-1): the `select-packs` stop gets its auto rule; nothing else changes
+            assert a[2] == b[2] + T117_ROW9_ADD, f"row {a[0]}: the rule changed"
+            assert a[3] == b[3], f"row {a[0]}: the log label changed"
             continue
         if a[0] == "18":  # T306: one clause points at the `[admin]` retry; nothing else changes
             assert b[2].count(T306_ROW18_OLD) == 1, "row 18: the base text no longer holds T306's anchor"
@@ -311,6 +320,6 @@ def test_ac7_the_docs_page_lists_every_skill_once_under_the_new_stages():
     html = _read("site/docs.html")
     skills = re.search(r'<section id="skills">.*?</section>', html, re.S).group(0)
     chips = re.findall(r'<span class="chip">([^<]+)</span>', skills)
-    assert len(chips) == 37 == len(set(chips)), (len(chips), len(set(chips)))
+    assert len(chips) == 39 == len(set(chips)), (len(chips), len(set(chips)))
     desc = re.search(r'<desc id="pipeline-diagram-desc">(.*?)</desc>', html, re.S).group(1)
     assert desc.startswith("Six steps in order") and "Stage 0 define" in desc

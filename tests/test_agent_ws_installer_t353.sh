@@ -2,7 +2,7 @@
 # tests/test_agent_ws_installer_t353.sh — T353: agent-ws as an opt-in installer choice.
 #   SC1 no terminal: no question, no script, no lock key, no agent-ws hook entry
 #   SC2 Install, Enter at the question: same project as a no-terminal install (AC 2)
-#   SC3 Install, y: script copied and hashed in the lock, "agent_ws": "on", 3 entries (AC 3)
+#   SC3 Install, y: script copied and hashed in the lock, "agent_ws": "on", 4 entries (AC 3)
 #   SC4 Update (no terminal) of an SC3 project: no question, entries once, script refreshed (AC 4, 5)
 #   SC5 Update keeps a user's edit of scripts/agent_ws.py (edit-safe, AC 4)
 #   SC6 Reinstall of an "on" project pre-selects Yes (D2); Reinstall + n turns it off
@@ -94,9 +94,10 @@ check "SC3: scripts/agent_ws.py is a real file" '[ -f "$C/scripts/agent_ws.py" ]
 check "SC3: the script equals the kit's" 'cmp -s "$C/scripts/agent_ws.py" "$FIXTURE/scripts/agent_ws.py"'
 check "SC3: lock records the script" 'lock_has "$C" "\"scripts/agent_ws.py\""'
 check "SC3: lock says agent_ws on" 'lock_has "$C" "\"agent_ws\": \"on\""'
-check "SC3: three hook entries" '[ "$(entries "$C")" -eq 3 ]'
+check "SC3: four hook entries" '[ "$(entries "$C")" -eq 4 ]'
 check "SC3: entries use the kit-owned form" \
   'grep -qF "\\\"\$CLAUDE_PROJECT_DIR\\\"/scripts/agent_ws.py hook-create" "$C/.claude/settings.json"'
+check "SC3: the warning hook is wired" 'grep -qF "scripts/agent_ws.py hook-bash" "$C/.claude/settings.json"'
 Q=$(grep -naF "$QUESTION" "$C.log" | head -n1 | cut -d: -f1)
 P=$(grep -naF "Proceed?" "$C.log" | head -n1 | cut -d: -f1)
 L=$(grep -naF "agent-ws:" "$C.log" | head -n1 | cut -d: -f1)
@@ -111,7 +112,7 @@ check "SC4: update exits 0" '[ "$RC" -eq 0 ]'
 check "SC4: no agent-ws question on Update" '! grep -qF "$QUESTION" "$C.log"'
 check "SC4: script refreshed from the kit" 'cmp -s "$C/scripts/agent_ws.py" "$FIXTURE/scripts/agent_ws.py"'
 check "SC4: lock still says on" 'lock_has "$C" "\"agent_ws\": \"on\""'
-check "SC4: entries present exactly once each" '[ "$(entries "$C")" -eq 3 ]'
+check "SC4: entries present exactly once each" '[ "$(entries "$C")" -eq 4 ]'
 commit_all "$C" "update"
 
 # ── SC5 — a user's edit survives Update ───────────────────────────────────────
@@ -119,7 +120,7 @@ printf '# my local tweak\n' >> "$C/scripts/agent_ws.py"
 commit_all "$C" "tweak"
 notty_setup "$C"
 check "SC5: the edit is kept" 'grep -qF "# my local tweak" "$C/scripts/agent_ws.py"'
-check "SC5: entries still there" '[ "$(entries "$C")" -eq 3 ]'
+check "SC5: entries still there" '[ "$(entries "$C")" -eq 4 ]'
 git -C "$C" checkout -q -- . 2>/dev/null; git -C "$C" clean -qfd 2>/dev/null
 
 # ── SC6 — Reinstall: pre-selects Yes, and n turns it off ─────────────────────
@@ -127,7 +128,7 @@ D=$(new_repo sc6)
 pty_setup "$D" "$INSTALL_YES"; commit_all "$D" "install"
 pty_setup "$D" '2\n\n\n\n\n\n'   # Reinstall, Enter at every question
 check "SC6: Reinstall shows Yes as the default" 'grep -qF "$QUESTION [Y/n]" "$D.log"'
-check "SC6: Reinstall + Enter keeps it on" 'lock_has "$D" "\"agent_ws\": \"on\"" && [ "$(entries "$D")" -eq 3 ]'
+check "SC6: Reinstall + Enter keeps it on" 'lock_has "$D" "\"agent_ws\": \"on\"" && [ "$(entries "$D")" -eq 4 ]'
 commit_all "$D" "reinstall on"
 printf '# kit change for SC6\n' >> "$FIXTURE/scripts/agent_ws.py"
 git -C "$FIXTURE" commit -q -am "kit: agent_ws change 2"

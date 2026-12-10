@@ -163,6 +163,43 @@ def test_reflink_probe_says_nothing_seeded(tmp_path, env):  # AC 11
     assert r.returncode == 0 and "nothing seeded" in r.stderr
 
 
+def make_subdir_repo(tmp_path, nested_config=False):
+    """A repo whose only crate lives in rust/ (no Cargo.toml at the root)."""
+    repo = make_repo(tmp_path, rust=True)
+    (repo / "rust").mkdir()
+    git(repo, "mv", "Cargo.toml", "src", "rust/")
+    if nested_config:
+        (repo / "rust" / ".cargo").mkdir()
+        (repo / "rust" / ".cargo" / "config.toml").write_text("[build]\njobs = 1\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "move crate")
+    return repo
+
+
+@pytest.mark.skipif(not HAS_CARGO, reason="no cargo")
+def test_crate_in_a_subfolder_builds_on_tmpfs(tmp_path, env, shm):
+    repo = make_subdir_repo(tmp_path)
+    e, _ = cargo_env({**env, "AGENT_WS_TMPFS_CANDIDATES": shm, "AGENT_WS_MIN_FREE_GB": "0"}, tmp_path)
+    assert ws(repo, e, "new", "sub").returncode == 0
+    wt = tmp_path / "wt-sub"
+    build = lease_of(repo, "sub")["build_dir"]
+    assert build and build.startswith(shm)
+    r = subprocess.run(["cargo", "build", "--offline"], cwd=wt / "rust", env=e,
+                       capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, r.stderr
+    assert os.path.isdir(os.path.join(build, "debug"))
+    assert not (wt / "rust" / "target").exists()
+
+
+def test_subfolder_crate_with_its_own_cargo_config_stays_on_disk(tmp_path, env, shm):
+    repo = make_subdir_repo(tmp_path, nested_config=True)
+    e = {**env, "AGENT_WS_TMPFS_CANDIDATES": shm, "AGENT_WS_MIN_FREE_GB": "0"}
+    r = ws(repo, e, "new", "own")
+    assert r.returncode == 0, r.stderr
+    assert "rust/.cargo/config.toml" in r.stderr
+    assert lease_of(repo, "own")["build_dir"] is None
+
+
 def test_non_rust_repo_gets_no_build_folder(tmp_path, env, shm):
     repo = make_repo(tmp_path)
     r = ws(repo, {**env, "AGENT_WS_TMPFS_CANDIDATES": shm}, "new", "n1")
@@ -681,7 +718,7 @@ def test_hook_env_exports_the_profile_and_never_a_target_dir(tmp_path, env):  # 
     env_file = tmp_path / "claude-env"
     r = hook(repo, {**env, "CLAUDE_ENV_FILE": str(env_file)}, "hook-env",
              {"hook_event_name": "SessionStart", "source": "startup", "cwd": str(repo)})
-    assert r.returncode == 0 and r.stdout == ""
+    assert r.returncode == 0 and r.stdout.startswith("agent-ws is on")  # the session note (T379)
     text = env_file.read_text()
     assert f"export AGENT_WS_BIN={SCRIPT}" in text
     assert "CARGO_TARGET_DIR" not in text

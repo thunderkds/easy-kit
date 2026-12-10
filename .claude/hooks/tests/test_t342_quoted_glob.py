@@ -32,6 +32,9 @@ RULE_REVERT = "if GLOB_CHARS.search(text[start:end]):"
 class QuotedGlobTest(base.SensitivePathHookTest):
     def setUp(self):
         super().setUp()
+        # T398: only the list marks a path, so the state-folder cases need their line.
+        with open(os.path.join(self.project, ".claude", "sensitive-paths.txt"), "a") as f:
+            f.write(".claude/state/**\n")
         # The temp project root holds a `.claude/` folder (from the parent fixture) and a `.env`.
         for name in (".env", ".env.prod"):
             open(os.path.join(self.project, name), "w").close()

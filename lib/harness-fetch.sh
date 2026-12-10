@@ -404,6 +404,30 @@ _harness_rewrite_skill_dir() {
   done
 }
 
+# _harness_project_entry <entry> <cp flag>   (called by harness_project_manifest only)
+# Copy one top-level entry into $_dst, rewrite it for Codex, apply the cap. Reads and updates
+# harness_project_manifest's _dst, _harness, _target_dir, _cap, _rel, _projected and
+# HARNESS_PROJECT_SKIPPED (POSIX sh has no locals).
+_harness_project_entry() {
+  _name=$(basename "$1")
+  cp "$2" "$1" "$_dst/"
+  # T234 D6: rewrite first, measure after. The cap applies to the file Codex will read, and the
+  # rewrite changes its size. A skill over the cap is removed again, never left half-copied.
+  if [ "$_harness" = "codex" ]; then
+    _harness_rewrite_skill_dir "$_dst/$_name" "$_name" "$_target_dir"
+  fi
+  if [ "$_cap" -gt 0 ] && [ -f "$_dst/$_name/SKILL.md" ]; then
+    _size=$(_harness_file_size "$_dst/$_name/SKILL.md")
+    if [ "$_size" -gt "$_cap" ]; then
+      rm -rf "${_dst:?}/${_name:?}"
+      _harness_log_warn "$_harness: skill '$_name' has a ${_size}-byte body, over the ${_cap}-byte $_harness cap — SKIPPED, not truncated. Shorten or split $_rel/$_name/SKILL.md, then re-run."
+      HARNESS_PROJECT_SKIPPED=$((HARNESS_PROJECT_SKIPPED + 1))
+      return 0
+    fi
+  fi
+  _projected=$((_projected + 1))
+}
+
 # harness_project_manifest <src_dir> <target_dir> <manifest_path> <harness>
 # For every MANIFEST line carrying a `<harness>=<dest>` pair, copy field 1 from
 # <src_dir> to <dest> under <target_dir> as REAL file copies (ADR-0001 — never
@@ -477,24 +501,19 @@ harness_project_manifest() {
     mkdir -p "$_dst"
     for _entry in "$_src"/*; do
       [ -e "$_entry" ] || continue
-      _name=$(basename "$_entry")
-      cp -r "$_entry" "$_dst/"
-      # T234 D6: rewrite first, measure after. The cap applies to the file Codex will read, and the
-      # rewrite changes its size. A skill over the cap is removed again, never left half-copied.
-      if [ "$_harness" = "codex" ]; then
-        _harness_rewrite_skill_dir "$_dst/$_name" "$_name" "$_target_dir"
-      fi
-      if [ "$_cap" -gt 0 ] && [ -f "$_dst/$_name/SKILL.md" ]; then
-        _size=$(_harness_file_size "$_dst/$_name/SKILL.md")
-        if [ "$_size" -gt "$_cap" ]; then
-          rm -rf "${_dst:?}/${_name:?}"
-          _harness_log_warn "$_harness: skill '$_name' has a ${_size}-byte body, over the ${_cap}-byte $_harness cap — SKIPPED, not truncated. Shorten or split $_rel/$_name/SKILL.md, then re-run."
-          HARNESS_PROJECT_SKIPPED=$((HARNESS_PROJECT_SKIPPED + 1))
-          continue
-        fi
-      fi
-      _projected=$((_projected + 1))
+      _harness_project_entry "$_entry" -r
     done
+    # T396: an activated pack's skills live in the project's skills/ only (select-packs copies
+    # them there; the kit does not ship them), so project every skill folder there that the
+    # fetched kit lacks. A kit skill keeps the kit's copy, as above. `cp -RL`: a linked skill
+    # lands as real files (ADR-0001). The catalog in packs/ carries no pair and stays dormant.
+    if [ "$_rel" = "skills" ] && [ -d "$_target_dir/skills" ]; then
+      for _entry in "$_target_dir/skills"/*; do
+        [ -f "$_entry/SKILL.md" ] || continue
+        [ -e "$_src/$(basename "$_entry")" ] && continue
+        _harness_project_entry "$_entry" -RL
+      done
+    fi
   done < "$_manifest_path"
 
   _harness_log_info "Projected $_projected item(s) for '$_harness'."

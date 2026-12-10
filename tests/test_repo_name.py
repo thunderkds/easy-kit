@@ -34,14 +34,14 @@ VERCEL_HOST = OLD + ".vercel.app"
 ALLOWED = {
     ("setup.sh", "${_user}/" + OLD + ".git"):
         "fork fallback: a fork made before the rename still carries the old name",
-    ("scripts/memory_usage_report.py", OLD):
-        "the local checkout folder's name in recorded event traces, not the GitHub repo",
     (".claude/hooks/tests/test_memory_usage_report.py", OLD):
         "trace fixture: a local checkout path",
     (".claude/hooks/tests/test_merge_gate_evidence.py", OLD):
         "trace records copied byte-for-byte from memory/event-trace/T043.jsonl",
     ("tests/test_repo_name.py", OLD):
         "this test names the old repo to look for it",
+    ("tests/test_t407_published_scripts_clean.py", OLD):
+        "T407: the published-scripts scan names the old repo to look for it",
     ("tests/test_site_changelog.py", OLD):
         "T344: the change-log test names the old repo so no title on site/docs.html shows it",
 }

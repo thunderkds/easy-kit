@@ -25,8 +25,9 @@ Every question this answers is an attribution question, so the vocabulary matter
   `task_context.resolve_task_id`, i.e. by the active-task pointer / a guide path,
   **not** by who made the call.
 * **locus** — which working copy the record's file paths point at, recovered from
-  the record `summary`. A `/pets/wt-t0NN/` or `/worktrees/...` path is a Stage-3
-  sub-agent's own worktree; the main checkout path is the Supervisor's. This is
+  the record `summary`. A `/wt-t0NN/` or `/worktrees/...` path is a Stage-3
+  sub-agent's own worktree; a path under the project root folder is the
+  Supervisor's main checkout. This is
   the only actor signal the trace carries, and it is a heuristic — it works
   because every recent spawn prompt says "work only inside this worktree", and it
   is silent for `Bash` commands that name no path.
@@ -43,9 +44,9 @@ MEMORY_FILE = "MEMORY.md"
 UNTAGGED = "_untagged"
 
 # A Stage-3 worktree, in either convention this repo has used:
-#   /pets/wt-t063/...                    (current)
-#   /pets/worktrees/pac-T031/...         (older)
-#   /personal-agentic-claude/.claude/worktrees/t056/...
+#   /<parent>/wt-t063/...                (current)
+#   /<parent>/worktrees/pac-T031/...     (older)
+#   /<repo>/.claude/worktrees/t056/...
 WORKTREE_PATTERN = re.compile(r"/(?:wt-|worktrees/)([A-Za-z0-9_.-]+)")
 
 # Element 4 of craft-spawn-prompt mandates the *full contents* of MEMORY.md
@@ -109,7 +110,8 @@ def locus_of(record):
     match = WORKTREE_PATTERN.search(summary)
     if match:
         return "worktree:" + match.group(1).lower()
-    if "personal-agentic-claude" in summary:
+    root_name = os.path.basename(os.path.normpath(resolve_root()))
+    if root_name and root_name in summary:
         return "main-checkout"
     return "unknown"
 

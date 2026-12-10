@@ -29,6 +29,8 @@ import tempfile
 import unittest
 import uuid
 
+from test_pre_tool_sensitive_path import write_broad_list
+
 # --- Pinned names (the implementer's file names must match these) -----------------------
 RECORDER_NAME = "post_tool_sensitive_approval.py"
 APPROVALS_RELPATH = ".claude/state/sensitive-approvals.json"
@@ -41,7 +43,6 @@ HOOKS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PRE_HOOK = os.path.join(HOOKS_DIR, "pre_tool_sensitive_path.py")
 RECORDER = os.path.join(HOOKS_DIR, RECORDER_NAME)
 REPO_ROOT = os.path.dirname(os.path.dirname(HOOKS_DIR))
-SHIPPED_PATTERNS = os.path.join(REPO_ROOT, ".claude", "sensitive-paths.txt")
 SETTINGS = os.path.join(REPO_ROOT, ".claude", "settings.json")
 
 SECRET = "tests/fixtures/secrets/x.json"
@@ -94,7 +95,7 @@ class OnlineApprovalTest(unittest.TestCase):
         os.makedirs(os.path.join(self.project, ".claude"))
         os.makedirs(os.path.join(self.project, "tasks"))
         os.makedirs(os.path.join(self.project, "tests", "fixtures", "secrets"))
-        shutil.copy(SHIPPED_PATTERNS, os.path.join(self.project, ".claude", "sensitive-paths.txt"))
+        write_broad_list(self.project)
         with open(os.path.join(self.project, "PROJECT_KANBAN.md"), "w") as f:
             f.write("### Todo\n")  # T232: a kit project, or the hooks stand down
         if self.online:

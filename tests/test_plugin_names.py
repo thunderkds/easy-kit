@@ -606,9 +606,8 @@ def real_update(project, snap):
 
 CODEX_ANSWERS = "\n2\n\n\n\n"    # Install, CLI menu: 2 = Codex, new project, packs, proceed
 CLAUDE_ANSWERS = "\n1\n\n\n\n"   # same, CLI menu: 1 = Claude Code
-# Not in MANIFEST, so no install holds it (a gap that predates T234: before it, the same call was
-# `python3 scripts/token_meter.py`). The test fails if MANIFEST ever ships it, so the entry goes then.
-NOT_SHIPPED = {"token_meter.py": "scripts/token_meter.py is not listed in MANIFEST"}
+# Scripts a skill runs that MANIFEST does not ship. Empty since T237 ships `token_meter.py`.
+NOT_SHIPPED = {}
 
 
 def codex_commands(project):

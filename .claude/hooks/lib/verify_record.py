@@ -9,7 +9,9 @@ The record is JSON at
     <anchor base>/<repo-slug>/verify-runs/<task>-<40-hex commit>.json
 
 with the same base as T148's trace anchors (`CLAUDE_TRACE_ANCHOR_DIR`, else
-`~/.claude/harness-anchors`). `.claude/settings.json` denies agents write access there:
+`~/.claude/harness-anchors`). `<repo-slug>` is always the main checkout's, also for a hook whose
+root is a linked worktree (T410: `record_root`), so both checkouts find the same record.
+`.claude/settings.json` denies agents write access there:
 `Edit(~/.claude/harness-anchors/**)` covers the Edit and Write tools, `Bash(*harness-anchors*)` any
 shell command that names the directory. A record anywhere else is never read. Like the anchors, this
 raises the bar, it is not a proof: the human operator can write there, a Bash deny rule is
@@ -22,7 +24,7 @@ import re
 import subprocess
 
 import auto_mode
-from trace_chain import ANCHOR_DIR_ENV, DEFAULT_ANCHOR_BASE, repo_slug, safe_name
+from trace_chain import ANCHOR_DIR_ENV, DEFAULT_ANCHOR_BASE, pin_slug, repo_slug, safe_name
 
 AUTO_ROW_TAG = "auto-run by hook"
 AUTO_CHECKED_TAG = "auto-checked"
@@ -60,19 +62,19 @@ VERIFY_LINE = re.compile(rf"^[ \t]*{BULLET}?[ \t]*verify:[ \t]*(?P<result>[^—\
 # --- T289: the paths that have no runtime surface -------------------------------------------
 #
 # One literal list, in one place. A path is docs-only when it is a plain file name (the safe
-# characters below, no `.`/`..` part, 200 bytes at most) and one of these three:
+# characters below, no `.`/`..` part, 200 bytes at most) and one of these two:
 #   * a root `*.md` file, except the prompt-config and control-state ones (ROOT_MD_EXCEPT);
 #   * under `tasks/`, `memory/` or `docs/` (TEXT_DIRS): only `.md`, `.txt` or `.gitkeep` files, and
 #     not `docs/claude-md/` (prompt config), `memory/MEMORY.md` or `tasks/TASK_GUIDE_*` (they steer
 #     agents and hooks: STEERING_EXCEPT, GUIDE_NAME);
-#   * under `tests/` or `.claude/hooks/tests/` (TEST_DIRS): only `test_*.py` files and `tests/fixtures/`,
-#     and never a `conftest.py`, a `.sh` file, `tests/lib/` or `merge_gate_guard.py`. A `test_*.py` runs
-#     at the next pytest collection: accepted risk (`docs/claude-md/tracks.md`).
+# T403: no file under `tests/` or `.claude/hooks/tests/` (TEST_DIRS) is docs-only. A branch that changes
+# only test files and docs-only files is test-only (`test_only_change`): `/verify` is asked to run them
+# and answer PASS or FAIL by exit code, and a SKIP on it is `blocked`.
 # Everything else has a runtime surface (`skills/`, `agents/`, `templates/`, `AGENTS.md`, `CLAUDE.md`,
 # the hook scripts, `scripts/`, `lib/`, `site/`, code). The exceptions and the steering names are
 # compared in lower case, so a case-folding file system cannot reach them through another spelling;
 # the prefixes and suffixes are compared exactly.
-DOCS_ONLY_PREFIXES = ("tasks/", "memory/", "docs/", "tests/", ".claude/hooks/tests/")
+DOCS_ONLY_PREFIXES = ("tasks/", "memory/", "docs/")
 DOCS_ONLY_EXCEPT = ("docs/claude-md",)
 ROOT_MD_EXCEPT = ("agents.md", "claude.md", "claude_legacy.md", "project_kanban.md", "project_spec.md",
                   "project_kanban_site.md", "project_spec_site.md")
@@ -82,9 +84,7 @@ TEXT_NAMES = (".gitkeep",)
 STEERING_EXCEPT = ("memory/memory.md",)
 GUIDE_NAME = "task_guide_"  # a `tasks/**/TASK_GUIDE_*` file, any case
 TEST_DIRS = ("tests/", ".claude/hooks/tests/")
-TEST_FILE = re.compile(r"test_[A-Za-z0-9_.-]*\.py")
-TEST_FIXTURES = ("tests/fixtures/",)
-TEST_EXCEPT_NAMES = ("conftest.py", "merge_gate_guard.py")
+TEST_FILE = re.compile(r"test_[A-Za-z0-9_.-]*\.py")  # T403: run on its own; any other test path runs its dir
 TEST_EXCEPT_DIRS = ("tests/lib/",)
 SHELL_SUITE = re.compile(r"test_[A-Za-z0-9_.-]*\.sh")  # T368: a suite `/verify` is asked to run
 SAFE_PATH = re.compile(r"[A-Za-z0-9._/-]+")  # used with fullmatch: `$` would let a trailing newline in
@@ -111,11 +111,33 @@ def docs_only_path(path):
         if low in STEERING_EXCEPT or (path.startswith("tasks/") and name.startswith(GUIDE_NAME)):
             return False
         return path.endswith(TEXT_SUFFIXES) or path.rsplit("/", 1)[-1] in TEXT_NAMES
-    if path.startswith(TEST_DIRS):
-        if name in TEST_EXCEPT_NAMES or name.endswith(".sh") or low.startswith(TEST_EXCEPT_DIRS):
-            return False
-        return path.startswith(TEST_FIXTURES) or bool(TEST_FILE.fullmatch(path.rsplit("/", 1)[-1]))
     return False
+
+
+def test_path(path):
+    """T403: True when `path` (as git prints it) is a plain file name under `tests/` or
+    `.claude/hooks/tests/`, `conftest.py`, helpers and `tests/lib/` included. Any doubt is False."""
+    return _safe_path(path) and path.startswith(TEST_DIRS)
+
+
+def test_run_commands(paths, exists):
+    """T403: the commands `/verify` is asked to run for the changed test `paths`, deduplicated, in
+    path order. A `test_*.py` file that `exists(path)` runs on its own, and a `test_*.sh` suite (not
+    under `tests/lib/`) runs with `bash`; any other test path (a `conftest.py`, a helper, `tests/lib/`,
+    a fixture, a deleted file) can change every test in its dir, so the whole dir runs."""
+    commands = []
+    for path in paths:
+        name = path.rsplit("/", 1)[-1]
+        if exists(path) and TEST_FILE.fullmatch(name):
+            command = f"python3 -B -m pytest {path}"
+        elif exists(path) and SHELL_SUITE.fullmatch(name) and not path.lower().startswith(TEST_EXCEPT_DIRS):
+            command = f"bash {path}"
+        else:
+            root = next(d for d in sorted(TEST_DIRS, key=len, reverse=True) if path.startswith(d))
+            command = f"python3 -B -m pytest {root}"
+        if command not in commands:
+            commands.append(command)
+    return commands
 
 
 def record_dir(root):
@@ -125,10 +147,16 @@ def record_dir(root):
     return os.path.join(base, repo_slug(root), "verify-runs")
 
 
+def record_root(root):
+    """T410: the checkout whose slug holds the run records: the main one, or `root` when that cannot
+    be told. `record_dir(root)` does not use it: a session's resume mark is filed by its own root."""
+    return auto_mode.main_checkout(root) or root
+
+
 def record_path(root, task_id, sha):
     if not isinstance(sha, str) or not SHA_PATTERN.match(sha):
         raise ValueError("not a full commit hash: %r" % (sha,))
-    return os.path.join(record_dir(root), f"{safe_name(task_id, '_untagged')}-{sha}.json")
+    return os.path.join(record_dir(record_root(root)), f"{safe_name(task_id, '_untagged')}-{sha}.json")
 
 
 def write_record(root, task_id, sha, verdict, session, log, base=None, started_by=None,
@@ -139,6 +167,8 @@ def write_record(root, task_id, sha, verdict, session, log, base=None, started_b
     T372: `started_by` (the session id that ran `--start`) and `started_at` (its ISO time) are the
     run's start stamp, which the merge gate's session loop reads as that session's own start. Only
     a `--start` run carries them, and only both together are stored."""
+    root = record_root(root)
+    pin_slug(root)  # T369: a writer pins the slug before its first record
     path = record_path(root, task_id, sha)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = f"{path}.{os.getpid()}.tmp"
@@ -183,10 +213,12 @@ def head_commit(checkout):
     return sha if SHA_PATTERN.match(sha) else None
 
 
-def _raw_diff(checkout, base, tip):
+def _raw_diff(checkout, base, tip, accept=None):
     """The sorted changed paths between two full hashes, or None on any doubt: an unreadable range,
     an empty diff, a status other than add/modify/delete (renames are off, so a moved file lists its
-    old path as a delete), a mode other than a regular file, or a path that `docs_only_path` refuses."""
+    old path as a delete), a mode other than a regular file, or a path that `accept` refuses
+    (`docs_only_path` by default)."""
+    accept = accept or docs_only_path
     if not all(isinstance(sha, str) and SHA_PATTERN.match(sha) for sha in (base, tip)):
         return None
     out = _git(checkout, "diff", "--raw", "-z", "--no-abbrev", "--no-renames", "--no-ext-diff",
@@ -207,7 +239,7 @@ def _raw_diff(checkout, base, tip):
             return None
         if (status == "A") != (old_mode == missing) or (status == "D") != (new_mode == missing):
             return None
-        if not docs_only_path(path):
+        if not accept(path):
             return None
         paths.append(path)
     return sorted(set(paths))
@@ -287,6 +319,24 @@ def docs_only_change(checkout, tip):
         return None
 
 
+def test_only_change(checkout, tip):
+    """T403: the sorted test paths (`test_path`) the branch at `tip` changed since it left `main`,
+    when every changed file is a test path or docs-only and one at least is a test path; else [].
+    The same git checks as `docs_only_change` (one merge-base, regular files, no rename doubt), so a
+    symlink or one runtime file is []. Never raises."""
+    try:
+        if not isinstance(tip, str) or not SHA_PATTERN.match(tip):
+            return []
+        bases = _git(checkout, "merge-base", "--all", _base(), tip).split()
+        if len(bases) != 1 or not SHA_PATTERN.match(bases[0]):
+            return []
+        paths = _raw_diff(checkout, bases[0], tip,
+                          accept=lambda path: docs_only_path(path) or test_path(path)) or []
+        return [path for path in paths if test_path(path)]
+    except Exception:
+        return []
+
+
 def record_confirms_pass(checkout, record):
     """True when a run record counts as a pass: `pass`, or a `skip-pass` that git still backs. The
     second needs a full-hash `base` that is an ancestor of the record's commit and of `main`, and
@@ -308,9 +358,53 @@ def record_confirms_pass(checkout, record):
         return False
 
 
-def same_code(checkout, task_id, verified, head, report_rel=None):
+# The note the auto close-out appends to the end of a row it moves to Done (T354, T410)
+# (`lib/auto_closeout.py`: `row + f" | {note}"`).
+CLOSE_OUT_NOTE = re.compile(
+    r"\| Done \d{4}-\d{2}-\d{2}: auto verify pass \(session ([^,()\s]+), commit ([0-9a-f]{40})\)$")
+LAST_UPDATED = re.compile(r"\*\*Last updated\*\*: \d{4}-\d{2}-\d{2}")
+
+
+def _board_lines(checkout, sha):
+    """The lines of the board at `sha`, byte for byte. Raises when there is none."""
+    done = subprocess.run(["git", "-C", checkout, "cat-file", "blob", f"{sha}:{auto_mode.BOARD_NAME}"],
+                          capture_output=True, timeout=GIT_TIMEOUT_S,
+                          env=dict(os.environ, GIT_NO_REPLACE_OBJECTS="1"))
+    if done.returncode != 0:
+        raise OSError("no board at that commit")
+    return done.stdout.decode("utf-8").split("\n")
+
+
+def _only_closed_out(checkout, task_id, verified, head):
+    """T410 (the owner's answer T1): True when the board at `head` is the one at `verified` with only
+    this task's row and the `Last updated` line changed, and that row stands where the close-out puts
+    it: first under `### Done`, ticked, ending with the close-out's note for `verified`. Raises or
+    returns False on any doubt."""
+    def split(lines):
+        mine = [i for i, line in enumerate(lines) if line.lstrip().startswith("- ")
+                and (auto_mode.ROW_ID.search(line) or [None, ""])[1] == task_id]
+        return mine, [line for i, line in enumerate(lines) if i not in mine]
+
+    before, after = _board_lines(checkout, verified), _board_lines(checkout, head)
+    old_rows, old_rest = split(before)
+    new_rows, new_rest = split(after)
+    if len(old_rows) > 1 or len(new_rows) != 1 or len(old_rest) != len(new_rest):
+        return False
+    at = new_rows[0]
+    note = CLOSE_OUT_NOTE.search(after[at])
+    if (note is None or note.group(2) != verified or not after[at].startswith("- [x] ")
+            or at == 0 or after[at - 1].rstrip() != "### Done"):
+        return False
+    stamp = next((i for i, line in enumerate(old_rest) if line.startswith("**Last updated**:")), None)
+    return all(old == new or (i == stamp and LAST_UPDATED.fullmatch(new) is not None)
+               for i, (old, new) in enumerate(zip(old_rest, new_rest)))
+
+
+def same_code(checkout, task_id, verified, head, report_rel=None, closed_out=True):
     """True when `head` is the verified commit, or differs from it only in the file that holds this
-    task's result (the Supervisor committed the hook-written row or line). Any doubt is False.
+    task's result (the Supervisor committed the hook-written row or line) and, since T410, in the
+    board row the close-out moved for that very commit (`_only_closed_out`). `closed_out=False` allows no
+    board change: a pass of the user's own `/verify` has no close-out. Any doubt is False.
 
     `report_rel` is that file, relative to the checkout: the task's review file by default, and
     `tasks/MINIMAL_LOG.md` for a minimal-track task (T188 D5).
@@ -319,11 +413,16 @@ def same_code(checkout, task_id, verified, head, report_rel=None):
         return False
     if verified == head:
         return True
+    report = report_rel or f"tasks/TASK_REVIEW_{task_id}.md"
     try:
-        changed = _git(checkout, "diff", "--name-only", verified, head).split()
+        changed = set(_git(checkout, "diff", "--name-only", verified, head).split())
+        if not closed_out or auto_mode.BOARD_NAME not in changed:
+            return changed <= {report}
+        allowed = (report, auto_mode.BOARD_NAME)
+        return (bool(_raw_diff(checkout, verified, head, accept=lambda path: path in allowed))
+                and _only_closed_out(checkout, task_id, verified, head))
     except Exception:
         return False
-    return set(changed) <= {report_rel or f"tasks/TASK_REVIEW_{task_id}.md"}
 
 
 def skip_note(paths):

@@ -213,3 +213,9 @@ the sentences survive a future edit for bytes.
 - [ ] UI Evidence rows marked ☐ N/A with a justification — this task ships a skill and template text, not a UI component. (The skill's *own* demonstration output is pasted under Demonstration instead.)
 - [ ] `memory/MEMORY.md` updated
 - [ ] Supervisor notified: task ready for Stage 4 review
+
+---
+
+## Questions Log
+
+- 2026-11-28 DEBATE responsiveness row from one desktop viewport → pass: Result unchecked, desktop-only evidence in Notes; fail: `☑ fail`; a pass only when the guide's responsiveness table names desktop targets only (Advocate 1: unchecked on pass, fail on fail; Advocate 2: unchecked on pass, fail on fail) ⚠ decided for you — please review (reports/question_T192_20261128T155000.html)

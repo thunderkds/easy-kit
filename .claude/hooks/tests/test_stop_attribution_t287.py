@@ -794,6 +794,9 @@ STOPS_THAT_STAY = (
     "- the same sub-agent hitting the step limit twice;",
     # T310: new `[admin]` bullet
     "- with `[admin]` only, an unsettled Debate: the Advocates disagree and no written rule or Citation picks one. `[auto]` alone is unchanged: it decides by its rules and logs `⚠ decided for you`.",
+    # T343: new bullet
+    "- a business or direction change that you did not ask for (below), with `[auto]`, `[ticket]` and `[admin]` alike; no Debate decides it.",
+    # T343: the sub-lists of the definition are indented, so they are not bullets of this tuple
 )
 
 

@@ -211,22 +211,34 @@ def _calls(calls):
     return [json.loads(l) for l in calls.read_text().splitlines()] if calls.exists() else []
 
 
-def _row(checkout, task=TASK):
+def _rows(checkout, task=TASK):
     text = (checkout / "tasks" / f"TASK_REVIEW_{task}.md").read_text(encoding="utf-8")
-    rows = [l for l in text.splitlines() if re.match(r"\|\s*verify\s*\|", l)]
+    return [l for l in text.splitlines() if re.match(r"\|\s*verify\s*\|", l)]
+
+
+def _cells(row):
+    cells = [c.strip() for c in row.strip().strip("|").split("|")]
+    return (cells[1], cells[2]) if len(cells) >= 3 else None
+
+
+def _row(checkout, task=TASK):
+    rows = _rows(checkout, task)
     assert len(rows) == 1, rows
-    cells = [c.strip() for c in rows[0].strip().strip("|").split("|")]
-    return cells[1], cells[2]
+    return _cells(rows[0])
 
 
 def _wait_row(checkout, task=TASK):
+    """T386: the hook's `write_row` truncates the file before it writes, so a poll can read a file
+    with no `verify` row, or one cut off mid-row; that is "not written yet", not a failure, until
+    the deadline. Each poll reads the file once and parses that same read."""
     deadline = time.monotonic() + WAIT_S
     while time.monotonic() < deadline:
-        result, notes = _row(checkout, task)
-        if "auto-run by hook" in notes:
-            return result, notes
+        rows = _rows(checkout, task)
+        cells = _cells(rows[0]) if len(rows) == 1 else None
+        if cells and "auto-run by hook" in cells[1]:
+            return cells
         time.sleep(0.1)
-    raise AssertionError(f"the hook never wrote the verify row: {_row(checkout, task)}")
+    raise AssertionError(f"the hook never wrote the verify row: {_rows(checkout, task)}")
 
 
 def _settle(seconds=1.0):
@@ -1328,7 +1340,7 @@ def test_ac8_glossary_auto_verify_covers_both_tracks():
 MEMORY = "Memory: nothing new"
 COMPLETE = _review(memory=MEMORY)
 DONE_ROW_BEFORE = "- [x] **T900** — An older task | Supervisor | C1 | Risk: Low | P2"
-STOPS_THAT_STAY_SHA256 = "b0386aad8d7ad8fd3e357b08741b9947b7e07b8a0d3bd49a38f17607123fe293"  # T310: repointed, new `[admin]` unsettled-Debate bullet
+STOPS_THAT_STAY_SHA256 = "85df4a8f820df98c79101420c6cc4da7e8e1ac25ded97e1878689260f43c4866"  # T343: repointed, new business or direction change stop
 CLOSE_TERMINAL = ("moved to Done", "done not moved", "report incomplete", "nothing moved")
 WRITING_GIT = {"merge", "push", "commit", "checkout", "switch", "reset", "rebase", "pull", "add",
                "rm", "mv", "tag", "stash", "branch", "cherry-pick", "revert", "restore", "apply",
@@ -2357,9 +2369,13 @@ def test_t203_p1_a_minimal_record_in_a_worktree_wins_over_main_without_it(tmp_pa
 
 
 # ── Stage 4 P2 — a session inside a linked worktree starts nothing ──────────────────────
+# T410: except `--start` in the task's own worktree (`test_t410_own_worktree_evidence.py`), so the
+# `start` case here runs in a worktree that is not the task's own.
 @pytest.mark.parametrize("entry", ["stop", "start"])
 def test_t203_p2_the_hook_in_a_linked_worktree_starts_nothing(tmp_path, entry):
     project, checkout = _project(tmp_path, review=_plain_review(), worktree=True)
+    if entry == "start":
+        _git(checkout, "checkout", "-q", "-b", "chore/not-the-task")
     stub_dir, calls = _stub(tmp_path)
     env = _env(tmp_path, checkout, stub_dir)
     hook = str(checkout / ".claude" / "hooks" / HOOK)
@@ -2490,12 +2506,18 @@ def test_t234_start_from_a_plugin_cache_runs_in_the_project_not_the_cache(tmp_pa
         import verify_record
     finally:
         sys.path.pop(0)
+    # T405: restore the value `.claude/hooks/tests/conftest.py` set at collection; a bare `del`
+    # left later in-process gate tests with no anchor dir (test_a_tilde_report_path_is_expanded).
+    saved = os.environ.get("CLAUDE_TRACE_ANCHOR_DIR")
     os.environ["CLAUDE_TRACE_ANCHOR_DIR"] = str(tmp_path / "anchors")
     try:
         record = verify_record.read_record(str(project), TASK, head)
         wrong = verify_record.read_record(str(cache), TASK, head)
     finally:
-        del os.environ["CLAUDE_TRACE_ANCHOR_DIR"]
+        if saved is None:
+            del os.environ["CLAUDE_TRACE_ANCHOR_DIR"]
+        else:
+            os.environ["CLAUDE_TRACE_ANCHOR_DIR"] = saved
     assert record and record["verdict"] == "pass", (record, list((tmp_path / "anchors").rglob("*")))
     assert wrong is None, "the run record must not be keyed to the cache"
     assert _files(cache) == before, "the cache must stay as it was"

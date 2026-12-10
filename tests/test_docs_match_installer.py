@@ -19,6 +19,9 @@ LIVE_DOCS = [
     "site/docs.html",  # T231: the reference moved here
     "RUNBOOK.md",
     "AGENTS.md",
+    # T117: activation is the `select-packs` skill; no doctrine file offers an install flag.
+    "CLAUDE.md",
+    "CLAUDE_LEGACY.md",
     *sorted(str(p.relative_to(ROOT)) for p in (ROOT / "docs" / "claude-md").glob("*.md")),
     # T220: a pack is activated by the ADR-0002 approved copy, never by an installer flag.
     "templates/PACK_template.md",

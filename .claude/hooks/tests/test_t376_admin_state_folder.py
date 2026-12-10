@@ -2,7 +2,7 @@
 """T376 — under `[admin]` the sensitive-path hook treats `.claude/state/**` like any other
 sensitive path, but the guard's controls still ask (`tasks/TASK_GUIDE_T376.md`, AC 1-4).
 
-  * Outside `[admin]` every `.claude/state` call asks, as before.
+  * Outside `[admin]` and `[ticket]` (T377) every `.claude/state` call asks, as before.
   * Under `[admin]` a read of the state folder passes with no log; a write of a named file in it
     passes (no decision) after one log line.
   * Still asked under `[admin]`, a read included: the approval file, `.claude/state/pending/**`

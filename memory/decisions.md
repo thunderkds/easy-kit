@@ -4,6 +4,41 @@
 
 ## Architecture
 
+### 2026-12-10 — T409: the sensitive-path hook reads past a line continuation, expands brace folders, and names every path in a long command
+**Decision** ([ticket], extended track, not merged when written; owner D1 = A; Debate 3/3 on CRLF): `folder_hits` reads the command twice and counts both: split at each newline (as before), and after `join_continuations` (a line ending in an odd run of `\` joined to the next, after quoted spans and heredoc bodies are stripped; a comment line too, since the quote stripper cannot tell a quoted `#` and a wrong join only adds an ask). `\`+CRLF is not a continuation, as in bash. A folder argument with `{a,b}` is walked as written and as each expansion (`capped_brace_expansion`). Over `MAX_SECOND_READING` (4000) characters with another hit asking, every predicted path is named unread in the ask and the `[admin]` log; the limit stays.
+**Why**: `mv \`+newline+`config gone` and `rm -rf {lkreal,fine}` were silent on `main`; the long-command ask left the predicted path out (T397 P2-1). **Traps**: the first join hid `echo hi # note \`+newline+`rm -r config` (asked on `main`): bash ends a comment at the newline, so a comment line never continues (review round 1). Then `echo \" #" \`+newline+`rm -rf dir` went silent: the quote stripper pairs an escaped quote and removes the `#`, so the joined reading may only add to the split one, never replace it; and a quoted `"{q,x}"` is not expanded by bash (security review round 2). **Accepted limit**: a shell that drops CR before parsing (Cygwin/MSYS `igncr`) would join `\`+CRLF; the hook follows Linux bash (Debate 3/3, all for that). Path-token readers already caught continuations; only `folder_hits` needed the join. `tests/test_t356_middle_track.py::test_ac6_no_hook_or_settings_change` fails on every branch that changes a hook and passes on `main`.
+**Files**: .claude/hooks/pre_tool_sensitive_path.py, .claude/hooks/tests/test_t409_sensitive_gaps.py
+
+### 2026-12-09 — T411: local `push status` moves the board row; a local `done` keeps Gates 5 and 6
+**Decision** ([ticket], owner-delegated to the brain; not merged when written): in board mode local, `board_sync.py push status <ID> <state>` moves the task's one `- [.] **<ID>**` row to the top of the state's `###` section (`closed` → `### Closed (will not do)`, checkbox from `render.CHECKBOX`), under auto close-out's lock, atomically. The state is checked before the board-mode branch, in both modes. An unknown ID, no board file, a missing heading or 2+ rows exit 1; a bad state exits 2. A local `done` runs `auto_closeout.evidence_gaps` only (Debate, 3 Advocates: refuse, no force flag); `record_gaps` needs a verify run's head and session, which this CLI does not have.
+**Why**: before, local `push status` returned 0 and moved nothing, for any ID or state. A free `done` would get past Gate 5 for the merge gate, `wake` and close-out, which all read the board. **Traps**: `normalize_task_id("T1")` is `T001`, so compare normalised IDs, not text; `board_sync.py` must import only stdlib or kit modules (pin in `tests/test_board_sync_pull.py`). With no board file the exit depends on the project lookup: no project found → `no project found`, exit 2 (before T411's code runs); a found project with no `PROJECT_KANBAN.md` → exit 1 (owner, 2026-12-09: the docstring names both).
+**Files**: scripts/board_sync.py, tests/test_t411_board_push_local.py, tests/test_board_push.py, tests/test_board_sync_pull.py
+
+### 2026-12-03 — T410: evidence of a ticket counts from two checkouts, the main one and the ticket's own worktree
+**Decision** (owner: D1 option A, then "yes all" to T1-T3; [ticket], not merged when written): `auto_mode.evidence_roots(root, task)` names the checkouts whose trace counts. The own worktree is the one on the branch the main board's row names; with no branch there, the one worktree whose branch names the task. `--start` also works there, with the main checkout's copy of the hook; the Stop hook does not. Run records are always under the main checkout's slug. The close-out moves the row on the board the run was started from (Debate 3/3). A committed board keeps the pass only if just this row and `Last updated` differ, and the row ends with the close-out's note for that commit.
+**Why**: each hook's root is `$CLAUDE_PROJECT_DIR`, so two checkouts keep separate traces, anchors and records. A search of every worktree would let a decoy count. **Traps**: check a trace with the anchors of the checkout that wrote it; `record_dir(root)` must not move, because a session's resume mark lives beside the records; drop every `GIT_*` variable in the lookup. **Limits**: a pull-back on the main board only does not stop a run started in the worktree; a plugin install and a worktree with no board file start nothing from the worktree.
+**Files**: .claude/hooks/lib/auto_mode.py, .claude/hooks/lib/verify_record.py, .claude/hooks/lib/auto_closeout.py, .claude/hooks/stop_auto_verify.py, .claude/hooks/pre_bash_block_unsafe_merge.py, .claude/hooks/tests/test_t410_own_worktree_evidence.py
+
+### 2026-12-03 — T400: the merge gate reads a failed Companion score in any column
+**Decision** (owner: "T400: 1", then "yes to all" and "yes to both"; merged as 48e20db6): a merge or push is refused when a score row reads `☑ fail` on the sent ref, or in the main-checkout or own-worktree copy of a task the ref names. A command the gate cannot parse is refused while such a copy on disk reads `fail`. The check only adds refusals; T380's reader is unchanged.
+**Why**: a wider search (all refs, commit ancestry, a release rule) failed four reviews in a row, and each part opened the next gap. **Accepted gaps**: an unparsed command with the row only in a commit; the task's commits without the row; commit and push in one command on a branch that does not name the task; a push of `main` with the failed row already on local `main`; a `:/` refspec; three rare forms. The corrected text of the third gap is in `tasks/TASK_REVIEW_T400.md` § "Owner's orders", not in the guide. **Trap**: a change to the task guide after the review makes the reviewer record stale; a change to the review file does not.
+**Files**: .claude/hooks/pre_bash_block_unsafe_merge.py, .claude/hooks/tests/test_t400_gate_score_any_column.py, docs/claude-md/pipeline-stages.md
+
+### 2026-12-02 — T397: the sensitive-path hook closes the T382 round 2 gaps
+**Decision** ([ticket], extended track, not merged when written; Debate 3/3): a heredoc commit message followed by a pipe on the same line still asks, because the shared `shell_data` reader keeps that body and five other readers, the merge gate included, use it. AC 3 is narrowed and the limit is in the hook header. A word whose piece before `:` or `=` ends in `.` or `..` is also read whole; the ask and the `[admin]` log name every path; a link and its target are walked once.
+**Why**: an extra prompt is recoverable, a silent write is not. **Traps**: each relaxation opened a silent path that a review caught: the heredoc stand-in must count only for `git commit` (`touch -am "$(cat <<'EOF' …)" infra/main.tf` went silent), and a tree walked once must be judged by both its names (`rm -rf plain conf` went silent). Reading every `:` word whole asks on ordinary messages. `-k sensitive` alone misses most of the hook's tests. Follow-up: T409 (fixed 2026-12-10, entry above).
+**Files**: .claude/hooks/pre_tool_sensitive_path.py, .claude/hooks/tests/test_t397_sensitive_gaps.py
+
+### 2026-11-29 — T325: a short yes binds only a question whose last clause asks to merge or push the task
+**Decision** ([admin], extended track; Debate 2 of 3 plus AGENTS.md Simplicity First): `_answered_task` also needs the last clause of the question to name the task and hold `merge` or `push` as its own word (`MERGE_ASK`, `ASK_SPLIT`). Rejected: a fixed ask form (not requested); a verb in any clause (leaves the defect). The Supervisor now ends a merge ask with `Merge <ID> into main?`.
+**Why**: a yes to "T900 passed verify. Should I wait?" bound T900. **Traps**: a plain reading of words ("Should I revert the merge of T900?" still binds); a bold question ends in `**` and binds nothing; three review rounds went into clause marks.
+**Files**: .claude/hooks/pre_bash_block_unsafe_merge.py, .claude/hooks/tests/test_t325_merge_question.py, docs/claude-md/tracks.md
+
+### 2026-11-28 — T192: `ui-test` fills the UI rows from one desktop session; responsiveness is never passed from it
+**Decision** ([admin], extended track; Debate 2/2): easy-ui has no viewport control, so on a passing session the responsiveness Result stays unchecked (desktop-only evidence in Notes) and a failed session writes `☑ fail`; a row passes only on what the session asserted. A pass on responsiveness only when the guide's table names desktop targets alone.
+**Why**: auto close-out accepts a ticked pass as Gate 6 evidence, so one viewport would have claimed mobile and tablet. **Traps**: easy-ui saves URL query strings in its reports; `skills/ux-evaluate/SKILL.md` offered easy-ui for 375px screenshots until T391 (2026-11-29) said it gives no 375 image.
+**Files**: skills/ui-test/SKILL.md, templates/TASK_GUIDE_template.md, tests/test_companion_scoring_skills.py
+
 ### 2026-11-25 — T368: under `[admin]` a failed verify starts a fix round (max 2); a changed shell suite is named in the `/verify` request
 **Decision** ([admin], extended track; Debate 3/3 for option (A)): `verify_record.shell_suites_changed` lists the `tests/**/test_*.sh` suites a branch adds or modifies (regular files, safe names, not `tests/lib/`, [] on any git doubt) and `stop_auto_verify.verify_request` names them in the `-p` text with an ask for PASS or FAIL by exit code; with none the text stays `/verify <ID>`. `docs/claude-md/tracks.md` `### Admin tag`: a `fail` → fix on the branch, fresh `Reviewer: <ID>` on the new commit, new run; at most 2 fix rounds, then stop. Rejected: (B) `.sh` on the docs-only list (breaks T289, `tracks.md:491`; T367's red suite would have passed), (C) the hook runs suites itself (branch code outside the user's permission settings).
 **Why**: the user wants `[admin]` to finish every job ("when using [admin] tag, I assume you can do all the jobs"; the verify loop "like the debate agents"). T367, a shell-test-only CI fix, blocked twice on SKIP. **Unproven**: whether the bundled `/verify` follows the extra text — if it still answers SKIP the run stays `blocked` (fails closed). `[admin]` on a `master` repo is T370.
@@ -78,7 +113,7 @@
 
 ### 2026-11-16 — T323: a short yes to the Supervisor's one-task question binds that task for `[admin]`
 **Decision**: The merge gate gains a fourth `[admin]` binding (`_answered_task`): the latest human request is only a short yes (`SHORT_YES`, ≤ 40 chars, without code spans, `>` quotes and `[admin]`), and the newest non-sidechain assistant entry with `text` blocks before it ends with `?` and names exactly one task. Under a session tag this one check reads the latest request (it may carry no tag, dated at or after the tag request); every other binding keeps the tag request. Never under `[ticket]`. Unbound refusals add `ANSWER_HINT`. Doctrine: the Supervisor's merge question names one task and asks for `merge <ID> [admin]` or a yes.
-**Why**: User 2026-11-16: "yes [admin]" to "merge T322?" was refused. Debate 1 (3 Advocates) chose gate path + doctrine (RULE: the registered requirement); Debate 2 (3 Advocates, all agree) chose the latest-request reading (tracks.md:879). P2 open: the question need not be about merging (T325).
+**Why**: User 2026-11-16: "yes [admin]" to "merge T322?" was refused. Debate 1 (3 Advocates) chose gate path + doctrine (RULE: the registered requirement); Debate 2 (3 Advocates, all agree) chose the latest-request reading (tracks.md:879). The question must also ask to merge or push since 2026-11-29 (T325 entry).
 **Files**: .claude/hooks/pre_bash_block_unsafe_merge.py, .claude/hooks/tests/merge_gate_guard.py, docs/claude-md/tracks.md, .claude/hooks/tests/test_t323_answered_question.py
 
 ### 2026-11-16 — T322: `site/docs.html` names the session tags; its push wording says `origin`
@@ -2643,7 +2678,7 @@ The log refuses a symlink/non-file path, writes via `mktemp` in `.claude/` + `mv
 ## T203: auto verify for every task, started by the Supervisor (2026-10-29)
 
 **Decision**: every task at Ready for Review gets one headless `/verify` per head commit, on either track, with or without `Mode: auto`. The Supervisor starts it with `python3 .claude/hooks/stop_auto_verify.py --start <ID>` when it moves the task to Ready for Review, waits for the verdict and reports it; the Stop hook stays the backstop; both share the O_EXCL log lock. `CLAUDE_AUTO_VERIFY=off` restores `[auto]`-only. Only the run script writes the result and the run record; the merge gate's trust rule is unchanged. T189's Done move stays auto-mode only (D6: 9th `--run` arg `marked|unmarked`).
-- Stage 4 P1: `lib/auto_mode.py` `find()` read main's Stage 2 placeholder `TASK_REVIEW_<ID>.md` first, so the run would have checked main's HEAD. Security-review Medium: picking a worktree by branch-name match or `git worktree list` order let a decoy worktree win. Fix: the worktree is the one whose branch the main board row's `Started …: branch `<name>`` names; no branch named → exactly one worktree naming the task, else ambiguous and nothing starts. P2: nothing starts from a linked worktree's stale board.
+- Stage 4 P1: `lib/auto_mode.py` `find()` read main's Stage 2 placeholder `TASK_REVIEW_<ID>.md` first, so the run would have checked main's HEAD. Security-review Medium: picking a worktree by branch-name match or `git worktree list` order let a decoy worktree win. Fix: the worktree is the one whose branch the main board row's `Started …: branch `<name>`` names; no branch named → exactly one worktree naming the task, else ambiguous and nothing starts. P2: nothing starts from a linked worktree's stale board. (T410: except `--start` in the task's own worktree.)
 - 7 old T182/T188 "no marker, no run" tests moved under `CLAUDE_AUTO_VERIFY=off` instead of being deleted.
 **Why**: user, 2026-10-29: "I want supervisor to run it as automated"; outside `[auto]` the user still had to run `/verify` on every task.
 **Open**: T205 — the gate checks a hook row against the head of the checkout that holds it, not the head of the branch being merged. T206 — a bare `--start` falls through to `stop_hook()` and starts every due run. T203's own `/verify` was started by the Supervisor through `--run` from main (main's hook predated T203); the next task is the first to use `--start`.
@@ -3012,3 +3047,117 @@ Second half of the "add this one to the detail docs" request (T311 made the data
 **Accepted limits** (round 2 P3, not fixed): `Sensitive-Approvals.json` (case) passes on a case-insensitive file system; a symlinked project root makes every named state write ask; a read through a link to the list passes; creating a link in the state folder is a logged write; `cd .claude && <read>` still asks.
 **Trap**: the pre-agent hook looks for the guide in the main checkout only, so the guide went to `main` too (synced copy, identical at merge). `stop_auto_verify.py --help` is not a usage call: it runs Stop-hook mode and waits on stdin. The merge gate judges the branch before a `commit && merge` command runs: commit the hook-written verify row in its own call.
 **Files**: .claude/hooks/pre_tool_sensitive_path.py, .claude/hooks/tests/test_t376_admin_state_folder.py, .claude/hooks/tests/test_t371_admin_approval.py, docs/claude-md/tracks.md
+
+### 2026-11-26 — T377: the `[ticket]` session tag gets the sensitive-path hook's `[admin]` rule
+**Decision** (extended track, Risk High, 2 reviewer rounds): user request "let apply to the [ticket] tag also". `admin_in_force` returns the tag in force (`"admin"` or `"ticket"`, from `auto_mode.session_request`) or None; under either tag the T371 + T376 rule holds for every sensitive path (a read passes silently; any other call gets no decision after one log line). The log line gains a `tag` field; the note names the tag. The guard's controls, links, shell-built state paths, folder writes and a failed log line still ask. `[stop]` or `[auto]` alone: every call asks. `[ticket]` still merges nothing (merge gate unchanged). Names kept (`admin_in_force`, `sensitive-admin-<session>.jsonl`) because other readers use them.
+**Files**: `.claude/hooks/pre_tool_sensitive_path.py`, `docs/claude-md/tracks.md`, `.claude/hooks/tests/test_t377_ticket_tag.py`
+
+### 2026-11-26 — T369: the repo slug is pinned once per checkout, so no remote change moves it
+**Decision** (extended track, Risk High, brainstorming + 3-Advocate Debate, direction A'): `repo_slug(root)` returns a pin at `<anchors base>/pins/<sha256(realpath(root))[:16]>` when it is valid, else the old formula (basename + sha256(`remote.origin.url`)[:8] or `noremote`). Only record writers call `pin_slug(root)` (trace anchor write in `post_tool_trace.py` and `subagent_stop_reviewer_done.py`, `verify_record.write_record`, the `[admin]` log write); a reader never writes a pin, so a test project with no `CLAUDE_TRACE_ANCHOR_DIR` leaves none in the real home. The pin holds the formula value, so no record moves (no migration). Write-once via `os.link` from a temp file; an invalid pin (a link, not a regular file, wrong form, wrong basename) is ignored, never repaired. Per checkout, not per git common dir: worktrees have their own slug today (their basename), and a shared key would re-slug them. Moving the checkout still changes the slug. Records already split by an earlier `origin` change stay split.
+**Files**: `.claude/hooks/lib/trace_chain.py`, `.claude/hooks/lib/verify_record.py`, `.claude/hooks/post_tool_trace.py`, `.claude/hooks/subagent_stop_reviewer_done.py`, `.claude/hooks/pre_tool_sensitive_path.py`, `.claude/hooks/tests/test_t369_stable_slug.py`
+
+### 2026-11-27 — T348 merged: `[admin]` runs up to 3 tickets and skips a paused one
+**Decision**: ported from local T327. Under `[admin]` the merge gate binds a loop task while the session holds at most 2 other tasks In Progress or Ready for Review; merges stay one at a time; a stop pauses only its ticket; the loop ends with `tasks/SESSION_REPORT_<date>_<id>.md`. `[ticket]` still runs one ticket. Merged `f6393082` on the user's `yes`.
+**Files**: .claude/hooks/pre_bash_block_unsafe_merge.py, .claude/hooks/stop_auto_mode_check.py, docs/claude-md/tracks.md, templates/SESSION_REPORT_template.md
+
+### 2026-11-27 — T380 merged: under `[admin]` a blocked ticket is parked and never ships
+
+**Decision** (user: "with admin tag we got no block, the jobs continous and note the break to the ticket"; this replaces T348 D3, a paused ticket counting toward the cap): the report line `Paused: parked — <reason> — needs: <action>` parks a ticket. Its row stays In Progress (3 Advocates; not `## Blocked`, which the board readers see as Done or Closed). It does not count toward the cap, the Stop check skips it under `[admin]`, and no merge or default-branch publish may bring its work in. The check is a guard against accidents: unseen command forms are listed in `docs/claude-md/tracks.md` `### Session tags`. Six review rounds; the open P3 follow-ups are G1-G3 in `tasks/TASK_REVIEW_T380.md`.
+
+**Files**: .claude/hooks/pre_bash_block_unsafe_merge.py, .claude/hooks/lib/auto_mode.py, .claude/hooks/stop_auto_mode_check.py, docs/claude-md/tracks.md
+
+
+### 2026-11-27 — T319: the second reading of a backslash path sits beside the matching, and a backslash command is never exempt
+**Decision** (`[admin]`, extended track, merged `1376662b`, two Debates, four reviewer rounds): `path_forms`, `matching_pattern`, the `cd` state rule and the folder walk stay as they were. `literal_forms` (the path as the OS reads it) is used only at the end of `sensitive_hits`, where `stricter` lets it add a hit or a stricter pattern. `is_predicted` refuses the exemption when the hit's path, the whole Bash command or a form holds a `\`.
+**Why**: changing the shared functions dropped asks three times (a `..` removed the `\`; the `cd` rule was skipped; the folder walk stopped early). Cost accepted: more asks for a predicted file when a command holds any `\`. Open gaps: T382.
+**Files**: .claude/hooks/pre_tool_sensitive_path.py, .claude/hooks/tests/test_t319_predicted_backslash.py
+
+### 2026-11-27 — T379: an opted-in project uses agent-ws; the merge gate counts a test run through `run --`
+**Decision** (extended track, Risk High, two 3-Advocate Debates, both agreed): `hook-env` prints a session note and `hook-bash` warns (never blocks) on `git worktree add` and bare cargo builds; both are wired only by the opt-in overlay (now 4 hooks). A crate one folder down gets a tmpfs build folder. `cleanup_task.py` removes a leased worktree through agent-ws. The gate treats exactly `python3 [path/]scripts/agent_ws.py run --` as a benign wrapper; `"$AGENT_WS_BIN" run`, a quoted path or no `--` do not count. "Done when" was shown on a throwaway Rust project; no real task in a real Rust project has run (rollout).
+**Trap**: a script that `run` starts from a worktree imports the worktree's modules; without `sys.dont_write_bytecode` the `__pycache__` is untracked and clean-up refuses. Only the end-to-end run found it. `run` must always set `CARGO_TARGET_DIR` to a folder inside the worktree: unsetting it let `CARGO_BUILD_TARGET_DIR` or a `$CARGO_HOME` config share one folder between worktrees (reviewer round 2). Cargo reads `.cargo/config.toml` from the working directory, so `--manifest-path` from outside the worktree builds on disk (checked).
+**Files**: scripts/agent_ws.py, scripts/cleanup_task.py, lib/agent-ws-hooks.json, .claude/hooks/pre_bash_block_unsafe_merge.py, .claude/hooks/tests/test_agent_ws_t379.py, docs/agent-ws.md
+
+### 2026-11-28 — T205: a working-tree verify pass counts only for the task's own code
+**Decision** (`[admin]`, extended track, Risk High, two 3-Advocate Debates, three reviewer rounds): on the live read, `_task_code_doubt` also requires the verified commit to be the code of the branch the board row names and of every local branch naming the task (a branch the row does not name may be older). No known branch: only the main checkout's row counts. No record field was added.
+**Why**: a genuine pass in an unrelated worktree cleared a merge by another name, by hash, by `pull .` and the later `main` push. Live branch tips need no record format change.
+**Trap**: a kept, diverged old branch of a rebuilt task now refuses while that task is not Done: rename it so it no longer names the task, or delete it (the user's call). The merged ref is still not compared (T389).
+**Files**: .claude/hooks/pre_bash_block_unsafe_merge.py, .claude/hooks/tests/test_t205_verify_row_branch.py, docs/claude-md/tracks.md
+
+### 2026-11-29 — T387: the shipped sensitive list asks for `.env`, secrets, keys and production configs only
+**Decision** (extended track, Risk High, reviewer round 2 PASS at `6e73c7cc`, merged `93ca3658`): `.claude/sensitive-paths.txt` drops `.env.*`, `!.env.example`, `infra/**` and `terraform/**`. It keeps `.env`, `**/secrets/**`, `**/*.pem`, `**/*.key`, and adds four production-config patterns: `.env.prod*`, `{prod,production}.env`, `**/prod*.{yml,yaml,json,tf,tfvars}` and `**/*{.,-,_}{prod,production}.{yml,yaml,json,tf,tfvars,toml,properties}`.
+**Why**: the user asked for it — "the .env.local or another should be approve", then "1, but adding the prod, production config". A dev-only `.env.local` or an `infra/` read asked on every write and taught the user to approve without reading.
+**Trap**: a non-production file under `infra/` or `terraform/` no longer asks, so a secret stored there is written with no prompt. T398 is the follow-up (only this list decides which paths ask).
+**Files**: .claude/sensitive-paths.txt, .claude/hooks/pre_tool_sensitive_path.py, .claude/hooks/tests/test_t387_prompt_list.py, templates/subagent-sandbox.settings.json
+
+### 2026-11-29 — T401: a commit already on `main` is not a parked ticket's work for a merge into a branch
+**Decision** (`[admin]`, extended track, Risk High, one 3-Advocate Debate in agreement, reviewer PASS at `495083dd`): for a merge or `git pull .`, `branch_carries_task_work` also counts a merge base already on local `refs/heads/<main>` as held (`held`). Push and rebase checks are unchanged. The gate was narrowed, not removed.
+**Why**: the user said "if belong to the kit safety, let remove it" after T380 refused `git merge main` into every task branch behind `main` while 9 tickets were parked; every `[admin]` session stalled. T380 AC 5 (parked work never ships) is a user decision, so only the false refusal goes.
+**Trap**: `origin/main` is not `held`; a parked commit that reaches local `main` by a route the gate does not see now flows into branches, and only the `main` push check (against the remote) stops it.
+**Files**: .claude/hooks/pre_bash_block_unsafe_merge.py, .claude/hooks/tests/test_t401_main_into_branch.py, docs/claude-md/tracks.md
+
+### 2026-11-30 — T395: board setup refuses a key in its stored form, a token, or a pasted key body
+**Decision** (`[ticket]`, extended track, Risk Medium, option B chosen by the owner, reviewer round 2 PASS at `24c7160f`, merged `ee60d346`): `_holds_secret` reads the typed answer and the form `init` stores (`assignee_token`): a `lin_api_`/`lin_oauth_` start, the set `LINEAR_API_KEY` at 16+ characters (also without its `lin_api_` start), and a 32+ run of letters and digits that holds a digit. The MCP team key is checked after the T393 letters-and-digits rule, so that rule keeps exit 2.
+**Why**: the T393 check read only the typed name, so `lin_ api_…` was rebuilt in `board.json`, and a key pasted without its start was stored and printed by `pull`.
+**Trap**: a lookahead form of the 32+ run regex was quadratic: a 100,000-character paste hung `init` for 69 s. Find the runs, then test each for a digit. A display name of 32+ characters with a digit is refused (option B, accepted).
+**Files**: scripts/board_sync.py, tests/test_t395_key_checks.py
+
+## Index lines moved from MEMORY.md (T405, 2026-11-30)
+
+Moved word for word by the T405 `/compact-memory` pass to bring the hot tier to ≤42,000 characters; the owner approved all four groups (old merge records T024–T122 and five superseded facts). The full entries they point to are above in this file or in `learnings.md`.
+
+- [v2 is the working branch, main frozen](decisions.md) — from 2026-08-25 all work lands on `v2`
+- [T031/T032/T033 merged: the direct-install trio](decisions.md) — shared lib/harness-fetch.sh + per-file harness-lock.json + hash-lock update
+- [T024/T026 merged: two merge-gate regex fixes](decisions.md) — agent-field extraction, and the template's own example verify row (2 compounding bugs)
+- [T034/T035/T036 merged: install-era QA, README, and the silently-red CI](decisions.md) — smoke-install.sh had been red for 3 days across 5+ merged PRs
+- [T039 merged: CLAUDE.md Skills-vs-Agents dedup](decisions.md) — 580→536 lines; kept only what the harness does not already auto-inject
+- [T043 merged: structural task attribution](decisions.md) — lib/task_context.py:resolve_task_id()
+- [T046 merged: `Pattern reference` advisory field](decisions.md) — one TASK_GUIDE field naming an existing file to imitate
+- [T078 merged: Agent Skills spec written down and enforced](decisions.md) — 30 skills conformed by accident
+- [T079 merged: description triggering + instruction patterns](decisions.md) — `write-better-skill/references/{descriptions,instruction-patterns}.md` behind context pointers
+- [T080 merged: the skill contract is discoverable from the README](decisions.md) — 8-line contract in `## Custom Skills`, pointer-not-copy
+- [T082 merged: untrusted-content trust boundary](decisions.md) — rules live in `docs/claude-md/untrusted-content-boundary.md`
+- [T090 merged: provider adapters, split by mandate](decisions.md) — `CLAUDE.md` stayed primary until T173
+- [The hot-tier budget is stated as 50,000 in 5 places, enforced at 45,000](learnings.md) — broke `main`
+- [T083 merged: landing site with test-enforced rosters](decisions.md) — plain HTML/CSS, no build
+- [T084 merged: Vercel static deploy config](decisions.md) — `outputDirectory: site`, no build; `.vercelignore` allowlist; deploy stays operator-run.
+- [T085/T087 merged: README 477→55 + site carries what it points at](decisions.md) — T081 closed
+- [T088 merged: PACK.md flag form + agreement test](decisions.md) — five docs told users `--pack <name>`
+- [T092 merged: the cache finding reaches the spawn assembler](decisions.md) — DDR-0004's "size is ~free, count is the lever" now reaches `craft-spawn-prompt`
+- [T093 merged: bold cross-refs no longer shadow the board resolver](decisions.md) — anchored to a row's own ID
+- [T091 merged: the Staleness Guard describes the channel it guards](decisions.md) — names `CLAUDE.md` + both adapters + the conformance test
+- [Packs are additive-only, core unchanged](decisions.md) — pack agents/skills symlink alongside core; never replace core resources
+- [Pack install: --pack=<name> flag or interactive prompt](decisions.md) — no packs in non-interactive mode by default; users opt in explicitly
+- [T075 merged: budget mutation decoupled from file size; ratchet 45,000](decisions.md) — `test_ac10` now cycles until it breaches and asserts it achieved that
+- [T049 merged: CLAUDE.md split 565→198 lines, 2026-08-04](decisions.md) — 5 docs/claude-md/ files
+- [T052 merged: Stuck-Loop Escalation checkpoint, 2026-08-04](decisions.md) — diagnose STOPs after 2 disproven hypotheses
+- [T030 done: DDR-0002 retires measure-first token instrument, 2026-08-05](decisions.md) — 2nd instrument failure
+- [T045/T040/T041 batch merged, 2026-08-03](decisions.md) — 3 disjoint-file P1s on one branch: Kanban regex, token-audit generator, 7-rung ladder
+- [T048 done: hook suite isolated from ambient active-task state](decisions.md) — StateFileOverride at BOTH entry points
+- [T064 merged: reviewer sections split out of the implementer's guide](decisions.md) — Demonstration + Evidence move to TASK_REVIEW_Txxx.md
+- [T066 merged: dedupe the startup read set toward the guaranteed channel](decisions.md) — consolidation went INTO the role guides, not the shared template
+- [T065 merged: honest memory channel + a gate that measures cost](decisions.md) — MEMORY.md passed as a path, not a verbatim paste
+- [T053+T055 pushed, 2026-08-06](decisions.md) — Demonstration block in both guide flavors; bugfix Evidence 3→12 rows. Pushed, not merged, no PR
+- [T056 merged: session-scoped step counters + TTL expiry](decisions.md) — step_count_<session>_<task>.txt + 6h TTL, after the guard blocked 3 whole sessions in one day
+- [T054 merged: delivery-report skill + HTML template](decisions.md) — renders a task's Demonstration block
+- [T057 merged: self-clearing step-limit block, default 40→90](decisions.md) — guard deliberately weakened, recorded not hidden
+- [T058 merged: diagnose becomes an evidence-driven instrumentation loop](decisions.md) — Phase 4 becomes a 7-step procedure: NDJSON sink, probe budget
+- [T059 merged: the suite no longer writes to a tracked report](decisions.md) — a test took tmp_path, ignored it, and wiped all 106 entries when run in a worktree
+- [T060 merged: diagnose gains cross-tier boundary instrumentation](decisions.md) — discovery-only boundary inventory
+- [T061 merged: per-spawn cost telemetry captured from the harness's own payload](decisions.md) — Agent records gain a guarded spawn object
+- [T067 merged: diagnose gains a root-cause rule, backward tracing, red flags](decisions.md) — the skill asked agents to REPORT a root cause but never required
+- [T063 merged: what event-trace attributes, and how memory reaches agents](decisions.md) — invalidates the ~10,700-tok-per-spawn premise
+- [T073 merged: the memory hook now tells the truth about tracked files](decisions.md) — a sentence was the defect, not logic
+- [T068 merged: the merge gate can tell a filled `verify` row from a placeholder](decisions.md) — fixed in the matcher, not the template
+- [T070 merged: the three stale Complexity-matrix pointers](decisions.md) — row named 2, sweep found 3
+- [T071 merged: Vital Slice extends Simplicity First](decisions.md) — rank the requested, not just reject the unrequested
+- [T102 merged: the board no longer lies about its own baseline](decisions.md) — README cap 60→75, footer names real canon
+- [T104 merged: the site names v2.0.0](decisions.md) — sidebar/footer parsed from RUNBOOK's Release Log at test time, not hardcoded
+- [T105 merged: the shellcheck gate on main is green again](decisions.md) — 4 findings fixed, `ci.yml` unpinned by user decision, merged with 2 open follow-ups
+- [T106 merged: the README names its release](decisions.md) — v2.0.0 named, Codex skip note, multi-harness framing, live site links
+- [T107 merged: the product is Easy Kit on every surface](decisions.md) — 5 one-line edits; install path and audit trail deliberately untouched.
+- [T109 merged: installer suites + drift guard in CI](decisions.md) — 7 suites + plain-script guard; follow-up open: CI runs no Python tests (~848).
+- [T111 merged to main 2026-09-17](decisions.md) — `feat/easy-kit-one-command` reconciled at `4f766dd`
+- [T118 merged: CI is green again, and the fixture gap is closed](decisions.md) — both builders copy the real `lib/merge-settings.py` before `git add -A`
+- [T115 merged: the installer takes no options](decisions.md) — ADR-0002 shipped
+- [T122 merged: CI is green again](decisions.md) — validate.sh read MANIFEST `!` exclusions as paths; red since 2026-09-22. 0 Stage-4 findings.
+- [T116 merged: packs ship as a dormant catalog](decisions.md) — `packs` in MANIFEST with no dest pair; install_pack/SUPERVISOR_PATH gone, 130 lines removed

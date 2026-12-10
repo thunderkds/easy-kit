@@ -4,6 +4,69 @@
 > new record directly under this note. On first use, the Supervisor creates `tasks/MINIMAL_LOG.md` from
 > this template and deletes the example comment. The same block is the Supervisor's final chat message.
 
+## T407 — No private repo name or home folder path in the published scripts · minimal
+Mode: auto
+**Asked:** "Work only ticket T407; when it is done, stop and pick no other ticket. Merge locally only, do not push; origin is the public repo. [admin]"
+**Decisions:**
+1. Track minimal — RULE: docs/claude-md/tracks.md `## Track rule` (C1, Risk Low, no UI, no user data, one session); the Stage 2 guide `tasks/TASK_GUIDE_T407.md` already existed and was followed as the spec
+2. `locus_of` names a record `main-checkout` when its summary holds the folder name of the project root the script already resolves (`$CLAUDE_PROJECT_DIR`, else `__file__`), not the literal repo name — FACT: scripts/memory_usage_report.py:14 "The trace directory is resolved off `$CLAUDE_PROJECT_DIR` when set"
+3. No edit under `.claude/hooks/`: the hook test's main-checkout fixture is never asserted as `main-checkout`, and the file passes unchanged — FACT: .claude/hooks/tests/test_memory_usage_report.py:177 "assert \"worktree:t900\" in out"
+4. The new scan also flags the local `/pets/` layout, so the docstring and comment examples became `/wt-t0NN/` and `/<parent>/`, `/<repo>/` — RULE: tasks/TASK_GUIDE_T407.md AC 2
+5. No active-task state file written (step 1 of the minimal flow): the owner forbids writes under `.claude/hooks/.state/` from a worktree session — RULE: owner instruction in this repo's memory (worktree session cannot [admin] merge)
+**Checked:**
+- New test `tests/test_t407_published_scripts_clean.py` (8 tests: scan of `scripts/` and `plugin/scripts/`, 5 planted-leak cases, the `locus_of` root test) — 3 failed before the change (5 leaks in `scripts/memory_usage_report.py`, lines 28, 46, 47, 48, 112; locus returned `unknown`), 8 pass after
+- Guide command: `python3 -B -m pytest tests/test_t407_published_scripts_clean.py tests/test_repo_name.py .claude/hooks/tests/test_memory_usage_report.py -q -p no:cacheprovider` — `25 passed`
+- Suite: `python3 -B -m pytest -q -p no:cacheprovider tests .claude/hooks/tests` — `5 failed, 9255 passed, 7 skipped, 496 subtests passed in 578.60s`; 4 are the known `main` failures (`test_board_triage`, `test_agent_guide_dedup`, `test_kanban_section_parsing`, `test_merge_gate_guard`, same as T406); the 5th, `test_memory_usage_report.py::test_script_does_not_touch_the_real_repository`, compares `git status` with a snapshot taken at import, and the board row was edited during the run; it passes alone and with its file (`25 passed` above)
+- Fix round 1: once committed, the new test file is a tracked file, and `tests/test_repo_name.py::test_no_live_file_names_the_old_repo` failed on its two pattern lines (`1 failed, 24 passed`; the earlier `25 passed` ran while the file was untracked); added an `ALLOWED` entry with a reason, the same route `tests/test_repo_name.py` uses for itself
+- Real run: `CLAUDE_PROJECT_DIR=<main checkout> python3 -B scripts/memory_usage_report.py` against the real event trace, old (`main`) and new script — both rc 0, 457 lines, `diff` empty; section 2 prints `main-checkout            63` (auto-checked, not /verify)
+- Suite rerun after the fixes (commit c0a31a30, no edits during the run): `python3 -B -m pytest -q -p no:cacheprovider tests .claude/hooks/tests` — `4 failed, 9256 passed, 7 skipped, 496 subtests passed in 708.28s`; the 4 are the known `main` failures
+- Simplify: skipped: under 20 lines
+- verify: ☑ pass — /verify run by the Supervisor in session 30fbf889-b13d-4f18-a2d0-8b9ac0f2023e on the owner's order (2026-12-01: "Run /verify T407 yourself in this session"), commit dad120c6: real trace old vs new identical (457 lines, `main-checkout 63`); `plugin/scripts` copy identical; probes trailing-slash root identical, root `/` rc 0 zeros, worktree root identical to old; `python3 scripts/publish_mirror.py build <scratch>` wrote 363 files, grep of built `scripts/` and `plugin/scripts/` for the private names and home paths finds none (`main` has 5)
+**Files:** `scripts/memory_usage_report.py`, `tests/test_t407_published_scripts_clean.py`, `tests/test_repo_name.py`, `PROJECT_KANBAN.md`, `tasks/MINIMAL_LOG.md`
+**Memory:** nothing new
+Paused: auto verify did not start — `python3 .claude/hooks/stop_auto_verify.py --start T407` printed "T407: this checkout is a linked worktree; auto verify starts only from the main checkout's board — nothing started"; the main checkout's board still shows T407 in Todo, and moving it there is a commit on `main` this session has no approval for
+**Not done:** merge (owner ordered a local merge after /verify, 2026-12-01; never push); auto verify: blocked, not started (linked worktree); /verify: ☑ pass (Supervisor, on the owner's order)
+Paused: auto-mode check failed — no test run in memory/event-trace/T407.jsonl — write /home/hungnguyenhuu/.easy-brain/worktrees/personal-agentic-claude/T407/.claude/hooks/.state/active_task.d/$CLAUDE_CODE_SESSION_ID with the task ID (minimal-track step 1): `mkdir -p /home/hungnguyenhuu/.easy-brain/worktrees/personal-agentic-claude/T407/.claude/hooks/.state/active_task.d && printf '%s\n%s\n' "T407" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > /home/hungnguyenhuu/.easy-brain/worktrees/personal-agentic-claude/T407/.claude/hooks/.state/active_task.d/$CLAUDE_CODE_SESSION_ID`, then rerun the task's tests so the trace records them under the task, then stop [report d4d7b1419b53]
+
+
+## T391 — ux-evaluate never takes the 375px screenshot with easy-ui · minimal
+Mode: auto
+**Asked:** "continue your work, automatically to end all the task, with block session let note and continous another one, start parallel if possible [admin]"
+**Decisions:**
+1. Took T391 under the session loop: it was in Todo, its dependency T192 is Done, and no other session claimed it — RULE: docs/claude-md/tracks.md `### Session tags`
+2. Track minimal — RULE: docs/claude-md/tracks.md `## Track rule` (C0, Risk Low, one line in one skill, no user data)
+3. The easy-ui method line now says it gives one desktop viewport and no 375 image, and that its image counts as 1280 only at that width; the skill is 15 bytes under its 8192-byte cap, so no other line changed — SAFER OPTION: keep the method for desktop and do not claim what it cannot do ⚠ decided for you — please review
+4. No change-log line on the site: its entry counts would conflict between the sessions that run in parallel — SAFER OPTION: leave the log to a later release pass ⚠ decided for you — please review
+**Checked:**
+- New test `tests/test_t391_easy_ui_viewport.py` (2 tests) — 2 failed before the change, 2 pass after
+- Suite: `python3 -m pytest -q -p no:cacheprovider -rf tests .claude/hooks/tests` — `106 failed, 8611 passed, 7 skipped, 427 subtests passed in 2427.78s`; the 15 files that failed, run alone, give `13 failed, 488 passed, 2 skipped` both with the new skill text and with the base text, with the same 13 names
+- Real run: `sh scripts/validate.sh` — printed `[ok]   skills/ux-evaluate/SKILL.md` and `validate.sh: PASS` (auto-checked, not /verify)
+- Simplify: skipped: under 20 lines
+- verify: ☑ pass — auto-run by hook, session f54d6f59-89c9-4c19-b886-99769ff4eee2, commit 7a8a6130445106bed75344f98e8eb87227405d6d, log .claude/verify-runs/T391-7a8a61304451.log
+**Files:** `skills/ux-evaluate/SKILL.md`, `tests/test_t391_easy_ui_viewport.py`, `tasks/MINIMAL_LOG.md`
+**Memory:** nothing new
+**Not done:** merge (admin: after the auto verify pass); auto verify: ☑ pass (session f54d6f59-89c9-4c19-b886-99769ff4eee2, commit 7a8a6130445106bed75344f98e8eb87227405d6d, log .claude/verify-runs/T391-7a8a61304451.log)
+Closed: row moved to Done 2026-11-29 — auto verify pass (session f54d6f59-89c9-4c19-b886-99769ff4eee2, commit 7a8a6130445106bed75344f98e8eb87227405d6d); Gates 5 and 6 checked
+
+## T141 — Docs say whose kit version names a backup · minimal
+Mode: auto
+**Asked:** "let pick the tasks that does not conflict and start doing continous by picking task and continous [admin]"
+**Decisions:**
+1. Took T141 under the session loop: it is in Todo, its dependency is Done, and the peer session that also claimed it handed it over in a message — RULE: docs/claude-md/tracks.md `### Session tags`
+2. Track minimal — RULE: docs/claude-md/tracks.md `## Track rule` (C0, Risk Low, one sentence in two docs, no user data)
+3. The "no interactive input" wording named by the row needed no change: a failed backup now counts as a backup failure, not as an unanswered conflict — FACT: tests/test_update_auto_approve.sh:266 "ok \"SC8: no false 'no interactive input' reason\""
+4. The claim written into the docs is what the code does: Update writes the fetched kit's commit into the lock whatever the per-file answers were — FACT: lib/harness-update.sh:573 "printf '  \"kit_commit\": \"%s\",\n' \"$HARNESS_KIT_COMMIT\""
+5. The site sentence is a new paragraph, not an edit: a page test pins every earlier paragraph — FACT: tests/test_site_visual_first.py:438 "assert not"
+**Checked:**
+- New test `tests/test_t141_backup_origin_docs.py` (2 tests) — 2 failed before the change, 2 pass after
+- Suite: `python3 -m pytest -q -p no:cacheprovider -rf tests .claude/hooks/tests` — `106 failed, 8527 passed, 7 skipped` before the change log line was added; the files that failed, run alone, give `13 failed, 487 passed, 2 skipped` on both the base commit and this branch, with the same 13 names (T385 tracks the suite's order-dependent failures)
+- Real run: the six doc test files after the change log line — `2 failed, 233 passed`; both failures are among the 13 base failures (auto-checked, not /verify)
+- Simplify: skipped: under 20 lines
+- verify: ☑ pass — auto-run by hook, session 2d2ed1e3-5441-45d9-b87d-a02e0f5c7bfb, commit eed0e27047d89600414a109c2644cda32a3daf7a, log .claude/verify-runs/T141-eed0e27047d8.log
+**Files:** `RUNBOOK.md`, `site/docs.html`, `tests/test_t141_backup_origin_docs.py`, `tasks/MINIMAL_LOG.md`
+**Memory:** nothing new
+**Not done:** merge (admin: after the auto verify pass); auto verify: ☑ pass (session 2d2ed1e3-5441-45d9-b87d-a02e0f5c7bfb, commit eed0e27047d89600414a109c2644cda32a3daf7a, log .claude/verify-runs/T141-eed0e27047d8.log)
+Closed: row moved to Done 2026-11-28 — auto verify pass (session 2d2ed1e3-5441-45d9-b87d-a02e0f5c7bfb, commit eed0e27047d89600414a109c2644cda32a3daf7a); Gates 5 and 6 checked
 
 ## T366 — CLAUDE_LEGACY.md places general-agent-template.md in templates/ · minimal
 Mode: auto

@@ -53,7 +53,7 @@ update_settings() {
 # read from the lock's "agent_ws" key on Update. When on, scripts/agent_ws.py is
 # a kit file outside MANIFEST (copied, hashed in the lock, refreshed edit-safely
 # on Update), and lib/agent-ws-hooks.json is passed to the settings merge as an
-# overlay, so its 3 entries are kept on every run. When off, no overlay is passed
+# overlay, so its 4 entries are kept on every run. When off, no overlay is passed
 # and the merge drops them; a script copied earlier stays in place.
 lock_agent_ws() {
   if [ -f "$1" ] && [ "$(lookup_lock_field "$1" agent_ws)" = on ]; then echo on; else echo off; fi
@@ -65,7 +65,7 @@ agent_ws_overlay() {
 }
 plan_agent_ws_line() {
   if [ "${AGENT_WS:-off}" = on ]; then
-    printf '  - agent-ws: on (scripts/agent_ws.py and its 3 hooks: WorktreeCreate, WorktreeRemove, SessionStart)\n'
+    printf '  - agent-ws: on (scripts/agent_ws.py and its 4 hooks: WorktreeCreate, WorktreeRemove, SessionStart, PreToolUse)\n'
   else
     printf '  - agent-ws: off\n'
   fi
@@ -84,7 +84,7 @@ install_agent_ws_script() {
   [ -f "$_aw_src" ] || { log_warn "the fetched Easy Kit has no scripts/agent_ws.py - agent-ws not installed."; AGENT_WS=off; return 0; }
   harness_backup_path "$_aw_src" ./scripts/agent_ws.py || exit 1
   install_file "$_aw_src" ./scripts/agent_ws.py
-  log_info "agent-ws: scripts/agent_ws.py installed; its 3 hooks are added to .claude/settings.json. See docs.html#parallel-builds."
+  log_info "agent-ws: scripts/agent_ws.py installed; its 4 hooks are added to .claude/settings.json. See docs.html#parallel-builds."
   warn_hand_wired_agent_ws
 }
 

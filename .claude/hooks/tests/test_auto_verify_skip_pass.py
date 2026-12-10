@@ -95,9 +95,9 @@ def test_ac1_the_merge_gate_accepts_the_committed_skip_pass_row(tmp_path):
 
 
 def test_ac1_the_notes_name_every_path_that_was_judged(tmp_path):
-    _, _, _, (result, notes) = _run_hook(tmp_path, change=["docs/a.md", "tests/test_x.py", "README.md"])
+    _, _, _, (result, notes) = _run_hook(tmp_path, change=["docs/a.md", "memory/x.md", "README.md"])
     assert result == "☑ pass"
-    for path in ("README.md", "docs/a.md", "tasks/TASK_REVIEW_T951.md", "tests/test_x.py"):
+    for path in ("README.md", "docs/a.md", "memory/x.md", "tasks/TASK_REVIEW_T951.md"):
         assert path in notes, notes
 
 
@@ -204,8 +204,7 @@ def test_ac5_a_symlink_under_tasks_into_the_hooks_is_not_a_skip_pass(tmp_path):
 DOCS_ONLY = ["tasks/TASK_REVIEW_T9.md", "tasks/MINIMAL_LOG.md", "tasks/sub/dir/x.txt", "tasks/SPIKE_REPORT_T9.md",
              "memory/decisions.md", "memory/learnings.md", "memory/learning-records/.gitkeep",
              "docs/ddr/0001-x.md", "docs/main-flow.md", "docs/adr/0001-x.md",
-             "tests/test_x.py", "tests/settings_tool/test_y.py", "tests/fixtures/auto_verify/verify_pass.json",
-             "tests/fixtures/x.html", ".claude/hooks/tests/test_x.py", "README.md", "RUNBOOK.md", "PRD.md",
+             "README.md", "RUNBOOK.md", "PRD.md",
              "BRAINSTORMING_LOG.md"]
 NOT_DOCS_ONLY = ["AGENTS.md", "CLAUDE.md", "agents.md", "Claude.md", "CLAUDE_LEGACY.md", "PROJECT_KANBAN.md",
                  "PROJECT_SPEC.md", "PROJECT_KANBAN_SITE.md", "PROJECT_SPEC_SITE.md", "project_spec_site.md",
@@ -225,7 +224,9 @@ NOT_DOCS_ONLY = ["AGENTS.md", "CLAUDE.md", "agents.md", "Claude.md", "CLAUDE_LEG
                  # steering files: they steer agents and hooks
                  "memory/MEMORY.md", "memory/memory.md", "Memory/MEMORY.md", "tasks/TASK_GUIDE_T9.md",
                  "tasks/task_guide_x.md", "tasks/sub/TASK_GUIDE_x.md", "tasks/TASK_GUIDE_template.md",
-                 # tests: test_*.py and fixtures only, never a conftest, a shell file or the gate tripwire
+                 # tests: T403, no test file is docs-only (a test-only branch is asked to run them)
+                 "tests/test_x.py", "tests/settings_tool/test_y.py", "tests/fixtures/auto_verify/verify_pass.json",
+                 "tests/fixtures/x.html", ".claude/hooks/tests/test_x.py",
                  "tests/conftest.py", ".claude/hooks/tests/conftest.py", "tests/fixtures/conftest.py",
                  "tests/lib/pty.sh", "tests/test_setup.sh", "tests/fixtures/x.sh", "tests/helper.py",
                  "tests/__init__.py", "tests/test_x.pyc", "tests/test_x.py.sh", "tests/xtest_x.py",
@@ -245,31 +246,27 @@ def test_ac2_a_path_outside_the_list_is_not_docs_only(path):
 
 def test_ac2_the_list_is_one_literal_tuple_and_every_entry_is_covered():
     """The list in one place. Each entry has a path that passes; each exception one that does not."""
-    assert vr.DOCS_ONLY_PREFIXES == ("tasks/", "memory/", "docs/", "tests/", ".claude/hooks/tests/")
+    assert vr.DOCS_ONLY_PREFIXES == ("tasks/", "memory/", "docs/")
     assert vr.DOCS_ONLY_EXCEPT == ("docs/claude-md",)
     assert vr.ROOT_MD_EXCEPT == ("agents.md", "claude.md", "claude_legacy.md", "project_kanban.md",
                                  "project_spec.md", "project_kanban_site.md", "project_spec_site.md")
     assert vr.TEXT_DIRS == ("tasks/", "memory/", "docs/") and vr.TEXT_SUFFIXES == (".md", ".txt")
     assert vr.TEXT_NAMES == (".gitkeep",) and vr.STEERING_EXCEPT == ("memory/memory.md",)
     assert vr.GUIDE_NAME == "task_guide_"
-    assert vr.TEST_DIRS == ("tests/", ".claude/hooks/tests/") and vr.TEST_FIXTURES == ("tests/fixtures/",)
-    assert vr.TEST_EXCEPT_NAMES == ("conftest.py", "merge_gate_guard.py")
-    assert vr.TEST_EXCEPT_DIRS == ("tests/lib/",)
+    assert vr.TEST_DIRS == ("tests/", ".claude/hooks/tests/") and vr.TEST_EXCEPT_DIRS == ("tests/lib/",)
     for prefix in vr.TEXT_DIRS:
         assert vr.docs_only_path(prefix + "x.md") is True, prefix
         assert vr.docs_only_path(prefix + "x.txt") is True, prefix
         assert vr.docs_only_path(prefix + "sub/.gitkeep") is True, prefix
-    for prefix in vr.TEST_DIRS:
-        assert vr.docs_only_path(prefix + "test_x.py") is True, prefix
+    for prefix in vr.TEST_DIRS:  # T403: a test file is never docs-only
+        assert vr.docs_only_path(prefix + "test_x.py") is False, prefix
     for exception in vr.DOCS_ONLY_EXCEPT:
         assert vr.docs_only_path(exception + "/x.md") is False, exception
     for name in vr.ROOT_MD_EXCEPT:
         assert vr.docs_only_path(name) is False and vr.docs_only_path(name.upper()) is False, name
     for name in vr.STEERING_EXCEPT:
         assert vr.docs_only_path(name) is False and vr.docs_only_path(name.upper()) is False, name
-    for name in vr.TEST_EXCEPT_NAMES:
-        assert vr.docs_only_path("tests/fixtures/" + name) is False, name
-    assert vr.docs_only_path("tests/fixtures/x.json") is True
+    assert vr.docs_only_path("tests/fixtures/x.json") is False
     assert vr.docs_only_path("README.md") is True
 
 
@@ -683,14 +680,15 @@ def test_stage4_the_steering_files_and_conftests_are_not_docs_only(tmp_path):
         assert vr.docs_only_change(str(repo), _tip(repo)) is None, rel
 
 
-def test_stage4_t283_and_t286_style_branches_are_still_skip_passes(tmp_path):
+def test_stage4_t283_and_t286_style_branches_are_test_only_since_t403(tmp_path):
+    """T403: a branch with a `test_*.py` file is no longer a skip-pass; it is test-only, and the
+    `/verify` request asks for a run of the test."""
     repo = _repo(tmp_path)
     _commit_file(repo, "tasks/SPIKE_REPORT_T283.md")
     _commit_file(repo, "tasks/TASK_REVIEW_T283.md")
     _commit_file(repo, "tests/test_claude_md_slim.py")
-    found = vr.docs_only_change(str(repo), _tip(repo))
-    assert found and found[1] == ["tasks/SPIKE_REPORT_T283.md", "tasks/TASK_REVIEW_T283.md",
-                                  "tests/test_claude_md_slim.py"]
+    assert vr.docs_only_change(str(repo), _tip(repo)) is None
+    assert vr.test_only_change(str(repo), _tip(repo)) == ["tests/test_claude_md_slim.py"]
 
 
 def test_stage4_git_replace_cannot_show_a_fake_docs_only_history(tmp_path):
@@ -786,8 +784,8 @@ def test_known_limit_is_written_down_in_tracks_md():
 def test_stage4_tracks_md_states_the_tighter_list_and_the_replace_switch():
     flat = " ".join(TRACKS.read_text(encoding="utf-8").split())
     for needle in ("`memory/MEMORY.md` and `tasks/TASK_GUIDE_*`", "`conftest.py`", "`tests/lib/`",
-                   "`merge_gate_guard.py`", "`PROJECT_KANBAN_SITE.md` and `PROJECT_SPEC_SITE.md`",
-                   "a `test_*.py` file still runs at the next pytest collection", "GIT_NO_REPLACE_OBJECTS=1",
+                   "`PROJECT_KANBAN_SITE.md` and `PROJECT_SPEC_SITE.md`",
+                   "**A task that changes only test files (T403).**", "GIT_NO_REPLACE_OBJECTS=1",
                    "`.md`, `.txt` and `.gitkeep` files under `tasks/`, `memory/` and `docs/`",
                    "A docs-only skip is `☑ pass` with the Notes", "`PASS`, `FAIL` or `SKIP`"):
         assert needle in flat, needle
