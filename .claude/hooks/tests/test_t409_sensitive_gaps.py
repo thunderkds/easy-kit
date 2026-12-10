@@ -43,6 +43,12 @@ class Ac1Ac2ContinuationBeforeTheFolder(LocalHookTest):
         # `\` then CRLF: the shell escapes the `\r` and ends the command at the `\n` (no continuation).
         self.assert_all_silent(("echo a\\\\\nconfig", "rm -r \\\r\nconfig"))
 
+    def test_ac2_a_backslash_ending_a_comment_is_no_continuation(self):
+        # Review round 1: bash ends a comment at the newline, so `rm -r config` runs (asked on main)
+        self.assert_all_ask(("echo hi # note \\\nrm -r config", "# \\\nrm -r config",
+                             "echo hi;# \\\nmv config gone"), "config")
+        self.assert_all_ask(("echo a#b \\\n; rm -r config",), "config")  # `a#b` starts no comment
+
 
 @unittest.skipUnless(hasattr(os, "symlink"), "needs symlinks")
 class Ac3LinkInsideBraces(LocalHookTest):

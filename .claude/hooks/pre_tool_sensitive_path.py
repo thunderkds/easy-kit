@@ -264,8 +264,10 @@ HEREDOC_MESSAGE_PATTERN = re.compile(
 HEREDOC_MESSAGE = '"a heredoc message"'
 # With another hit already asking, a longer command is not read a second time: the ask never waits.
 MAX_SECOND_READING = 4000
-# T409: a `\` line continuation (an odd run of backslashes, then a newline); group 1 keeps the pairs
-CONTINUATION_PATTERN = re.compile(r"(?<!\\)((?:\\\\)*)\\\n")
+# T409: a line that ends in a `\` line continuation (an odd run of backslashes); a line with a
+# comment never continues (bash ends the comment at the newline, review round 1)
+CONTINUED_LINE_PATTERN = re.compile(r"(?<!\\)(?:\\\\)*\\\Z")
+COMMENT_START_PATTERN = re.compile(r"(?:^|[\s;&|()])#")
 GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree"}
 # T363 (option C): a segment whose command deletes or moves a whole folder asks when one of its
 # arguments is a folder that holds a sensitive path. The verbs are C's list; any other verb is a
@@ -942,6 +944,17 @@ def _literal_words(segment):
     return words
 
 
+def join_continuations(text):
+    """T409: `text` with each `\\`+newline line continuation removed, as the shell removes it. Run
+    after quoted spans and heredoc bodies are stripped. A line holding a comment is not joined."""
+    lines = text.split("\n")
+    out = []
+    for line in lines[:-1]:
+        joined = CONTINUED_LINE_PATTERN.search(line) and not COMMENT_START_PATTERN.search(line)
+        out.append(line[:-1] if joined else line + "\n")
+    return "".join(out) + lines[-1]
+
+
 def folder_hits(command, cwd, roots, patterns):
     """T363 (option C): `[(folder, forms, pattern)]` for each folder a destructive segment acts on
     that holds a sensitive path. A folder under neither root is skipped (a sibling worktree). A
@@ -949,7 +962,7 @@ def folder_hits(command, cwd, roots, patterns):
     text = strip_quoted_spans(strip_heredoc_bodies(command))
     # T409: the shell drops a `\` line continuation before it ends a command at the newline; quoted
     # spans and heredoc bodies are gone already, and an escaped `\\` before the newline still ends it
-    text = CONTINUATION_PATTERN.sub(r"\1", text)
+    text = join_continuations(text)
     hits, wheres, budget, walked = [], [cwd], [_walk_cap()], set()
     for segment in SEGMENT_BOUNDARY_PATTERN.split(text):
         # the shell drops quotes and backslashes inside a word too (`-de''lete` is `-delete`, T371)
