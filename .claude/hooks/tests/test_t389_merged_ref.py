@@ -219,13 +219,13 @@ def test_edge_after_another_git_write_head_is_not_trusted(gate):
 # refuses a merge that is hidden in `bash -c` or names no ref.)
 @pytest.mark.parametrize("command", [
     MERGE + " no-such-ref",
-    PUSH + " --all origin",
+    PUSH + " --tags origin",
     t210.G + "checkout main && " + MERGE + " feat/unnamed",
     PUSH + " origin --delete old-branch",
     PUSH + " origin feat/unnamed",
     PULL + " origin main",
     "cd . ; " + PULL + " . feat/unnamed",
-], ids=["no-such-ref", "push-all", "after-checkout", "push-delete",
+], ids=["no-such-ref", "push-tags", "after-checkout", "push-delete",
         "push-a-branch", "remote-pull", "unknown-directory"])
 def test_ac4_what_the_check_cannot_read_is_judged_as_before(gate, command):
     fx, _, _ = verified_task(gate)
@@ -265,4 +265,148 @@ def test_edge_the_main_push_of_a_stacked_tasks_verified_code_passes(gate, monkey
     fx = both_waiting(gate)
     second_task(fx, monkeypatch)
     merged_outside_the_gate(fx, "feat/t901-y")  # its side also carries T900's commits
+    assert t210.reason(PUSH + " origin main", fx.main) is None
+
+
+# --- Review round 1 (2026-12-10) ----------------------------------------------
+
+def stacked_on_a_lower_branch(gate, lower):
+    """T900 verified on top of the branch `lower`, whose own task is not waiting."""
+    fx = gate(t210.kanban(ready=("T900",)))
+    path = os.path.join(fx.root, "wt-lower")
+    git(fx.main, "worktree", "add", "-q", "-b", lower, path, "main")
+    commit_code(path, "lower.txt")
+    git(fx.wt, "merge", "-q", "--ff-only", lower)
+    verified = commit_code(fx.wt, "work.txt")
+    pass_row(fx, fx.wt)
+    return fx, verified
+
+
+def test_p1_1_the_lower_branch_of_a_stacked_task_merges_and_pushes(gate):
+    fx, _ = stacked_on_a_lower_branch(gate, "feat/t777-lower")
+    assert t210.reason(MERGE + " feat/t777-lower", fx.main) is None
+    merged_outside_the_gate(fx, "feat/t777-lower")
+    assert t210.reason(PUSH + " origin main", fx.main) is None
+
+
+def test_p1_1_a_lower_branch_that_names_no_task_is_still_an_older_part(gate):
+    fx, verified = stacked_on_a_lower_branch(gate, "chore/lower")
+    text = t210.reason(MERGE + " chore/lower", fx.main)
+    assert refused_for_t900(text) and verified[:8] in text
+
+
+def test_p1_1_an_older_part_is_not_judged_once_the_verified_code_is_pushed_with_it(gate):
+    fx, first, _ = verified_task(gate)
+    merged_outside_the_gate(fx, first)
+    merged_outside_the_gate(fx, "feat/t900-x")
+    assert t210.reason(PUSH + " origin main", fx.main) is None
+
+
+def test_p1_2_a_pushed_branch_that_merged_main_is_not_the_tasks_work(gate):
+    fx = gate(t210.kanban(ready=("T900",)))
+    path = os.path.join(fx.root, "wt-b")
+    git(fx.main, "worktree", "add", "-q", "-b", "chore/b", path, "main")
+    commit_code(path, "b.txt")
+    commit_code(fx.main, "on-main.txt")
+    git(path, "merge", "-q", "-m", "main in", "main")
+    git(fx.wt, "merge", "-q", "--ff-only", "main")  # the task forks from the newer main
+    commit_code(fx.wt, "work.txt")
+    pass_row(fx, fx.wt)
+    assert t210.reason(PUSH + " origin chore/b:main", fx.main) is None
+
+
+@pytest.mark.parametrize("options", ["-s ours", "-X theirs", "--strategy ours", "--no-edit"])
+def test_p2_1_a_pull_option_value_before_the_dot_hides_no_ref(gate, options):
+    fx, _, verified = verified_task(gate)
+    one_past(fx)
+    text = t210.reason(f"{PULL} {options} . sneaky", fx.main)
+    assert refused_for_t900(text) and verified[:8] in text
+
+
+@pytest.mark.parametrize("command", [
+    PUSH + " --atomic origin sneaky:main",
+    PUSH + " -o ci.skip origin sneaky:refs/heads/main",
+    PUSH + " origin HEAD:main",
+], ids=["unknown-flag", "option-value", "detached-head"])
+def test_p2_2_a_refspec_that_writes_main_is_judged_whatever_the_flags(gate, command):
+    fx, _, verified = verified_task(gate)
+    one_past(fx)
+    path = os.path.join(fx.root, "wt-sneaky")
+    git(path, "checkout", "-q", "--detach")
+    text = t210.reason(command, path)
+    assert refused_for_t900(text) and verified[:8] in text
+
+
+def test_p2_2_push_all_judges_the_default_branch(gate):
+    fx, first, verified = verified_task(gate)
+    merged_outside_the_gate(fx, first)
+    text = t210.reason(PUSH + " --all origin", fx.main)
+    assert refused_for_t900(text) and verified[:8] in text
+
+
+def test_p2_6_every_merge_commit_of_the_pushed_line_is_judged(gate):
+    fx, _, verified = verified_task(gate)
+    merged_outside_the_gate(fx, one_past(fx))  # the older of two merge commits
+    path = os.path.join(fx.root, "wt-other")
+    git(fx.main, "worktree", "add", "-q", "-b", "chore/other", path, "main~1")
+    commit_code(path, "other.txt")
+    merged_outside_the_gate(fx, "chore/other")
+    text = t210.reason(PUSH + " origin main", fx.main)
+    assert refused_for_t900(text) and verified[:8] in text
+
+
+@pytest.mark.parametrize("order", [("chore/other", "sneaky"), ("sneaky", "chore/other")])
+def test_p2_6_every_side_of_an_octopus_merge_commit_is_judged(gate, order):
+    fx, _, verified = verified_task(gate)
+    one_past(fx)
+    path = os.path.join(fx.root, "wt-other")
+    git(fx.main, "worktree", "add", "-q", "-b", "chore/other", path, "main")
+    commit_code(path, "other.txt")
+    commit_code(fx.main, "on-main.txt")  # main keeps its own first parent: git drops no head
+    git(fx.main, "merge", "-q", "-m", "octopus", *order)
+    text = t210.reason(PUSH + " origin main", fx.main)
+    assert refused_for_t900(text) and verified[:8] in text
+
+
+def test_p2_6_every_ref_of_a_local_pull_is_judged(gate):
+    fx, _, verified = verified_task(gate)
+    one_past(fx)
+    git(fx.main, "branch", "chore/other", "main")
+    text = t210.reason(PULL + " . chore/other sneaky", fx.main)
+    assert refused_for_t900(text) and verified[:8] in text
+
+
+def test_p2_6_head_does_not_hold_a_push_source(gate):
+    """In `wt-sneaky`, `HEAD` is the pushed ref itself: only the default branch may hold its commits."""
+    fx, _, verified = verified_task(gate)
+    one_past(fx)
+    text = t210.reason(PUSH + " origin sneaky:main", os.path.join(fx.root, "wt-sneaky"))
+    assert refused_for_t900(text) and verified[:8] in text
+
+
+def test_ac7_an_error_inside_the_check_refuses(gate, monkeypatch):
+    fx, _, _ = verified_task(gate)
+    git(fx.main, "branch", "feat/unnamed", "feat/t900-x")
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("boom")
+    monkeypatch.setattr(t210.merge_gate, "_carries_unverified", broken)
+    text = t210.reason(PULL + " . feat/unnamed", fx.main)
+    assert refused_for_t900(text) and "the merged-ref check failed (RuntimeError: boom)" in text
+
+
+def test_edge_a_side_cut_from_a_commit_the_first_parent_holds_is_not_the_tasks_work(gate):
+    """`chore/c` is cut from a side commit that an older merge put on main, and the task forked
+    after that merge: the shared commit is in the merge's first parent, not on main's own line."""
+    fx = gate(t210.kanban(ready=("T900",)))
+    path = os.path.join(fx.root, "wt-x")
+    git(fx.main, "worktree", "add", "-q", "-b", "chore/x", path, "main")
+    commit_code(path, "x.txt")
+    merged_outside_the_gate(fx, "chore/x")
+    git(fx.wt, "merge", "-q", "--ff-only", "main")
+    commit_code(fx.wt, "work.txt")
+    pass_row(fx, fx.wt)
+    git(path, "checkout", "-q", "-b", "chore/c")
+    commit_code(path, "c.txt")
+    merged_outside_the_gate(fx, "chore/c")
     assert t210.reason(PUSH + " origin main", fx.main) is None

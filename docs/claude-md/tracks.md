@@ -579,11 +579,14 @@ branch and the verified commit.
 compares that verified commit with every ref that `git merge` or `git pull . <ref>` brings in. For a push that
 writes the default branch, it also compares the pushed ref and every side that a merge commit on its first-parent
 line merged. A ref that carries the task's commits passes only when it is the verified code of a waiting task:
-that commit, or later commits that change only the task's report. A commit that is already in `HEAD` or on the
-local default branch is not the task's own work. The refusal names the task, the ref and the verified commit. A
-git read that fails is a refusal. Known limits, judged as before: a command the gate cannot read, a fast-forward
-or `git rebase` made outside the gate, a cherry-pick or squash, a task already in Done, and what a remote
-`git pull` or a `gh` merge brings in.
+that commit, or later commits that change only the task's report. These commits are not the task's own work: a
+commit already in `HEAD` or on the local default branch, and a commit on a local branch that names one other task
+and that the verified commit holds (the task is stacked on that branch). An older part of the verified commit that
+a merge commit brought in is not judged once the pushed ref holds the verified commit itself. The refusal names
+the task, the ref and the verified commit. A git read that fails is a refusal. Known limits, judged as before: a
+command the gate cannot read, a ref that an earlier git write in the same command makes or moves, a branch named
+after another task that holds the commits, a fast-forward or `git rebase` made outside the gate, a cherry-pick or
+squash, a task already in Done, and what a `git pull` from a remote or a path, or a `gh` merge, brings in.
 
 **A task with no runtime surface (T289).** A lone SKIP verdict is a pass in one case. The hook, never the
 model, asks git: it lists the files the task's branch changed since it left `main`
