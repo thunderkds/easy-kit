@@ -110,9 +110,8 @@ Mode: auto
 3. `T408` is not added to `AUTHORISED_TASKS` until the owner signs off — RULE: `tasks/TASK_REVIEW_T408.md` § Auto decisions (user's answer 2026-12-10: "do not edit that file until the owner approves")
 4. The active-task state file goes in the main checkout `/home/hungnguyenhuu/workspace/pets/personal-agentic-claude`, own session file only — RULE: `tasks/TASK_REVIEW_T408.md` § Auto decisions (user's answer 2026-12-10: "go on")
 
-Paused: unsure — owner sign-off: `T408` in `AUTHORISED_TASKS` (`.claude/hooks/tests/merge_gate_guard.py:188`); 2 pin tests stay red until then (P1-1)
 Paused: the merge gate cannot find this ticket's worktree: two worktrees have a branch that names T408 (`fix/t408-unusable-board-blocks` here, and `docs/guides-t408-t409` at `/home/hungnguyenhuu/workspace/pets/wt-guides-t408-t409`), and the main checkout's board row names no branch, so `auto_mode.own_worktree` returns None and the test runs in this worktree's trace do not count (Gate 5)
 
 Checks: Supervisor `code-review` on `main...0c69cea5`: no P0, P1-1 (allowlist, waits for the owner), P3 (test docstring); Supervisor `security-review`: no finding ≥ 8; Reviewer: T408 round 1 FAIL at `0c69cea5` on P1-1 only; guide verification command after decision 2: `66 passed in 9.26s`; full suite at `0c69cea5`: `3 failed, 2887 passed` (P1-1 x2, P3-1); real run: the hook blocks in the test fixture, auto-checked, not /verify
 Memory: nothing new
-Not done: merge (yours); review round 2 on the commit after the owner's sign-off; auto verify: not started (needs review round 2 and the worktree fix above)
+Not done: merge (yours); auto verify: not started — `python3 .claude/hooks/stop_auto_verify.py --start T408` refused 2026-12-10: "T408: this checkout is a linked worktree, but not this task's own one (the one on the branch that the main checkout's board row names; with no branch there, the one worktree whose branch names the task) — nothing started"
