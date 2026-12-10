@@ -813,7 +813,8 @@ controls (the approval file and the list, when the list marks them) still asks, 
 does a call whose log line cannot be written. With a `.claude/state/**` line, `.claude/state/pending/**`
 still asks too, and the rest of `.claude/state/**` follows the rule above (T376), but a write passes only for a named file in it. A write on a folder,
 after a `cd` into `.claude`, or through a link asks. A state path with a part the shell builds
-(`$P`, `$(…)`, a glob) or a `pending` folder in any case asks too. Outside `[admin]` and
+(`$P`, `$(…)`, a glob) or a `pending` folder in any case asks too. A call the hook cannot judge asks as well, with no
+log line: a pattern too wide to search (`ls /usr/**/x.h`, `mkdir /tmp/b/$A/$B`, T378). Outside `[admin]` and
 `[ticket]` every sensitive call asks.
 
 **The remote (T321).** `origin` unless `EASY_KIT_ADMIN_REMOTE` in `.claude/settings.json` `"env"` names

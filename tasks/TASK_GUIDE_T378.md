@@ -104,6 +104,7 @@ No UI. ☐ N/A: a PreToolUse hook.
 - `$` allowed before a quoted redirect target;
 - backslash-newline (odd count only) joined before segments are split;
 - runs of `*` made by variables collapsed to one; a too-wide absolute pattern raises.
+- fix round 2 (2026-12-10, the owner's answer to Q92 after Reviewer round 4 FAIL): every disk search goes through one function, `search_disk`. A `**` search that starts outside the current folder, or from the filesystem root, raises (the hook asks, unwalked), whatever the command and whoever typed the `**`. This also ends the cut-list item "a `**` the user typed" for a search outside the current folder: `ls /usr/**/x.h` now asks.
 
 **Cut list** (not built; each stays open):
 - a `**` the user typed (walked before T375 too)
@@ -132,6 +133,7 @@ Design reason: three Advocates (2026-11-26) agreed that patching one shape at a 
 |------|--------|
 | `.claude/hooks/pre_tool_sensitive_path.py` | the vital slice and the header |
 | `.claude/hooks/tests/test_t378_guard_gaps.py` (new) | AC 1-8 |
+| `docs/claude-md/tracks.md` | one sentence: a too-wide pattern asks under `[admin]` and `[ticket]` too (R3-P2-2) |
 | Pre-existing pin tests | the sensitive-path suites: expected unchanged; a failure is escalated, not repointed |
 
 ## Files Must NOT Touch
@@ -165,3 +167,5 @@ Test first: the new file fails on `main`. Then the change, the Verification Comm
 ## Questions Log
 
 - 2026-11-27 DEBATE how to fix the two shapes that still walk from `/` → ask without walking, `ls "$D"/**` included (Advocate 1: ask without walking, leave `ls "$D"/**` out and narrow AC 1; Advocate 2: ask without walking, include it; Advocate 3: ask without walking, leave it out) ⚠ decided for you — please review (reports/question_T378_20261127T122638.html)
+- 2026-12-10 Q92, the owner: "Fix it with one check at every disk search, then review again" (after Reviewer round 4 FAIL at `30bd5af6`).
+- 2026-12-10 Q106, the owner ran `git merge main --no-edit` in this worktree by hand; the 5 conflict blocks in the hook were resolved keeping both sides. T409's `join_continuations` replaces this ticket's `join_continued_lines` and `command_segments` (the same reading: lines as written and as joined).

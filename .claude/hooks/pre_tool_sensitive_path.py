@@ -104,9 +104,12 @@ absolute pattern, in a word with a variable, with a `**` or two wildcard folders
 unwalked, also under `[admin]` and `[ticket]` (no log line): `mkdir /tmp/b/$A/$B`, `ls $SRC/**/x`.
 The same holds for a fragment the quotes cut out of such a word (`"$ROOT"/**/x`, `"$D"/**`), and,
 when the command holds `${ …; }` code, for a path read from a quoted word (`echo "${ ls /**/zz; }"`).
-A `scheme://` URL is not walked. A relative `**` is still walked, and a relative pattern with many
-variable folders can be slow. Still walked: a typed `**` with no variable, one after `$(…)`, a
-relative climb in `${ …; }` code, and unquoted `$D/**` is silent (a word of variables only).
+A `scheme://` URL is not walked. Every disk search goes through `search_disk` (the owner's choice
+after review round 4): a `**` search that starts outside the current folder, or from the filesystem
+root, asks, unwalked, whatever the command and whoever typed the `**` (`grep -r K "$PWD"/**/*.ts`,
+`ls /usr/**/x.h`, `cat ../../**/x`). A `**` inside the current folder is still walked, a link
+inside it is followed, and a relative pattern with many variable folders can be slow. Unquoted
+`$D/**` is silent (a word of variables only).
 Code in `"${ …; }"` is read for paths, not by the folder rule (`echo "${ rm -rf config; }"` is
 silent).
 
@@ -549,8 +552,7 @@ def command_tokens(command, cwd):
         if BRACE_PATTERN.search(match.group()):  # T363: `.claude/{a,b}` names both paths
             tokens.extend(capped_brace_expansion(match.group()))
         if GLOB_CHARS.search(masked[start:end]):
-            matches = glob.iglob(os.path.join(cwd, match.group()), recursive=True)
-            tokens.extend(itertools.islice(matches, MAX_GLOB_MATCHES))
+            tokens.extend(search_disk(cwd, match.group()))
     tokens.extend(dequoted_tokens(unheredoc, cwd))  # before strip_quoted_spans blanks a data command's spans
     return tokens
 
@@ -597,6 +599,21 @@ def blank_spaced_spans(text):
     return "".join(out)
 
 
+def search_disk(folder, pattern, recursive=True):
+    """The one place the hook searches the disk (T378, the owner's choice after review round 4): at
+    most `MAX_GLOB_MATCHES` matches of `pattern`, read from `folder`. A recursive search (a `**`
+    folder) that starts outside `folder`, or with `folder` the filesystem root, raises: main() asks,
+    unwalked. So no command, and no reading of one, makes the hook walk the machine."""
+    full = os.path.join(folder, pattern)
+    parts = full.split("/")
+    if recursive and "**" in parts:
+        fixed = parts[:next(i for i, part in enumerate(parts) if GLOB_CHARS.search(part))]
+        start, home = os.path.realpath("/".join(fixed) or "/"), os.path.realpath(folder)
+        if home == "/" or not (start + "/").startswith(home + "/"):
+            raise ValueError(f"`{pattern}` would search the disk outside the current folder")
+    return list(itertools.islice(glob.iglob(full, recursive=recursive), MAX_GLOB_MATCHES))
+
+
 def blank_lexed_messages(text):
     """`text` with quotes paired as the shell pairs them (T378): a quoted span with a space behind a
     `MESSAGE_COMMAND_PATTERN` command, with no executor, turns into spaces. In any other quoted span
@@ -634,7 +651,7 @@ def refuse_wide_fragments(masked):
         if not BUILT_PART_PATTERN.search(re.sub(r"'[^']*'", "", word)):
             continue
         for token in TOKEN_PATTERN.finditer(word):
-            url = token.group().startswith("//") and URL_SCHEME_PATTERN.search(word[:token.start()])
+            url = token.group().startswith("//") and URL_SCHEME_PATTERN.search(word[max(0, token.start() - 20):token.start()])
             if not url and GLOB_CHARS.search(token.group()):
                 refuse_too_wide(token.group())
 
@@ -693,8 +710,7 @@ def dequoted_tokens(text, cwd):
                         if token.group().startswith("//") and URL_SCHEME_PATTERN.search(before):
                             continue
                         refuse_too_wide(token.group())
-                    matches = glob.iglob(os.path.join(cwd, token.group()), recursive=True)
-                    found.extend(itertools.islice(matches, MAX_GLOB_MATCHES))
+                    found.extend(search_disk(cwd, token.group()))
     return found
 
 
@@ -1101,8 +1117,7 @@ def folder_hits(command, cwd, roots, patterns):
         for arg, where in dict.fromkeys((a, w) for a in targets for w in wheres):
             # each (argument, folder) once: both readings and every `cd` folder share the budget
             base = os.path.join(where, os.path.expanduser(arg))
-            folders = ([base] if not GLOB_CHARS.search(arg) else
-                       list(itertools.islice(glob.iglob(base), MAX_GLOB_MATCHES)))
+            folders = [base] if not GLOB_CHARS.search(arg) else search_disk(where, base, recursive=False)
             for reached in folders:
                 # T382: also the folder the OS reaches through `link/..`
                 names = [f for f in dict.fromkeys((os.path.normpath(reached), os.path.realpath(reached)))

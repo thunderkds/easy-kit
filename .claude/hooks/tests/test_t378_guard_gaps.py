@@ -110,7 +110,8 @@ class Walk(unittest.TestCase):
                 self.assertIn("ValueError", self.requested(command))
 
     def test_ac1_a_long_word_is_judged_quickly(self):
-        for command in ("ls /" + "a*" * 20000 + "$v", "ls " + "*" * 40000 + "$v"):
+        for command in ("ls /" + "a*" * 20000 + "$v", "ls " + "*" * 40000 + "$v",
+                        'cat "$x"' + "://*" * 12000):  # R4-P3-2
             with self.subTest(command=command[:12]):
                 start = time.monotonic()
                 self.requested(command)
@@ -157,9 +158,61 @@ class VerifyFindings(unittest.TestCase):
 
 
     def test_a_quoted_glob_that_nothing_expands_is_not_refused(self):
-        for command in ('echo "see $x /**/ here"', "cat '$x'/**/zz"):
+        for command in ('echo "see $x /**/ here"', 'grep -n "/**/x" notes.txt', "sed 's#/**/##' f"):
             with self.subTest(command=command):
                 self.assertNotIn("ValueError", Walk.requested(self, command))
+
+
+class EverySearch(unittest.TestCase):
+    """Fix round 2 (review round 4 FAIL at `30bd5af6`; the owner: "one check at every disk search"):
+    no reading of a command may search outside the current folder with a `**`. The check sits where
+    the disk is searched, so the command and the reading that made the pattern do not matter."""
+
+    DATA_COMMANDS = ('grep -rn TODO "$PWD"/**/*.ts', "printf '%s\\n' \"$DIR\"/**/*.js", 'echo "$D"/**/*.py',
+                     'python3 -c "import sys" "$D"/**/x', 'grep k $ROOT"/x"/**/y', 'rg foo "$D"/**',
+                     'echo "$D"/**', 'cat .env; echo "$D"/**/zz')  # R4-P1-1
+    SECOND_READING = ('cat "a /"**/zz', 'ls "x y /"**/zz', 'cat .env; cat "notes: /"**/zz',
+                      'rm -rf config; ls "x y /"**/zz')  # R4-P2-1
+    OTHER_VARIABLES = ('cat "$#"/**/zz', 'cat "$-"/**/zz', 'cat "$$"/**/zz',
+                       'cat "it\'s $ROOT\'s"/**/package.json', "cat '$x'/**/zz")  # R4-P3-1
+    TYPED = ("ls /usr/**/x.h", "cat ../../**/x", "cat ./../**/x", "ls /**", "cat /nonexistent-t378/../**/x")
+
+    def test_no_reading_searches_outside_the_current_folder(self):
+        for command in self.DATA_COMMANDS + self.SECOND_READING + self.OTHER_VARIABLES + self.TYPED:
+            with self.subTest(command=command):
+                seen = Walk.requested(self, command)
+                walked = [p for p in seen if p != "ValueError" and "**" in p.split("/")
+                          and not os.path.normpath(p.split("*")[0] + "x").startswith("/nonexistent-t378/")]
+                self.assertEqual(walked, [])
+                self.assertIn("ValueError", seen)
+
+    def test_a_search_inside_the_current_folder_is_still_made(self):
+        for command in ("cat certs/**", "cat /nonexistent-t378/certs/**/x", "ls ./a/../b/**"):
+            with self.subTest(command=command):
+                seen = Walk.requested(self, command)
+                self.assertNotIn("ValueError", seen)
+                self.assertTrue([p for p in seen if "**" in p.split("/")])
+
+    def test_at_the_filesystem_root_a_relative_walk_asks(self):
+        hook = load_hook()
+        with mock.patch.object(glob, "iglob", lambda pattern, **kwargs: iter(())):
+            with self.assertRaises(ValueError):
+                hook.command_tokens("cat **/x", "/")
+
+    def test_the_hook_searches_the_disk_in_one_place_only(self):
+        with open(PRE_HOOK) as f:
+            code = [line.split("#")[0] for line in f]
+        self.assertEqual(sum("iglob(" in line for line in code), 1)
+
+
+class EverySearchAsks(Project):
+    def test_the_round_4_commands_ask(self):
+        self.assert_all_ask(*(EverySearch.DATA_COMMANDS + EverySearch.SECOND_READING + EverySearch.TYPED[:1]))
+
+    def test_they_answer_quickly(self):
+        start = time.monotonic()
+        self.pre("Bash", 'grep -rn TODO "$PWD"/**/*.ts')
+        self.assertLess(time.monotonic() - start, 10)
 
 
 class Gaps(Project):
