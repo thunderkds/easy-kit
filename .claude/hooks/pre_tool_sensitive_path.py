@@ -601,10 +601,12 @@ def blank_spaced_spans(text):
 
 
 def search_disk(folder, pattern, recursive=True):
-    """The one place the hook searches the disk (T378, the owner's choice after review round 4): at
-    most `MAX_GLOB_MATCHES` matches of `pattern`, read from `folder`. A recursive search (a `**`
-    folder) that starts outside `folder`, or with `folder` the filesystem root, raises: main() asks,
-    unwalked. So no command, and no reading of one, makes the hook walk the machine."""
+    """The one place the hook expands a wildcard pattern on disk (T378, the owner's choice after
+    review round 4): at most `MAX_GLOB_MATCHES` matches of `pattern`, read from `folder`. A recursive
+    search (a `**` folder) that starts outside `folder`, or with `folder` the filesystem root, raises:
+    main() asks, unwalked. So no command, and no reading of one, starts a `**` search outside the
+    current folder. Recorded limit (review R5-P3-1): a link met during the search is followed, so a
+    link inside the folder can still lead the search out of it."""
     full = os.path.join(folder, pattern)
     parts = full.split("/")
     if recursive and "**" in parts:
