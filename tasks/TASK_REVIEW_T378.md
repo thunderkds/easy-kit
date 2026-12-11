@@ -3,12 +3,12 @@
 > Sibling of `tasks/TASK_GUIDE_T378.md`. Independent review (qa-expert), 2026-11-26.
 > Commit `f6fff0add5bbf35ee87551d1820ddf217b11a8b1`, diff `main...f6fff0ad` (merge base `c16d3751`).
 
-> **Latest: Round 5 PASS at `bae825c7d9654554e5d65f5c81a63519a7c41243`** (`## Round 5`; one P2 to fix before the merge). Round 4 FAILED at `30bd5af6`; round 3 passed at `d7ed7e8f`;
+> **Latest: Round 6 PASS at `363ba596abcc2b8a57dc967c1fc3264aa461590d`** (`## Round 6`; no P0, P1 or P2). Before that: Round 5 PASS at `bae825c7d9654554e5d65f5c81a63519a7c41243`** (`## Round 5`; one P2 to fix before the merge). Round 4 FAILED at `30bd5af6`; round 3 passed at `d7ed7e8f`;
 > directly below are round 1. The Evidence and Demonstration blocks describe the final commit.
 
 ## Verdict: PASS
 
-(Round 5, `bae825c7`. The paragraph below is round 1, at `f6fff0ad`, kept as written.)
+(Round 6, `363ba596`: PASS, 0 P0, 0 P1, 0 P2, 3 P3. Before that, round 5, `bae825c7`. The paragraph below is round 1, at `f6fff0ad`, kept as written.)
 
 The literal AC 1-8 commands hold. Two P1 findings block the merge. P1-1 breaks Requirement line 3
 ("No call that asks today goes silent"). P1-2 leaves the plain form of an AC 5 spelling silent.
@@ -860,3 +860,93 @@ Reviewed by reading `folder_hits`, `only_reads`, `join_continuations` and the di
   for `<proj>/*/../../**/x`.
 - `verify`: not filled. Full suite: not run here.
 - WITNESS: qa-expert reviewer session, 2026-12-10.
+
+
+## Round 6
+
+> Independent review (qa-expert), 2026-12-10. Commit `363ba596abcc2b8a57dc967c1fc3264aa461590d`,
+> diff `main...363ba596`. Whole diff of the hook reviewed; the fix round alone is `bae825c7..363ba596`
+> (hook +4/-2 lines, test +2/-1, guide +1). The banner and the Evidence rows above describe earlier commits;
+> I did not edit them (R5-P3-3 stays).
+
+### Verdict: PASS
+
+P0 0, P1 0, P2 0, P3 3. R5-P2-1 is fixed. Requirement line 3 holds: the one new condition only adds a raise.
+AC 1-9 hold.
+
+### Method and limits
+
+- The `Skill` tool is not available in this session. I followed `skills/code-review/SKILL.md` and
+  `skills/code-review/references/security-reviewer.md` by hand, as one reviewer. No persona was spawned,
+  no second agent re-checked a finding, and the built-in `security-review` did not run.
+- No probed command ran in a shell. Probes (Python files under `/tmp/claude-1000/s/943816240042/scratchpad/review6/`,
+  patterns inside the files) loaded the hook with `glob.iglob` stubbed (it recorded the pattern and answered
+  empty). Test runs used a `sitecustomize.py` stub in `PYTHONPATH` that refuses a pattern with no fixed
+  folder or with `..` after a wildcard part; it refused none.
+- Real `glob.iglob` was run only on a scratch tree, for five odd `..` spellings (below).
+- No old-hook (`main`) differential run: round 5's block on `git archive main` still applies, and I did not
+  retry it. The ask-to-silent check rests on reading the diff.
+- Not run by me: the full suite, `memory_search`, lane check. Entry point `main()` -> `sensitive_hits` unchanged.
+
+### Round 5 findings
+
+| Finding | State at `363ba596` |
+|---|---|
+| R5-P2-1 `..` after a glob part leaves the current folder | Fixed. `search_disk` (`.claude/hooks/pre_tool_sensitive_path.py:610-615`) now also raises when `..` is in `parts[len(fixed):]`. Probe: `cat */../../**/x`, `cat */../../../../**/x`, `cat src/**/../../../**/x`, `cat [s]rc/../../**/x`, `cat src/?/../../**/x`, `cat **/../../x`, `cat $x/*/../../**/x`, `cat */*/../../../**/x` all ask, no `**` pattern requested |
+| R5-P3-1 link met after a glob is followed | Open (unchanged), P3 |
+| R5-P3-2 glob character in the current folder path asks every `**` | Open (unchanged), P3 |
+| R5-P3-3 Evidence table and banner stale | Open (process), P3 |
+
+### Findings
+
+#### P0
+None.
+
+#### P1
+None.
+
+#### P2
+None.
+
+#### P3
+
+- **R6-P3-1.** `.claude/hooks/pre_tool_sensitive_path.py:614`, confidence 100. The new test is wider than needed:
+  any `..` after the first wildcard part raises, so `cat src/*/../**/x` (which comes back into the project)
+  asks instead of walking. It only adds an ask, as the Requirement allows; no change needed.
+- **R6-P3-2.** `.claude/hooks/tests/test_t378_guard_gaps.py:179-180`, confidence 90. `EverySearch.TYPED` holds three
+  `..`-after-glob cases (`*/../../**/x`, `*/../../../../**/x`, `src/**/../../../**/x`). Not covered: `[s]rc/../../**/x`,
+  `src/?/../../**/x`, a variable before the glob. They share the same code path and I probed them (ask), so low risk.
+- **R6-P3-3.** `.claude/hooks/pre_tool_sensitive_path.py:610-615`, confidence 75 (not probed with a real link). R5-P3-1
+  and R5-P3-2 carry over as written in round 5. Also a part such as `.[.]`, `.?`, `..?` or `..**` is not the name
+  `..` and so is not caught by the new test; the real `glob.iglob` on a scratch tree returned `[]` for all five
+  (`*/.[.]/../**/x`, `*/.?/../**/x`, `*/..**/x`, `*/.*/**/x`, `*/..?/**/x`): the walk lists no `.` or `..` entry. No bypass.
+
+### Acceptance Criteria at `363ba596`
+
+| AC | Result |
+|---|---|
+| 1 | Pass. The three variable-pair commands request no `**` (suite); the wide absolute pattern and `cat $ROOT/**/package.json`, `ls /var/log/*$D*` ask, unwalked |
+| 2-7 | Pass (`test_t378_guard_gaps.py`) |
+| 8 | Pass; older suites pass unchanged |
+| 9 | Pass |
+
+### Requirement line 3 (no call that asks on main goes silent)
+
+- `bae825c7..363ba596` changes one condition: `or ".." in parts[len(fixed):]` joins an `if` that raises. A raise is
+  an ask (`main()`); the condition is an added `or`, so it can only add raises. No token is removed, no reading changed.
+- `grep -n "iglob("` finds one call in the hook (line 616). Written exceptions unchanged.
+- `docs/claude-md/tracks.md:816-817` still describes the ask (`ls /usr/**/x.h`); the new shape is one more case of it.
+
+### Runs
+
+- Verification Command (guide) at `363ba596`, stub in `PYTHONPATH`:
+  `216 passed, 495 subtests passed in 36.53s` (round 5: `216 passed, 492 subtests passed`; the 3 new cases).
+- Merged-in suites `test_t409*.py test_t377*.py test_t382*.py test_t397*.py`: `69 passed, 217 subtests passed in 16.74s`.
+- Probe (`sensitive_hits`, iglob stub), selected lines:
+  - `cat */../../**/x` -> `raise: ValueError('`*/../../**/x` would search the disk outside the current folder')`, no `**` requested
+  - `cat src/**/../../../**/x` -> `raise: ... outside the current folder`
+  - `cat src/../**/x` -> `silent`, requested `<P>/src/../**/x` (comes back to the project: as before)
+  - `cat ./**/x` -> `silent`, requested `<P>/./**/x`; `cat src/**/*.ts` -> `silent`, requested `<P>/src/**/*.ts`
+  - `cat certs/**` -> `hits1`, requested `<P>/certs/**`
+- Real glob, scratch tree, five `..`-like parts: all `[]`.
+- `verify`: not filled. WITNESS: qa-expert reviewer session, 2026-12-10.
