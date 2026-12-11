@@ -3,12 +3,12 @@
 > Sibling of `tasks/TASK_GUIDE_T378.md`. Independent review (qa-expert), 2026-11-26.
 > Commit `f6fff0add5bbf35ee87551d1820ddf217b11a8b1`, diff `main...f6fff0ad` (merge base `c16d3751`).
 
-> **Latest: Round 6 PASS at `363ba596abcc2b8a57dc967c1fc3264aa461590d`** (`## Round 6`; no P0, P1 or P2). Before that: Round 5 PASS at `bae825c7d9654554e5d65f5c81a63519a7c41243`** (`## Round 5`; one P2 to fix before the merge). Round 4 FAILED at `30bd5af6`; round 3 passed at `d7ed7e8f`;
+> **Latest: Round 7 PASS at `064b73bff6c57e3f7f957400f12223c39d406264`** (`## Round 7`; no P0, P1 or P2; 4 P3). Before that: Round 6 PASS at `363ba596` (`## Round 6`). Before that: Round 5 PASS at `bae825c7d9654554e5d65f5c81a63519a7c41243`** (`## Round 5`; one P2 to fix before the merge). Round 4 FAILED at `30bd5af6`; round 3 passed at `d7ed7e8f`;
 > directly below are round 1. The Evidence and Demonstration blocks describe the final commit.
 
 ## Verdict: PASS
 
-(Round 6, `363ba596`: PASS, 0 P0, 0 P1, 0 P2, 3 P3. Before that, round 5, `bae825c7`. The paragraph below is round 1, at `f6fff0ad`, kept as written.)
+(Round 7, `064b73bf`: PASS, 0 P0, 0 P1, 0 P2, 4 P3. Before that, round 6, `363ba596`: PASS, 0 P0, 0 P1, 0 P2, 3 P3. Before that, round 5, `bae825c7`. The paragraph below is round 1, at `f6fff0ad`, kept as written.)
 
 The literal AC 1-8 commands hold. Two P1 findings block the merge. P1-1 breaks Requirement line 3
 ("No call that asks today goes silent"). P1-2 leaves the plain form of an AC 5 spelling silent.
@@ -291,31 +291,34 @@ sweep). It fails toward the human.
 ## Auto decisions
 
 Mode: auto
-1. Fix round 1 after the auto verify `fail` on `99a54a03` — RULE: `docs/claude-md/tracks.md § Admin tag` (a `fail` starts a fix round); reviewer and Advocates at effort `high` — RULE: `docs/claude-md/tracks.md § Switching track`
-2. Both shapes: ask without searching the disk, checked before any glob — DEBATED: ask without walking (Advocate 1: ask without walking, brace code checked for `**` only; Advocate 2: ask without walking, `too_wide` on any command with `${ …; }`; Advocate 3: ask without walking, `too_wide` on the `${ …; }` word) ⚠ decided for you — please review
-3. `ls "$D"/**` asks too, although Advocates 1 and 3 proposed leaving it out and narrowing AC 1 — RULE: `AGENTS.md § Karpathy Engineering Principles` ("never an Acceptance Criterion"); `tasks/TASK_GUIDE_T378.md:57`
-4. The `${ …; }` check uses `too_wide` (`**` or two wildcard folders) on the whole command — RULE: `tasks/TASK_GUIDE_T378.md § Requirement` (the change only adds asks or removes a filesystem walk)
-5. Unquoted `$D/**` stays silent and unwalked — RULE: `tasks/TASK_GUIDE_T378.md § Approach` (words built from a variable alone are a recorded limit)
-Paused: unsure — round 4 found the same disk walk behind other commands; how should the guard stop it?; options: check every disk search in one place / patch the reviewer's cases and review again / merge nothing and keep `main`
-Checks: tests — Verification Command `210 passed, 453 subtests passed` at `30bd5af6`; on a copy of `main` plus the branch change `218 passed, 455 subtests passed`; full suite same 96 failures as `main`; reviews — Supervisor code-review of `c3a33bae..30bd5af6`: no P0/P1, 1 P2 (R3-P2-2, `tracks.md` text), and it missed R4-P1-1; Supervisor security review, inline: no HIGH or MEDIUM finding; Reviewer round 4 FAIL (P1 1, P2 2, P3 2) (auto-checked, not /verify)
-Sensitive paths: 1 call not asked under `[admin]` and logged (reviewer; `.env`, `server.pem`, `.pem`, `prod.yml`) in `~/.claude/harness-anchors/personal-agentic-claude-843e0f45/sensitive-admin-178aa641-43b1-4ee6-a5a8-dadbec8ab0eb.jsonl`
-Memory: `memory/learnings.md` — a second `Evidence` heading hides the real table from the gate; a width check placed before each reading did not close the disk walk
-Not done: merge (admin: after the auto verify pass); auto verify: not started for `30bd5af6` (reviewer FAIL); the `verify` row still holds the fail for `99a54a03`; `html-report` pages for the Supervisor reviews
+1. The 5 conflict blocks of the owner's hand-run merge of `main` (Q106) keep both sides; T409's `join_continuations` replaces this ticket's `join_continued_lines` and `command_segments`, and `only_reads` reads both readings — RULE: `tasks/TASK_GUIDE_T378.md § Questions Log` (the Q106 line: "resolved keeping both sides")
+2. Every wildcard search of the hook goes through one function, `search_disk`; a `**` search that starts outside the current folder, or from the filesystem root, asks, unwalked, a typed `ls /usr/**/x.h` included — RULE: `tasks/TASK_GUIDE_T378.md § Questions Log` (the Q92 line: "Fix it with one check at every disk search, then review again")
+3. Reviewer round 5 finding R5-P2-1 (a `..` after a wildcard part) fixed in this ticket, then reviewed again — RULE: `docs/claude-md/pipeline-stages.md:280` ("Address all findings before moving to Stage 5")
+4. R5-P3-1 (a link met during a search is followed): kept as a recorded limit for a follow-up ticket; only the `search_disk` docstring was corrected (`064b73bf`, no behavior change), then reviewed again — DEBATED: recorded limit, follow-up ticket, docstring corrected now (Advocate 1: text fix now, a walker that follows no link as a follow-up, sooner only if a hook timeout lets a call through; Advocate 2: recorded limit, docstring corrected, follow-up with real-link tests; Advocate 3: recorded limit, docstring corrected, follow-up) ⚠ decided for you — please review
+5. Open P3 findings stay open: R5-P3-2, R6-P3-1, R6-P3-2, R7-P3-1 (the header's `server$x.pem` example says "silent", it asks), R7-P3-2 ("unwalked" is loose for a one-folder listing) — RULE: `skills/code-review/SKILL.md § Finding Classification` (P3: "Optional")
+6. The Debate of decision 4 is logged here only, not under the guide's `## Questions Log` — RULE: `docs/claude-md/pipeline-stages.md § Stage 4: Review` (after the reviewed commit only `tasks/TASK_REVIEW_<ID>.md`, `PROJECT_KANBAN.md`, `tasks/MINIMAL_LOG.md` or `memory/*.md` may change)
+Checks: tests — Verification Command plus `test_t377`, `test_t382_*`, `test_t387`, `test_t397`, `test_t398`, `test_t409` at `064b73bf`: `305 passed, 781 subtests passed in 60.66s`; full suite at `363ba596` (the code of `064b73bf` but for one docstring): `4 failed, 9740 passed, 7 skipped, 850 subtests passed in 574.11s` (the 4 are named in the Evidence row; none tests this hook's logic); reviews — Reviewer round 5 PASS at `bae825c7` (1 P2, fixed), round 6 PASS at `363ba596` (0 P0-P2), round 7 PASS at `064b73bf` (0 P0, 0 P1, 0 P2, 4 P3); Supervisor `code-review` of `main...363ba596`: no P0-P2, lane `C2, 4 files, 497 lines, FITS; unpredicted: tasks/TASK_GUIDE_T378.md`; built-in `security-review`: no HIGH or MEDIUM finding (its file list came from an old base; the hook diff was read directly, with no sub-task); real run — the hook's `main()` in a subprocess (`EverySearchAsks`): `grep -rn TODO "$PWD"/**/*.ts` answers ask in under 10 s (auto-checked, not /verify)
+Memory: `memory/decisions.md` — T378: every wildcard search of the sensitive-path hook goes through `search_disk`
+Not done: merge (yours); auto verify: running (T182); follow-up tickets not registered: a search that follows no link (R5-P3-1), what Claude Code does when this hook passes its time limit (all 3 Advocates asked, nobody checked), the open P3 list of decision 5; the `[ticket]` sensitive-call log lines are not copied here: the command that listed the log folder was denied
+
+Notes for the reader:
+- The round 6 reviewer handed back the text `PLACEHOLDER`; its record in this file is complete and its probe files exist. The round 7 reviewer reported that it did not read `PROJECT_SPEC.md` and `agents/qa.md` as separate steps (a process gap).
+- No reviewer had the `Skill` tool: each followed `skills/code-review/SKILL.md` by hand. The two `Skill` runs are the Supervisor's.
+- No round since round 4 ran the old hook against the new one; rounds 5-7 judged "no ask goes silent" by reading the diff.
+- `tests/test_t356_middle_track.py::test_ac6_no_hook_or_settings_change` fails on every branch that changes a file under `.claude/hooks`, this one included.
 
 ---
-Paused: auto-mode check failed — Risk High, but no decision was DEBATED with 3 Advocates; extended track, but the trace has no `code-review` Skill call (Stage 4 runs in auto mode); Risk High, but the trace has no `security-review` Skill call [report 8c3be9bcbdc1]
-Paused: auto-mode check failed — Risk High, but no decision was DEBATED with 3 Advocates; 1 `DEBATED` line(s) need ≥3 Advocate `Agent` calls (description `Advocate <n>:` and a prompt starting `Using the repo, answer alone:`); the trace has 0 [report 886f90b3a54e]
 
 ## Evidence
 
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
-| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ fail | At `30bd5af6`: `.claude/hooks/tests/test_t378_guard_gaps.py` covers the listed AC 1-9 commands and passes. One AC 1 sentence does not hold behind `grep`, `rg`, `echo`, `printf` or `python -c`, and no test has such a case (R4-P1-1) |
-| Verification command run | ☑ pass | Reviewer round 4, `30bd5af6`, `glob.iglob` stubbed: `210 passed, 453 subtests passed in 38.84s` |
-| Negative cases hold | ☑ fail | At `30bd5af6`: `grep -rn TODO "$PWD"/**/*.ts` still walks `/**/*.ts`; `rg foo "$D"/**` walks `/**` and is silent (R4-P1-1); `cat "a /"**/zz` walks `/**/zz`, the merge base does not (R4-P2-1). The new test file fails on older hooks: `67 failed, 22 passed, 33 subtests passed in 5.55s` (`c16d3751`), `26 failed, 25 passed, 71 subtests passed in 6.00s` (`99a54a03`). Random run, 371,053 commands: no unexplained ask-to-silent case |
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `.claude/hooks/tests/test_t378_guard_gaps.py` covers AC 1-9; `EverySearch` and `EverySearchAsks` (fix round 2) cover R4-P1-1, R4-P2-1, R4-P3-1 and R5-P2-1. At `064b73bf`, with the other sensitive-path suites: `305 passed, 781 subtests passed in 60.66s` |
+| Verification command run | ☑ pass | Reviewer round 7, `064b73bf`, `glob.iglob` stubbed: `216 passed, 495 subtests passed in 37.19s` |
+| Negative cases hold | ☑ pass | Red runs: the test file of `77dd9b72` on the hook of `main` `36f59dda`: `64 failed, 22 passed, 36 subtests passed in 184.04s`; `EverySearch` before `search_disk`: `23 failed, 2 passed, 28 deselected, 3 subtests passed in 0.16s`; the three R5-P2-1 cases before their fix: `3 failed, 6 passed, 25 deselected, 38 subtests passed in 0.92s`. Round 7 probes: `ls /usr/**/x.h`, `cat */../../**/x`, `grep -r K "$PWD"/**/*.ts` raise (ask); `ls $D/**`, `curl "http://${HOST}${PORT}/health"` stay silent |
 | verify | ☑ fail | auto-run by hook, session 4a32d91a-5d65-434b-92b2-12d77cfaa2fc, commit 99a54a0330f4b907149a8fbfcc0b68ff3543ba75, log .claude/verify-runs/T378-99a54a0330f4.log — fail |
-| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | Round 4, `30bd5af6`: the hook, the new test, the guide diff, `lib/shell_data.py`, the sensitive-path test suites, the failed verification log |
-| Full smoke suite still green (no regression) | ☑ pass | Supervisor, `pytest .claude/hooks/tests tests` at `30bd5af6`: `96 failed, 8293 passed, 7 skipped, 479 subtests passed in 587.94s`. At `main` `9e0675f5`: `96 failed, 8295 passed, 7 skipped, 384 subtests passed in 474.56s`. The two sets of failing test names are identical |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | Rounds 5-7: the hook, the test file, the `docs/claude-md/tracks.md` sentence, the guide diff, the merge resolution of `b664835b`, the merged-in suites (`test_t377`, `test_t382_*`, `test_t397`, `test_t409`) |
+| Full smoke suite still green (no regression) | ☑ pass | Supervisor, `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests tests` at `363ba596` (`064b73bf` adds one docstring): `4 failed, 9740 passed, 7 skipped, 850 subtests passed in 574.11s`. The 4: `test_agent_guide_dedup.py` (AGENTS.md against a pinned commit; this branch does not change AGENTS.md against `main`), `test_kanban_section_parsing.py` (a T147 board row), `tests/test_auto_verify.py::test_t189_ac3_a_minimal_record_with_no_new_test_line_keeps_the_row` (passed alone: `1 passed, 252 deselected in 0.47s`), `tests/test_t356_middle_track.py::test_ac6_no_hook_or_settings_change` (fails on any branch that changes `.claude/hooks`). Not compared with a full run on `main` |
 | **Companion score (easy-verifier)** | ☑ N/A | Not run |
 | **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | No UI: a PreToolUse hook |
 | **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | No UI: a PreToolUse hook |
@@ -325,13 +328,34 @@ Paused: auto-mode check failed — Risk High, but no decision was DEBATED with 3
 
 ## Demonstration
 
-**BEFORE**: the new tests on the unfixed hook, run before the first implementation commit: `22 failed, 8 passed, 7 subtests passed in 2.10s`.
+**BEFORE**: the test file on the hook of `main` (`36f59dda`), 2026-12-10: `64 failed, 22 passed, 36 subtests passed in 184.04s` (the run took 3 minutes: the old hook searched the disk).
 
-**AFTER**: `210 passed, 453 subtests passed in 38.84s` (Verification Command, `30bd5af6`).
+**AFTER**: `305 passed, 781 subtests passed in 60.66s` (Verification Command plus the newer sensitive-path suites, `064b73bf`).
 
-**DELTA**: The listed spellings ask and adjacent variables make no recursive walk. A pattern under `/` too wide to search asks without a walk for `cat` and `ls`, but not yet behind `grep`, `rg`, `echo`, `printf` or `python -c` (R4-P1-1).
+**DELTA**: The listed spellings ask and adjacent variables make no recursive search. Every wildcard search goes through `search_disk`: a `**` search that starts outside the current folder asks without a search, behind any command (`grep`, `rg`, `echo`, `printf`, `python -c` included) and for a typed `**` too. Still open: a link met during a search is followed (R5-P3-1).
 
-**WITNESS**: qa-expert reviewer sessions, rounds 1-3 (2026-11-26) and round 4 (2026-11-27).
+**WITNESS**: qa-expert reviewer sessions, rounds 1-3 (2026-11-26), round 4 (2026-11-27), rounds 5-6 (2026-12-10), round 7 (2026-12-11).
+
+---
+
+## Fix round 1 record (2026-11-27, history)
+
+The report of the first fix round, kept as written apart from its field names. Its open question was answered by the owner on 2026-12-10 (Q92).
+
+1. Fix round 1 after the auto verify `fail` on `99a54a03` — RULE: `docs/claude-md/tracks.md § Admin tag` (a `fail` starts a fix round); reviewer and Advocates at effort `high` — RULE: `docs/claude-md/tracks.md § Switching track`
+2. Both shapes: ask without searching the disk, checked before any glob — Debate of 2026-11-27 (guide Questions Log): ask without walking (Advocate 1: ask without walking, brace code checked for `**` only; Advocate 2: ask without walking, `too_wide` on any command with `${ …; }`; Advocate 3: ask without walking, `too_wide` on the `${ …; }` word) (decided for the owner then)
+3. `ls "$D"/**` asks too, although Advocates 1 and 3 proposed leaving it out and narrowing AC 1 — RULE: `AGENTS.md § Karpathy Engineering Principles` ("never an Acceptance Criterion"); `tasks/TASK_GUIDE_T378.md:57`
+4. The `${ …; }` check uses `too_wide` (`**` or two wildcard folders) on the whole command — RULE: `tasks/TASK_GUIDE_T378.md § Requirement` (the change only adds asks or removes a filesystem walk)
+5. Unquoted `$D/**` stays silent and unwalked — RULE: `tasks/TASK_GUIDE_T378.md § Approach` (words built from a variable alone are a recorded limit)
+Pause: unsure — round 4 found the same disk walk behind other commands; how should the guard stop it?; options: check every disk search in one place / patch the reviewer's cases and review again / merge nothing and keep `main`
+Checks then: tests — Verification Command `210 passed, 453 subtests passed` at `30bd5af6`; on a copy of `main` plus the branch change `218 passed, 455 subtests passed`; full suite same 96 failures as `main`; reviews — Supervisor code-review of `c3a33bae..30bd5af6`: no P0/P1, 1 P2 (R3-P2-2, `tracks.md` text), and it missed R4-P1-1; Supervisor security review, inline: no HIGH or MEDIUM finding; Reviewer round 4 FAIL (P1 1, P2 2, P3 2) (auto-checked, not /verify)
+Sensitive paths: 1 call not asked under `[admin]` and logged (reviewer; `.env`, `server.pem`, `.pem`, `prod.yml`) in `~/.claude/harness-anchors/personal-agentic-claude-843e0f45/sensitive-admin-178aa641-43b1-4ee6-a5a8-dadbec8ab0eb.jsonl`
+Memory then: `memory/learnings.md` — a second `Evidence` heading hides the real table from the gate; a width check placed before each reading did not close the disk walk
+Left open then: merge (admin: after the auto verify pass); auto verify: not started for `30bd5af6` (reviewer FAIL); the `verify` row still holds the fail for `99a54a03`; `html-report` pages for the Supervisor reviews
+
+---
+Pause: auto-mode check failed — Risk High, but no decision was DEBATED with 3 Advocates; extended track, but the trace has no `code-review` Skill call (Stage 4 runs in auto mode); Risk High, but the trace has no `security-review` Skill call [report 8c3be9bcbdc1]
+Pause: auto-mode check failed — Risk High, but no decision was DEBATED with 3 Advocates; 1 `DEBATED` line(s) need ≥3 Advocate `Agent` calls (description `Advocate <n>:` and a prompt starting `Using the repo, answer alone:`); the trace has 0 [report 886f90b3a54e]
 
 ---
 
@@ -950,3 +974,120 @@ None.
   - `cat certs/**` -> `hits1`, requested `<P>/certs/**`
 - Real glob, scratch tree, five `..`-like parts: all `[]`.
 - `verify`: not filled. WITNESS: qa-expert reviewer session, 2026-12-10.
+
+
+## Round 7
+
+> Independent review (qa-expert), 2026-12-11. Commit `064b73bff6c57e3f7f957400f12223c39d406264`,
+> diff `main...064b73bf`. Whole diff of the hook reviewed. The change since round 6 (`363ba596..064b73bf`) is
+> the `search_disk` docstring only (hook +6/-4 lines, no code line). The banner and the Evidence rows of the
+> guide describe earlier commits; I did not edit them (R5-P3-3 stays).
+
+### Verdict: PASS
+
+P0 0, P1 0, P2 0, P3 4. The round 6 commit changes no code, so Requirement line 3 and AC 1-9 hold as in
+round 6. The new docstring is true. Two older comment statements are not exact (R7-P3-1, R7-P3-2).
+
+### Method and limits
+
+- The `Skill` tool is not available in this session. I followed `skills/code-review/SKILL.md` and
+  `skills/code-review/references/security-reviewer.md` by hand, as one reviewer. No persona was spawned, no
+  second agent re-checked a finding, and the built-in `security-review` did not run.
+- No probed command ran in a shell. Probes are Python files under
+  `/tmp/claude-1000/s/943816240042/scratchpad/review7/` (patterns inside the files). They call
+  `sensitive_hits` with `glob.iglob` stubbed (the stub answered empty for any `**` or `..` pattern and
+  recorded it). The test run used a `sitecustomize.py` stub in `PYTHONPATH` that refuses an absolute wildcard
+  pattern with no fixed folder, or a `..` after a wildcard part; it refused none.
+- No old-hook (`main`) differential run: the block of round 5 on `git archive main` still applies and I did not
+  retry it. The ask-to-silent check rests on reading the diff (the only code change since round 6 is none).
+- Side note: the `[ticket]` hook logged one of my read-only Bash calls (a `grep` that named `.env` in its text) to
+  `sensitive-admin-74f6e5cf-....jsonl`. For the Supervisor's final report.
+- Not run by me: `memory_search`, lane check, the full suite. Entry point `main()` -> `_gate` -> `sensitive_hits` unchanged.
+
+### Round 6 findings
+
+| Finding | State at `064b73bf` |
+|---|---|
+| R5-P3-1 link met after a glob is followed | Now a recorded limit in the `search_disk` docstring (`pre_tool_sensitive_path.py:603-609`). The text is true: `glob.iglob` follows a link met during the search. Closed as documentation; no code change. |
+| R5-P3-2 glob character in the current folder path asks every `**` | Open, P3 (fails toward asking), unchanged |
+| R5-P3-3 Evidence table and banner stale | Open (process), P3 |
+| R6-P3-1, R6-P3-2 | Unchanged, no action |
+| R6-P3-3 | The link half is closed (above); the `.[.]` / `.?` note needs no action |
+
+### Findings
+
+#### P0
+None.
+
+#### P1
+None.
+
+#### P2
+None.
+
+#### P3
+
+- **R7-P3-1.** `.claude/hooks/pre_tool_sensitive_path.py:121-122`, confidence 95. The recorded limit says
+  `echo x > server$x.pem` "with no such file is silent". It is not: with the shipped list, the probe
+  (`sensitive_hits`, project with no `.pem`) returns three hits for it (`server$x.pem`, `server*.pem` and `server.pem`, all
+  pattern `**/*.pem`), because the reading with the built part removed (`server.pem`) matches the list as a
+  string, file or not. The example it replaced (`echo x > .env$x`) asks the same way (hit `.env`, pattern `.env`). The
+  limit itself (a glob finds only a file that exists) may still hold for some name, but the example is wrong.
+  Action: pick an example that really is silent, or drop it. Comment only.
+- **R7-P3-2.** `.claude/hooks/pre_tool_sensitive_path.py:111-116`, confidence 90. The header and AC 1 say a
+  word such as `ls /var/log/*$D*` "asks, unwalked". It asks, but before it raises the first built reading
+  `/var/log/***` is expanded once by `search_disk` (the stub logged `/var/log/***`). `***` is not a `**` part, so
+  this is a one-folder listing capped at `MAX_GLOB_MATCHES`, not a walk. No hazard; the wording is loose.
+- **R7-P3-3.** `.claude/hooks/pre_tool_sensitive_path.py:613`, confidence 100 (R5-P3-2 carried over).
+  A current folder whose own path holds `*`, `?` or `[` makes every `**` search ask. Fails toward asking.
+- **R7-P3-4.** Process (R5-P3-3 carried over): the guide's Evidence rows and the top banner are stale. The Supervisor updates them.
+
+### Statements of the comments, docstrings and header, checked against the code
+
+| Statement | Result |
+|---|---|
+| `search_disk`: "the one place the hook expands a wildcard pattern on disk" | True. `grep` finds one `iglob` call (line 618); `os.walk` (folder rule) is budgeted and takes no wildcard |
+| `search_disk`: a recursive search starting outside `folder`, or with `folder` = `/`, raises | True: `ls /usr/**/x.h`, `cat ../../**/x`, `grep -r K "$PWD"/**/*.ts`, `cat "$HOME"/**/x`, `ls $(pwd)/**/x` raise |
+| `search_disk`: "starts a `**` search outside the current folder" never; a followed link is a recorded limit | True; the limit sentence is accurate |
+| Header: a `..` after a wildcard part asks (`cat */../../**/x`) | True (raise) |
+| Header: `mkdir /tmp/b/$A/$B`, `ls $SRC/**/x`, `"$ROOT"/**/x`, `"$D"/**`, `echo "${ ls /**/zz; }"` ask | True (all raise) |
+| Header: unquoted `$D/**` silent; `echo "${ rm -rf config; }"` silent | True (hits 0) |
+| Header: `/$a/$b` not read; `cat "$F"` silent; `find config -d${E}elete`, `rm -r conf${x}ig` silent | True |
+| Header: `grep --exclude=".env" KEY src` asks | True (1 hit) |
+| Header: `certs/*$x` is `certs/**` | Pass in the suite (AC 9); my stub hid the walk, I saw the `<P>/certs/**` request |
+| Header: `server$x.pem` silent | False, R7-P3-1 |
+| Header: "asks, unwalked" for a word with a variable | Loose in one shape, R7-P3-2 |
+
+### Acceptance Criteria at `064b73bf`
+
+| AC | Result |
+|---|---|
+| 1 | Pass. `curl "http://${HOST}${PORT}/health"`, `ls /$a$b/x` silent, no `**` requested; `ls /$a/$b/x` raises; `cat $ROOT/**/package.json` and `ls /var/log/*$D*` raise (R7-P3-2 for the second) |
+| 2-7 | Pass (`test_t378_guard_gaps.py`, in the run below) |
+| 8 | Pass: `cat "$F"`, `curl "http://${HOST}${PORT}/health"` silent in the probe; older suites pass unchanged |
+| 9 | Pass (suite) |
+
+### Requirement line 3 (no call that asks on main goes silent)
+
+- `363ba596..064b73bf` changes docstring lines only (`git diff` shows no code line). So the result of round 6 stands: every
+  change of the whole diff is a raise before a glob call, or the same glob call through `search_disk` (`recursive=False` for the folder rule).
+- Written exceptions unchanged: two variables with no typed `*` (`ls /$a$b/x`, silent); a `scheme://` URL
+  (`cat http://$A/**/x` raises through the other check; `file:///$A/**/x` raises as a local path).
+- `docs/claude-md/tracks.md:817-818` still names the ask for `ls /usr/**/x.h` and `mkdir /tmp/b/$A/$B`: true (both raise).
+- Limit: no old-hook differential run.
+
+### Runs
+
+- Verification Command (guide) in the worktree at `064b73bf`, `sitecustomize.py` stub in `PYTHONPATH`:
+  `216 passed, 495 subtests passed in 37.19s`.
+- Probe `/tmp/claude-1000/s/943816240042/scratchpad/review7/probe.py` (`sensitive_hits`, iglob stub), selected lines:
+  - `mkdir /tmp/b/$A/$B` -> `raise:a variable or `${ …; }` code beside `/tmp/b/*/*` makes it too wide a p`
+  - `ls /usr/**/x.h` -> `raise:`/usr/**/x.h` would search the disk outside the current folder`
+  - `cat */../../**/x` -> `raise:`*/../../**/x` would search the disk outside the current folder`
+  - `grep -r K "$PWD"/**/*.ts` -> `raise:`/**/*.ts` would search the disk outside the current folder`
+  - `ls $D/**` -> `hits0`; `echo "${ rm -rf config; }"` -> `hits0`; `ls /$a/$b` -> `hits0`
+  - `curl "http://${HOST}${PORT}/health"` -> `hits0`, no `**` requested
+  - `ls /var/log/*$D*` -> `raise:a variable or `${ …; }` code beside `/var/log/**` makes it too wide a pattern`, with `/var/log/***` requested first
+- Probe `probe2.py` (shipped list): `'echo x > server$x.pem' [('server$x.pem', '**/*.pem'), ('server*.pem', '**/*.pem'), ('server.pem', '**/*.pem')]`;
+  `'echo x > .env$x' [('.env', '.env')]`.
+- `verify`: not filled. WITNESS: qa-expert reviewer session, 2026-12-11.
