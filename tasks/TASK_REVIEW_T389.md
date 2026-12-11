@@ -627,3 +627,33 @@ Method: repo only, in the worktree `wt-t389`. No code, test or doc edit except t
 3. **Full hook suite** (`python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests`): `3 failed, 6924 passed, 7 skipped, 704 subtests passed in 382.47s (0:06:22)`. The 3: `test_agent_guide_dedup.py::...[AGENTS.md-ea6ed03e]` and `test_kanban_section_parsing.py::test_find_kanban_section_on_real_current_board` (both fail in the main checkout too: `2 failed, 222 passed` for those files plus `test_t324_test_run_not_work.py`), and `test_t324_test_run_not_work.py::test_ac3_the_merge_gate_is_byte_identical_to_main` (passes in the main checkout; fails on any branch that edits the gate, as recorded above). None comes from T389 or T408.
 4. **Code review of the merge range: clean.** The T389 code is the code of 6 earlier rounds; this round adds only the T408 hunk, which `main` already reviewed (T408 round 2 PASS). The two hunks touch different places of `_gate`'s neighbourhood (T408: the missing-board branch, T389: the Ready for Review loop and the blockers list) and do not overlap.
 5. **Security review: no finding.** Rule A only adds refusals (AC 6). T408 widens a block (`mode != "local"`): a missing board in mode `unusable` now blocks, the safe side. The merge loosens no gate and adds no `allow`; `.claude/settings.json` is not in the diff.
+
+### Round 7 addendum: `code-review` and `security-review` (2026-12-11, same commit 1102c183)
+
+The coordinator asked for both skills at Risk High. The first report said they were not invoked. This session has no `Skill` tool (`Error: No such tool available: Skill`), so neither skill ran as a skill. Instead I followed the written workflow by hand: `skills/code-review/SKILL.md` (Phases 0 to 3, the stale-reference sweep) and `skills/code-review/references/security-reviewer.md` (the rules the `security-review` findings use). `security-review` is built in and has no definition file in the repo, so its own procedure was not available. If the Supervisor needs the skills run as skills, a session with the `Skill` tool must do it.
+
+**Phase 0 scope** (`main...1102c183`): `pre_bash_block_unsafe_merge.py`, `merge_gate_guard.py`, `test_merge_gate_guard.py`, `test_merge_gate_t210.py`, `test_t389_merged_ref.py`, `docs/claude-md/tracks.md`, `tasks/TASK_REVIEW_T389.md`. Callers of the new code: `_gate` only (`merged_ref_blockers`); the changed `has_filled_verify_row` and `committed_verify_row` have their other callers unchanged, because `passed` defaults to `None`.
+- `lane_check.py`: `lane: C2, 6 files, 1032 lines, EXCEEDS (lines 1032 > 500); unpredicted: .claude/hooks/tests/test_merge_gate_guard.py, .claude/hooks/tests/test_merge_gate_t210.py`. Warn-only. The task is Risk High and 6 review rounds long; the two unpredicted files are the allowlist pin and the t210 pin that rule A had to change. Raised to the Supervisor, not a finding.
+- Phase 0.5: `Entry point` is `main` of `pre_bash_block_unsafe_merge.py`; the hook has `main` (grep count 1) and `_gate` calls the new check. Reachable.
+- Stale-reference sweep: the old sentence "does not compare the merged ref" is gone from `docs/claude-md/tracks.md`. Remaining hits: `tasks/TASK_REVIEW_T205.md:74` (P3, already in round 6 for the memory pass) and the guide's own `Files to Change` row.
+
+**code-review findings** (always-on personas: correctness, testing, maintainability, standards; over-engineering and adversarial also applied, because the diff adds functions and has more than 50 changed lines):
+
+| Severity | File | Finding | Confidence | Action |
+|----------|------|---------|-----------|--------|
+| P0 | none | None. | | |
+| P1 | none | None. | | |
+| P2 | none | None. The merge adds only the T408 hunk (already reviewed on `main`) to code that round 6 passed. | | |
+| P3 | `tasks/TASK_REVIEW_T205.md:74` | Stale sentence "The gate does not compare the merged ref with the verified commit (T389)." | 100 | Memory pass at merge (Supervisor). |
+| P3 | `.claude/hooks/tests/test_t324_test_run_not_work.py::test_ac3_the_merge_gate_is_byte_identical_to_main` | Fails on this branch, passes on `main`. Known for every branch that edits the gate. | 100 | None before the merge. |
+
+Needs validation: none.
+
+**security-review findings** (rules of `security-reviewer.md`; boundary: the text of a Bash command an agent writes, and branch or ref names in it, reach the hook):
+- Tool-argument sink: every git call goes through `_git`, which runs `subprocess.run(["git", "-C", directory, *args])` with a list and no shell (`pre_bash_block_unsafe_merge.py:1161-1168`). A ref word cannot start a second command. `rev-parse --verify --quiet <word>^{commit}` takes the word only after the `--verify` flags; `merge-base` and `rev-list` take commit hashes that `rev-parse` already resolved. No path is written, no file opened from a ref word.
+- Fail direction: a git read that fails raises `MergedRefUnread` and the check returns a block line; any other exception also blocks. A command the check cannot read is judged as before, which is the stated limit and the Debate decision of 2026-12-10 (marked for the user's review in the guide). It only adds refusals (AC 6), and the probe in round 5 found 0 of 18100 events weaker than before.
+- T408 hunk: a missing `PROJECT_KANBAN.md` now blocks in every board mode but `local`. It tightens the gate and loosens nothing.
+- `.claude/settings.json` is not in the diff; no permission change, no new `allow`.
+- Result: no confirmed finding, no `needs_validation` lead. The stated limits (cherry-pick, squash, `git branch -f`, a command with a word that is not git) are known, listed in the code comment and in `tracks.md`, and judged as before; each needs a prior foothold, so they are hardening notes, not findings.
+
+**Verdict after both reviews: PASS.** No P0, P1 or P2 finding from `code-review`, none from the security rules; the two P3 rows need no action before the merge.
