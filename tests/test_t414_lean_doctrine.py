@@ -210,6 +210,8 @@ DROPPED = {
     "- **Stage 1, step Agent team**": "moved, with the base team renamed (A2)",
     "See [`docs/claude-md/memory-write-protocol.md`]": "joined into the one Memory Write Protocol line",
     "Supervisor-only writes. Hot tier": "same line, kept after the pointer",
+    "**Stage index** (names only)": "one pointer reworded: the self-monitoring rule is no longer \"above\" (review round 1, P3)",
+    "- **Stage 0** (Define)": "moved; \"the section above\" now names where Stage 0 sits (review round 1, P3)",
 }
 
 
