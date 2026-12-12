@@ -88,3 +88,95 @@ $ claude --version
 
 **WITNESS**: [who ran it and when — derived from `memory/event-trace/Txxx.jsonl`, never the
 implementing agent alone]
+
+---
+
+## Review
+
+**Reviewer: T413** (fresh context, alone, model `claude-fable-5-2`), 2026-12-12.
+Reviewed: `main...b809efe5b80b1cef97cd1113d6b3b1556dec9ba2`. Startup reads: `PROJECT_SPEC.md`, `tasks/TASK_GUIDE_T413.md`, `agents/qa.md`.
+
+**Verdict: FAIL at b809efe5** — one P2 open at that commit (F1). No P0, no P1. The branch moved to `f4bb1d1a` while this review ran; that commit answers F1 but is not the reviewed commit, and it opens F2. The code of the task itself (hook, wake script, wiring) has no finding above P3.
+
+### Scope (blast radius)
+
+Read: `.claude/hooks/interrupt_trace.py`, `skills/wake/scripts/stop_reasons.py`, `skills/wake/SKILL.md`, `skills/wake/references/stop-reasons.md`, `hooks/hooks.json`, `plugin/hooks/hooks.json`, `plugin/.claude/hooks/interrupt_trace.py` (symlink), `.claude/settings.json`, `site/docs.html`, the four test files of the diff. Callers and patterns read: `.claude/hooks/post_tool_trace.py:183-246`, `.claude/hooks/subagent_stop_reviewer_done.py:76-150`, `.claude/hooks/lib/task_context.py` (resolution slots), `.claude/hooks/lib/trace_chain.py:50`, the readers of trace `tool_name` (`pre_bash_block_unsafe_merge.py:395,3116`, `stop_auto_mode_check.py:262,627`), `skills/wake/scripts/dirty_worktrees.py`. Skipped: the rest of the repo.
+
+`lane_check.py`: `lane: C2, 14 files, 804 lines, EXCEEDS (lines 804 > 500); unpredicted: .claude/settings.json, plugin/.claude/hooks/interrupt_trace.py, plugin/hooks/hooks.json, site/docs.html, skills/wake/references/stop-reasons.md, tasks/TASK_GUIDE_T413.md, tests/test_plugin_names.py, tests/test_plugin_package.py, tests/test_subagent_sandbox_profile.py` (warn-only; 323 of the lines are the new test file).
+
+Entry point: `Interrupt` is in `hooks/hooks.json:144` and `.claude/settings.json:136`; `skills/wake/scripts/stop_reasons.py` is called from `skills/wake/SKILL.md:37`. Reachable. A live record exists: `memory/event-trace/T413.jsonl` line 1 in this worktree (`"event": "Interrupt", "stopped_by": "user", "reason": "stop", "via": "terminal"`, written on Claude Code 2.1.346), so the event name is real on the installed version and the settings file loads with it.
+
+### Commands run by the reviewer
+
+```
+$ python3 -m pytest -q -p no:cacheprovider tests/test_t413_cc_upkeep.py
+.............................                                            [100%]
+29 passed in 0.88s
+
+$ python3 -m pytest -q -p no:cacheprovider -x tests .claude/hooks/tests      (HEAD = b809efe5)
+E       AssertionError: hook or settings files changed: .claude/hooks/interrupt_trace.py
+E         .claude/settings.json
+FAILED tests/test_t356_middle_track.py::test_ac6_no_hook_or_settings_change
+```
+
+A second full run without `-x` (by then HEAD = `f4bb1d1a`) was cut by my 570 s timeout at 89 %, with no `F` in the last 25 progress lines read. It is not a complete result; I claim nothing from it.
+
+### Findings (code-review, confidence gate applied)
+
+**P0** — None.
+
+**P1** — None.
+
+**P2**
+
+| # | File:line | Finding and failure scenario | Conf. | Action |
+|---|---|---|---|---|
+| F1 | `tests/test_t356_middle_track.py:103` (at b809efe5), `site/docs.html` and `site/index.html` "blocking hooks (of 15)" | At b809efe5 the full suite has a failure that this branch causes and `main` does not have: `test_ac6_no_hook_or_settings_change` fails with `hook or settings files changed: .claude/hooks/interrupt_trace.py .claude/settings.json`. AC 1 ("every failure is either fixed or shown to fail the same on `main`") is not met at the reviewed commit. The site count "of 15" is also stale against the 16 hooks pinned in `tests/test_plugin_package.py:44`. | 100 | Already changed in `f4bb1d1a`. That commit needs its own reviewer run (the merge gate counts a reviewer on the merged code); see F2. |
+| F2 | `tests/test_t356_middle_track.py:104-110` (at `f4bb1d1a`, outside the reviewed diff, read only) | The fix makes the pin return early unless the branch name holds `t356`. T356 is merged, so the test never checks anything again. Before, on every branch, any change under `.claude/hooks/` or to `.claude/settings*.json` failed the suite; that was the only test that noticed a changed or new hook file (`tests/test_subagent_sandbox_profile.py:157-209` still pins `settings.json` line by line, but not hook files). Scenario: a later branch edits `.claude/hooks/pre_bash_block_unsafe_merge.py`; the suite stays green where it was red. The owner's constraint for this task is "No check may be removed or weakened". | 75 | Keep the check alive and name the exception, as `test_sc5` does: allow exactly `.claude/hooks/interrupt_trace.py` and `.claude/settings.json` for T413, fail on any other path. Or ask the owner to accept the removal in writing. |
+| F3 | `tasks/TASK_REVIEW_T413.md` Auto decisions `Checks:` (uncommitted), evidence file `t413-regression.txt` | AC 8 asks for R1 to R10. The evidence shows R1, R3 to R8 only: `== R2 merge without a reviewer run is refused` printed `no tests ran in 0.00s`, and R9 and R10 are absent. The report line says "regression R1-R8 pass". | 100 | Run R2 with a selector that collects tests, run R9 and R10, and paste the output in the Evidence table. Evidence gap, not a code defect; it blocks Done, not this code. |
+
+**P3**
+
+| # | File:line | Finding | Conf. | Action |
+|---|---|---|---|---|
+| F4 | `tasks/TASK_GUIDE_T413.md:139-142` | "Files Must NOT Touch" still lists `.claude/settings.json`, and the Approach says the Supervisor "stops and asks". The diff changes `.claude/settings.json` and adds a hook file. The owner's answer "Allow for T413-T415" is in a commit message, a test comment and the uncommitted Auto decisions item 3 only; the guide's Questions Log is empty. I cannot confirm the answer from the repo. | 100 | Owner confirms at merge; record the question and the answer in the guide's Questions Log. |
+| F5 | `skills/wake/SKILL.md:70`, `skills/wake/scripts/stop_reasons.py:100` | AC 5 gives the line as `⚠ stopped: <ID> by <who> at <time>`. The printed line is `⚠ stopped: T413 stopped by user (stop) at …` ("stopped" twice, plus the reason). Meaning is kept. | 100 | Drop the word from the script's line or amend the AC. |
+| F6 | `.claude/hooks/interrupt_trace.py:52-106` | Third copy of the chained append (`post_tool_trace.py:183-246`, `subagent_stop_reviewer_done.py:76-131`). Same reason as the second copy, and a shared helper would touch existing hooks, which this task forbids. Unlike `post_tool_trace.py:241-245` there is no unchained fallback: a chain error writes no record (stated in the docstring; correct for an advisory record). | 100 | Follow-up ticket: move the append into `lib/`. |
+| F7 | `skills/wake/SKILL.md:127,134` (removed rows) | Two Edge Case rows were removed to stay under the 8192-byte cap (file is 8138 bytes; `tests/test_skill_codex_cap_t355.py:28-32`). Both behaviours are still stated (`SKILL.md:34` "Not a git repository."; the truncation steps at `SKILL.md:113-118`). 54 bytes of room remain. | 100 | None now. |
+| F8 | `tests/test_t413_cc_upkeep.py:228-256` | The AC 6 run test uses a board with no Ready for Review row and `CLAUDE_AUTO_VERIFY=off`, so each Stop hook leaves on its early path; the same-outcome assertion is weak alone. The source check at `:222-225` carries the proof, and I confirmed by grep that no file under `.claude/hooks/lib/` reads `last_assistant_message` (only a docstring in `subagent_stop_reviewer_done.py:23`). | 75 | Optional: extend the grep test to `.claude/hooks/lib/`. |
+
+**Needs validation** — a stale `⚠ stopped:` line is possible when a session is stopped while its state file names task A and then goes on with calls filed under another task (slot 2b or 4 of `task_context.py`); A's last record stays the Interrupt. Advisory output only; not verified.
+
+### No check removed or weakened (asked for by the spawn prompt)
+
+- `hooks/hooks.json`, `plugin/hooks/hooks.json`: only added lines (one `Interrupt` block; the one `-` line is the closing `]` that gained a comma). Both files are identical. `test_hooks_json_keeps_every_entry_of_main` passes.
+- `.claude/settings.json`: 11 added lines, none removed; the new command matches the existing `python3 "$CLAUDE_PROJECT_DIR"/.claude/hooks/<x>.py` form.
+- `tests/test_plugin_package.py:44`: count 15 to 16, equality assertion kept.
+- `tests/test_subagent_sandbox_profile.py:204-209`: three exact lines added to the allowlist; every other settings change still fails.
+- Weakened: nothing at b809efe5. At `f4bb1d1a`: F2.
+
+### Acceptance Criteria
+
+| AC | Result at b809efe5 | Evidence |
+|---|---|---|
+| 1 (B1 full suites) | **not met** | F1. CI shell suites not run by the reviewer. |
+| 2 (B2 auto verify) | open | Not started; it runs after review. |
+| 3 (Interrupt record) | met | `interrupt_trace.py:118-137`; tests `:64-98`; live record in `memory/event-trace/T413.jsonl`. |
+| 4 (negative) | met | tests `:103-141`: unknown source, long reason, bad stdin, non-kit folder; exit 0 always (`:141-143`). |
+| 5 (wake line) | met (wording: F5) | `stop_reasons.py`; tests `:158-207`, `:279-323`; run from the main checkout: no output, exit 0 (main trace has later records). |
+| 6 (B5 Stop hooks) | met | tests `:218-256`; F8. |
+| 7 (hooks.json) | met | tests `:263-288`. |
+| 8 (B6 R1-R10) | **not shown** | F3. |
+
+### Security review (Risk Medium)
+
+The `security-review` skill was invoked; its built-in scope was the main checkout's diff against the remote, not this task, so I applied its method and filters to `main...b809efe5` by hand. **No finding at or above its confidence bar.** Checked:
+- Event text never reaches the trace or the briefing as free text: `source`, `reason`, `via` pass an allowlist (`interrupt_trace.py:47-49,108-109`); `session_id` is a string of at most 128 characters, JSON-encoded, and `wake` does not print it.
+- `stop_reasons.py:85-86` prints only values that match `[\w:.+-]{1,64}`, so a trace file in another worktree cannot put a sentence (an instruction to the Supervisor) into the `wake` briefing. Task IDs come from the board by `T\d+`.
+- File names: `safe_name(task_id)` for the trace path; the board ID for reads. No path from the event.
+- No shell: `subprocess.run` with an argument list (`stop_reasons.py:56`). The `hooks.json` command holds fixed strings only.
+- Gates: an `Interrupt` record cannot count as evidence. The merge gate reads only `tool_name` `Bash` (`pre_bash_block_unsafe_merge.py:395`) and `ReviewerDone` (`:3116`); the hook sets `tool_name` to the constant `Interrupt`. The hook is observe-only and exits 0.
+
+### Fixes applied by the reviewer
+
+None (read-only review).
