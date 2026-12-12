@@ -56,7 +56,7 @@ SECTION_HEADING = "## Simplicity First (your defining constraint)"
 # so this is a ceiling with slack, never an equality, and it is expected to be retired or
 # repointed after review.
 LINE_CAPS = {
-    "agents/implementer.md": 145,  # T414: from backend.md's cap; the guide is 126 lines
+    "agents/implementer.md": 130,  # T414: the guide is 126 lines (backend.md's cap was 145)
     "agents/reviewer.md": 129,  # T414: from qa.md's cap
     "AGENTS.md": 70,  # T414 (owner: "from 196 lines to about 60"): ratcheted 196 -> 70  # T169 scope extension: slimmed 218 -> 186 (user: <=200); cap ratchets down to the new count. T173: the doctrine moved to AGENTS.md (186 + opening line + non-Claude CLI section = 196)
     TASK_GUIDE_TEMPLATE: 205,  # T245: +8 lines for the UX Acceptance Criteria block (197 before)

@@ -672,7 +672,7 @@ Choice [1]:</pre>
 <pre class="install">## 2026-10-26 14:05 — Update 75040d9 → b122017
 Decided by: auto-approve (overwrite all)
 - CLAUDE.md — overwrote (your edits; backup CLAUDE.md.bak-75040d9)
-- agents/qa.md — overwrote (your edits; backup agents/qa.md.bak-75040d9)
+- agents/reviewer.md — overwrote (your edits; backup agents/reviewer.md.bak-75040d9)
 - 41 kit files you never edited — refreshed
 - 2 files added</pre>
 <p>
@@ -964,7 +964,7 @@ Decided by: auto-approve (overwrite all)
   {
    "name": "reviewer",
    "description": "Use when a task needs independent verification — the Stage 4 fresh-context review of a finished task (Reviewer: <ID>), checking its Acceptance Criteria with evidence, a regression check before merge, or a locked acceptance oracle. The Pillar 3 oracle: works in a context separate from whoever implemented it.",
-   "tools": "Read, Write, Edit, Grep, Glob, Bash, Skill, mcp__easy-memory__memory_search, mcp__easy-memory__memory_read",
+   "tools": "Read, Write, Edit, Grep, Glob, Bash, mcp__easy-memory__memory_search, mcp__easy-memory__memory_read",
    "startup": [
     "Read PROJECT_SPEC.md — identity, Known Risk Areas, architecture",
     "Use the memory slice in your spawn prompt (between the \u003c!-- memory-slice --> markers). Read memory/MEMORY.md in full only if your work reaches a file, hook, skill or decision the slice misses, or the prompt has no slice. Follow its cold-file links only when relevant",

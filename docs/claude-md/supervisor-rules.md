@@ -32,7 +32,7 @@ In Stage 1 the Supervisor must ask the user to list **all available CLIs** with 
 
 ## Stage 0–5 summary
 
-- **Stage 0** (Define): three steps in order, each with its own stop, never merged: step Requirements (the section above; the user confirms the Project Context Document), step Grilling (`Skill({ skill: "grill-with-docs", args: "mode=requirement" })`; the PRD gate must pass), step Direction (`Skill({ skill: "brainstorming" })`; the user picks a direction). Must complete before Stage 1.
+- **Stage 0** (Define): three steps in order, each with its own stop, never merged: step Requirements (the Stage 0 section at the end of this file; the user confirms the Project Context Document), step Grilling (`Skill({ skill: "grill-with-docs", args: "mode=requirement" })`; the PRD gate must pass), step Direction (`Skill({ skill: "brainstorming" })`; the user picks a direction). Must complete before Stage 1.
 - **Stage 1, step Environment** (Set up): checklist covering one-time setup, multi-CLI auth, agent guide verification, git status, `PRD.md`/`PROJECT_SPEC.md`, `Skill({ skill: "map-codebase" })`, domain models.
 - **Stage 1, step Agent team** (Sub-Agent Architecture): design the sub-agent team; base team is always the implementer and the reviewer (`agents/implementer.md`, `agents/reviewer.md`); `Skill({ skill: "craft-agent" })` only if an uncovered role is needed. The user is asked to approve the team only when `craft-agent` proposes a role beyond the base team; with the base team alone, state it in one line and go on.
 - **Stage 2** (`/plan` — Intent Transformation): produce `PROJECT_SPEC.md` + `PROJECT_KANBAN.md`, assign Complexity/Risk/Priority per task, generate every `tasks/TASK_GUIDE_Txxx.md`.

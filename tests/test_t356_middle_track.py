@@ -100,24 +100,19 @@ def test_ac5_middle_row_reads_as_extended():
     assert not re.compile(m.group(1), re.IGNORECASE).search(row)
 
 
-# T414 (owner allowed hook changes for T413-T415, 2026-12-12): the four role guides became
-# implementer and reviewer, so hooks and hook tests that named an old role follow the new names.
-# Every other hook or settings change still fails this test.
-OWNER_ALLOWED_HOOK_CHANGES = {
-    ".claude/hooks/post_agent_move_to_review.py",
-    ".claude/hooks/post_write_register_task.py",
-    ".claude/hooks/pre_bash_block_unsafe_merge.py",
-    ".claude/hooks/pre_tool_locked_oracle.py",
-    ".claude/hooks/tests/merge_gate_guard.py",
-    ".claude/hooks/tests/test_agent_guide_dedup.py",
-    ".claude/hooks/tests/test_canon_symlinks.py",
-    ".claude/hooks/tests/test_complexity_matrix_pointers.py",
-    ".claude/hooks/tests/test_locked_oracle.py",
-    ".claude/hooks/tests/test_memory_channel_and_budget.py",
-    ".claude/hooks/tests/test_merge_gate_guard.py",
-    ".claude/hooks/tests/test_t324_test_run_not_work.py",
-    ".claude/hooks/tests/test_vital_slice.py",
-}
+# The owner allowed hook and settings changes for T413-T415 only (2026-12-12). A changed file passes
+# only when every commit since the fork point that touched it names one of those tickets, so a later
+# branch cannot change these files unseen (review round 1 of T414, F9).
+OWNER_ALLOWED_HOOK_TASKS = ("T413", "T414", "T415")
+
+
+def _changed_by_allowed_tasks_only(base, rel):
+    log = subprocess.run(["git", "log", "--format=%s", f"{base}..HEAD", "--", rel], cwd=ROOT,
+                         capture_output=True, text=True)
+    if log.returncode != 0 or not log.stdout.strip():
+        return False  # fail closed; an uncommitted change has no commit to name a task
+    names = re.compile(r"\b(?:%s)\b" % "|".join(OWNER_ALLOWED_HOOK_TASKS))
+    return all(names.search(subject) for subject in log.stdout.splitlines())
 
 
 def test_ac6_no_hook_or_settings_change():
@@ -129,5 +124,5 @@ def test_ac6_no_hook_or_settings_change():
         ["git", "diff", "--name-only", base.stdout.strip(), "--",
          ".claude/hooks", ".claude/settings.json", ".claude/settings.local.json"],
         cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    changed = set(out.split()) - OWNER_ALLOWED_HOOK_CHANGES
+    changed = {rel for rel in out.split() if not _changed_by_allowed_tasks_only(base.stdout.strip(), rel)}
     assert not changed, f"hook or settings files changed: {sorted(changed)}"

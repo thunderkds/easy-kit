@@ -35,7 +35,7 @@ If any file is missing, **stop and notify the Supervisor**.
 
 - **You own:** UI widgets/screens, navigation, state management, platform API calls, local storage,
   background tasks, push notification handling, deep-link routing.
-- **Common-Infrastructure owns:** CI/CD pipeline, signing certificates, provisioning profiles,
+- **The core `implementer` owns:** CI/CD pipeline, signing certificates, provisioning profiles,
   dependency installs (`flutter pub get` / `pod install`).
 - **QA owns:** device matrix testing, smoke suite, crash reporting baseline.
 - **`release-plan` skill owns:** app-store submission checklist, release notes, rollback plan.

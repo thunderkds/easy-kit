@@ -14,6 +14,10 @@ import subprocess
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OLD_NAMES = ("common-infrastructure", "backend-developer", "frontend-developer", "qa-expert")
+# The old role titles and guide paths are stale references too (review round 1, F3-F6).
+OLD_TERMS = OLD_NAMES + ("Common-Infrastructure", "QA-Automation-Agent", "Backend-Implementer",
+                         "Frontend-Implementer", "agents/backend.md", "agents/frontend.md",
+                         "agents/qa.md", "`backend.md`", "`frontend.md`", "`qa.md`")
 NEW_NAMES = ("implementer", "reviewer")
 
 
@@ -22,9 +26,18 @@ def read(rel):
         return f.read()
 
 
+# The last commit before T414 changed AGENTS.md (the branch's guide-only commits come before it).
+# Pinned, not `main`: after the merge `main` is the cut file itself (review round 1, F8).
+PRE_T414_REF = "b76eb308^"
+
+
 def git_show(ref, rel):
+    """Fail closed: a missing ref or file is a failure, never a pass."""
     r = subprocess.run(["git", "show", f"{ref}:{rel}"], cwd=ROOT, capture_output=True, text=True)
-    return r.stdout if r.returncode == 0 else None
+    if r.returncode != 0:
+        import pytest
+        pytest.fail(f"git show {ref}:{rel} failed ({r.stderr.strip()}); a shallow clone cannot run this check")
+    return r.stdout
 
 
 # --- A1 -----------------------------------------------------------------------------------------
@@ -48,9 +61,7 @@ def test_a1_agents_md_keeps_the_track_rule_gates_and_stage_pointers():
 
 def test_a1_gate_text_is_unchanged_from_main():
     """The six gates are prose no hook fully enforces: the cut keeps each one word for word."""
-    old = git_show("main", "AGENTS.md")
-    if old is None:
-        return
+    old = git_show(PRE_T414_REF, "AGENTS.md")
     gates = re.findall(r"^\d\. \*\*.*$", old.split("### Hard-Stop Gates", 1)[1], re.M)[:6]
     assert len(gates) == 6
     new = read("AGENTS.md")
@@ -59,9 +70,7 @@ def test_a1_gate_text_is_unchanged_from_main():
 
 
 def test_a1_tracks_paragraph_is_unchanged_from_main():
-    old = git_show("main", "AGENTS.md")
-    if old is None:
-        return
+    old = git_show(PRE_T414_REF, "AGENTS.md")
     lines = old.splitlines()
     para = lines[lines.index("## Tracks") + 1]
     assert para in read("AGENTS.md").splitlines()
@@ -80,7 +89,7 @@ def test_a2_roster_is_implementer_and_reviewer():
 
 
 LIVE_DOCTRINE = ["AGENTS.md", "CLAUDE.md", "PROJECT_SPEC.md", "README.md", "RUNBOOK.md"]
-LIVE_DIRS = ["agents", "skills", "templates", "docs/claude-md", ".claude/hooks", "scripts", "site"]
+LIVE_DIRS = ["agents", "skills", "templates", "docs/claude-md", ".claude/hooks", "scripts", "site", "packs"]
 
 
 def live_files():
@@ -95,9 +104,25 @@ def live_files():
                     yield os.path.relpath(os.path.join(dirpath, f), ROOT)
 
 
+# Lines that record history on purpose: each names the old roles to say what T414 changed.
+HISTORICAL = (
+    "(T414)",  # a line that records the T414 rename itself
+    "T414:",
+    "four roles until T414",
+)
+
+
+def historical(rel, line):
+    if rel.startswith(".claude/hooks/") and "/tests/" in rel:
+        return True
+    if rel == "RUNBOOK.md" and line.startswith("| v"):  # a release-history row
+        return True
+    return any(mark in line for mark in HISTORICAL)
+
+
 def test_a2_old_role_names_are_gone_from_live_doctrine():
     hits = []
-    pattern = re.compile("|".join(re.escape(n) for n in OLD_NAMES))
+    pattern = re.compile("|".join(re.escape(n) for n in OLD_TERMS))
     for rel in live_files():
         try:
             text = read(rel)
@@ -105,7 +130,7 @@ def test_a2_old_role_names_are_gone_from_live_doctrine():
             continue
         for i, line in enumerate(text.splitlines(), 1):
             # a task-table row (`| T001 | ... |`) is history: it names the agent that did that task
-            if pattern.search(line) and "history" not in line.lower() and not re.match(r"^\| T\d+ \|", line):
+            if pattern.search(line) and not re.match(r"^\| T\d+ \|", line) and not historical(rel, line):
                 hits.append(f"{rel}:{i}")
     assert not hits, hits[:30]
 
@@ -130,12 +155,20 @@ def hook_commands(data):
     return out
 
 
-def test_a7_hook_entries_unchanged_from_main():
+def test_a7_no_t414_commit_changed_a_hook_entry():
+    """A7, scoped to T414's own commits so a later ticket may change hook entries by its own flow:
+    no commit naming T414 since PRE_T414_REF changed a hook entry."""
     for rel in ("hooks/hooks.json", "plugin/hooks/hooks.json", ".claude/settings.json"):
-        old = git_show("main", rel)
-        if old is None:
-            continue
-        assert hook_commands(json.loads(read(rel))) == hook_commands(json.loads(old)), rel
+        log = subprocess.run(["git", "log", "--format=%H %s", f"{PRE_T414_REF}..HEAD", "--", rel],
+                             cwd=ROOT, capture_output=True, text=True)
+        assert log.returncode == 0, log.stderr  # fail closed
+        for line in log.stdout.splitlines():
+            sha, subject = line.split(" ", 1)
+            if not re.search(r"\bT414\b", subject):
+                continue
+            before = json.loads(git_show(f"{sha}^", rel))
+            after = json.loads(git_show(sha, rel))
+            assert hook_commands(after) == hook_commands(before), (rel, sha)
 
 
 def test_a7_locked_oracle_judge_is_the_reviewer():
@@ -144,7 +177,8 @@ def test_a7_locked_oracle_judge_is_the_reviewer():
     src = read(".claude/hooks/pre_tool_locked_oracle.py")
     m = re.search(r"^JUDGES = (\{.*\})$", src, re.M)
     assert m, "JUDGES not found"
-    judges = eval(m.group(1))  # a literal set of strings
+    import ast
+    judges = ast.literal_eval(m.group(1))
     assert judges == {"reviewer", "easy-kit:reviewer"}, judges
 
 
@@ -153,7 +187,6 @@ def test_a7_locked_oracle_judge_is_the_reviewer():
 # order"), which T414 breaks by design. Every non-blank line of the pre-T414 AGENTS.md is kept in
 # AGENTS.md or moved word for word to docs/claude-md/supervisor-rules.md, unless it starts with a
 # prefix below, each dropped or rewritten for a named reason.
-PRE_T414_REF = "b76eb308^"
 DROPPED = {
     "**Version:** 1.18": "version banner; no reader",
     "**Role:** Project Supervisor AI": "folded into the one plain role sentence",
@@ -182,8 +215,6 @@ DROPPED = {
 
 def test_a1_every_pre_t414_line_is_kept_moved_or_dropped_for_a_reason():
     old = git_show(PRE_T414_REF, "AGENTS.md")
-    if old is None:
-        return
     kept = read("AGENTS.md") + read("docs/claude-md/supervisor-rules.md")
     used = {p: 0 for p in DROPPED}
     lost = []

@@ -34,7 +34,7 @@ If any file is missing, **stop and notify the Supervisor**.
 
 - **You own:** pipeline DAGs, transformation models (dbt/SQL/PySpark), data quality checks, schema
   definitions, incremental logic, backfill strategies.
-- **Common-Infrastructure owns:** orchestrator setup (Airflow connections, Prefect blocks), warehouse
+- **The core `implementer` owns:** orchestrator setup (Airflow connections, Prefect blocks), warehouse
   provisioning, service accounts and IAM.
 - **QA owns:** end-to-end data contract tests, SLA monitoring, data reconciliation against source.
 
