@@ -98,7 +98,7 @@ agents/common-infrastructure.md:name: common-infrastructure
 agents/backend.md:name: backend-developer
 ```
 
-Spawn floor and kit-arms replay BEFORE: see `## Auto decisions` Checks once measured.
+Spawn floor BEFORE, 2026-12-12T15:02Z: a do-nothing `common-infrastructure` spawn (prompt: Task ID, guide path, "Do nothing ... Reply with the single word OK"), Claude Code 2.1.346, Opus parent: `subagent_tokens: 17358`, `tool_uses: 0`, reply `OK`. Kit-arms replay BEFORE: see `## Auto decisions` Checks once measured.
 
 **AFTER**: [same command, post-change] OR [verbatim excerpt of the new content]
 
