@@ -44,6 +44,24 @@ Not done: merge (yours); <auto verify: running (T182) | auto verify: <result> | 
 
 -->
 
+## Auto decisions
+
+Mode: auto
+1. Track extended, C2, Risk Medium — RULE: `AGENTS.md` § Tracks ("Risk Medium or High" and "more than one session" pick the extended track)
+2. Tested on the installed Claude Code 2.1.346, not 2.1.341: it is the newest installed and includes 2.1.339 to 2.1.341 — FACT: `claude --version` printed "2.1.346 (Claude Code)" (tasks/TASK_REVIEW_T413.md § Demonstration BEFORE)
+3. Changes to `.claude/hooks/` and `.claude/settings.json` made by the Supervisor — RULE: owner's answer 2026-12-12 to the question "How should I handle .claude/hooks/ and .claude/settings.json?": "Allow for T413-T415" (tasks/TASK_REVIEW_T413.md § Auto decisions)
+4. The guide was committed on `main` and copied into the branch with `git checkout main -- tasks/TASK_GUIDE_T413.md`, because the gate refused `git merge --ff-only main` in the worktree ("`[admin]` does not allow this command: main names no single task"); the refused command was not retried in another form — RULE: `docs/claude-md/tracks.md` `### Session tags` (a merge gate refusal is not worked around)
+5. The Interrupt hook copies the chained append of `post_tool_trace.py` rather than importing it — FACT: `.claude/hooks/subagent_stop_reviewer_done.py:76` "copied: that module runs `main()` at import"
+6. `wake` reads the task's own worktree trace too, found in the B3 live run (the session in the worktree wrote its trace there) — RULE: `tasks/TASK_GUIDE_T413.md` § Acceptance Criteria AC 5
+7. The wake step's detail moved to `skills/wake/references/stop-reasons.md`, and two edge-case rows that repeat the steps' own text were dropped, to stay under the skill's 8192-byte cap — FACT: `tests/test_skill_codex_cap_t355.py:28-32` (the cap pin)
+8. B5 needs no code change: no Stop hook reads `last_assistant_message` — FACT: `tests/test_t413_cc_upkeep.py` `test_stop_hooks_do_not_read_last_assistant_message` passed before any code (red run)
+9. B3 run through `tmux` in the trusted worktree; the scratch copy's folder-trust prompt was not answered for the owner — SAFER OPTION: a security prompt is the owner's ⚠ decided for you — please review
+10. Reviewer spawn is `general-purpose` on Fable, not `qa-expert` — FACT: memory `worktree-session-cannot-admin-merge` "use general-purpose, because qa-expert has no Skill tool"; Fable per the owner's request "Use Fable (model claude-fable-5-2) for the analysis work in these tickets"
+Checks: tests `python3 -m pytest -q tests .claude/hooks/tests` — baseline 2 failed, 9746 passed (both fail on `main`); regression R1-R8 pass (`/tmp/claude-1000/s/257802561314/scratchpad/t413-regression.txt`); real run B3: Esc in an interactive session wrote `Interrupt user stop terminal`; B4: `stop_reasons.py` from the main checkout printed `T413 stopped by user (stop) at 2026-12-12T14:20:48.422326+00:00` (auto-checked, not /verify)
+Memory: pass pending — runs after the review verdict
+Not done: merge (admin: after the auto verify pass); auto verify: not started
+Paused: auto-mode check failed — Risk Medium: decision 2 (`FACT`) is a choice — its FACT has no Citation (`path:line "quoted text"`) — so it must be `DEBATED` with exactly 2 Advocates named; Risk Medium: decision 5 (`FACT`) is a choice — its FACT has no Citation (`path:line "quoted text"`) — so it must be `DEBATED` with exactly 2 Advocates named; Risk Medium: decision 7 (`FACT`) is a choice — its FACT has no Citation (`path:line "quoted text"`) — so it must be `DEBATED` with exactly 2 Advocates named; Risk Medium: decision 8 (`FACT`) is a choice — its FACT has no Citation (`path:line "quoted text"`) — so it must be `DEBATED` with exactly 2 Advocates named; Risk Medium: decision 9 (`SAFER OPTION`) is a choice — it is flagged ⚠ — so it must be `DEBATED` with exactly 2 Advocates named; Risk Medium: decision 10 (`FACT`) is a choice — its FACT has no Citation (`path:line "quoted text"`) — so it must be `DEBATED` with exactly 2 Advocates named; extended track, but the trace has no `code-review` Skill call (Stage 4 runs in auto mode); Risk Medium, but the trace has no `security-review` Skill call [report a0de8efbaf5b]
+
 ## Evidence
 
 | Check | Result | Notes / output snippet |

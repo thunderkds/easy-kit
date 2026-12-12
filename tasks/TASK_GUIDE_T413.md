@@ -68,7 +68,7 @@ to make: stop and ask, do not make it." "No check may be removed or weakened."
 | 2 | B2: one auto verify run on this ticket returns a verdict and writes the `verify` row | "one auto verify on it" |
 | 3 | B3: an `Interrupt` event writes one hash-chained record into `memory/event-trace/<task>.jsonl` (the task the session works on, else `_untagged`) with `event: "Interrupt"`, `stopped_by` (the payload's `source`: `user`, `session` or `system`), `reason` (`stop`, `permission_denied`, `rewind`, `other`) and `via` when present (hooks reference, https://code.claude.com/docs/en/hooks: Interrupt is observe-only, its output and exit code are ignored) | "Interrupt hook that writes a trace record" |
 | 4 | B3 negative: a payload with no or an unknown stop source still writes a record with `stopped_by: "unknown"`; bad stdin writes nothing; the hook always exits 0 and never blocks | same |
-| 5 | B4: `wake` prints, for each In Progress task whose trace's latest record is an `Interrupt`, one line `⚠ stopped: <ID> by <who> at <time>`; nothing for a task whose latest record is not an Interrupt | "so wake can tell why an agent stopped" |
+| 5 | B4: `wake` prints, for each In Progress task whose trace's latest record (in this checkout or the task's own worktree) is an `Interrupt`, one line `⚠ stopped: <ID> stopped by <who> (<reason>) at <time>` (`stop_reasons.py` prints the part after the prefix); nothing for a task whose latest record is not an Interrupt | "so wake can tell why an agent stopped" |
 | 6 | B5: a test feeds each Stop hook (`stop_review_reminder.py`, `stop_auto_mode_check.py`, `stop_auto_verify.py`) a payload with `last_assistant_message` absent, empty and holding an earlier turn's text, and shows the hook's decision does not change | "check the Stop hooks against the 2.1.339 change" |
 | 7 | `hooks/hooks.json` registers the new hook in the existing plugin pattern; no existing entry changes (A7-style diff check) | "no check may be removed or weakened" |
 | 8 | B6: regression set R1 to R10 passes | "Tests B1 to B6" |
@@ -138,8 +138,8 @@ python3 -m pytest -q tests/test_t413_cc_upkeep.py
 
 | File | Reason |
 |------|--------|
-| `.claude/settings.json`, `.claude/settings.local.json` | owner-only |
-| every existing file under `.claude/hooks/` | owner-only, and no gate may change in this ticket |
+| `.claude/settings.local.json` | owner-only |
+| every existing file under `.claude/hooks/` | no gate may change in this ticket (the owner allowed the new `interrupt_trace.py` and the `.claude/settings.json` entry: Questions Log) |
 
 ---
 
@@ -158,3 +158,5 @@ Unit tests in `tests/test_t413_cc_upkeep.py`; the full suite before and after (B
 - [ ] `memory/MEMORY.md` updated (if new patterns learned)
 
 ## Questions Log
+
+- 2026-12-12 Q (Supervisor to owner): how to handle `.claude/hooks/` and `.claude/settings.json`, which the owner reserved? Options: allow for T413-T415 / allow for T413 only / owner makes them. A (owner, typed in this session): "Allow for T413-T415". Each change still goes through review and auto verify, and no existing check is removed or weakened.

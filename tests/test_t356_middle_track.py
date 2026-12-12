@@ -100,14 +100,16 @@ def test_ac5_middle_row_reads_as_extended():
     assert not re.compile(m.group(1), re.IGNORECASE).search(row)
 
 
+# Hook and settings files a later ticket changed with the owner's written leave, named one by one
+# (as `tests/test_subagent_sandbox_profile.py` test_sc5 names settings lines). Any other change fails.
+OWNER_ALLOWED_HOOK_CHANGES = {
+    # T413: owner, 2026-12-12, "Allow for T413-T415" (tasks/TASK_GUIDE_T413.md § Questions Log)
+    ".claude/hooks/interrupt_trace.py",
+    ".claude/settings.json",
+}
+
+
 def test_ac6_no_hook_or_settings_change():
-    """T356's own AC 6: T356's branch changes no hook or settings file. T413: it holds only on that
-    branch. A later ticket that the owner allows to change hooks (T413 adds `interrupt_trace.py`)
-    would always fail it, and on `main` the diff is empty, so it is checked only there."""
-    branch = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=ROOT,
-                            capture_output=True, text=True).stdout.strip()
-    if "t356" not in branch.lower():
-        return
     base = subprocess.run(["git", "merge-base", "HEAD", "main"], cwd=ROOT,
                           capture_output=True, text=True)
     if base.returncode != 0:
@@ -116,4 +118,5 @@ def test_ac6_no_hook_or_settings_change():
         ["git", "diff", "--name-only", base.stdout.strip(), "--",
          ".claude/hooks", ".claude/settings.json", ".claude/settings.local.json"],
         cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    assert out.strip() == "", f"hook or settings files changed: {out}"
+    changed = set(out.split()) - OWNER_ALLOWED_HOOK_CHANGES
+    assert not changed, f"hook or settings files changed: {sorted(changed)}"
