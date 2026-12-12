@@ -198,3 +198,92 @@ The `security-review` skill was invoked; its built-in scope was the main checkou
 ### Fixes applied by the reviewer
 
 None (read-only review).
+
+---
+
+## Review round 2
+
+**Reviewer: T413** (fresh context, alone, model `claude-fable-5-2`), 2026-12-12.
+Reviewed: `main...92bfcaa53a485fe74abb2dcc44ed11b3a801c5f0`. Startup reads: `PROJECT_SPEC.md`, `tasks/TASK_GUIDE_T413.md`, `agents/qa.md`.
+
+**Verdict: PASS at 92bfcaa5** — no P0, P1 or P2 open. One condition before Done, not before merge of this code: AC 8 is not shown for R9 and R10 (F3, now P3; the reason for the lower severity is in the table, and the Supervisor may overrule it).
+
+### Round 1 findings against 92bfcaa5
+
+| # | Round 1 | Now | Evidence |
+|---|---|---|---|
+| F1 (P2) | full suite failed on `test_ac6_no_hook_or_settings_change`; site said "of 15" | **closed** | `tests/test_t356_middle_track.py::test_ac6_no_hook_or_settings_change` and `tests/test_site_content.py` pass in my run below; `site/docs.html:295` and `site/index.html:73` say "of 16", equal to `tests/test_plugin_package.py:44`. The full suite is the Supervisor's run; I did not run it. |
+| F2 (P2) | the T356 pin returned early on every branch but T356's | **closed** | `tests/test_t356_middle_track.py:103-122`: the early return is gone; the pin runs on every branch and subtracts two named paths (`.claude/hooks/interrupt_trace.py`, `.claude/settings.json`), with the owner's answer cited. Any other path under `.claude/hooks/` or `.claude/settings.local.json` fails again. This is the action round 1 asked for. Residue: F9. |
+| F3 (P2) | AC 8: R2 collected no test; R9, R10 absent | **partly closed, P3** | R2: I ran its three files with paths that collect (below): 115 passed. R9, R10: still no evidence in the repo, and the repo does not say what they are (the list is in the external plan document, which a repo-only review cannot read). Lowered to P3 because (a) it is an Evidence row for Done, the same class as AC 2 (auto verify), which round 1 listed as open with no finding; (b) the guide's Test Plan checks each R item "by its existing test", and every existing test is in the full suite the Supervisor runs; (c) no code change can answer it. It still blocks Done: paste R1 to R10 with their commands into the Evidence table. |
+| F4 (P3) | guide still forbade `.claude/settings.json`; Questions Log empty | **closed** | `tasks/TASK_GUIDE_T413.md:141-142,162`. A reviewer cannot confirm from the repo that the owner typed the answer; the owner sees it at merge. Left over, cosmetic: Approach steps 2 and 3 (`:109-110`) still say the Supervisor "stops and asks" and "gives the owner the exact JSON". |
+| F5 (P3) | AC 5 wording differed from the printed line | **closed** | `tasks/TASK_GUIDE_T413.md:71` now gives `⚠ stopped: <ID> stopped by <who> (<reason>) at <time>`, which is what `skills/wake/scripts/stop_reasons.py:100-101` plus the `SKILL.md:70` prefix produce. |
+| F6 (P3) | third copy of the chained append | open, follow-up ticket | unchanged; a shared helper would touch existing hooks. |
+| F7 (P3) | two Edge Case rows removed for the byte cap | open, no action | unchanged. |
+| F8 (P3) | AC 6 run test leaves on the early path | open, optional | unchanged; `grep -rn last_assistant_message .claude/hooks --include=*.py` outside `tests/` still returns only the docstring at `subagent_stop_reviewer_done.py:23`. |
+
+### Scope (blast radius)
+
+Delta since round 1 (`b809efe5..92bfcaa5`, without this file): `site/docs.html`, `site/index.html` (count 15 to 16), `tasks/TASK_GUIDE_T413.md` (AC 5 wording, Must-NOT-Touch table, Questions Log), `tests/test_t356_middle_track.py`. No change to `.claude/hooks/interrupt_trace.py`, `skills/wake/`, `hooks/hooks.json`, `plugin/`, `.claude/settings.json` since round 1; I read the hook, `stop_reasons.py`, `references/stop-reasons.md`, the `SKILL.md` diff and `tests/test_t413_cc_upkeep.py` again in full. Also read: `tests/test_subagent_sandbox_profile.py:152-210` (the other settings pin). Skipped: the rest of the repo.
+
+`lane_check.py`: `lane: C2, 16 files, 822 lines, EXCEEDS (files 16 > 14; lines 822 > 500); unpredicted: .claude/settings.json, plugin/.claude/hooks/interrupt_trace.py, plugin/hooks/hooks.json, site/docs.html, site/index.html, skills/wake/references/stop-reasons.md, tasks/TASK_GUIDE_T413.md, tests/test_plugin_names.py, tests/test_plugin_package.py, tests/test_subagent_sandbox_profile.py, tests/test_t356_middle_track.py` (warn-only; 323 lines are the new test file, about 310 are this review file and the guide).
+
+Entry point: unchanged and reachable (`hooks/hooks.json:144`, `.claude/settings.json:136`, `skills/wake/SKILL.md:37`). Stale-reference sweep: no "of 15" left in `README.md`, `site/`, `docs/`; `2.1.311` and `2.1.312` appear only as dated records of older checks (`PROJECT_SPEC_SITE.md:77`, old task files), none claims the current verified version. `MANIFEST:46` ships `.claude/hooks` as a folder, so the new hook installs with no list change.
+
+### Commands run by the reviewer (HEAD = 92bfcaa5, worktree clean)
+
+```
+$ python3 -m pytest -q -p no:cacheprovider tests/test_t413_cc_upkeep.py tests/test_t356_middle_track.py tests/test_site_content.py tests/test_plugin_package.py
+204 passed in 1.97s
+
+$ python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t341_reviewer_done.py .claude/hooks/tests/test_t341_reviewer_gate.py tests/test_merge_gate_review_filter.py      (R2)
+115 passed in 5.46s
+```
+
+The full suite was not run (the Supervisor runs it).
+
+### Findings (code-review, confidence gate applied)
+
+**P0** — None. **P1** — None. **P2** — None.
+
+**P3**
+
+| # | File:line | Finding and failure scenario | Conf. | Action |
+|---|---|---|---|---|
+| F3 | Evidence table of this file; `Checks:` line ("regression R1-R8 pass") | See the table above. AC 8 names R1 to R10; R9 and R10 have no evidence in the repo. | 100 | Before Done: paste R1 to R10 with commands and results. |
+| F9 | `tests/test_t356_middle_track.py:105-109,121` | The two allowed paths are allowed on every later branch, not only on T413's. A later branch that changes `.claude/settings.json` or edits `interrupt_trace.py` no longer fails this pin. For `settings.json` the other pins still hold: `tests/test_subagent_sandbox_profile.py:160-210` fails on any added or changed line that is not named, and `tests/test_plugin_package.py:44-45` fails when an entry is removed (count 16, plugin equals settings). For `interrupt_trace.py`, an observe-only hook, a later edit is noticed only by its own tests. The owner's leave covers T413 to T415, so the wider allowance matches it for those tickets. | 75 | After T415: decide whether the two names stay. No change now. |
+
+**Needs validation** — unchanged from round 1 (a stale `⚠ stopped:` line when a session's later calls are filed under another task). Advisory output only.
+
+### No check removed or weakened
+
+- `git diff main...92bfcaa5 -- .claude/hooks`: 0 removed lines; one file added (`interrupt_trace.py`). No existing hook file changed.
+- `hooks/hooks.json`, `plugin/hooks/hooks.json`, `.claude/settings.json`: added lines only, as in round 1; `test_hooks_json_keeps_every_entry_of_main` passes.
+- `tests/test_plugin_package.py:44`: equality assertion kept, 15 to 16. `tests/test_subagent_sandbox_profile.py:204-209`: three exact lines added to the allowlist. `tests/test_plugin_names.py:444`: one script added to a safe-arguments map.
+- `tests/test_t356_middle_track.py`: the pin is live on every branch again; narrowed by two named paths (F9). Round 1's F2 weakening is gone.
+- `skills/wake/SKILL.md`: two Edge Case rows removed (F7); both behaviours are still stated in the steps.
+
+### Acceptance Criteria
+
+| AC | Result at 92bfcaa5 | Evidence |
+|---|---|---|
+| 1 (B1 full suites) | met for the two failures this branch caused; full-suite result is the Supervisor's | the two tests that failed after the hook pass now (my run). The Supervisor's log must show only the failures that `main` also has. CI shell suites not run by the reviewer. |
+| 2 (B2 auto verify) | open | runs after review. |
+| 3 (Interrupt record) | met | `interrupt_trace.py:118-137`; tests `:64-98`. |
+| 4 (negative) | met | tests `:103-141`. |
+| 5 (wake line) | met | `stop_reasons.py:91-101`; tests `:158-207`, `:279-323`; wording now equal to the AC. |
+| 6 (B5 Stop hooks) | met | tests `:218-256`. |
+| 7 (hooks.json) | met | tests `:263-288`. |
+| 8 (B6 R1-R10) | **not shown for R9, R10** | F3. R1, R3 to R8 by the Supervisor's record; R2 by my run. |
+
+### Security review (Risk Medium)
+
+The `security-review` skill was invoked; it scoped itself to the main checkout's diff against the remote (other tasks' files), so I applied its method and its false-positive filters to `main...92bfcaa5` by hand. **No finding at or above its confidence bar.** The delta since round 1 holds no executable code outside one test. Checked again on the full diff:
+- Event text never reaches the trace or the briefing as free text: `source`, `reason`, `via` pass fixed sets (`interrupt_trace.py:47-49,108-109`); `session_id` is a string of at most 128 characters, JSON-encoded, never printed by `wake`.
+- `stop_reasons.py:85-86` prints only values matching `[\w:.+-]{1,64}` (no space, no newline), so a trace file in another worktree cannot put an instruction into the `wake` briefing. Task IDs come from the board by `T\d+`.
+- Paths: `safe_name(task_id)` for the write; worktree paths come from `git worktree list`, not from the event. No shell: `subprocess.run` with a list (`stop_reasons.py:56`); the `hooks.json` command is a fixed string.
+- Gates: the record's `tool_name` is the constant `Interrupt`; the merge gate counts only `Bash` and `ReviewerDone` records, so an Interrupt record is no evidence for any gate. The hook exits 0 always and Claude Code ignores its output.
+- The test allowlist change (F9) grants no runtime permission; it changes only what one test tolerates.
+
+### Fixes applied by the reviewer
+
+None (read-only review).
