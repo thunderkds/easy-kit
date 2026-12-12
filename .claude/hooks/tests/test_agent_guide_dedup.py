@@ -645,7 +645,7 @@ def test_t069_ac5_craft_agent_emits_the_table_in_generated_role_guides():
     )
     # Both halves, because they are separately deletable and each alone free-passes the other.
     # A control that removed the drafting bullet left this test green off the skeleton alone.
-    assert "copied VERBATIM from `backend.md`" in skill, (
+    assert "copied VERBATIM from `implementer.md`" in skill, (
         "craft-agent's drafting checklist no longer tells the drafter to copy the table verbatim; "
         "an 'adapt it to the role' instruction would let a generated guide reword a Permanent Rule"
     )
