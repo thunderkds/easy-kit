@@ -1,0 +1,147 @@
+"""T414 - lean doctrine cut.
+
+A1: AGENTS.md is about 60 lines (test: <= 70) and keeps the track rule, the six Hard-Stop Gates and
+    pointers to the stage docs.
+A2: the roster is exactly `implementer` and `reviewer`; the four old role names are gone from live
+    doctrine (history files keep them).
+A6: no "never break character" or "zero deviation" in the doctrine.
+A7: no hook entry removed or changed; the locked-oracle check holds for the new reviewer name.
+"""
+import json
+import os
+import re
+import subprocess
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OLD_NAMES = ("common-infrastructure", "backend-developer", "frontend-developer", "qa-expert")
+NEW_NAMES = ("implementer", "reviewer")
+
+
+def read(rel):
+    with open(os.path.join(ROOT, rel), encoding="utf-8") as f:
+        return f.read()
+
+
+def git_show(ref, rel):
+    r = subprocess.run(["git", "show", f"{ref}:{rel}"], cwd=ROOT, capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else None
+
+
+# --- A1 -----------------------------------------------------------------------------------------
+
+def test_a1_agents_md_is_about_sixty_lines():
+    lines = read("AGENTS.md").splitlines()
+    assert len(lines) <= 70, len(lines)
+
+
+def test_a1_agents_md_keeps_the_track_rule_gates_and_stage_pointers():
+    text = read("AGENTS.md")
+    assert "\n## Tracks\n" in text
+    assert "docs/claude-md/tracks.md" in text
+    assert "### Hard-Stop Gates" in text
+    for n in range(1, 7):
+        assert re.search(rf"^{n}\. \*\*", text, re.M), f"Hard-Stop Gate {n} missing"
+    for doc in ("docs/claude-md/pipeline-stages.md", "docs/claude-md/stage0-define.md"):
+        assert doc in text, doc
+    assert "**Stage index**" in text
+
+
+def test_a1_gate_text_is_unchanged_from_main():
+    """The six gates are prose no hook fully enforces: the cut keeps each one word for word."""
+    old = git_show("main", "AGENTS.md")
+    if old is None:
+        return
+    gates = re.findall(r"^\d\. \*\*.*$", old.split("### Hard-Stop Gates", 1)[1], re.M)[:6]
+    assert len(gates) == 6
+    new = read("AGENTS.md")
+    for gate in gates:
+        assert gate in new, gate[:60]
+
+
+def test_a1_tracks_paragraph_is_unchanged_from_main():
+    old = git_show("main", "AGENTS.md")
+    if old is None:
+        return
+    lines = old.splitlines()
+    para = lines[lines.index("## Tracks") + 1]
+    assert para in read("AGENTS.md").splitlines()
+
+
+# --- A2 -----------------------------------------------------------------------------------------
+
+def test_a2_roster_is_implementer_and_reviewer():
+    names = []
+    for name in sorted(os.listdir(os.path.join(ROOT, "agents"))):
+        if name.endswith(".md"):
+            m = re.search(r"^name:\s*(\S+)", read(os.path.join("agents", name)), re.M)
+            if m:
+                names.append(m.group(1))
+    assert sorted(names) == sorted(NEW_NAMES), names
+
+
+LIVE_DOCTRINE = ["AGENTS.md", "CLAUDE.md", "PROJECT_SPEC.md", "README.md", "RUNBOOK.md"]
+LIVE_DIRS = ["agents", "skills", "templates", "docs/claude-md", ".claude/hooks", "scripts", "site"]
+
+
+def live_files():
+    for rel in LIVE_DOCTRINE:
+        if os.path.isfile(os.path.join(ROOT, rel)):
+            yield rel
+    for d in LIVE_DIRS:
+        for dirpath, dirnames, filenames in os.walk(os.path.join(ROOT, d)):
+            dirnames[:] = [x for x in dirnames if x not in ("tests", "__pycache__", ".state")]
+            for f in filenames:
+                if f.endswith((".md", ".py", ".sh", ".html", ".json", ".mdc", ".txt")):
+                    yield os.path.relpath(os.path.join(dirpath, f), ROOT)
+
+
+def test_a2_old_role_names_are_gone_from_live_doctrine():
+    hits = []
+    pattern = re.compile("|".join(re.escape(n) for n in OLD_NAMES))
+    for rel in live_files():
+        try:
+            text = read(rel)
+        except (UnicodeDecodeError, IsADirectoryError):
+            continue
+        for i, line in enumerate(text.splitlines(), 1):
+            if pattern.search(line) and "history" not in line.lower():
+                hits.append(f"{rel}:{i}")
+    assert not hits, hits[:30]
+
+
+# --- A6 -----------------------------------------------------------------------------------------
+
+def test_a6_no_break_character_or_zero_deviation():
+    for rel in ("AGENTS.md", "CLAUDE.md", "templates/general-agent-template.md"):
+        text = read(rel).lower()
+        assert "never break character" not in text, rel
+        assert "zero deviation" not in text, rel
+
+
+# --- A7 -----------------------------------------------------------------------------------------
+
+def hook_commands(data):
+    out = set()
+    for event, entries in data.get("hooks", {}).items():
+        for entry in entries:
+            for h in entry.get("hooks", []):
+                out.add((event, entry.get("matcher"), h.get("command")))
+    return out
+
+
+def test_a7_hook_entries_unchanged_from_main():
+    for rel in ("hooks/hooks.json", "plugin/hooks/hooks.json", ".claude/settings.json"):
+        old = git_show("main", rel)
+        if old is None:
+            continue
+        assert hook_commands(json.loads(read(rel))) == hook_commands(json.loads(old)), rel
+
+
+def test_a7_locked_oracle_judge_is_the_reviewer():
+    import sys
+    sys.path.insert(0, os.path.join(ROOT, ".claude", "hooks"))
+    src = read(".claude/hooks/pre_tool_locked_oracle.py")
+    m = re.search(r"^JUDGES = (\{.*\})$", src, re.M)
+    assert m, "JUDGES not found"
+    judges = eval(m.group(1))  # a literal set of strings
+    assert judges == {"reviewer", "easy-kit:reviewer"}, judges
