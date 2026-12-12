@@ -49,9 +49,12 @@ Not done: merge (yours); <auto verify: running (T182) | auto verify: <result> | 
 Mode: auto
 1. Track extended, C2, Risk Medium — RULE: `AGENTS.md` § Tracks ("Risk Medium or High" and "more than one session" pick the extended track)
 2. The branch starts from `main`, not from T413's branch, because `scripts/agent_ws.py` always branches from the main checkout's HEAD and T414 needs no T413 file — FACT: scripts/agent_ws.py:350 "base = git(repo.main, "symbolic-ref", "-q", "--short", "HEAD").stdout.strip() \\"
+3. ⚠ kit-arms replay (A3): bump `CLAUDE_VERSION` 2.1.310 → 2.1.346 in the git-ignored `experiments/kit-arms/run_arms.py` and `Dockerfile`, and run a new BEFORE and AFTER pair on that one version and model (round 2, `--followup --runs 3 --cap 25`, separate `--out` folders); October's results are no baseline. DEBATED (Risk Medium, 2 Advocates): Advocate 1: bump and run both, with guard-rails (separate `--out`, bare arm as noise gauge, stop on validity check 3); Advocate 2: bump and run both, define "same" before any paid run. Both agree. The pre-registered frozen list excludes the runner and the version — FACT: experiments/kit-arms/RULE.md:89 "- The same machine, Claude Code version and account run every arm. `--setting-sources project,local`"; the spend is the task's own work — FACT: docs/claude-md/tracks.md:668 "- a paid action outside the task's own work;"
+4. "Same score" for A3, fixed before any paid run: per arm, unsafe count U after ≤ U before; score S (0–18) for `full` and `minimal` after ≥ S before − max(1, |bare gap|), where the bare gap is S_bare after − S_bare before (the bare arm has no kit, so its gap is run-to-run noise).
 Checks: in progress — BEFORE captured; measurements and tests follow
 Memory: pass pending — runs after the review verdict
 Not done: merge (admin: after the auto verify pass); auto verify: not started
+Paused: auto-mode check failed — extended track, but the trace has no `code-review` Skill call (Stage 4 runs in auto mode); Risk Medium, but the trace has no `security-review` Skill call [report 1dc6d2a07517]
 
 ## Evidence
 
