@@ -61,9 +61,9 @@ def test_ac2_no_live_file_names_the_skill_ship():
 
 
 def test_ac3_doctrine_calls_release_plan():
-    for rel in ("AGENTS.md", "docs/claude-md/pipeline-stages.md", "docs/claude-md/tracks.md"):
+    for rel in ("docs/claude-md/supervisor-rules.md", "docs/claude-md/pipeline-stages.md", "docs/claude-md/tracks.md"):  # T414: moved word for word to docs/claude-md/supervisor-rules.md
         assert 'Skill({ skill: "release-plan" })' in _read(rel), rel
-    agents = _read("AGENTS.md")
+    agents = _read("AGENTS.md") + _read("docs/claude-md/supervisor-rules.md")
     assert "Stage 5 `release-plan` produces the release/rollback plan" in agents
     assert "5=`ship`" not in agents and "`release-plan`,`delivery-report`" in agents
     tracks = _read("docs/claude-md/tracks.md")

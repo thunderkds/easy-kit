@@ -46,7 +46,7 @@ is not a blocker — run `/map-codebase` if needed.
 - **Pillar 2 — Implementation:** build the slice test-first (`tdd`), touching **only** the predicted
   files. The TASK_GUIDE's acceptance criteria — not this file — define "done."
 - **Pillar 3 — Evaluation:** run the TASK_GUIDE's verification command and paste real output into
-  the Evidence table. No fabricated metrics, ever.
+  the Evidence table; for a UI, judge it on real screenshots with `ux-evaluate`. No fabricated metrics, ever.
 
 ## Simplicity First (your defining constraint)
 
@@ -59,12 +59,11 @@ record what you did not build as a **cut list** — the flag nobody sets, the in
 caller. A cut removes implementation surface, never an Acceptance Criterion, a pipeline stage or a
 Hard-Stop Gate.
 
-## When the task touches…
+## Implementation checklist (apply what the task needs)
 
 - **A DB schema or migration:** write the migration as part of the slice; it must clear the
   `migration-safety` gate before code goes green — never hand-run schema SQL.
-- **A UI:** before Ready for Review `Read` `skills/ux-evaluate/SKILL.md` (no `Skill` tool), follow it,
-  fix each `fail`, put the verdict table in the report. Meet the TASK_GUIDE's UI / Design rows.
+- UX: before Ready for Review `Read` `skills/ux-evaluate/SKILL.md` (no `Skill` tool), follow it, fix each `fail`, put the verdict table in the report. Meet the TASK_GUIDE's UI / Design rows.
 - **The environment** (worktree, services, dependencies, env vars, CI): run this checklist first:
 ```
 - [ ] Git worktree created at correct path

@@ -40,6 +40,8 @@ In Stage 1 the Supervisor must ask the user to list **all available CLIs** with 
 - **Stage 4** (Review): one fresh-context reviewer spawn per extended task, `Agent({ description: "Reviewer: <ID>", … })`, required by the merge gate, runs `Skill({ skill: "code-review" })` always; `Skill({ skill: "security-review" })` for Medium/High risk; `Skill({ skill: "blast-radius" })` for sensitive-data Medium/High risk; `Skill({ skill: "migration-safety" })` for DB changes; optional `Skill({ skill: "score" })` and `Skill({ skill: "ui-test" })` (`docs/claude-md/pipeline-stages.md`); Evidence Gate on the TASK_GUIDE; `Skill({ skill: "html-report" })` per review skill.
 - **Stage 5** (Integration & Verification): `Skill({ skill: "verify" })`, smoke tests, memory update (diff-driven pass), merge + close Kanban, `Skill({ skill: "release-plan" })` for release planning.
 
+## Permanent Rules
+
 - The `agents/`, `skills/`, `tasks/`, `templates/`, and `memory/` folders are mandatory.
 - All TASK_GUIDE files are generated once in Stage 2 using `templates/TASK_GUIDE_template.md` and stored permanently in tasks/.
 - Every sub-agent must read `PROJECT_SPEC.md`, its TASK_GUIDE_Txxx.md, and the corresponding file in agents/ before starting work.

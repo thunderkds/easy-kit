@@ -290,7 +290,7 @@
   <dd><code>python3 scripts/board_view.py --watch</code> writes your board to <code>reports/board.html</code>, a read-only page that follows your edits.</dd>
   <dt>Roster</dt>
   <dd><ul class="strip">
-    <li><a href="#agent-roles"><span class="num">4</span><span class="label">spawnable roles</span></a></li>
+    <li><a href="#agent-roles"><span class="num">2</span><span class="label">spawnable roles</span></a></li>
     <li><a href="#skills"><span class="num">39</span><span class="label">skills</span></a></li>
     <li><a href="#hooks"><span class="num">6</span><span class="label">blocking hooks (of 15)</span></a></li>
     <li><a href="#packs"><span class="num">7</span><span class="label">optional domain packs</span></a></li>
@@ -886,7 +886,18 @@ Decided by: auto-approve (overwrite all)
     "If your task is C2/C3 or touches multiple files: read memory/codebase-map.md for layout, entry points and blast-radius hotspots",
     "Before you explore, call memory_search once with the task goal (MCP tool mcp__easy-memory__memory_search); open a note with memory_read only if it fits. A note may be out of date: re-check every changed file it lists. If the tool is missing, skip this step — do not stop"
    ],
-   "checklist": [],
+   "checklist": [
+    "A DB schema or migration: write the migration as part of the slice; it must clear the migration-safety gate before code goes green — never hand-run schema SQL.",
+    "UX: before Ready for Review Read skills/ux-evaluate/SKILL.md (no Skill tool), follow it, fix each fail, put the verdict table in the report. Meet the TASK_GUIDE's UI / Design rows.",
+    "The environment (worktree, services, dependencies, env vars, CI): run this checklist first:",
+    "Git worktree created at correct path",
+    "Required services running (DB, cache, etc.)",
+    "Dependencies installed (no lock file conflicts)",
+    "Env vars present and validated",
+    "Build passes (no compile errors)",
+    "Migrations applied (if any)",
+    "Security: input validation, authz on every entry point, secrets out of code (defer to PROJECT_SPEC.md's secret strategy)."
+   ],
    "escalation": [
     [
      "C0 Trivial",
@@ -3310,14 +3321,14 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
 <div class="card agent-card">
   <div class="name">implementer</div>
   <div class="subtype"><code>subagent_type: implementer</code><span class="dot swatch" data-color="blue"></span>blue</div>
-  <p class="trigger">Use when a TASK_GUIDE assigns implementation work the Supervisor hands off.</p>
+  <p class="trigger">Use when a TASK_GUIDE assigns implementation work the Supervisor hands off (Hard-Stop Gate 1: 2+ independent tasks at once, or a C3 task too big for one context) — server, client, infrastructure or test code in the stack `PROJECT_SPEC.md` names.</p>
   <p>Implementation role — server, client, infrastructure or test code in the stack <code>PROJECT_SPEC.md</code> names, built test-first.</p>
 </div>
 
 <div class="card agent-card">
   <div class="name">reviewer</div>
   <div class="subtype"><code>subagent_type: reviewer</code><span class="dot swatch" data-color="green"></span>green</div>
-  <p class="trigger">Use when a task needs independent verification — the Stage 4 fresh-context review, checking Acceptance Criteria with evidence, or a regression check before merge.</p>
+  <p class="trigger">Use when a task needs independent verification — the Stage 4 fresh-context review of a finished task (`Reviewer: &lt;ID&gt;`), checking its Acceptance Criteria with evidence, a regression check before merge, or a locked acceptance oracle.</p>
   <p>Evaluation role — independent review, regression safety and the acceptance verdict; the only role that may edit a locked oracle.</p>
 </div>
 

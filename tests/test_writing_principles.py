@@ -15,8 +15,13 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+# T414 (owner, upgrade 1): the section moved word for word to docs/claude-md/supervisor-rules.md;
+# AGENTS.md keeps one line naming the four principles (checked by test_adapters_list_the_names).
+SECTION_DOC = ROOT / "docs" / "claude-md" / "supervisor-rules.md"
+
+
 def _section() -> str:
-    text = CLAUDE_MD.read_text(encoding="utf-8")
+    text = SECTION_DOC.read_text(encoding="utf-8")
     assert HEADING in text, "CLAUDE.md has no Writing Principles section"
     m = re.search(re.escape(HEADING) + r"(.*?)(?=^## |\Z)", text, re.M | re.S)
     assert m

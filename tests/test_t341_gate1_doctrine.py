@@ -97,7 +97,7 @@ def test_ac1_gate1_no_longer_forbids_the_supervisor_to_write_code():
 
 
 def test_ac1_the_stage_3_and_stage_4_lines_match():
-    text = _read(AGENTS_MD)
+    text = _read(AGENTS_MD.parent / "docs" / "claude-md" / "supervisor-rules.md")  # T414: moved word for word to docs/claude-md/supervisor-rules.md
     stage3 = re.search(r"^- \*\*Stage 3\*\*.+$", text, re.M).group(0)
     stage4 = re.search(r"^- \*\*Stage 4\*\*.+$", text, re.M).group(0)
     assert "the Supervisor implements" in stage3 and "implementer spawn only" in stage3
@@ -132,7 +132,7 @@ def test_ac3_stage_3_says_who_implements():
 def test_ac3_stage_4_gives_the_reviewer_spawns_exact_shape():
     stage4 = _norm(_section(_read(PIPELINE_MD), "## Stage 4:"))
     gate = _gate()
-    assert 'Agent({ subagent_type: "qa-expert", description: "Reviewer: <ID>", prompt: ' in stage4
+    assert 'Agent({ subagent_type: "reviewer", description: "Reviewer: <ID>", prompt: ' in stage4  # T414: qa-expert became reviewer
     assert f"`{gate.REVIEWER_PROMPT_PREFIX}`" in stage4
     assert f'prompt: "{gate.REVIEWER_PROMPT_PREFIX}\\nTask ID: <ID>\\nCommit: <40-hex>' in stage4
     assert "first 300 characters" in stage4 and "MAX_SUMMARY_LEN" in stage4

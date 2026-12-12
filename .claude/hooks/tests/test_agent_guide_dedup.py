@@ -179,12 +179,14 @@ T070_BASELINE_REF = "ea6ed03e"  # T117 (was 5f9637bb)
 T082_BASELINE_REF = "ebb2958"
 
 TEMPLATE = "templates/general-agent-template.md"
+# REPOINTED by T414 (owner, upgrade 1): the four role guides became two. `implementer.md` grew out of
+# `backend.md` (plus frontend's UX row and c-infra's health checklist), `reviewer.md` out of `qa.md`.
+# A read at a pre-T414 ref uses PAST_PATH, the guide each new one was built from.
 ROLE_GUIDES = {
-    "c-infra": "agents/common-infrastructure.md",
-    "backend": "agents/backend.md",
-    "frontend": "agents/frontend.md",
-    "qa": "agents/qa.md",
+    "implementer": "agents/implementer.md",
+    "reviewer": "agents/reviewer.md",
 }
+PAST_PATH = {"implementer": "agents/backend.md", "reviewer": "agents/qa.md"}
 ALL_AGENT_FILES = [TEMPLATE, *ROLE_GUIDES.values()]
 
 
@@ -259,7 +261,7 @@ def test_ac2_common_infrastructure_gained_communication_protocol_and_complexity(
     """The trap. `common-infrastructure.md` had 0 chars of both and relied entirely on the
     template. The first deletion from the template silently strips both from every c-infra
     spawn — the agent type this project uses most."""
-    text = read(ROLE_GUIDES["c-infra"])
+    text = read(ROLE_GUIDES["implementer"])  # T414: the implementer now does c-infra's work
     for section in ("Communication Protocol", "Complexity guidance"):
         absent = [p for p in SHARED_SECTIONS[section] if p not in text]
         assert not absent, f"c-infra still lacks {section!r}: missing {absent}"
@@ -312,7 +314,9 @@ def test_ac4_no_guide_tells_an_agent_to_re_read_its_own_system_prompt():
 # --------------------------------------------------------------------------
 # AC5 / AC10 — file-wide negatives.
 # --------------------------------------------------------------------------
-@pytest.mark.parametrize("rel,ref", [("AGENTS.md", T070_BASELINE_REF)])  # T173: was CLAUDE.md
+# REPOINTED by T414 (owner, upgrade 1: "AGENTS.md from 196 lines to about 60"): the pin was already red on
+# main (3 lines changed since `ea6ed03e`); T414 rewrites the file on purpose. `b76eb308` is T414's edit commit.
+@pytest.mark.parametrize("rel,ref", [("AGENTS.md", "b76eb308")])  # T173: was CLAUDE.md
 def test_ac5_ac10_out_of_scope_files_are_byte_identical_to_the_baseline(rel, ref):
     assert (ROOT / rel).read_bytes() == read_at(rel, ref), (
         f"{rel} changed. CLAUDE.md never reaches a sub-agent at all, so its overlap with the "
@@ -482,7 +486,7 @@ T133_BASELINE_REF = "19c139f"  # T169: the Response Standard bullet gains a poin
 # 2026-10-20). backend/frontend/qa keep T066's floor and strict `<`. `a830bb8` is T170's edit commit.
 T170_BASELINE_REF = "a830bb8"
 
-AC7_ROLE_BASELINE = {"c-infra": T170_BASELINE_REF}  # key must match ROLE_GUIDES above
+AC7_ROLE_BASELINE = {}  # key must match ROLE_GUIDES above. T414: c-infra is gone; both new guides keep T066's floor and strict `<`
 
 
 def baseline_loaded_chars(role: str) -> int:
@@ -490,7 +494,7 @@ def baseline_loaded_chars(role: str) -> int:
     # runs ~4% above the character count. Comparing bytes-before against chars-after made AC7
     # pass while the files were still untouched — a saving conjured entirely out of UTF-8.
     ref = AC7_ROLE_BASELINE.get(role, BASELINE_REF)
-    return len(read_at(ROLE_GUIDES[role], ref).decode("utf-8")) + len(
+    return len(read_at(PAST_PATH[role], ref).decode("utf-8")) + len(
         read_at(TEMPLATE, ref).decode("utf-8")
     )
 
@@ -517,18 +521,14 @@ def test_ac7_per_role_loaded_size_is_strictly_lower_than_baseline(role):
 # AC9 — role-specific content is not collateral damage.
 # --------------------------------------------------------------------------
 ROLE_SPECIFIC = {
-    "c-infra": ["## Environment Health Checklist", "## Output Format", "## Responsibilities"],
-    "backend": [
-        "## Scope boundaries (who owns what)",
-        "## Appendix — Advanced / distributed patterns (decision-gated)",
+    # T414: c-infra's health checklist and frontend's UX rule live in the implementation checklist
+    "implementer": [
+        "## Implementation checklist (apply what the task needs)",
+        "- [ ] Git worktree created at correct path",
+        "skills/ux-evaluate/SKILL.md",
         "## The three pillars (your gates)",
     ],
-    "frontend": [
-        "## Scope boundaries (who owns what)",
-        "## Appendix — Advanced UI patterns (decision-gated)",
-        "## The three pillars (your gates)",
-    ],
-    "qa": [
+    "reviewer": [
         "## The independence rule (why this role exists)",
         "## Scope boundaries (who owns what)",
         "## Evaluation checklist (apply what the task needs)",
@@ -544,9 +544,13 @@ def test_ac9_role_specific_sections_survive(role):
 
 
 def test_ac9_decision_gated_appendices_stay_below_the_body():
-    """An Appendix is decision-gated and must not be promoted into the always-loaded body."""
-    for role in ("backend", "frontend"):
+    """An Appendix is decision-gated and must not be promoted into the always-loaded body.
+    T414 cut the two appendices (cut list in tasks/TASK_REVIEW_T414.md): a guide may carry none,
+    but where one is, it keeps its gating sentence and stays last."""
+    for role in ROLE_GUIDES:
         text = read(ROLE_GUIDES[role])
+        if "## Appendix" not in text:
+            continue
         idx = text.index("## Appendix")
         assert "**not defaults.**" in text[idx:], f"{role}'s appendix lost its gating sentence"
         assert text[idx:].count("## ") == 1, f"{role} has content after the appendix"
@@ -696,9 +700,14 @@ def test_t069_ac7_ladder_is_absent_from_every_role_guide(role):
 def pair_chars(role: str, ref: str | None = None) -> int:
     if ref is None:
         return len(read(ROLE_GUIDES[role])) + len(read(TEMPLATE))
-    return len(read_at(ROLE_GUIDES[role], ref).decode("utf-8")) + len(
-        read_at(TEMPLATE, ref).decode("utf-8")
-    )
+    rel = ROLE_GUIDES[role] if ref == T414_BASELINE_REF else PAST_PATH[role]
+    return len(read_at(rel, ref).decode("utf-8")) + len(read_at(TEMPLATE, ref).decode("utf-8"))
+
+
+# Repointed again, T127 -> T414 (owner, upgrade 1): T414 cut the decision-gated appendix out of the
+# implementer guide (-842 chars against backend.md at T127), a deliberate cut, not a copied table.
+# `b76eb308` is T414's edit commit; the guard still catches a later copied table.
+T414_BASELINE_REF = "b76eb308"
 
 
 def test_t069_ac9_report_per_role_pair_size(capsys):
@@ -706,7 +715,7 @@ def test_t069_ac9_report_per_role_pair_size(capsys):
         print("\n  role      | before | after  | delta")
         print("  ----------|--------|--------|------")
         for role in sorted(ROLE_GUIDES):
-            before, after = pair_chars(role, T127_BASELINE_REF), pair_chars(role)
+            before, after = pair_chars(role, T414_BASELINE_REF), pair_chars(role)
             print(f"  {role:<10}| {before:>6,} | {after:>6,} | {after - before:+,}")
     # Reporting, with ONE assertion, and deliberately not `after <= before`: that would be a
     # scope guard committed as an invariant (T065 AC12) — correct today, and a blocker on the
@@ -723,7 +732,7 @@ def test_t069_ac9_report_per_role_pair_size(capsys):
     # Repointed again, T082 -> T127: the seventh Response Standard rule adds 110 chars to every pair
     # (backend +727 vs the 620-char budget), a legitimate one-line rule, not a copied table.
     for role in sorted(ROLE_GUIDES):
-        delta = pair_chars(role) - pair_chars(role, T127_BASELINE_REF)
+        delta = pair_chars(role) - pair_chars(role, T414_BASELINE_REF)
         assert abs(delta) < len(KARPATHY_TABLE), (
             f"{role}: pair moved {delta:+,} chars, which is a whole copy of the "
             f"{len(KARPATHY_TABLE):,}-char table. Either the removal from the template did not "

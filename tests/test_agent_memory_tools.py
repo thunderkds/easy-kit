@@ -20,13 +20,11 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 AGENTS_DIR = ROOT / "agents"
-BASE_AGENTS = ("common-infrastructure", "backend", "frontend", "qa")
+BASE_AGENTS = ("implementer", "reviewer")  # T414: four role guides became two
 MCP_TOOLS = ("mcp__easy-memory__memory_search", "mcp__easy-memory__memory_read")
 EXISTING_TOOLS = {
-    "common-infrastructure": ["Read", "Write", "Edit", "Bash", "Glob", "Grep"],
-    "backend": ["Read", "Write", "Edit", "Bash", "Glob", "Grep"],
-    "frontend": ["Read", "Write", "Edit", "Bash", "Glob", "Grep"],
-    "qa": ["Read", "Write", "Edit", "Grep", "Glob", "Bash"],
+    "implementer": ["Read", "Write", "Edit", "Bash", "Glob", "Grep"],
+    "reviewer": ["Read", "Write", "Edit", "Grep", "Glob", "Bash", "Skill"],
 }
 
 

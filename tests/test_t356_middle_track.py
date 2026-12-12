@@ -100,6 +100,25 @@ def test_ac5_middle_row_reads_as_extended():
     assert not re.compile(m.group(1), re.IGNORECASE).search(row)
 
 
+# T414 (owner allowed hook changes for T413-T415, 2026-12-12): the four role guides became
+# implementer and reviewer, so hooks and hook tests that named an old role follow the new names.
+# Every other hook or settings change still fails this test.
+OWNER_ALLOWED_HOOK_CHANGES = {
+    ".claude/hooks/post_agent_move_to_review.py",
+    ".claude/hooks/post_write_register_task.py",
+    ".claude/hooks/pre_bash_block_unsafe_merge.py",
+    ".claude/hooks/pre_tool_locked_oracle.py",
+    ".claude/hooks/tests/merge_gate_guard.py",
+    ".claude/hooks/tests/test_agent_guide_dedup.py",
+    ".claude/hooks/tests/test_canon_symlinks.py",
+    ".claude/hooks/tests/test_complexity_matrix_pointers.py",
+    ".claude/hooks/tests/test_locked_oracle.py",
+    ".claude/hooks/tests/test_memory_channel_and_budget.py",
+    ".claude/hooks/tests/test_t324_test_run_not_work.py",
+    ".claude/hooks/tests/test_vital_slice.py",
+}
+
+
 def test_ac6_no_hook_or_settings_change():
     base = subprocess.run(["git", "merge-base", "HEAD", "main"], cwd=ROOT,
                           capture_output=True, text=True)
@@ -109,4 +128,5 @@ def test_ac6_no_hook_or_settings_change():
         ["git", "diff", "--name-only", base.stdout.strip(), "--",
          ".claude/hooks", ".claude/settings.json", ".claude/settings.local.json"],
         cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    assert out.strip() == "", f"hook or settings files changed: {out}"
+    changed = set(out.split()) - OWNER_ALLOWED_HOOK_CHANGES
+    assert not changed, f"hook or settings files changed: {sorted(changed)}"

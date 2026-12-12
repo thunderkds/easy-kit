@@ -42,7 +42,7 @@ RAW = (ROOT / "AGENTS.md").read_bytes()
 # does not own. Measured on branch feat/t356-middle-track.
 # T133 round 4: lowered 22745 -> 22742 (-3 bytes): the ninth Response Standard line is reworded in place
 # (owner decision 2026-11-30, TASK_GUIDE_T133); the ratchet moves down.
-AGENTS_MD_BYTE_CAP = 22742
+AGENTS_MD_BYTE_CAP = 14689  # T414 (owner, upgrade 1): 22742 -> 14689, the cut file's exact size
 
 
 def _norm(t: str) -> str:

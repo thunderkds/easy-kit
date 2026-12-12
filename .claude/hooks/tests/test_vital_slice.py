@@ -41,12 +41,13 @@ ROOT = Path(__file__).resolve().parents[3]
 # The branch base — the last commit before T071 touched anything. Pinned, not `HEAD`.
 PRE_TASK_REF = "b69410c"
 
+# REPOINTED by T414 (owner, upgrade 1): four role guides became two. A read at a pre-T414 ref uses
+# PAST_PATH, the guide each new one was built from.
 ROLE_GUIDES = {
-    "backend": "agents/backend.md",
-    "frontend": "agents/frontend.md",
-    "c-infra": "agents/common-infrastructure.md",
-    "qa": "agents/qa.md",
+    "implementer": "agents/implementer.md",
+    "reviewer": "agents/reviewer.md",
 }
+PAST_PATH = {"implementer": "agents/backend.md", "reviewer": "agents/qa.md"}
 TASK_GUIDE_TEMPLATE = "templates/TASK_GUIDE_template.md"
 SECTION_HEADING = "## Simplicity First (your defining constraint)"
 
@@ -55,11 +56,9 @@ SECTION_HEADING = "## Simplicity First (your defining constraint)"
 # so this is a ceiling with slack, never an equality, and it is expected to be retired or
 # repointed after review.
 LINE_CAPS = {
-    "agents/backend.md": 145,
-    "agents/frontend.md": 142,
-    "agents/common-infrastructure.md": 137,
-    "agents/qa.md": 129,
-    "AGENTS.md": 196,  # T169 scope extension: slimmed 218 -> 186 (user: <=200); cap ratchets down to the new count. T173: the doctrine moved to AGENTS.md (186 + opening line + non-Claude CLI section = 196)
+    "agents/implementer.md": 145,  # T414: from backend.md's cap; the guide is 126 lines
+    "agents/reviewer.md": 129,  # T414: from qa.md's cap
+    "AGENTS.md": 70,  # T414 (owner: "from 196 lines to about 60"): ratcheted 196 -> 70  # T169 scope extension: slimmed 218 -> 186 (user: <=200); cap ratchets down to the new count. T173: the doctrine moved to AGENTS.md (186 + opening line + non-Claude CLI section = 196)
     TASK_GUIDE_TEMPLATE: 205,  # T245: +8 lines for the UX Acceptance Criteria block (197 before)
 }
 
@@ -90,7 +89,7 @@ def added_section(role: str) -> str:
     T069/T066 already made role-specific.
     """
     now = section(read(ROLE_GUIDES[role]), SECTION_HEADING)
-    before = section(read_at(ROLE_GUIDES[role], PRE_TASK_REF).decode("utf-8"), SECTION_HEADING)
+    before = section(read_at(PAST_PATH[role], PRE_TASK_REF).decode("utf-8"), SECTION_HEADING)
     if before and now.startswith(before.rstrip() ) is False and before.strip() in now:
         return now.replace(before.strip(), "")
     return now if not before else now.replace(before.strip(), "")
@@ -246,7 +245,9 @@ def test_ac6_the_pinned_simplicity_row_still_matches_every_role_guide(role):
 # "has anything since edited this script?", just dated from the relocation instead of from T071.
 # REPOINTED by T183 (`8f8cc47` -> `05a23df`, T183's edit commit) for the same reason: the script's
 # TEMPLATE path follows the template from agents/ to templates/. Only that path string changed. User-approved 2026-10-27.
-AGENT_TEMPLATE_SCRIPT_REF = "05a23df"
+# REPOINTED by T414 (`05a23df` -> `b76eb308`, T414's edit commit): the script's role-guide list follows the
+# four guides to the two new ones. Only those names changed; the script still passes.
+AGENT_TEMPLATE_SCRIPT_REF = "b76eb308"
 
 
 def test_ac7_agent_template_script_is_unmodified_and_still_passes():

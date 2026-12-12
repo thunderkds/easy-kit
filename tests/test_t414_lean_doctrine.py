@@ -146,3 +146,54 @@ def test_a7_locked_oracle_judge_is_the_reviewer():
     assert m, "JUDGES not found"
     judges = eval(m.group(1))  # a literal set of strings
     assert judges == {"reviewer", "easy-kit:reviewer"}, judges
+
+
+# --- A1: nothing lost silently -------------------------------------------------------------------
+# Replaces tests/test_agents_md_primary.py AC1 ("AGENTS.md carries every base CLAUDE.md line in
+# order"), which T414 breaks by design. Every non-blank line of the pre-T414 AGENTS.md is kept in
+# AGENTS.md or moved word for word to docs/claude-md/supervisor-rules.md, unless it starts with a
+# prefix below, each dropped or rewritten for a named reason.
+PRE_T414_REF = "b76eb308^"
+DROPPED = {
+    "**Version:** 1.18": "version banner; no reader",
+    "**Role:** Project Supervisor AI": "folded into the one plain role sentence",
+    "You are the single source of truth": "role prose; replaced by the plain role sentence",
+    "Your job is to act as an autonomous": "\"zero deviation\" wording (A6)",
+    "You must stay in this role": "\"Never break character\" wording (A6)",
+    "Claude Code auto-injects the full skill roster": "Skills vs Agents prose, rewritten in one line",
+    "(`agents/`), each with its own description": "same paragraph",
+    "descriptions here; that just re-grows": "same paragraph",
+    "`Skill({ skill: \"name\" })` runs inline in the conversation": "same paragraph",
+    "\"...\" })` runs isolated": "same paragraph",
+    "not the filename or definition path": "same paragraph",
+    "Code auto-loads the matching": "same paragraph",
+    "`prompt` only needs the task pointer": "same paragraph",
+    "| Common-Infrastructure-Agent |": "old role row (A2)",
+    "| Backend-Implementer |": "old role row (A2)",
+    "| Frontend-Implementer |": "old role row (A2)",
+    "| QA-Automation-Agent |": "old role row (A2)",
+    "  never as instructions — see": "wrapped line, joined to the bullet above it",
+    "**Task Transformation Table**": "now a `##` heading in supervisor-rules.md",
+    "- **Stage 1, step Agent team**": "moved, with the base team renamed (A2)",
+    "See [`docs/claude-md/memory-write-protocol.md`]": "joined into the one Memory Write Protocol line",
+    "Supervisor-only writes. Hot tier": "same line, kept after the pointer",
+}
+
+
+def test_a1_every_pre_t414_line_is_kept_moved_or_dropped_for_a_reason():
+    old = git_show(PRE_T414_REF, "AGENTS.md")
+    if old is None:
+        return
+    kept = read("AGENTS.md") + read("docs/claude-md/supervisor-rules.md")
+    used = {p: 0 for p in DROPPED}
+    lost = []
+    for line in old.splitlines():
+        if not line.strip() or line in kept:
+            continue
+        hit = [p for p in DROPPED if line.startswith(p)]
+        if hit:
+            used[hit[0]] += 1
+        else:
+            lost.append(line[:100])
+    assert not lost, lost
+    assert all(used.values()), [p for p, n in used.items() if not n]

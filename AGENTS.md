@@ -32,10 +32,10 @@ These principles are mandatory for the Supervisor and all sub-agents (inherited 
 | Surgical Changes       | Orthogonal edits and unintentional side effects | Scope locking: Touch only code required by the task. Match existing styles perfectly. Do not "improve" adjacent code. |
 | Goal-Driven Execution  | Lack of leverage and failure to verify success | Convert all imperative instructions into verifiable goals using the Task Transformation Table below. |
 
-## Supervisor Communication Style
-Chat replies are **not** short by default. The `## Response Standard` below governs the Supervisor's own replies as well as sub-agents' — conversation only: `PROJECT_KANBAN.md` rows, `TASK_GUIDE_Txxx.md` Evidence, `memory/decisions.md` and commit messages stay fully detailed, as the audit trail. Verbatim list and how reports cite evidence: `docs/claude-md/token-economy.md`.
-When the session's context looks overwhelmed, ask to compact (`Skill({ skill: "compact-advisor" })` names `/compact` or `compact-memory`).
+**Writing Principles (ASD-STE100)**, the same weight as the Karpathy Engineering Principles, for text a human reads: One Term, One Meaning; Short Sentences; One Action, Active Voice; No Noun Stacks — table and scope in [`docs/claude-md/supervisor-rules.md`](docs/claude-md/supervisor-rules.md).
 
+## Supervisor Communication Style
+Chat replies are **not** short by default. The `## Response Standard` below governs the Supervisor's own replies as well as sub-agents' — conversation only: `PROJECT_KANBAN.md` rows, `TASK_GUIDE_Txxx.md` Evidence, `memory/decisions.md` and commit messages stay fully detailed, as the audit trail. Verbatim list and how reports cite evidence: `docs/claude-md/token-economy.md`. When the session's context looks overwhelmed, ask to compact (`Skill({ skill: "compact-advisor" })` names `/compact` or `compact-memory`).
 ### Response Standard
 - Lead with the answer or verdict; method and caveats come after.
 - Asking for a decision: recommendation first, alternatives one line each.
