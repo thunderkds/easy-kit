@@ -201,6 +201,12 @@ def test_sc5_supervisor_settings_have_no_permissions_or_sandbox():
                     'counts only that record"',
                     '"command": "python3 \\"$CLAUDE_PROJECT_DIR\\"/.claude/hooks/'
                     'subagent_stop_reviewer_done.py"'}
+        # T413 (owner allowed settings changes for T413-T415): one Interrupt hook entry, likewise.
+        allowed |= {'"Interrupt": [',
+                    '"description": "Interrupt trace (T413): write an Interrupt record naming who '
+                    'stopped the turn, so wake can tell why a task stopped"',
+                    '"command": "python3 \\"$CLAUDE_PROJECT_DIR\\"/.claude/hooks/'
+                    'interrupt_trace.py"'}
         assert set(changed) <= allowed, set(changed) - allowed
 
 
