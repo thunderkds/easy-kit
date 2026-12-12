@@ -114,6 +114,7 @@ OWNER_ALLOWED_HOOK_CHANGES = {
     ".claude/hooks/tests/test_complexity_matrix_pointers.py",
     ".claude/hooks/tests/test_locked_oracle.py",
     ".claude/hooks/tests/test_memory_channel_and_budget.py",
+    ".claude/hooks/tests/test_merge_gate_guard.py",
     ".claude/hooks/tests/test_t324_test_run_not_work.py",
     ".claude/hooks/tests/test_vital_slice.py",
 }
