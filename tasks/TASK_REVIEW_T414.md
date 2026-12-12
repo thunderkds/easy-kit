@@ -57,6 +57,7 @@ Checks: in progress — BEFORE captured; measurements and tests follow
 Memory: pass pending — runs after the review verdict
 Not done: merge (admin: after the auto verify pass); auto verify: not started
 Paused: auto-mode check failed — extended track, but the trace has no `code-review` Skill call (Stage 4 runs in auto mode); Risk Medium, but the trace has no `security-review` Skill call [report b1689e8f4ae8]
+Paused: auto-mode check failed — Risk Medium, but the trace has no `security-review` Skill call [report 2d745ffa1268]
 
 ## Evidence
 
@@ -111,3 +112,82 @@ Spawn floor BEFORE, 2026-12-12T15:02Z: a do-nothing `common-infrastructure` spaw
 
 **WITNESS**: [who ran it and when — derived from `memory/event-trace/Txxx.jsonl`, never the
 implementing agent alone]
+
+---
+
+## Review
+
+Reviewer: T414, fresh context, on commit `fb613883507e9709c4dc64b9e420fd1033c2362d`, diff `main...fb613883` (52 files). Skills run: `code-review`, `security-review`. No code edited.
+
+Lane check (warn only): `lane: C2, 51 files, 1600 lines, EXCEEDS (files 51 > 14; lines 1600 > 500); unpredicted: PROJECT_SPEC.md, agents/common-infrastructure.md, agents/frontend.md, scripts/test-agent-template.sh, site/docs.html, site/index.html, … 20 test files` — the task may be under-labelled (C3); raised to the Supervisor.
+
+Commands run (worktree `../wt-T414`):
+- `python3 -m pytest -q -p no:cacheprovider tests/test_t414_lean_doctrine.py` → `10 passed in 0.05s`
+- the 24 edited non-site test files (locked oracle, t324, dedup, vital slice, t356, agents_md_primary, …) → `665 passed, 1 skipped in 24.50s`
+- `tests/test_site_content.py tests/test_site_story.py tests/test_site_visual_first.py tests/test_kit_explorer_data.py` → `2 failed, 243 passed`
+- `python3 scripts/gen_kit_explorer.py --check` → `stale: agent reviewer changed: tools`, exit 1
+- `sh scripts/validate.sh` → `validate.sh: PASS`; `sh scripts/test-agent-template.sh` → `all checks passed`
+- `git diff --quiet main HEAD -- hooks/hooks.json plugin/hooks/hooks.json .claude/settings.json` → identical, all three
+
+### Acceptance Criteria
+
+| AC | Result | Basis |
+|----|--------|-------|
+| A1 | met | `AGENTS.md` is 70 lines; Tracks paragraph and the six gates are word for word as on `main` (tests pass); pointers to `tracks.md`, `pipeline-stages.md`, `stage0-define.md`; `**Stage index**` line kept and parsed by `scripts/gen_kit_explorer.py` |
+| A2 | not met | roster is exactly `implementer`, `reviewer` (`agents/`; `.claude/agents` and `plugin/agents` are symlinks to it). Old role names remain in live doctrine: findings 3 and 4 |
+| A3 | no evidence | no kit-arms AFTER (or BEFORE) score is recorded on the branch; `Checks:` still reads "in progress" |
+| A4 | met (recorded, not re-run) | decision 6: `implementer` 14,427, `reviewer` 14,400 tokens, both < 25k |
+| A5 | no evidence | no record of the 5 repeated extended-track prompts |
+| A6 | met | repo-wide grep for "never break character" / "zero deviation" outside history: only the T414 test itself |
+| A7 | met | the three hook config files are byte-identical to `main`; locked-oracle judge is `{"reviewer", "easy-kit:reviewer"}`; `qa-expert`, `easy-kit:qa-expert`, `implementer` are denied (`test_locked_oracle.py`, passes); the merge gate diff is one hint string |
+| A8 | no evidence | no R1–R10 result recorded; and 2 tests fail at this commit (finding 1) |
+
+### P0 — Must Fix
+None.
+
+### P1 — Should Fix
+
+| # | File:line | Finding | Conf. | Action |
+|---|-----------|---------|-------|--------|
+| 1 | `site/docs.html` (kit-explorer data block); `tests/test_kit_explorer_data.py:124` | Two tests fail at `fb613883`: `test_check_passes_silently_on_the_repo`, `test_check_never_writes` — `stale: agent reviewer changed: tools`. Commit `fb613883` changed `agents/reviewer.md:4` (tools) and did not regenerate the block. | 100 | run `python3 scripts/gen_kit_explorer.py`, commit `site/docs.html`, re-run the file |
+| 2 | `tasks/TASK_REVIEW_T414.md:56,108-112` and the Evidence table | A3, A5 and A8 have no recorded result; AFTER, DELTA, WITNESS and every Evidence row are blank. The guide makes "kit-arms replay scores the same" a requirement of the owner. | 100 | run and paste: the replay BEFORE/AFTER under the rule of decision 4, the 5-prompt A5 run, R1–R10 |
+| 3 | `docs/claude-md/pipeline-stages.md:295` | A2: live doctrine still names an old role: "coordinate with QA-Automation-Agent". `tests/test_t414_lean_doctrine.py` does not catch it (it matches only the four `subagent_type` strings). | 100 | rename to the reviewer |
+| 4 | `skills/craft-agent/SKILL.md:39,40,41` | A2: a live skill tells the agent to match "the shape of `backend.md`/`frontend.md`/`qa.md`" and to copy the Karpathy table "VERBATIM from `backend.md`". Those files no longer exist; the same file was edited in this diff and these lines were missed. | 100 | point at `implementer.md` / `reviewer.md` |
+
+### P2 — Recommended
+
+| # | File:line | Finding | Conf. | Action |
+|---|-----------|---------|-------|--------|
+| 5 | `RUNBOOK.md:87` | Stale: the runbook command `grep -c '^| \*\*C[0-3]' .claude/agents/backend.md  # must print 4` now fails (file gone). | 100 | use `implementer.md` |
+| 6 | `packs/ai-agent/PACK.md:19,32`, `packs/api/PACK.md:10,19,32`, `packs/data/PACK.md:10,19,32`, `packs/devops/PACK.md:19,32`, `packs/mobile/PACK.md:10,18,31`, `packs/*/agents/*.md` (ai-engineer:37, api-designer:37, data-engineer:37, devops-engineer:39, mobile-developer:38) | Shipped packs still name "Core `backend-developer`", "`frontend-developer`", "Common-Infrastructure owns". The guide puts pack agents out of scope, but these lines now point at roles that do not exist (`templates/PACK_template.md` was renamed, the packs were not). | 100 | rename here, or a follow-up ticket named in the report |
+| 7 | `tasks/TASK_REVIEW_T414.md` § Auto decisions; `.claude/hooks/tests/test_agent_guide_dedup.py` (`test_ac9_decision_gated_appendices_stay_below_the_body` docstring) | The cut list is not recorded. The guide (`## Approach`) and the dedup test both cite "cut list in tasks/TASK_REVIEW_T414.md"; the file has none. So the review cannot check the per-rule mark "a hook enforces it / prose only" for what left `AGENTS.md` (for example the Permanent Rules "security-review is mandatory for Medium/High risk" and "`migration-safety` is mandatory for a DB change", now read on demand in `docs/claude-md/supervisor-rules.md`), nor the sections cut from the role guides (backend/frontend appendices and Scope boundaries; c-infra Responsibilities, Constraints, Output Format) whose `ROLE_SPECIFIC` guards were retired with them. | 100 | write the cut list, one line per rule/section with its mark |
+| 8 | `tests/test_t414_lean_doctrine.py:27,52,62,184` | The replacement for the skipped `tests/test_agents_md_primary.py` AC1 is weaker in two ways. (a) It fails open: `git_show` returns `None` and the test returns when `b76eb308^` is absent (squash merge, shallow clone); the original used `check=True` and failed closed. (b) `test_a1_gate_text_is_unchanged_from_main` and `test_a1_tracks_paragraph_is_unchanged_from_main` compare against `main`, so after the merge they compare the file with itself. Content carry itself is sound today: I re-checked with exact-line matching; only wrapped lines that were joined, and `---`, pass by substring. | 100 | pin both to `PRE_T414_REF`; fail (or `pytest.skip` with a reason) when the ref is missing |
+| 9 | `tests/test_t356_middle_track.py:103-119,131` | The ac6 allowlist is by file name and has no end: after the merge any later branch may change those 12 hook files (among them `pre_tool_locked_oracle.py` and `pre_bash_block_unsafe_merge.py`) and this guard stays green. The other repoints are task-scoped; this one is not. | 75 | scope it to commits whose subject names T414 (the `merge_gate_guard` pattern) |
+| 10 | `tests/test_t414_lean_doctrine.py:16,82-83,108` | A2 test gaps that let findings 3–6 through: it matches only the four `subagent_type` strings (not `backend.md`/`frontend.md`/`qa.md`, nor the display names `QA-Automation-Agent`, `Common-Infrastructure`, `Backend-Implementer`, `Frontend-Implementer`); `packs/` is not walked; any line holding the word "history" is exempt. | 100 | add the names and `packs/` |
+
+### P3 — Optional
+
+| # | File:line | Finding | Conf. | Action |
+|---|-----------|---------|-------|--------|
+| 11 | `AGENTS.md:14,33`; `docs/claude-md/supervisor-rules.md` (Stage 0 bullet, Naming note) | Word-for-word moves left direction words that now point nowhere: "see Self-monitoring rule above" (it moved out), "the Task Transformation Table below" (it moved out), "the section above", "scoping below". | 100 | name the doc instead |
+| 12 | `.claude/settings.json:87` | The locked-oracle hook entry's `description` still says "other than qa-expert". The file is "must not touch" (A7), so this needs the owner's word. | 100 | owner decides |
+| 13 | `.claude/hooks/tests/test_vital_slice.py` `LINE_CAPS` | `agents/implementer.md` cap 145 for a 126-line file: 19 lines of slack where the old caps sat near the count. | 75 | ratchet to about 128 |
+| 14 | `.claude/hooks/tests/test_locked_oracle.py` (`test_ac2_qa_expert_is_allowed`); `site/theme.css:375`; `tests/test_t414_lean_doctrine.py:147` | Stale test name; comment "the four roles"; `eval` on the captured `JUDGES` literal where `ast.literal_eval` does the same. | 100 | tidy |
+
+### Needs validation
+None.
+
+### The four judged points
+
+- **No check weakened.** Kept at equal strength: the locked-oracle tests (new judge allowed, old judge names now in the denied list, odd-case names repointed); `test_t324` ac3 (byte-identical, else `merge_gate_guard.unauthorised_gate_commits` must be empty, which also fails on an uncommitted change — the rule two other tests already apply); `merge_gate_guard` T414 entry (the gate diff is one hint string, `qa-expert` → `reviewer`); the AGENTS.md byte pin (claim verified: `ea6ed03e` and `main` differ by 3 lines, so the pin was red on `main`; `HEAD` equals `aca156fa`); the moved-rule tests repointed to `docs/claude-md/supervisor-rules.md` (same assertions). Weakened: findings 8 and 9; guards retired without the cut list they cite: finding 7.
+- **Judge rename.** `JUDGES = {"reviewer", "easy-kit:reviewer"}`; no other logic changed; no pack ships an agent named `reviewer` or `implementer`.
+- **Run-time readers of `AGENTS.md`.** `scripts/gen_kit_explorer.py` reads the `**Stage index**` line (parses; stale only for finding 1); `scripts/validate.sh` passes; `scripts/smoke-install.sh` greps "Project Supervisor" (present, lines 1 and 3); `scripts/plugin_init.py` and `skills/dotfiles/scripts/dotfiles.py` need only the file. `plugin/docs/claude-md` is a symlink, so `supervisor-rules.md` ships.
+- **A7.** Met (above).
+
+### security-review (Risk Medium)
+
+No finding at confidence ≥ 8. Scope: the T414 diff. The only change on a trust boundary is the judge rename in `.claude/hooks/pre_tool_locked_oracle.py:52`; it fails closed for the old names (an install that still has a `qa-expert` agent is denied, not allowed). `post_write_register_task.py:66` changes a default label only. The untrusted-content rule stays in `AGENTS.md:61`. No new subprocess, path or input handling outside tests.
+
+Counts: P0 0, P1 4, P2 6, P3 4. No fix applied (review only).
+
+Verdict: FAIL
