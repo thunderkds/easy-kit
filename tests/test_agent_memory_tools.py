@@ -24,7 +24,7 @@ BASE_AGENTS = ("implementer", "reviewer")  # T414: four role guides became two
 MCP_TOOLS = ("mcp__easy-memory__memory_search", "mcp__easy-memory__memory_read")
 EXISTING_TOOLS = {
     "implementer": ["Read", "Write", "Edit", "Bash", "Glob", "Grep"],
-    "reviewer": ["Read", "Write", "Edit", "Grep", "Glob", "Bash", "Skill"],
+    "reviewer": ["Read", "Write", "Edit", "Grep", "Glob", "Bash"],
 }
 
 

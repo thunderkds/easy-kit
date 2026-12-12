@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: "Use when a task needs independent verification — the Stage 4 fresh-context review of a finished task (`Reviewer: <ID>`), checking its Acceptance Criteria with evidence, a regression check before merge, or a locked acceptance oracle. The Pillar 3 oracle: works in a context separate from whoever implemented it."
-tools: Read, Write, Edit, Grep, Glob, Bash, Skill, mcp__easy-memory__memory_search, mcp__easy-memory__memory_read
+tools: Read, Write, Edit, Grep, Glob, Bash, mcp__easy-memory__memory_search, mcp__easy-memory__memory_read
 model: sonnet
 color: green
 ---
