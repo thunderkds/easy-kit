@@ -1,6 +1,6 @@
 ---
 name: craft-agent
-description: Use when a project's requirement implies a sub-agent role the base team (Common-Infrastructure, Backend, Frontend, QA) doesn't cover — e.g. "we need a mobile/data/ML agent". Reads PROJECT_SPEC.md/PRD.md once and drafts the whole supplemental roster in one call. Also user-invokable as /craft-agent at any time. Optional and supplemental — the base team is always the Stage 1 Agent team default, never gated by this skill.
+description: Use when a project's requirement implies a sub-agent role the base team (implementer, reviewer) doesn't cover — e.g. "we need a mobile/data/ML agent". Reads PROJECT_SPEC.md/PRD.md once and drafts the whole supplemental roster in one call. Also user-invokable as /craft-agent at any time. Optional and supplemental — the base team is always the Stage 1 Agent team default, never gated by this skill.
 ---
 
 ## Role: Supplemental Agent Drafter
@@ -22,7 +22,7 @@ Require `PROJECT_SPEC.md` (or `PRD.md`) to exist and be locked. If missing or no
 
 #### 2. Enumerate supplemental roles
 
-Cross-check the requirement against the base team (Common-Infrastructure-Agent, Backend-Implementer, Frontend-Implementer, QA-Automation-Agent) and every existing `agents/*.md` filename:
+Cross-check the requirement against the base team (`implementer`, `reviewer`) and every existing `agents/*.md` filename:
 - If a role is already covered by the base team or an existing agent file, reuse that name — do not draft a near-duplicate.
 - If a drafted name collides with an existing filename for a genuinely different role, flag the collision explicitly (never silently overwrite).
 - If the requirement only needs base-team roles, report "no supplemental role needed" and stop — do not force a draft. The Supervisor then asks nothing in the Agent team step of Stage 1 and goes on with the base team; it asks the user to approve the team only when this skill proposes a role. Under `[admin]`, it does not ask: it decides by `docs/claude-md/tracks.md` row 11.
@@ -33,7 +33,7 @@ Cross-check the requirement against the base team (Common-Infrastructure-Agent, 
 For every genuinely uncovered role, draft:
 - Name (kebab-case) and `subagent_type`
 - `description` — one line (never a `|`/`>` block) that says *when* to delegate: start with "Use when" or "Use for" and name at least two concrete trigger scenarios from this pipeline (e.g. "a TASK_GUIDE assigns mobile app work — e.g. a new screen or a native API integration"), then the role's scope facts. Never write "proactively": agents are spawned only by the Supervisor through `craft-spawn-prompt` with a TASK_GUIDE
-- `color` — one of `red, blue, green, yellow, purple, orange, pink, cyan`, distinct from the base team's (`orange` common-infrastructure, `blue` backend-developer, `purple` frontend-developer, `green` qa-expert) where a free colour remains
+- `color` — one of `red, blue, green, yellow, purple, orange, pink, cyan`, distinct from the base team's (`blue` implementer, `green` reviewer) where a free colour remains
 - Role and responsibilities (one paragraph, single job)
 - Required skills / expertise
 - Specific rules — role overrides; state "Inherits from `templates/general-agent-template.md`" explicitly, matching the shape of `backend.md`/`frontend.md`/`qa.md`

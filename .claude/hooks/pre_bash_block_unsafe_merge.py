@@ -3103,7 +3103,7 @@ REVIEW_FREE_FILES = ("PROJECT_KANBAN.md", MINIMAL_LOG_REL)
 UNRESOLVED_MERGE = re.compile(GIT_VERB_PREFIX + r"merge(?=\s|$)")
 REVIEW_REMEDY = (
     "{tid} (extended track) has no fresh reviewer record for {branch} at {tip}: spawn "
-    "`Agent({{ subagent_type: \"qa-expert\", description: \"Reviewer: {tid}\", prompt: "
+    "`Agent({{ subagent_type: \"reviewer\", description: \"Reviewer: {tid}\", prompt: "
     "\"{prefix}\\nTask ID: {tid}\\nCommit: {tip}\\n…\" }})` on that commit (it may run in the "
     "background), with this session's active-task state set to {tid}; the `SubagentStop` hook "
     "writes the `ReviewerDone` record when the reviewer ends (docs/claude-md/pipeline-stages.md, "

@@ -104,7 +104,8 @@ def test_a2_old_role_names_are_gone_from_live_doctrine():
         except (UnicodeDecodeError, IsADirectoryError):
             continue
         for i, line in enumerate(text.splitlines(), 1):
-            if pattern.search(line) and "history" not in line.lower():
+            # a task-table row (`| T001 | ... |`) is history: it names the agent that did that task
+            if pattern.search(line) and "history" not in line.lower() and not re.match(r"^\| T\d+ \|", line):
                 hits.append(f"{rel}:{i}")
     assert not hits, hits[:30]
 
