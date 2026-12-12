@@ -57,25 +57,27 @@ Mode: auto
 8. B5 needs no code change: no Stop hook reads `last_assistant_message` — FACT: `tests/test_t413_cc_upkeep.py` `test_stop_hooks_do_not_read_last_assistant_message` passed before any code (red run)
 9. B3 run through `tmux` in the trusted worktree; the scratch copy's folder-trust prompt was not answered for the owner — SAFER OPTION: a security prompt is the owner's ⚠ decided for you — please review
 10. Reviewer spawn is `general-purpose` on Fable, not `qa-expert` — FACT: memory `worktree-session-cannot-admin-merge` "use general-purpose, because qa-expert has no Skill tool"; Fable per the owner's request "Use Fable (model claude-fable-5-2) for the analysis work in these tickets"
-Checks: tests `python3 -m pytest -q tests .claude/hooks/tests` — baseline 2 failed, 9746 passed (both fail on `main`); regression R1-R8 pass (`/tmp/claude-1000/s/257802561314/scratchpad/t413-regression.txt`); real run B3: Esc in an interactive session wrote `Interrupt user stop terminal`; B4: `stop_reasons.py` from the main checkout printed `T413 stopped by user (stop) at 2026-12-12T14:20:48.422326+00:00` (auto-checked, not /verify)
-Memory: pass pending — runs after the review verdict
-Not done: merge (admin: after the auto verify pass); auto verify: not started
+11. T356's no-hook-change pin keeps running on every branch, with the two owner-allowed files named, after round 1 found that limiting it to T356's branch weakened it — RULE: owner, "No check may be removed or weakened" (tasks/TASK_GUIDE_T413.md § Requirement)
+12. Round 2's F3 at P3 accepted: R1-R10 are now in the Evidence row `Full smoke suite still green`, R9 closes with this ticket's merge and Done — RULE: `docs/claude-md/pipeline-stages.md` § Stage 4 (PASS means no P0-P2 open)
+Checks: tests `python3 -m pytest -q tests .claude/hooks/tests` at `92bfcaa5` — 9779 passed, 2 failed that fail on `main` too (1 more came from an edit during the run, passes alone); regression R1-R8 pass (`t413-regression2.txt`); reviews Reviewer: T413 round 1 FAIL, round 2 PASS at `92bfcaa5` (code-review, security-review); real run B3 Esc wrote `Interrupt user stop terminal`, B4 printed `T413 stopped by user (stop) at 2026-12-12T14:20:48.422326+00:00` (auto-checked, not /verify)
+Memory: memory/decisions.md — "2026-12-12 — T413: an `Interrupt` hook records who stopped a turn; `wake` shows it"; the `memory/MEMORY.md` index line is added on `main` after the merge (a MEMORY.md change after the reviewed commit voids the review for the gate)
+Not done: merge (admin: after the auto verify pass); auto verify: running (T182)
 Paused: auto-mode check failed — Risk Medium: decision 2 (`FACT`) is a choice — its FACT has no Citation (`path:line "quoted text"`) — so it must be `DEBATED` with exactly 2 Advocates named; Risk Medium: decision 5 (`FACT`) is a choice — its FACT has no Citation (`path:line "quoted text"`) — so it must be `DEBATED` with exactly 2 Advocates named; Risk Medium: decision 7 (`FACT`) is a choice — its FACT has no Citation (`path:line "quoted text"`) — so it must be `DEBATED` with exactly 2 Advocates named; Risk Medium: decision 8 (`FACT`) is a choice — its FACT has no Citation (`path:line "quoted text"`) — so it must be `DEBATED` with exactly 2 Advocates named; Risk Medium: decision 9 (`SAFER OPTION`) is a choice — it is flagged ⚠ — so it must be `DEBATED` with exactly 2 Advocates named; Risk Medium: decision 10 (`FACT`) is a choice — its FACT has no Citation (`path:line "quoted text"`) — so it must be `DEBATED` with exactly 2 Advocates named; extended track, but the trace has no `code-review` Skill call (Stage 4 runs in auto mode); Risk Medium, but the trace has no `security-review` Skill call [report a0de8efbaf5b]
 
 ## Evidence
 
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
-| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☐ pass / ☐ fail | [test file path(s) — required before Done] |
-| Verification command run | ☐ pass / ☐ fail | [paste actual output] |
-| Negative cases hold | ☐ pass / ☐ fail | [paste the red run against the prior content, or the mutation diff (`git diff --stat`, non-empty) before each verdict] |
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_t413_cc_upkeep.py` (31 tests: AC 3-7, B3 record shape and chain, B4 worktree lookup, B5 three `last_assistant_message` shapes); `tests/test_t356_middle_track.py` `test_ac6` with the named allowlist (mutation: an unlisted hook change fails it: `AssertionError: hook or settings files changed: ['.claude/hooks/stop_review_reminder.py']`) |
+| Verification command run | ☑ pass | `python3 -m pytest -q -p no:cacheprovider tests/test_t413_cc_upkeep.py` → `31 passed` at `92bfcaa5`; reviewer round 2 ran it with three pin files: `204 passed in 1.97s` |
+| Negative cases hold | ☑ pass | Red run before the code: `20 failed, 7 passed in 0.71s` (the 7 were the B5 Stop hook checks and the old-entries check, which hold on `main`); unknown/missing `source` → `stopped_by: "unknown"`, bad stdin writes nothing, outside a kit project writes nothing (tests pass) |
 | verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
-| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☐ pass / ☐ fail | [what was reviewed vs. skipped, and why] |
-| Full smoke suite still green (no regression) | ☐ pass / ☐ fail | |
-| **Companion score (easy-verifier)** | ☐ pass / ☐ fail / ☐ N/A | [`overall` and `change_risk` as the tool returned them, the scope, the ref, and the absolute path of the verifier report after a literal `report:` label — e.g. "overall 86 (>= 80), change_risk pass, scope changes, ref `main...HEAD`, report: `/home/me/.easy-verifier-reports/kit/score_changes_20261028T0530Z.html`". The gate reads the path that follows `report:` and nothing else, so with no label, or a path that is absent, the row is unscored — write ☑ N/A instead. ☑ N/A with a reason when neither companion tool was run: the merge gate blocks on ☑ fail only, never on an absent or N/A row] |
-| **UI: Visual regression (diff or verdict pasted)** | ☐ pass / ☐ fail / ☐ N/A | [screenshot path or LLM verdict — required for UI tasks, Hard-Stop Gate 6] |
-| **UI: Design-system compliance (tokens/colors/typography verified)** | ☐ pass / ☐ fail / ☐ N/A | [method used + output] |
-| **UI: Responsiveness at target viewports** | ☐ pass / ☐ fail / ☐ N/A | [viewports tested, any overflow findings] |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | Reviewer: T413 (Fable `claude-fable-5-2`, general-purpose): round 1 FAIL at `b809efe5` (3 P2: suite pin, weakened pin in the follow-up, R1-R10 evidence), round 2 PASS at `92bfcaa5` (0 P0-P2); `code-review` + `security-review` (method applied by hand to `main...92bfcaa5`: no finding) |
+| Full smoke suite still green (no regression) | ☑ pass | R10 at `92bfcaa5` on Claude Code 2.1.346: `3 failed, 9779 passed, 7 skipped, 850 subtests passed in 629.32s`; 2 fail the same on `main` at `ac4985e2` (`test_agent_guide_dedup` AGENTS.md baseline, `test_find_kanban_section_on_real_current_board`; baseline run `2 failed, 9746 passed`); the 3rd (`test_memory_usage_report.py::test_script_does_not_touch_the_real_repository`) came from the Supervisor editing `memory/decisions.md` during the run: alone `9 passed`, with and without the edit. Regression set: R1 `57 passed`, R2 `46 passed`, R3 `42 passed`, R4 `32 passed, 25 subtests`, R5 `28 passed`, R6 `17 passed` + `verify_trace.py T413` `INTACT` in both checkouts, R7 `253 passed` + B2 live run, R8 `207 passed`, R9 this ticket end to end (guide, reviewer, verify, merge, Done), R10 the suite above |
+| **Companion score (easy-verifier)** | ☑ N/A | not run: optional, no companion score asked for this ticket |
+| **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | no UI: hooks, a wake script and docs only |
+| **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | no UI: hooks, a wake script and docs only |
+| **UI: Responsiveness at target viewports** | ☑ N/A | no UI: hooks, a wake script and docs only |
 
 ---
 
@@ -100,11 +102,11 @@ $ claude --version
 2.1.346 (Claude Code)
 ```
 
-**AFTER**: [same command, post-change] OR [verbatim excerpt of the new content]
+**AFTER**: B3 live, 2026-12-12T14:20:48Z: an interactive session in `../wt-T413` (Claude Code 2.1.346, through `tmux`), Esc during `sleep 30`; the trace's last record: `2026-12-12T14:20:48 Interrupt user stop terminal True` (hash present). B4, from the main checkout at 2026-12-12T14:21:51Z: `python3 ../wt-T413/skills/wake/scripts/stop_reasons.py` → `T413 stopped by user (stop) at 2026-12-12T14:20:48.422326+00:00`. `grep -c Interrupt hooks/hooks.json .claude/settings.json` → 1 and 1.
 
-**DELTA**: [one sentence — what a user can now do that they could not before]
+**DELTA**: `wake` now says who stopped an In Progress task's last turn (a person, another session or the system), so the Supervisor no longer guesses from a dirty worktree.
 
-**WITNESS**: [who ran it and when — derived from `memory/event-trace/Txxx.jsonl`, never the
+**WITNESS**: the Supervisor ran B3 and B4 (trace `../wt-T413/memory/event-trace/T413.jsonl`, `INTACT`); Reviewer: T413 round 2 (fresh Fable context) re-ran the tests; the auto verify run is the independent check.
 implementing agent alone]
 
 ---
