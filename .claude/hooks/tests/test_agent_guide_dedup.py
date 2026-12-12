@@ -315,8 +315,8 @@ def test_ac4_no_guide_tells_an_agent_to_re_read_its_own_system_prompt():
 # AC5 / AC10 — file-wide negatives.
 # --------------------------------------------------------------------------
 # REPOINTED by T414 (owner, upgrade 1: "AGENTS.md from 196 lines to about 60"): the pin was already red on
-# main (3 lines changed since `ea6ed03e`); T414 rewrites the file on purpose. `aca156fa` is T414's last AGENTS.md commit.
-@pytest.mark.parametrize("rel,ref", [("AGENTS.md", "aca156fa")])  # T173: was CLAUDE.md
+# main (3 lines changed since `ea6ed03e`); T414 rewrites the file on purpose. `45f45616` is T414's last AGENTS.md commit.
+@pytest.mark.parametrize("rel,ref", [("AGENTS.md", "45f45616")])  # T173: was CLAUDE.md
 def test_ac5_ac10_out_of_scope_files_are_byte_identical_to_the_baseline(rel, ref):
     assert (ROOT / rel).read_bytes() == read_at(rel, ref), (
         f"{rel} changed. CLAUDE.md never reaches a sub-agent at all, so its overlap with the "
