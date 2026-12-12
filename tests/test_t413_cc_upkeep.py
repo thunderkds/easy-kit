@@ -274,3 +274,50 @@ def test_hooks_json_keeps_every_entry_of_main():
             continue
         assert after.get(event) == entries, event
     assert set(before) - {"Interrupt"} <= set(after)
+
+
+# --- AC 5 (B4): the stop is found in the task's own worktree too ------------------------------
+
+def _git(cwd, *args):
+    subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True,
+                   env={**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+                        "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
+
+
+def test_wake_finds_the_stop_in_the_task_worktree(tmp_path):
+    """A session started in the task's worktree writes its trace there (`project_root()` is the
+    session's folder); `wake` runs in the main checkout and must still see the stop."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q", "-b", "main")
+    (repo / "PROJECT_KANBAN.md").write_text(BOARD)
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "init")
+    wt = tmp_path / "wt-T999"
+    _git(repo, "worktree", "add", "-q", "-b", "feat/t999-x", str(wt))
+    other = tmp_path / "wt-T998"
+    _git(repo, "worktree", "add", "-q", "-b", "feat/t998-y", str(other))
+    stop = {"timestamp": "2026-12-12T10:05:00+00:00", "tool_name": "Interrupt",
+            "event": "Interrupt", "stopped_by": "user", "reason": "stop"}
+    write_trace(wt, "T999", [stop])
+    write_trace(other, "T999", [stop])               # another task's worktree: not T999's
+    write_trace(repo, "T998", [{"timestamp": "t", "tool_name": "Bash"}])
+    assert run_stop_reasons(repo).splitlines() == [
+        "T999 stopped by user (stop) at 2026-12-12T10:05:00+00:00"]
+
+
+def test_wake_takes_the_latest_record_across_main_and_worktree(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q", "-b", "main")
+    (repo / "PROJECT_KANBAN.md").write_text(BOARD)
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "init")
+    wt = tmp_path / "wt-T999"
+    _git(repo, "worktree", "add", "-q", "-b", "feat/t999-x", str(wt))
+    stop = {"timestamp": "2026-12-12T10:05:00+00:00", "tool_name": "Interrupt",
+            "event": "Interrupt", "stopped_by": "user", "reason": "stop"}
+    later = {"timestamp": "2026-12-12T11:00:00+00:00", "tool_name": "Bash"}
+    write_trace(wt, "T999", [stop])
+    write_trace(repo, "T999", [later])               # the main session worked on it after the stop
+    assert run_stop_reasons(repo) == ""
