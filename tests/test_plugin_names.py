@@ -441,6 +441,7 @@ SAFE_ARGS = {
     "memory_slice.py": ["tasks/TASK_GUIDE_T900.md"],
     "memory_sections.py": [],
     "dirty_worktrees.py": [],
+    "stop_reasons.py": [],                          # T413: no board in the run folder, prints nothing
     "check_companions.py": [],
     "render.py": ["T900", "tasks/TASK_GUIDE_T900.md", "feat-x", "{out}"],
     "apply_profile.py": ["--help"],                  # the real run writes .claude/settings.json
