@@ -221,3 +221,94 @@ No finding at confidence ≥ 8. Scope: the T414 diff. The only change on a trust
 Counts: P0 0, P1 4, P2 6, P3 4. No fix applied (review only).
 
 Verdict: FAIL
+
+## Review round 2
+
+Reviewer: T414, fresh context, on commit `4a0bcac6814fe9730593814f6d8de8075fbbfc9c`, diff `main...4a0bcac6` (64 files). Skills run: `code-review`, `security-review`. No code edited. `security-review` loaded the wrong diff (the main checkout against `github/main`, 52 commits, no T414 file), so the security pass below is by hand on the T414 diff.
+
+Lane check (warn only): `lane: C2, 63 files, 1680 lines, EXCEEDS (files 63 > 14; lines 1680 > 500); unpredicted: PROJECT_SPEC.md, RUNBOOK.md, agents/common-infrastructure.md, agents/frontend.md, packs/…, scripts/test-agent-template.sh, site/docs.html, site/index.html, … test files` — as in round 1: the task may be under-labelled (C3).
+
+Commands run (worktree `../wt-T414`, clean tree, branch `feat/t414-lean-doctrine`):
+- `python3 -m pytest -q -p no:cacheprovider tests/test_t414_lean_doctrine.py` → `10 passed in 0.06s`
+- the 28 test files the diff edits (T356, site, kit explorer, locked oracle, dedup, vital slice, t324, merge-gate guard, …) → `946 passed, 1 skipped in 27.25s` (the skip is `test_agents_md_primary.py` AC1, replaced by the T414 line guard)
+- `python3 scripts/gen_kit_explorer.py --check` → exit 0; `sh scripts/validate.sh` → `validate.sh: PASS`; `sh scripts/test-agent-template.sh` → `all checks passed`
+- `git diff --quiet main HEAD -- hooks/hooks.json plugin/hooks/hooks.json .claude/settings.json` → identical, all three
+- `wc`: `AGENTS.md` 70 lines, 14716 bytes; `grep -c '^| \*\*C[0-3]' .claude/agents/implementer.md` → 4
+- Mutations, in a scratch clone (never in the worktree), each against the guard named:
+
+| # | Mutation | Guard | Result |
+|---|----------|-------|--------|
+| M2 | a commit `fix(T999): x` changes `pre_tool_locked_oracle.py` | T356 ac6 | fails (good) |
+| M2b | uncommitted edit of a hook file the branch never touched (`post_tool_trace.py`) | T356 ac6 | fails (good) |
+| M4 | a commit naming T414 changes a hook `command` in `.claude/settings.json` | T414 A7 | fails (good) |
+| M6 | Gate 4 reworded in `AGENTS.md` | T414 A1 gate text + line guard | 2 fail (good) |
+| M8 | `backend-developer` back in `packs/api/PACK.md`, `` `qa.md` `` in a skill | T414 A2 | fails (good) |
+| M9 | `PRE_T414_REF` set to a ref that does not exist | T414 `git_show`, A7 `git log` | 4 fail, none passes or skips (fail closed, good) |
+| M10 | `JUDGES` widened with `implementer` | T414 A7 judge + `test_locked_oracle.py` | 2 fail (good) |
+| M1 | uncommitted edit of a hook file that a T414 commit already changed | T356 ac6 | passes (finding 5) |
+| M5 | a hook `command` in `hooks/hooks.json` changed, uncommitted, then in a commit `chore: z` | T414 A7 | passes both times (finding 6) |
+| M7 | the `**Stage index**` line of `AGENTS.md` cut to a stub | T414 line guard | passes (finding 7; the byte pin catches it) |
+
+### Round-1 findings
+
+| # | Status | Basis |
+|---|--------|-------|
+| 1 | fixed | `site/docs.html` explorer block regenerated; `gen_kit_explorer.py --check` exit 0; `tests/test_kit_explorer_data.py` passes |
+| 2 | part fixed; rest accepted with reason | A5 recorded (`## Auto decisions` 7: 5/5 before, 5/5 after); R1–R8 recorded (decision 8). Open, for the Supervisor, not code: A3 / R9 (kit-arms replay — arrives after this review, by the spawn prompt), R10 (full suite), the Evidence rows, AFTER / DELTA / WITNESS, `Checks:` still "in progress". Gate 5 needs these before Done |
+| 3 | fixed | `docs/claude-md/pipeline-stages.md:295` "coordinate with the reviewer" |
+| 4 | fixed | `skills/craft-agent/SKILL.md:39-41` name `implementer.md` / `reviewer.md`; `.claude/hooks/tests/test_agent_guide_dedup.py:648` pins the new wording |
+| 5 | fixed | `RUNBOOK.md:87` uses `implementer.md`; the command prints 4 |
+| 6 | fixed | `packs/*/PACK.md` and the five pack agents name the core `implementer`; `packs` is in `LIVE_DIRS` (`tests/test_t414_lean_doctrine.py:94`) |
+| 7 | fixed for `AGENTS.md`; part fixed for the role guides | `## Cut list` has 19 rows with a Kind mark and evidence each. The role guides get one line (`tasks/TASK_REVIEW_T414.md:73`) that does not name what left with `common-infrastructure.md`: finding 1 below |
+| 8 | fixed | `git_show` fails (`pytest.fail`) on a missing ref (`tests/test_t414_lean_doctrine.py:34-42`, M9); both A1 compares use `PRE_T414_REF` (`:66`, `:75`) |
+| 9 | fixed | `tests/test_t356_middle_track.py:103-116,127`: a changed file passes only when every commit since the fork point that touched it names T413, T414 or T415; no commit → fail (M2, M2b). Residue: finding 5 |
+| 10 | fixed | `OLD_TERMS` adds the four display names and the guide paths (`tests/test_t414_lean_doctrine.py:18-20`); the loose "history" exemption is replaced by three exact marks (`:110-122`); M8 |
+| 11 (P3) | 2 of 4 fixed | fixed: `AGENTS.md:14` (compact-advisor pointer), `supervisor-rules.md:35` (Stage 0). Open: `AGENTS.md:33` "the Task Transformation Table below" (it moved out), `supervisor-rules.md:23` "review scoping below" |
+| 12 (P3) | accepted with reason | `.claude/settings.json:87` description names `qa-expert`: owner's file, A7 forbids the change; recorded as Not done |
+| 13 (P3) | fixed | `.claude/hooks/tests/test_vital_slice.py:59` cap 130 |
+| 14 (P3) | 1 of 3 fixed | fixed: `ast.literal_eval` (`tests/test_t414_lean_doctrine.py:183`). Open: `test_locked_oracle.py:117` `test_ac2_qa_expert_is_allowed`; `site/theme.css:375` "the four roles" |
+
+### P0 — Must Fix
+None.
+
+### P1 — Should Fix
+None.
+
+### P2 — Recommended
+
+| # | File:line | Finding | Conf. | Action |
+|---|-----------|---------|-------|--------|
+| 1 | `tasks/TASK_REVIEW_T414.md:73`; `agents/implementer.md:60-78` | Four prose rules of the deleted `common-infrastructure.md` `## Constraints` are not in the cut list. Two are gone from every text a sub-agent loads (`grep -rn "CI/CD" agents templates/general-agent-template.md` → no hit): "Never modify CI/CD pipeline configs without explicit Supervisor approval" and "If environment health check fails, block all implementers and notify Supervisor immediately". The implementer now owns "CI" (`implementer.md:66`) with no approval rule. ("Never push directly to `main`" is hook-held; "migration scripts only" is kept at `implementer.md:63`.) No hook or test is weakened; the guide's Approach asks that each cut is recorded with its mark. | 100 | add the two rules to `implementer.md` (2 lines; cap is 130, the file has 125), or name them in the cut list with the reason |
+| 2 | `update.sh`, `lib/harness-fetch.sh`; `RUNBOOK.md` | An installed project that runs Update gets `implementer.md` and `reviewer.md`, and I found no step that removes the four old guides from its `agents/` (no delete of a file that left the kit in `update.sh` or `lib/harness-fetch.sh`; not run). Such a project would list six agents, and its `qa-expert` is denied on a locked oracle (fail closed, safe). No release note says so. | 75 | one upgrade line for `release-plan` / `RUNBOOK.md`: delete `agents/{backend,frontend,qa,common-infrastructure}.md` after the update |
+
+### P3 — Optional
+
+| # | File:line | Finding | Conf. | Action |
+|---|-----------|---------|-------|--------|
+| 3 | `agents/implementer.md:55` | "Heavier patterns are decision-gated (see the appendix)": T414 cut the appendix. | 100 | drop "(see the appendix)" |
+| 4 | `AGENTS.md:3` | New sentence "Hooks enforce the gates; this file holds only what no hook enforces." The cut list says no Hard-Stop Gate is fully hook-enforced (Gates 2 and 4: none), so "the gates" reads against "Hard-Stop Gates" 14 lines below. A5 shows the same behaviour 5/5. | 75 | "Hooks enforce the merge and spawn checks; …" (then repoint the byte pin and cap) |
+| 5 | `tests/test_t356_middle_track.py:109-116` | The `merge_gate_guard` pattern also fails on an uncommitted change (`merge_gate_guard.py:217`); this copy does not once one allowed commit exists (M1). The same hole was in the round-1 allowlist. Note the new scope: any file under `.claude/hooks`, `.claude/settings.json` and `.claude/settings.local.json` passes for a T413–T415 commit (was 12 named files); this matches the owner's answer in the guide's Questions Log. | 100 | add `git diff --quiet HEAD -- rel` |
+| 6 | `tests/test_t414_lean_doctrine.py:160-173` | A7 sees only commits whose subject names T414 (M5): an uncommitted change, or a commit with another subject, to `hooks/hooks.json` or `plugin/hooks/hooks.json` passes. Covered today by `tests/test_plugin_package.py` AC2 (hooks.json and settings.json list the same hooks), by T356 ac6 for `.claude/settings.json`, and by the direct diff above. | 100 | none needed; or also fail on a dirty file |
+| 7 | `tests/test_t414_lean_doctrine.py:215-216` | Two `DROPPED` prefixes ("**Stage index** (names only)", "- **Stage 0** (Define)") exempt the whole line, where one phrase changed (M7). `AGENTS.md` is byte-pinned (`test_agent_guide_dedup.py:319`, `45f45616`), so only the Stage 0 bullet in `supervisor-rules.md` is unguarded. | 100 | compare the line with the one phrase replaced |
+| 8 | `docs/claude-md/pipeline-stages.md:204`; `skills/ux-evaluate/SKILL.md:3,11,99`; `site/docs.html:3406`; `scripts/test-agent-template.sh:7` | Soft stale names outside `OLD_TERMS`: "the frontend agent" (now the implementer), "each of the four ROLE GUIDES". | 100 | rename |
+| 9 | `tasks/TASK_REVIEW_T414.md` decision 5; `docs/claude-md/pipeline-stages.md:223` | Doctrine and the merge-gate hint name `subagent_type: "reviewer"` for a spawn that runs `Skill` calls; `reviewer` has no `Skill` tool, and decision 5 says reviewer spawns stay on `general-purpose`. The same was true of `qa-expert` before T414 (not new). | 100 | a follow-up ticket, not T414 |
+
+Round-1 P3 residue: see rows 11 and 14 above.
+
+### Needs validation
+None.
+
+### The judged points
+
+- **No check removed or weakened.** Hooks: four files change, each one name or one message string (`pre_tool_locked_oracle.py:52` `JUDGES`, `:210` message; `pre_bash_block_unsafe_merge.py:3106` hint; `post_write_register_task.py:66` default label; one docstring). The three hook config files are byte-identical to `main`. Tests: every repoint keeps its assertion and names T414 with the reason; the locked-oracle suite now also denies the old judge names and `implementer`; `test_t324` ac3 falls back to `merge_gate_guard.unauthorised_gate_commits`, which fails on an unauthorised or uncommitted gate change; the `AGENTS.md` byte pin and byte cap move to the cut file's exact values (`45f45616`, 14716). Retired with their sections: the `ROLE_SPECIFIC` guards for c-infra, backend and frontend sections, and the appendix guard now passes a guide with no appendix — both follow the owner's cut and are in the cut list, except finding 1.
+- **Commit-scoped guards.** T356 ac6 and T414 A7 hold under M2, M2b, M4; limits in findings 5 and 6, both covered by another check. `git_show` fails closed (M9). `PRE_T414_REF = "b76eb308^"` needs a merge that keeps the branch commits (the repo merges with merge commits; CI checks out with `fetch-depth: 0`); a squash merge would turn four tests red, not green.
+- **`DROPPED` list.** 24 prefixes, each used at least once (the test asserts it); every other pre-T414 line is in `AGENTS.md` or `supervisor-rules.md` word for word. Limit: finding 7.
+- **Stale old role names, live files.** `git grep` over all tracked files outside history (tasks, memory, boards, archive, legacy, `PROJECT_SPEC.md` task rows, RUNBOOK release rows): one hit, `.claude/settings.json:87` (known, Not done). Soft names: finding 8.
+
+### security-review (Risk Medium) — by hand
+
+No finding at confidence ≥ 8. The only change on a trust boundary is the judge rename (`.claude/hooks/pre_tool_locked_oracle.py:52`): the set stays two exact strings, the old names fall to "denied" (fail closed), and no pack ships an agent named `reviewer` or `implementer`. The new test code calls `git` with argument lists (no shell) and replaces `eval` with `ast.literal_eval`. The untrusted-content rule stays in `AGENTS.md:61`. No new input, path or subprocess handling outside tests.
+
+Counts: P0 0, P1 0, P2 2, P3 7. No fix applied (review only). Open before Done, not code: A3 / R9, R10, Evidence rows, AFTER / DELTA / WITNESS (round-1 finding 2).
+
+Verdict: PASS
