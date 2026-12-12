@@ -44,6 +44,34 @@ Not done: merge (yours); <auto verify: running (T182) | auto verify: <result> | 
 
 -->
 
+## Cut list (AGENTS.md 196 -> 70 lines)
+
+From the Fable cut-list analysis (2026-12-12). Kind: H = a hook enforces it, P = prose only and it changes behaviour, N = no effect / held elsewhere. Every dropped line is named in `tests/test_t414_lean_doctrine.py` `DROPPED` with its reason; every moved line is word for word in `docs/claude-md/supervisor-rules.md`.
+
+| Old lines | Rule | Kind | Evidence | Action |
+|---|---|---|---|---|
+| 1-5 | title, version, doctrine line | P/N | `scripts/smoke-install.sh:90` greps "Project Supervisor" | kept title + doctrine line; version dropped |
+| 7-11 | role, "zero deviation", "Never break character" | N | owner rule (A6) | dropped; one plain role sentence |
+| 15-32 | Communication Style + Response Standard (9 bullets) | P | only copy the Supervisor loads; `tests/test_response_standard.py` | kept |
+| 34-42 | Self-monitoring | P | `skills/compact-advisor/SKILL.md` | moved; one compact line kept |
+| 46-61 | Skills vs Agents + role table | P | `tests/test_plugin_names.py` | one line + 2-row table (A2) |
+| 63-69 | template note, naming note | N | skill descriptions | moved |
+| 66 | Stage index | P (read at run time) | `scripts/gen_kit_explorer.py:144-150` | kept verbatim |
+| 73-77 | General Agent Template | P | `tests/test_claude_md_slim.py` | kept |
+| 81-87 | Folder structure, Multi-CLI | H/P | `scripts/validate.sh:97-110` checks folders | moved |
+| 91-99 | Karpathy table | P | the Supervisor writes code | kept |
+| 101-105 | Task Transformation Table | N | `skills/tdd/SKILL.md` | moved |
+| 107-121 | Writing Principles | P | `.cursor/rules/agent-base.mdc` | moved; one line naming the four kept |
+| 125-133 | Code naming, Stage 0 Requirements | N/P | `docs/claude-md/code-naming-conventions.md`, `stage0-define.md` | moved; Stage 0 pointer line kept |
+| 135-142 | wake startup, Tracks | P | no hook; owner rule | kept verbatim |
+| 147-153 | stage bullets | N, part H | `docs/claude-md/pipeline-stages.md`; reviewer spawn `pre_bash_block_unsafe_merge.py:3287` | moved |
+| 158-166 | Permanent Rules (incl. "security-review mandatory for Medium/High", "migration-safety mandatory", "verify before merge") | H/N | spawn needs a guide `pre_agent_validate_guide.py:53`; verify before merge `pre_bash_block_unsafe_merge.py:4026`; `stop_auto_mode_check.py` checks code-review/security-review per Risk; the rest repeats `pipeline-stages.md` | moved word for word |
+| 168-181 | Hard-Stop Gates 1-6 | P (no gate fully hook-enforced) | Gate 1 part `pre_agent_validate_guide.py:53`; Gate 3 part `pre_bash_block_unsafe_merge.py:3934`; Gates 2, 4 none | kept verbatim |
+| 185-188 | Memory Write Protocol | P/H | `post_bash_memory_update.py` | one line |
+| 192-196 | Non-Claude CLIs | P | pinned terms | kept |
+
+Role guides: `implementer.md` is `backend.md` plus frontend's UX line and c-infra's health checklist; cut: the two decision-gated appendices, the per-role scope tables, the stack checklists. `reviewer.md` is `qa.md` plus the locked-oracle line.
+
 ## Auto decisions
 
 Mode: auto
