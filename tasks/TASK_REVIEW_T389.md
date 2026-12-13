@@ -815,3 +815,134 @@ files under .claude/hooks/tests/ that T389 never changed, yet the leave admits a
 ### To reach PASS
 
 Fix R8-1 in `tests/test_t356_middle_track.py` (name the 4 files; add one negative case for another file of the folder), run `tests/test_t356_middle_track.py` again, then re-review that one commit. Nothing in the hook, the merge or the other tests needs a change.
+
+## Review round 9
+
+Reviewer: T389, fresh context, on commit 98a8296e2d57538a4648e0edb5dad9676ba9f413
+
+**Verdict: PASS.** R8-1 is fixed. The T389 path leave in `test_ac6` now holds 5 exact paths (the gate file and the 4 test files T389 changed) and the matcher is exact (`rel in paths`). For every other file and every other ticket `test_ac6` gives the same answer as on `c5b6e327`. The leave's own test fails when the folder prefix comes back. No P0, P1 or P2 finding; one P3.
+
+Scope: `git diff 0bef46ad 98a8296e` (one file, `tests/test_t356_middle_track.py`, 11 insertions, 5 deletions) and `git diff c5b6e327 98a8296e -- tests/test_t356_middle_track.py`. Startup reads: `PROJECT_SPEC.md`, `tasks/TASK_GUIDE_T389.md`, `agents/reviewer.md`, the round 8 section of this file. No code or test was edited; the mutation checks ran in memory from a scratch script. `code-review` and `security-review` were both invoked.
+
+### Findings
+
+#### P0 — Must Fix
+
+None.
+
+#### P1 — Should Fix
+
+None.
+
+#### P2 — Recommended
+
+None.
+
+#### P3 — Optional
+
+| ID | File | Line | Finding | Confidence | Action |
+|---|---|---|---|---|---|
+| R9-1 | `tests/test_t356_middle_track.py` | 127-135 | The leave's test pins 2 of the 122 files of `.claude/hooks/tests/` that T389 did not change (`test_locked_oracle.py`, `conftest.py`). A later edit that adds one other file by name to the T389 tuple (mutant M7, `test_t378_guard_gaps.py`) passes both `test_ac6` tests. This is not the R8-1 defect: a folder prefix or a prefix matcher fails (M1, M3), and a named file is an edit a reviewer sees in the diff of this test file. | 100 | Optional: assert the T389 tuple has exactly its 5 names. None needed before the merge. |
+
+R8-2 and R8-3 (both P3, round 8) are unchanged and still open as notes for the close-out.
+
+#### Needs validation
+
+None.
+
+### The three checks of the spawn prompt
+
+1. **R8-1 fixed.** Holds.
+   - The leave: `tests/test_t356_middle_track.py:111-117` names `.claude/hooks/pre_bash_block_unsafe_merge.py`, `.claude/hooks/tests/merge_gate_guard.py`, `.claude/hooks/tests/test_merge_gate_guard.py`, `.claude/hooks/tests/test_merge_gate_t210.py`, `.claude/hooks/tests/test_t389_merged_ref.py`. These are the 5 `.claude` files of `git diff --name-only 0c98d472 e0036e47 -- .claude` (T389's own commits), no more and no less.
+   - The matcher: `:120-124`, `if rel in paths`. The prefix branch of `8f3b68b4` (`p.endswith("/") and rel.startswith(p)`) is gone, so a folder string in the tuple matches no file (M2).
+   - Not weaker than `c5b6e327` for any other file or ticket: over all 163 tracked files under `.claude` at `98a8296e`, `_allowed_tasks` holds T389 for those 5 only, and returns `['T413', 'T414', 'T415']` (the rule of `c5b6e327`) for the other 158, 122 of them under `.claude/hooks/tests/`. The fail-closed part (`:141-142`) is unchanged.
+   - The leave's test fails if the leave is widened: the round 8 leave with its matcher (M1) fails `test_ac6_a_path_leave_covers_only_its_paths` on `.claude/hooks/tests/test_locked_oracle.py`; a `startswith` matcher (M3) fails on `pre_bash_block_unsafe_merge.py.bak`; `test_locked_oracle.py` added by name (M6) fails. The Supervisor's mutation check is confirmed.
+   - The leave is not too narrow: with one of the 4 test files dropped (M4), or no leave (M5), `test_ac6_no_hook_or_settings_change` fails on the dropped files.
+   - The comment at `:106-109` is corrected and names the round and the reason.
+2. **Nothing else changed since `8f3b68b4`.** Holds. `git diff --name-status 8f3b68b4 98a8296e` lists `tasks/TASK_REVIEW_T389.md` and `tests/test_t356_middle_track.py` only. `git diff --name-only c5b6e327 98a8296e` lists the same 8 files as in round 8. The worktree was clean before this section was written.
+3. **Tests.** The 7 named files: 276 passed (output below). I did not run the full suite, as told.
+
+### Security review
+
+The `security-review` skill was invoked. As in the rounds before, it scoped itself to the main checkout's diff against the remote (other tasks' files), so I applied its method and filters to `0bef46ad..98a8296e` by hand. **No finding.** The commit changes one test file: a tuple, a one-line matcher, two more negative cases and a comment. It adds no runtime path, reads no outside input (the paths come from `git diff --name-only` in the repo, as before) and changes no hook. The change narrows what a commit that names T389 may touch unseen; it widens nothing.
+
+### Commands and output
+
+Lane check (warn-only; the test file was not in the guide's predicted list, as round 8 noted):
+
+```
+$ python3 scripts/lane_check.py tasks/TASK_GUIDE_T389.md 0bef46ad...HEAD
+lane: C2, 1 files, 16 lines, FITS; unpredicted: tests/test_t356_middle_track.py
+```
+
+What changed:
+
+```
+$ git diff --name-status 8f3b68b4 98a8296e
+M	tasks/TASK_REVIEW_T389.md
+M	tests/test_t356_middle_track.py
+$ git diff 0bef46ad 98a8296e --stat
+ tests/test_t356_middle_track.py | 16 +++++++++++-----
+ 1 file changed, 11 insertions(+), 5 deletions(-)
+$ git diff --name-only 0c98d472 e0036e47 -- .claude
+.claude/hooks/pre_bash_block_unsafe_merge.py
+.claude/hooks/tests/merge_gate_guard.py
+.claude/hooks/tests/test_merge_gate_guard.py
+.claude/hooks/tests/test_merge_gate_t210.py
+.claude/hooks/tests/test_t389_merged_ref.py
+```
+
+The named tests:
+
+```
+$ python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_merge_gate_guard.py .claude/hooks/tests/test_t389_merged_ref.py tests/test_t356_middle_track.py tests/test_t413_cc_upkeep.py tests/test_t414_lean_doctrine.py .claude/hooks/tests/test_merge_gate_t210.py .claude/hooks/tests/test_t205_verify_row_branch.py
+........................................................................ [ 26%]
+........................................................................ [ 52%]
+........................................................................ [ 78%]
+............................................................             [100%]
+276 passed in 12.14s
+$ python3 -m pytest -q -p no:cacheprovider tests/test_t356_middle_track.py
+8 passed in 0.09s
+```
+
+Mutation checks of the leave (the test module loaded from the worktree; `OWNER_ALLOWED_HOOK_PATHS` and, where named, `_allowed_tasks` replaced in memory; both `test_ac6` functions called; no file changed):
+
+```
+M0 as committed
+    test_ac6_a_path_leave_covers_only_its_paths: pass
+    test_ac6_no_hook_or_settings_change: pass
+M1 8f3b68b4 leave (folder prefix) + 8f3b68b4 matcher
+    test_ac6_a_path_leave_covers_only_its_paths: FAIL .claude/hooks/tests/test_locked_oracle.py
+    test_ac6_no_hook_or_settings_change: pass
+M2 folder prefix re-added to the tuple, committed exact matcher
+    test_ac6_a_path_leave_covers_only_its_paths: pass
+    test_ac6_no_hook_or_settings_change: pass
+M3 committed tuple, startswith matcher
+    test_ac6_a_path_leave_covers_only_its_paths: FAIL .claude/hooks/pre_bash_block_unsafe_merge.py.bak
+    test_ac6_no_hook_or_settings_change: pass
+M4 one test file dropped (test_merge_gate_t210.py)
+    test_ac6_a_path_leave_covers_only_its_paths: pass
+    test_ac6_no_hook_or_settings_change: FAIL hook or settings files changed: ['.claude/hooks/tests/test_merge_gate_t210.py']
+M5 no leave
+    test_ac6_a_path_leave_covers_only_its_paths: FAIL
+    test_ac6_no_hook_or_settings_change: FAIL hook or settings files changed: ['.claude/hooks/pre_bash_block_unsafe_merge.py', '.claude/hooks/tests/merge_gate_guard.py', '.claude/hooks/tests/test_merge_gate_guard.py', '.claude/hooks/tests/test_merge_gate_t210.py', '.claude/hooks/tests/test_t389_merged_ref.py']
+M6 extra file added: test_locked_oracle.py
+    test_ac6_a_path_leave_covers_only_its_paths: FAIL .claude/hooks/tests/test_locked_oracle.py
+    test_ac6_no_hook_or_settings_change: pass
+M7 extra file added: test_t378_guard_gaps.py (not pinned)
+    test_ac6_a_path_leave_covers_only_its_paths: pass
+    test_ac6_no_hook_or_settings_change: pass
+M8 leave as a bare string (substring match)
+    test_ac6_a_path_leave_covers_only_its_paths: FAIL
+    test_ac6_no_hook_or_settings_change: FAIL hook or settings files changed: ['.claude/hooks/tests/merge_gate_guard.py', '.claude/hooks/tests/test_merge_gate_guard.py', '.claude/hooks/tests/test_merge_gate_t210.py', '.claude/hooks/tests/test_t389_merged_ref.py']
+tracked files under .claude at 98a8296e: 163; under .claude/hooks/tests/: 126
+files where _allowed_tasks holds T389: 5
+    .claude/hooks/pre_bash_block_unsafe_merge.py
+    .claude/hooks/tests/merge_gate_guard.py
+    .claude/hooks/tests/test_merge_gate_guard.py
+    .claude/hooks/tests/test_merge_gate_t210.py
+    .claude/hooks/tests/test_t389_merged_ref.py
+other files whose allowed list differs from c5b6e327's ['T413','T414','T415']: 0
+```
+
+M2 passes because the exact matcher makes a folder string match no file: the tuple entry is inert, so nothing is widened. M7 is R9-1.
