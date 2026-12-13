@@ -5,10 +5,8 @@
 The project root **must** contain these folders:
 
 1. `agents/` folder containing:
-   - agents/common-infrastructure.md
-   - agents/backend.md
-   - agents/frontend.md
-   - agents/qa.md
+   - agents/implementer.md
+   - agents/reviewer.md
 
 2. `skills/` folder containing custom project skills (Claude Code discovers them through the `.claude/skills` symlink — see *Canon and the `.claude/` symlinks* below):
    - skills/brainstorming/SKILL.md

@@ -40,7 +40,14 @@ def _base_text(name):
         pytest.skip(f"base commit {BASE} not in this clone (shallow?)")
 
 
+# Renames a later task made on purpose, applied to the base text before the compare. Each is one
+# role name; no line is dropped.
+LATER_RENAMES = (("`easy-kit:backend-developer`", "`easy-kit:implementer`"),)  # T414: four roles -> two
+
+
 def _lines(text):
+    for old, new in LATER_RENAMES:
+        text = text.replace(old, new)
     return {ln.strip() for ln in text.splitlines() if ln.strip()}
 
 

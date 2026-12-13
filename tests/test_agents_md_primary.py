@@ -11,6 +11,7 @@ AC 9  — no shipped text points at a doctrine section of `CLAUDE.md`.
 AC 10 — `CLAUDE_LEGACY.md` is byte-identical to the branch base; T173 commits touch no
         historical record.
 """
+import pytest
 import re
 import shutil
 import subprocess
@@ -185,6 +186,8 @@ def _ac6_section() -> str:
 
 
 # ── AC 1 ──────────────────────────────────────────────────────────────────────
+@pytest.mark.skip(reason="T414 (owner, upgrade 1) rewrites AGENTS.md on purpose; replaced by "
+                  "tests/test_t414_lean_doctrine.py::test_a1_every_pre_t414_line_is_kept_moved_or_dropped_for_a_reason")
 def test_ac1_agents_md_carries_every_base_claude_md_line_in_order():
     base = [l for l in _git_show("CLAUDE.md", BASE_REF).decode("utf-8").splitlines() if l.strip()]
     used = {old: 0 for old, _ in REPLACED_SPANS}

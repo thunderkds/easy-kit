@@ -7,7 +7,7 @@
 
 ## When to use this pack
 
-Select when the project's primary deliverable is a public or internal API contract — not just an app that has a backend. The core `backend-developer` implements business logic; this pack adds the API-design mindset: contract-before-code, versioning strategy, backward-compatibility invariants, and consumer-driven testing.
+Select when the project's primary deliverable is a public or internal API contract — not just an app that has a backend. The core `implementer` implements business logic; this pack adds the API-design mindset: contract-before-code, versioning strategy, backward-compatibility invariants, and consumer-driven testing.
 
 **Select this pack when your project involves:**
 - Designing or evolving a public REST or gRPC API
@@ -16,7 +16,7 @@ Select when the project's primary deliverable is a public or internal API contra
 - Auth flows (OAuth2, OIDC, API keys, JWTs) as a primary concern
 - SDK generation or consumer-driven contract testing (Pact)
 
-**Do NOT select if:** the project has a backend API purely as an internal implementation detail with no external consumers — the core `backend-developer` is sufficient.
+**Do NOT select if:** the project has a backend API purely as an internal implementation detail with no external consumers — the core `implementer` is sufficient.
 
 ---
 
@@ -29,7 +29,7 @@ Select when the project's primary deliverable is a public or internal API contra
 | `auth-checklist` | Skill | OAuth2/OIDC flow audit, token expiry, PKCE, scope minimisation, session fixation |
 
 **Boundary from core agents:**
-- Core `backend-developer` handles: business logic, data access, internal service-to-service calls
+- Core `implementer` handles: business logic, data access, internal service-to-service calls
 - This pack's `api-designer` handles: public API contract design, OpenAPI spec authoring, versioning strategy, breaking-change detection, SDK ergonomics, consumer-driven test contracts
 
 ---

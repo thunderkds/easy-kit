@@ -334,7 +334,7 @@ def test_ac2_gates_2_to_6_are_unchanged():
 
 def test_ac2_code_review_rule_scoped_to_the_extended_track():
     """D4: the minimal track runs no Stage 4 skills, so this Permanent Rule may not claim every task."""
-    text = _read(AGENTS_MD)
+    text = _read(AGENTS_MD.parent / "docs" / "claude-md" / "supervisor-rules.md")  # T414: moved word for word to docs/claude-md/supervisor-rules.md
     assert "Stage 4 (code-review) is mandatory for every extended-track task." in text
     assert "Stage 4 (code-review) is mandatory for every task." not in text
 

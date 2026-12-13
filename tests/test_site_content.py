@@ -106,7 +106,7 @@ def test_every_spawnable_agent_appears_with_subagent_type():
     # T183: the base template lives in templates/, so every agents/*.md is a spawnable role.
     assert "general-agent-template" not in agents, "the base template is back in agents/"
     spawnable = agents
-    assert len(spawnable) == 4, f"expected 4 spawnable agents, found {sorted(spawnable)}"
+    assert len(spawnable) == 2, f"expected 2 spawnable agents, found {sorted(spawnable)}"  # T414: 4 -> 2 roles
     missing = [name for name in spawnable if not _word_present(text, name)]
     assert not missing, f"spawnable agent(s) missing from page: {missing}"
 
@@ -157,7 +157,7 @@ def _agent_card(name):
 def test_role_cards_show_frontmatter_colour_and_trigger():
     import html as _h
     agents = _agent_names()
-    assert len(agents) == 4, f"expected 4 role agents, found {sorted(agents)}"
+    assert len(agents) == 2, f"expected 2 role agents, found {sorted(agents)}"  # T414: 4 -> 2 roles
     for name, fname in sorted(agents.items()):
         fm = _agent_frontmatter(fname)
         card = _agent_card(name)
@@ -2132,10 +2132,11 @@ def test_pipeline_step_grid_has_one_numbered_cell_per_stage_in_diagram_order():
 
 def test_agent_roles_are_cards_with_role_dots_and_mcps_are_four_cards():
     roles = re.search(r'<section id="agent-roles">(.*?)</section>', _raw_page_text(), re.DOTALL).group(1)
-    assert len(re.findall(r'<div class="card agent-card">', roles)) == 4
-    assert len(re.findall(r'<span class="dot swatch" data-color="[a-z]+"></span>', roles)) == 4
+    # T414: four role cards became two (implementer blue, reviewer green)
+    assert len(re.findall(r'<div class="card agent-card">', roles)) == 2
+    assert len(re.findall(r'<span class="dot swatch" data-color="[a-z]+"></span>', roles)) == 2
     css = _all_site_css()
-    for colour, token in (("blue", "backend"), ("orange", "infra"), ("purple", "frontend"), ("green", "qa")):
+    for colour, token in (("blue", "backend"), ("green", "qa")):
         assert any(f"var(--role-{token})" in b for b in _rule_bodies(css, f'.swatch[data-color="{colour}"]')), colour
     mcps = re.search(r'<section id="mcps">(.*?)</section>', _raw_page_text(), re.DOTALL).group(1)
     assert len(re.findall(r'<div class="card agent-card"', mcps)) == 4  # T224: easy-personal-mcp added

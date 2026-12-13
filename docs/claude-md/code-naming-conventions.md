@@ -2,7 +2,7 @@
 
 > Extracted from `AGENTS.md` — full naming table. See `AGENTS.md` for the pointer back to this file.
 
-Mandatory for all sub-agents (Backend, Frontend, Common-Infrastructure, QA) when writing or reviewing code. Applies to source code only — not skill/agent/infra naming.
+Mandatory for all sub-agents (implementer, reviewer) when writing or reviewing code. Applies to source code only — not skill/agent/infra naming.
 
 | Element | Rule | Example |
 |---|---|---|

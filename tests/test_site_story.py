@@ -623,9 +623,29 @@ CHANGED_BY_T359 = {
 }
 
 
+# T414: the four role agents became implementer and reviewer (T414).
+CHANGED_BY_T414 = {
+    "85c9e9f145cd084e": "the roles count reads 2: the four role agents became implementer and reviewer (T414)",
+    "a10b32084db6c0a7": "the template card says both roles: the four role agents became implementer and reviewer (T414)",
+    "9fb8889db95d9fd8": "backend card: the four role agents became implementer and reviewer (T414)",
+    "559a0153dc31ce48": "frontend card: the four role agents became implementer and reviewer (T414)",
+    "5b46e14376d0d6e8": "common-infrastructure card: the four role agents became implementer and reviewer (T414)",
+    "3bacb3e813697276": "the lead says two roles: the four role agents became implementer and reviewer (T414)",
+    "503a3cf6518cf2dc": "qa card: the four role agents became implementer and reviewer (T414)",
+    "29ad8b99c325427c": "frontend trigger: the four role agents became implementer and reviewer (T414)",
+    "012577383b8de554": "backend trigger: the four role agents became implementer and reviewer (T414)",
+    "ac64f1d0dc3014f9": "qa trigger: the four role agents became implementer and reviewer (T414)",
+    "ec25affbcb5166e8": "common-infrastructure trigger: the four role agents became implementer and reviewer (T414)",
+    "48d98536ee322ff0": "backend flow node: the four role agents became implementer and reviewer (T414)",
+    "1a3bec8329368dd4": "infra flow node: the four role agents became implementer and reviewer (T414)",
+    "207c845347a4b182": "frontend flow node: the four role agents became implementer and reviewer (T414)",
+    "0f4bd2995d2582e7": "qa flow node: the four role agents became implementer and reviewer (T414)",
+}
+
+
 def test_every_paragraph_item_cell_and_definition_of_the_old_page_is_on_docs():
     now = set(sentence_hashes(docs_html()))
-    missing = [(h, t) for h, t in _baseline()["sentences"] if h not in now and h not in CHANGED_BY_T239 and h not in CHANGED_BY_T240 and h not in CHANGED_BY_T245 and h not in CHANGED_BY_T251 and h not in CHANGED_BY_T256 and h not in CHANGED_BY_T261 and h not in CHANGED_BY_T284 and h not in CHANGED_BY_T290 and h not in CHANGED_BY_T303 and h not in CHANGED_BY_T341 and h not in CHANGED_BY_T352 and h not in CHANGED_BY_T355 and h not in CHANGED_BY_T194 and h not in CHANGED_BY_T387 and h not in CHANGED_BY_T304 and h not in CHANGED_BY_T359]
+    missing = [(h, t) for h, t in _baseline()["sentences"] if h not in now and h not in CHANGED_BY_T239 and h not in CHANGED_BY_T240 and h not in CHANGED_BY_T245 and h not in CHANGED_BY_T251 and h not in CHANGED_BY_T256 and h not in CHANGED_BY_T261 and h not in CHANGED_BY_T284 and h not in CHANGED_BY_T290 and h not in CHANGED_BY_T303 and h not in CHANGED_BY_T341 and h not in CHANGED_BY_T352 and h not in CHANGED_BY_T355 and h not in CHANGED_BY_T194 and h not in CHANGED_BY_T387 and h not in CHANGED_BY_T304 and h not in CHANGED_BY_T359 and h not in CHANGED_BY_T414]
     assert not missing, f"{len(missing)} text(s) lost from docs.html: {missing[:5]}"
 
 

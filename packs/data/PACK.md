@@ -7,7 +7,7 @@
 
 ## When to use this pack
 
-Select when the project's primary output is data movement, transformation, or analysis — not a user-facing application. The core `backend-developer` can write Python services; this pack adds the data-specific mindset: pipeline idempotency, schema evolution, data quality, and notebook reproducibility.
+Select when the project's primary output is data movement, transformation, or analysis — not a user-facing application. The core `implementer` can write Python services; this pack adds the data-specific mindset: pipeline idempotency, schema evolution, data quality, and notebook reproducibility.
 
 **Select this pack when your project involves:**
 - ETL / ELT pipelines (Airflow, Prefect, dbt, Spark, Beam)
@@ -16,7 +16,7 @@ Select when the project's primary output is data movement, transformation, or an
 - Feature engineering pipelines for ML models
 - Data quality frameworks (Great Expectations, dbt tests)
 
-**Do NOT select if:** the project uses a database purely as a persistence layer for a web/mobile app — the core `backend-developer` + `migration-safety` skill is sufficient.
+**Do NOT select if:** the project uses a database purely as a persistence layer for a web/mobile app — the core `implementer` + `migration-safety` skill is sufficient.
 
 ---
 
@@ -29,7 +29,7 @@ Select when the project's primary output is data movement, transformation, or an
 | `pipeline-safety` | Skill | Data-loss prevention gate for pipeline changes (mirrors migration-safety for data) |
 
 **Boundary from core agents:**
-- Core `backend-developer` handles: application services, ORM/query layer, REST APIs over data
+- Core `implementer` handles: application services, ORM/query layer, REST APIs over data
 - This pack's `data-engineer` handles: pipeline orchestration, transformation logic, data quality checks, schema evolution strategy, partitioning, incremental vs full-refresh patterns
 
 ---

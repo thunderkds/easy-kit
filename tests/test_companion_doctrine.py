@@ -60,7 +60,8 @@ def test_ac1_agents_md_stays_within_its_line_caps():
 
 
 def test_ac2_stage4_bullet_names_both_as_optional_and_points_at_the_doctrine():
-    bullet = [line for line in _read(AGENTS).splitlines() if line.startswith("- **Stage 4** (Review)")]
+    bullet = [line for line in _read(AGENTS.parent / "docs" / "claude-md" / "supervisor-rules.md").splitlines()  # T414: moved word for word to docs/claude-md/supervisor-rules.md
+              if line.startswith("- **Stage 4** (Review)")]
     assert len(bullet) == 1
     line = bullet[0]
     assert 'optional `Skill({ skill: "score" })` and `Skill({ skill: "ui-test" })`' in line

@@ -155,7 +155,13 @@ def test_ac3_the_merge_gate_is_byte_identical_to_main():
     done = subprocess.run(["git", "-C", str(REPO), "show", f"{base}:{rel}"], capture_output=True,
                           timeout=30)
     assert done.returncode == 0, done.stderr  # fail closed: no `main` copy is a failure
-    assert (REPO / rel).read_bytes() == done.stdout
+    if (REPO / rel).read_bytes() == done.stdout:
+        return
+    # T414: a branch whose task is authorised to change the gate (`merge_gate_guard.AUTHORISED_TASKS`,
+    # the rule test_stop_auto_mode_check.py and test_auto_mode.py already apply) may differ from the
+    # fork point; any other change, or an uncommitted one, still fails here.
+    import merge_gate_guard
+    assert merge_gate_guard.unauthorised_gate_commits(REPO, base) == []
 
 
 # ── AC 4 ─────────────────────────────────────────────────────────────────────────────────────
