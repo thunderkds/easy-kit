@@ -657,3 +657,161 @@ Needs validation: none.
 - Result: no confirmed finding, no `needs_validation` lead. The stated limits (cherry-pick, squash, `git branch -f`, a command with a word that is not git) are known, listed in the code comment and in `tracks.md`, and judged as before; each needs a prior foothold, so they are hardening notes, not findings.
 
 **Verdict after both reviews: PASS.** No P0, P1 or P2 finding from `code-review`, none from the security rules; the two P3 rows need no action before the merge.
+
+## Review round 8 (merge of upgrading)
+
+Reviewer: T389, fresh context, on commit 8f3b68b464826e5eab1264b5f04ebf081b46dfd6
+
+**Verdict: FAIL (narrow, one P1, one test file only).** The merge itself is clean: rule A is unchanged, no T413 or T414 check is lost, and all the named tests pass. The one finding is in the new commit `8f3b68b4`: the T389 path leave in `test_ac6` names the whole folder `.claude/hooks/tests/` (126 files), and T389 changed 4 of them. For the other 122 files `test_ac6` is weaker than on `c5b6e327`. The fix is one tuple and one assert; no hook line changes.
+
+Scope: `git diff e0036e47 8f3b68b4`, `git diff c5b6e327 8f3b68b4`, the merge commit `f9c6eed9` (parents `e0036e47`, `c5b6e327`; merge base `0c98d472`), and `8f3b68b4`. Startup reads: `PROJECT_SPEC.md`, `tasks/TASK_GUIDE_T389.md`, `agents/reviewer.md`, `tasks/TASK_REVIEW_T389.md` (rounds 1-7). No code or test was edited; the mutation checks ran in memory from a scratch script.
+
+### Findings
+
+#### P0 — Must Fix
+
+None.
+
+#### P1 — Should Fix
+
+| ID | File | Line | Finding | Confidence | Action |
+|---|---|---|---|---|---|
+| R8-1 | `tests/test_t356_middle_track.py` | 107-112 (the leave), 122-129 (its test) | The leave is wider than T389's work, so it weakens `test_ac6` against parent `c5b6e327`. `OWNER_ALLOWED_HOOK_PATHS["T389"]` holds the folder prefix `.claude/hooks/tests/`. That folder holds 126 files at `8f3b68b4`. T389's own commits (`0c98d472..e0036e47`) changed 4 of them: `merge_gate_guard.py`, `test_merge_gate_guard.py`, `test_merge_gate_t210.py`, `test_t389_merged_ref.py`. On `c5b6e327` a commit that names T389 and changes any other file there fails `test_ac6`; on `8f3b68b4` it passes. Examples that now pass: `test_locked_oracle.py`, `test_t378_guard_gaps.py`, `test_merge_gate_push_scope.py`, `conftest.py` (`_allowed_tasks` returns `['T413', 'T414', 'T415', 'T389']` for each). These files are the checks on the other hooks, so a later commit that names T389 can weaken one of them unseen by this test. The owner rule is "No check may be removed or weakened". The owner's leave names one file, the gate; the 4 test files follow from the guide's `Files to Change` and from the guard (the gate cannot change unless `AUTHORISED_TASKS` names T389). Nothing gives T389 the other 122. The folder prefix is also not needed: mutant M4 below (the gate file plus the 4 named files) passes both tests on this tree. And the new test does not pin the width: it has no case for another file under `.claude/hooks/tests/`, so M4 and the committed leave are the same to it. This is the same kind of finding as T413 round 3 R3-1 (a leave wider than the work, against the owner rule, P1). For every other ticket and for every hook or settings file outside that folder the rule is the same as on `c5b6e327` (see check 2). | 100 | Replace `".claude/hooks/tests/"` with the 4 file names. In `test_ac6_a_path_leave_covers_only_its_paths` add one file of that folder that T389 did not change (for example `.claude/hooks/tests/test_locked_oracle.py`) to the `not in` list, so the folder prefix fails the test. Correct the comment "its tests sit under `.claude/hooks/tests/`". Not applied by the reviewer (the spawn prompt says edit no code or test). |
+
+#### P2 — Recommended
+
+None.
+
+#### P3 — Optional
+
+| ID | File | Line | Finding | Confidence | Action |
+|---|---|---|---|---|---|
+| R8-2 | `tasks/TASK_GUIDE_T389.md` | 7-8, 20 | The guide names `common-infrastructure` and `agents/common-infrastructure.md`. T414 removed that file (`agents/` now holds `implementer.md` and `reviewer.md`). The guide is a record made once at Stage 2, and no named test fails on it. | 100 | None before the merge. The Supervisor may note it in the task's close-out. |
+| R8-3 | `tests/test_t356_middle_track.py` | 115-119 | A leave stays for good: after T389 is merged, any later branch whose commit subject names T389 may change the leave paths. The same is true of T413-T415 for every file, by T414's rule on `c5b6e327`, so this is not new. With R8-1 fixed the T389 part is 5 files. | 75 | After T415: decide whether the leaves stay (the same follow-up as T413 round 2 F9). |
+
+#### Needs validation
+
+None.
+
+### The four checks of the spawn prompt
+
+1. **The merge did not weaken rule A or a T413/T414 check.** Holds.
+   - The gate file at `8f3b68b4` differs from T389's tip `e0036e47` by one line: T414's hint text (`subagent_type: "reviewer"`, was `"qa-expert"`, `.claude/hooks/pre_bash_block_unsafe_merge.py:3118`). `git diff e0036e47 8f3b68b4 --stat -- <gate>`: `1 file changed, 1 insertion(+), 1 deletion(-)`.
+   - T389's change to the gate is the same before and after the merge: the `+`/`-` lines of `git diff 0c98d472 e0036e47 -- <gate>` and of `git diff c5b6e327 8f3b68b4 -- <gate>` are byte-identical (269 lines each, `cmp`: identical). The same holds for `docs/claude-md/tracks.md`, `test_merge_gate_t210.py` and `test_t389_merged_ref.py`.
+   - `git diff --name-only c5b6e327 8f3b68b4` lists 8 files, all T389's: the gate, `merge_gate_guard.py`, `test_merge_gate_guard.py`, `test_merge_gate_t210.py`, `test_t389_merged_ref.py`, `docs/claude-md/tracks.md`, `tasks/TASK_REVIEW_T389.md`, `tests/test_t356_middle_track.py`. So every other file of `upgrading` (T413's `interrupt_trace.py` and `settings.json` entry, T414's `JUDGES` rename in `pre_tool_locked_oracle.py`, T378's sensitive-path hook, all their tests) is in the merged tree unchanged.
+   - The two hand-resolved files keep both sides: `AUTHORISED_TASKS` ends `"T408", "T389", "T414"` in `merge_gate_guard.py:200-203` and in `test_merge_gate_guard.py:141-145`; both comment entries (`#   T389 —`, `#   T414 —`) are there. No conflict marker in `.claude`, `docs/claude-md` or `tests`.
+2. **The path leave in `test_ac6`.** Partly holds; R8-1 is the part that does not.
+   - Not weaker for any other ticket: `_allowed_tasks(rel)` returns `OWNER_ALLOWED_HOOK_TASKS` plus the leave's ticket only when `rel` is a leave path. For a path outside the leave the regex is the one on `c5b6e327` (`_allowed_tasks(".claude/hooks/stop_review_reminder.py") == ["T413", "T414", "T415"]`, asserted at `:129`).
+   - Not weaker for hook files outside the folder, or for the settings files: the match is exact (`rel == p`) or a prefix only for a path that ends in `/`. `.claude/hooks/pre_bash_block_unsafe_merge.py.bak`, `.claude/hooks/lib/verify_record.py`, `.claude/settings.json` and `.claude/settings.local.json` get no T389.
+   - The fail-closed parts are unchanged (`:135-136`: a failed `git log` or no commit returns False).
+   - The leave is needed: with no leave (M2) `test_ac6_no_hook_or_settings_change` fails on the 5 files T389 changed. With the gate file only (M3) it fails on the 4 test files.
+   - The Supervisor's mutation check is confirmed: widening the leave to every hook path (M1, M1b) fails the new test.
+   - Weaker for 122 files of `.claude/hooks/tests/`: R8-1.
+   - Every commit on a changed hook or settings file since the fork point `5cd45e3f` names T413-T415 or T389, and each T389 commit touches a leave path only (table below, column "name neither" is 0 for all 17 files).
+3. **Tests.** All pass (output below): the 7 named files, 276 passed; 14 more gate and hook test files that I judged affected (companion rows, evidence, my tasks, push scope, T095, T211, T320, T341 x2, T380, T400, T410, locked oracle, T378), 937 passed with 140 subtests. I did not run the full suite: the Supervisor's run was in progress in the same worktree.
+4. **Semantic conflict between rule A and T413/T414.** None found.
+   - T414 changed one string of the gate, the reviewer-spawn hint. Rule A does not read it. No T389 file names `qa-expert`, `common-infrastructure` or another removed role (`grep` over the gate, `test_t389_merged_ref.py`, `test_merge_gate_t210.py`, `test_t205_verify_row_branch.py`: no hit).
+   - T341's reviewer check reads the spawn `description` (`Reviewer: <ID>`), not the agent type, so the rename to `reviewer` does not change which record counts. Its tests pass on the merged tree.
+   - T413's `Interrupt` record has the constant tool name `Interrupt`; the gate does not read it. Its `settings.json` entry adds a hook event and changes no `PreToolUse` entry, so the gate still runs first on every Bash call.
+   - T414's other hook edits are a default string (`post_write_register_task.py:66`), a docstring (`post_agent_move_to_review.py:29`) and `JUDGES` (`pre_tool_locked_oracle.py:52`). None is read by `merged_ref_blockers`.
+   - `docs/claude-md/tracks.md`: T389's paragraph (`:578-599`) and T378's sentence (`:839-840`) are in different sections; both are whole.
+
+### Security review
+
+The `security-review` skill was invoked. As in rounds before, it scoped itself to the main checkout's diff against the remote (other tasks' files), so I applied its method and false-positive filters to `e0036e47..8f3b68b4` and `c5b6e327..8f3b68b4` by hand. **No finding at or above its confidence bar.** The merged gate is T389's reviewed code plus one message string; the merge adds no new path from command text to an `allow`. Rule A still only adds refusals (`merge_gate_guard.py:191-196`; rounds 1-6 probed AC 6, 0 events weaker). `8f3b68b4` changes a test only. R8-1 is a weakened test pin, not a runtime hole; it is reported under code-review because of the owner rule.
+
+### Commands and output
+
+Lane check (warn-only; the excess is the merge of `upgrading`, 69 of the 77 files are not T389's):
+
+```
+$ python3 scripts/lane_check.py tasks/TASK_GUIDE_T389.md 5cd45e3f...HEAD
+lane: C2, 77 files, 3225 lines, EXCEEDS (files 77 > 14; lines 3225 > 500); unpredicted: .claude/hooks/interrupt_trace.py, … (the files of T413, T414 and T378, and `test_merge_gate_guard.py`, `test_merge_gate_t210.py`, `tests/test_t356_middle_track.py`)
+```
+
+The named tests:
+
+```
+$ python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t389_merged_ref.py .claude/hooks/tests/test_merge_gate_guard.py .claude/hooks/tests/test_merge_gate_t210.py .claude/hooks/tests/test_t205_verify_row_branch.py tests/test_t356_middle_track.py tests/test_t413_cc_upkeep.py tests/test_t414_lean_doctrine.py
+........................................................................ [ 26%]
+........................................................................ [ 52%]
+........................................................................ [ 78%]
+............................................................             [100%]
+276 passed in 11.39s
+```
+
+The other gate and hook tests:
+
+```
+$ python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_merge_gate_companion_rows.py .claude/hooks/tests/test_merge_gate_evidence.py .claude/hooks/tests/test_merge_gate_my_tasks.py .claude/hooks/tests/test_merge_gate_push_scope.py .claude/hooks/tests/test_merge_gate_t095.py .claude/hooks/tests/test_merge_gate_t211.py .claude/hooks/tests/test_t320_gh_merge_gate.py .claude/hooks/tests/test_t341_reviewer_done.py .claude/hooks/tests/test_t341_reviewer_gate.py .claude/hooks/tests/test_t380_parked_ticket.py .claude/hooks/tests/test_t400_gate_score_any_column.py .claude/hooks/tests/test_t410_own_worktree_evidence.py .claude/hooks/tests/test_locked_oracle.py .claude/hooks/tests/test_t378_guard_gaps.py
+937 passed, 140 subtests passed in 66.03s (0:01:06)
+```
+
+T389's change is the same on both sides of the merge, and each commit names an allowed ticket (scratch script, read-only: `git diff`, `git log`, `git ls-tree`):
+
+```
+== T389's own change survives the merge unchanged (diff body mb..T389 == upgrading..HEAD)
+  SAME docs/claude-md/tracks.md
+  SAME .claude/hooks/tests/test_merge_gate_t210.py
+  SAME .claude/hooks/tests/test_t389_merged_ref.py
+  SAME .claude/hooks/pre_bash_block_unsafe_merge.py
+== per changed hook/settings file since 5cd45e3f
+    1 commits,   0 name no T413-T415,   0 name neither: .claude/hooks/interrupt_trace.py
+    1 commits,   0 name no T413-T415,   0 name neither: .claude/hooks/post_agent_move_to_review.py
+    1 commits,   0 name no T413-T415,   0 name neither: .claude/hooks/post_write_register_task.py
+    9 commits,   7 name no T413-T415,   0 name neither: .claude/hooks/pre_bash_block_unsafe_merge.py
+    1 commits,   0 name no T413-T415,   0 name neither: .claude/hooks/pre_tool_locked_oracle.py
+    4 commits,   2 name no T413-T415,   0 name neither: .claude/hooks/tests/merge_gate_guard.py
+    4 commits,   0 name no T413-T415,   0 name neither: .claude/hooks/tests/test_agent_guide_dedup.py
+    1 commits,   0 name no T413-T415,   0 name neither: .claude/hooks/tests/test_canon_symlinks.py
+    1 commits,   0 name no T413-T415,   0 name neither: .claude/hooks/tests/test_complexity_matrix_pointers.py
+    1 commits,   0 name no T413-T415,   0 name neither: .claude/hooks/tests/test_locked_oracle.py
+    1 commits,   0 name no T413-T415,   0 name neither: .claude/hooks/tests/test_memory_channel_and_budget.py
+    4 commits,   2 name no T413-T415,   0 name neither: .claude/hooks/tests/test_merge_gate_guard.py
+    1 commits,   1 name no T413-T415,   0 name neither: .claude/hooks/tests/test_merge_gate_t210.py
+    1 commits,   0 name no T413-T415,   0 name neither: .claude/hooks/tests/test_t324_test_run_not_work.py
+    8 commits,   8 name no T413-T415,   0 name neither: .claude/hooks/tests/test_t389_merged_ref.py
+    2 commits,   0 name no T413-T415,   0 name neither: .claude/hooks/tests/test_vital_slice.py
+    1 commits,   0 name no T413-T415,   0 name neither: .claude/settings.json
+== files under .claude/hooks/tests/ at HEAD: 126
+== .claude files T389's own commits touched:
+   .claude/hooks/pre_bash_block_unsafe_merge.py
+   .claude/hooks/tests/merge_gate_guard.py
+   .claude/hooks/tests/test_merge_gate_guard.py
+   .claude/hooks/tests/test_merge_gate_t210.py
+   .claude/hooks/tests/test_t389_merged_ref.py
+```
+
+Mutation checks of the leave (the test module loaded from the worktree, `OWNER_ALLOWED_HOOK_PATHS` replaced in memory, both `test_ac6` functions called; no file changed):
+
+```
+M0 as committed
+    test_ac6_a_path_leave_covers_only_its_paths: pass
+    test_ac6_no_hook_or_settings_change: pass
+M1 leave widened to every hook path                     {"T389": (".claude/",)}
+    test_ac6_a_path_leave_covers_only_its_paths: FAIL .claude/hooks/stop_review_reminder.py
+    test_ac6_no_hook_or_settings_change: pass
+M1b leave widened to all of .claude/hooks/
+    test_ac6_a_path_leave_covers_only_its_paths: FAIL .claude/hooks/stop_review_reminder.py
+    test_ac6_no_hook_or_settings_change: pass
+M2 no leave at all (c5b6e327's rule)
+    test_ac6_a_path_leave_covers_only_its_paths: FAIL
+    test_ac6_no_hook_or_settings_change: FAIL hook or settings files changed: ['.claude/hooks/pre_bash_block_unsafe_merge.py', '.claude/hooks/tests/merge_gate_guard.py', '.claude/hooks/tests/test_merge_gate_guard.py', '.claude/hooks/tests/test_merge_gate_t210.py', '.claude/hooks/tests/test_t389_merged_ref.py']
+M3 gate file only (the owner's words)
+    test_ac6_a_path_leave_covers_only_its_paths: FAIL
+    test_ac6_no_hook_or_settings_change: FAIL hook or settings files changed: ['.claude/hooks/tests/merge_gate_guard.py', '.claude/hooks/tests/test_merge_gate_guard.py', '.claude/hooks/tests/test_merge_gate_t210.py', '.claude/hooks/tests/test_t389_merged_ref.py']
+M4 gate file + the 4 test files T389 changed
+    test_ac6_a_path_leave_covers_only_its_paths: pass
+    test_ac6_no_hook_or_settings_change: pass
+files under .claude/hooks/tests/ that T389 never changed, yet the leave admits a T389-named commit to:
+    .claude/hooks/tests/test_locked_oracle.py -> ['T413', 'T414', 'T415', 'T389']
+    .claude/hooks/tests/test_t378_guard_gaps.py -> ['T413', 'T414', 'T415', 'T389']
+    .claude/hooks/tests/test_merge_gate_push_scope.py -> ['T413', 'T414', 'T415', 'T389']
+    .claude/hooks/tests/conftest.py -> ['T413', 'T414', 'T415', 'T389']
+```
+
+(The M2 line is cut at 230 characters by the script; the fifth name is completed here from the file table above.)
+
+### To reach PASS
+
+Fix R8-1 in `tests/test_t356_middle_track.py` (name the 4 files; add one negative case for another file of the folder), run `tests/test_t356_middle_track.py` again, then re-review that one commit. Nothing in the hook, the merge or the other tests needs a change.
