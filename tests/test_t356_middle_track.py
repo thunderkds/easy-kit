@@ -100,15 +100,6 @@ def test_ac5_middle_row_reads_as_extended():
     assert not re.compile(m.group(1), re.IGNORECASE).search(row)
 
 
-# Hook and settings files a later ticket changed with the owner's written leave, named one by one
-# (as `tests/test_subagent_sandbox_profile.py` test_sc5 names settings lines). Any other change fails.
-OWNER_ALLOWED_HOOK_CHANGES = {
-    # T413: owner, 2026-12-12, "Allow for T413-T415" (tasks/TASK_GUIDE_T413.md § Questions Log)
-    ".claude/hooks/interrupt_trace.py",
-    ".claude/settings.json",
-}
-
-
 # The owner allowed hook and settings changes for T413-T415 only (2026-12-12). A changed file passes
 # only when every commit since the fork point that touched it names one of those tickets, so a later
 # branch cannot change these files unseen (review round 1 of T414, F9).
@@ -133,9 +124,7 @@ def test_ac6_no_hook_or_settings_change():
         ["git", "diff", "--name-only", base.stdout.strip(), "--",
          ".claude/hooks", ".claude/settings.json", ".claude/settings.local.json"],
         cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    # Both rules hold (merge of T413 and T414): a file passes when T413 names it, or when every
-    # commit that touched it names one of the allowed tickets.
-    changed = {rel for rel in out.split()
-               if rel not in OWNER_ALLOWED_HOOK_CHANGES
-               and not _changed_by_allowed_tasks_only(base.stdout.strip(), rel)}
+    # T413's two files (`interrupt_trace.py`, the `settings.json` entry) pass by this rule too: their
+    # only commit names T413 (review round 3 of T413, R3-1: a named list would let later tickets in).
+    changed = {rel for rel in out.split() if not _changed_by_allowed_tasks_only(base.stdout.strip(), rel)}
     assert not changed, f"hook or settings files changed: {sorted(changed)}"
