@@ -1,19 +1,18 @@
 # TASK_REVIEW — T389: What a merge brings in is the verified code
 
-**Status: Ready for Review 2026-12-10; rule A on `fix/t389-merged-ref-v2`, independent review round 6 PASS at `effba7d0`. Not merged: the owner said "Do not merge."**
+**Status: Ready for Review 2026-12-13; rule A on `fix/t389-merged-ref-v2`, `upgrading` (T413 + T414) merged in (`f9c6eed9`), review round 9 PASS at `98a8296e`. Merge: into `upgrading` only (the owner, 2026-12-13), not `main`.**
 
 ## Auto decisions
 
 Mode: auto
-Checks: tests `python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t389_merged_ref.py` — `99 passed` with the fix; `69 failed, 30 passed` with the fork-point gate (`fe9b4607`); the guide's Verification Command `182 passed in 10.21s`; full suite `4 failed, 9798 passed, 7 skipped` (none from T389); `code-review` and `security-review` run; 6 independent review rounds, round 6 PASS at `effba7d0`
+Checks: tests `python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t389_merged_ref.py` — `99 passed` with the fix; `69 failed, 30 passed` with the fork-point gate (`fe9b4607`); the guide's Verification Command `182 passed in 10.21s`; full suite `4 failed, 9798 passed, 7 skipped` (none from T389); `code-review` and `security-review` run; 6 independent review rounds, round 6 PASS at `effba7d0`; 2026-12-13, after the merge of `upgrading` (`f9c6eed9`) and the test_ac6 leave (`8f3b68b4`, narrowed in `98a8296e`): review round 8 FAIL (R8-1), round 9 PASS at `98a8296e`; the seven gate and task test files `276 passed`
 Memory: at merge (the Supervisor's pass): `memory/MEMORY.md:335` "merged ref still unchecked (T389)", `memory/learnings.md:3204` and `tasks/TASK_REVIEW_T205.md:74` become stale; a decision entry for rule A and its limits
 Resumed: 2026-11-30 — the owner: "T389: rule A, resume it"
 Resumed: 2026-12-10 — the owner: "The owner allows the edit of .claude/hooks/pre_bash_block_unsafe_merge.py for rule A (cf712e78). Follow the normal flow: test first, review, verify. Do not merge."
+Resumed: 2026-12-13 — the owner: "T389: A … un-park it, run a fresh auto verify on its branch, and when review and verify have passed on that code merge it into upgrading, never into main."
 1. A merge, pull or push command the check cannot read is judged as before T389, not refused — DEBATED: judge as before (Advocate 1: refuse, but only a command that can still write the default branch or `HEAD`; Advocate 2: judge as before, and offer a later ticket for unreadable pushes; Advocate 3: judge as before) ⚠ decided for you — please review
 2. The one legitimate push this refuses (the default branch fast-forwarded to a branch that had merged it, after the task forked) stays a stated limit with its remedy (merge the waiting task's verified code first), not fixed — DEBATED: keep the stated limit (Advocate 1: keep it; the remote-tracking ref and the reflog can be moved by the model, and `git ls-remote` breaks the offline rule of the check; Advocate 2: keep it; `git ls-remote` gated by `_admin_repo_refusal` is the only sound source and would still leave a commit that was never pushed refused; Advocate 3: keep it, change no code) ⚠ decided for you — please review
-Not done: merge (the owner: "Do not merge."); auto verify: pass on `8c9deba9` (log `.claude/verify-runs/T389-8c9deba90c3b.log`). Before any merge: `main` moved since the fork (T408 merged); a read-only `git merge-tree` shows a conflict in `.claude/hooks/tests/merge_gate_guard.py` and `.claude/hooks/tests/test_merge_gate_guard.py` (both tasks added themselves to `AUTHORISED_TASKS`); the gate file itself merges cleanly; the merged code then needs a new review and verify run.
-Paused: done not moved — report incomplete: auto verify slot
-Paused: auto-mode check failed — Risk High: decision 2 (`SAFER OPTION`) is a choice — a safer-option pick is a choice — so it must be `DEBATED` with exactly 3 Advocates named [report ac8fe3106b0e]
+Not done: merge (admin: after the auto verify pass; into `upgrading` only, by the owner, 2026-12-13: "merge it into upgrading, never into main"); auto verify: running (T182); round 8/9 P3 notes R8-2 (the guide names `agents/common-infrastructure.md`, removed by T414), R8-3 and R9-1 (the T389 leave in test_ac6 has no end and its test pins 2 of the folder's other files), for after T415
 
 ## The choice
 
