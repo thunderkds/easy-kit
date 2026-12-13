@@ -380,3 +380,84 @@ The `security-review` skill was invoked. As in round 2 it scoped itself to the m
 ### Fixes applied by the reviewer
 
 None (read-only review; the spawn prompt forbids code and test edits).
+
+## Review round 4
+
+Reviewer: T413, fresh context, on commit caddfbdc461b34f9f28627bb7a45a453724ed209
+
+**Verdict: PASS** — R3-1 (P1) is fixed and R3-2 (P3) is resolved. No new finding at P0-P2. One P3 note (R4-1), not from this fix.
+
+### Scope (blast radius)
+
+`git diff a06970f6 caddfbdc` (the fix: 2 files, +4 -15) and `git diff 738085ed caddfbdc -- tests/test_t356_middle_track.py`. Startup reads: `PROJECT_SPEC.md`, `tasks/TASK_GUIDE_T413.md`, `agents/reviewer.md`, the round 3 section of this file. Read in full: `tests/test_t356_middle_track.py:95-131` at `caddfbdc`, at `738085ed` and at `e120e4b9`; the T413 entry of `memory/decisions.md`.
+
+`lane_check.py tasks/TASK_GUIDE_T413.md a06970f6...HEAD`: `lane: C2, 1 files, 17 lines, FITS; unpredicted: tests/test_t356_middle_track.py` (warn-only; the guide's "Pre-existing pin tests" row covers this file).
+
+Entry point: still reachable (`"Interrupt"` once each in `hooks/hooks.json`, `plugin/hooks/hooks.json`, `.claude/settings.json`; `skills/wake/SKILL.md:70` names `stop_reasons.py`; `skills/wake/SKILL.md` is 8138 bytes, cap 8192).
+
+### The Supervisor's three checks
+
+1. **R3-1 fixed.** `OWNER_ALLOWED_HOOK_CHANGES`, its comment and the `rel not in OWNER_ALLOWED_HOOK_CHANGES` clause are gone. Against `738085ed` the test file differs by two comment lines only (`tests/test_t356_middle_track.py:127-128`), so the rule is T414's rule, byte for byte. Against `e120e4b9` (T413's named list): the two named files now pass only when every commit that touched them names T413, T414 or T415, which is narrower; the other hook files that pass are T414's, by the rule already on `upgrading` and reviewed in `tasks/TASK_REVIEW_T414.md` (round 3, question 1). The comment's claim "their only commit names T413" is true: `git log 5cd45e3f..HEAD -- .claude/hooks/interrupt_trace.py` and `-- .claude/settings.json` each show only `f4e07bbc feat(T413): …`. My own probes (below) agree with the Supervisor's re-probe.
+2. **R3-2 resolved.** The stale comment "Any other change fails" left with the list. The T413 entry of `memory/decisions.md:9` now names "the commit subjects in `tests/test_t356_middle_track.py` `test_ac6` (each commit to a hook or settings file must name T413, T414 or T415; no named file list, R3-1)". `grep -rn "OWNER_ALLOWED_HOOK_CHANGES"` finds the name only in this review file.
+3. **Nothing else changed since `d558b9d8`.** `git diff --name-status d558b9d8 caddfbdc`: `M memory/decisions.md`, `M tasks/TASK_REVIEW_T413.md`, `M tests/test_t356_middle_track.py`. The review file change is `89 0` (round 3 appended, no line removed). `memory/decisions.md` changes one line.
+
+### Commands run by the reviewer (HEAD = caddfbdc, worktree clean before and after)
+
+```
+$ git diff --name-status d558b9d8 caddfbdc
+M	memory/decisions.md
+M	tasks/TASK_REVIEW_T413.md
+M	tests/test_t356_middle_track.py
+$ git diff --numstat d558b9d8 a06970f6
+89	0	tasks/TASK_REVIEW_T413.md
+
+$ python3 -m pytest -q -p no:cacheprovider tests/test_t413_cc_upkeep.py tests/test_t414_lean_doctrine.py tests/test_t356_middle_track.py
+46 passed in 1.03s
+
+$ python3 -m pytest -q -p no:cacheprovider tests .claude/hooks/tests
+FAILED .claude/hooks/tests/test_kanban_section_parsing.py::test_find_kanban_section_on_real_current_board
+1 failed, 9743 passed, 8 skipped, 850 subtests passed in 585.06s (0:09:45)
+```
+
+The one failure is the known one (it reads the live board, `T147 owns a row under 'In Progress' … resolved it to 'None'`); round 3 showed it fails the same at both parents. The counts equal round 3's run on `d558b9d8`. `test_t380` hooks-own-pause did not fail in this run. Shell suites (CI) not run by the reviewer.
+
+Probes of `test_ac6`, in a new throwaway clone at `caddfbdc` (`/tmp/claude-1000/s/257802561314/scratchpad/probe4`, `main` = `3ee67289`, fork point `5cd45e3f`); no file of this worktree was changed. Each line is `pytest tests/test_t356_middle_track.py -k test_ac6` after one probe commit on a detached `caddfbdc`:
+
+```
+P0 clean tree at caddfbdc: 1 passed
+P2 commit "feat(T500): probe change" to .claude/hooks/interrupt_trace.py: 1 failed
+P2 commit "feat(T500): probe change" to .claude/settings.json: 1 failed
+P2 commit "feat(T500): probe change" to .claude/hooks/pre_tool_locked_oracle.py: 1 failed
+P2 commit "feat(T500): probe change" to .claude/hooks/stop_review_reminder.py: 1 failed
+P2 commit "feat(T415): probe change" to .claude/hooks/interrupt_trace.py: 1 passed
+P2 commit "feat(T4130): probe change" to .claude/hooks/interrupt_trace.py: 1 failed
+P2 commit "chore: probe change" to .claude/settings.json: 1 failed
+P3 uncommitted change to .claude/hooks/interrupt_trace.py: 1 passed
+P3 uncommitted change to .claude/hooks/stop_review_reminder.py: 1 failed
+```
+
+The two `T500` lines that passed in round 3 now fail. `T415` passes by the owner's leave ("Allow for T413-T415"). `T4130` fails (word boundary holds).
+
+### Findings (code-review, confidence gate applied)
+
+**P0** — None. **P1** — None. **P2** — None.
+
+**P3**
+
+| # | File:line | Finding | Conf. | Action |
+|---|---|---|---|---|
+| R4-1 | `tests/test_t356_middle_track.py:110-116` | Carried over from round 3 (question 1), not from this fix: an uncommitted change to a file that an allowed commit already touched passes `test_ac6` (probe P3, `interrupt_trace.py`), because `git diff` reads the working tree and `git log` reads commits. The same holds on `738085ed`. A commit to such a file still must name T413-T415, so a merged change cannot pass unseen. | 100 | Follow-up outside T413 (the rule is T414's). No change needed for this merge. |
+
+R3-3 (the "other than qa-expert" description text in `.claude/settings.json:87`) is unchanged and stays a follow-up under T414 or T415.
+
+**Needs validation** — None.
+
+Stale-reference sweep: no other text names the removed list (`grep -rn "OWNER_ALLOWED_HOOK_CHANGES\|named list"` over `*.py`, `*.md`, `*.json`, `*.html`: only this review file, the new test comment, and two unrelated hits). Startup-reads check: not applicable (the Supervisor made the fix; no implementer report).
+
+### Security review (Risk Medium)
+
+The `security-review` skill was invoked. As in rounds 2 and 3 it scoped itself to the main checkout's diff against the remote (other tasks' files), so I applied its method and filters to `git diff a06970f6 caddfbdc` by hand. **No finding.** The fix holds no runtime code: one test (a stricter pin on who may change hook and settings files) and one line of a memory file. The change narrows what passes; it opens no path.
+
+### Fixes applied by the reviewer
+
+None (read-only review; the spawn prompt forbids code and test edits). The `post_bash` hook asked this session for a memory-update pass twice; not done, because memory writes are the Supervisor's.
