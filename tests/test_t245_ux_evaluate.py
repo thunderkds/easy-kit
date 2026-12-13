@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SKILL = ROOT / "skills" / "ux-evaluate" / "SKILL.md"
-FRONTEND = ROOT / "agents" / "frontend.md"
+FRONTEND = ROOT / "agents" / "implementer.md"  # T414: the frontend guide became the implementer
 TEMPLATE = ROOT / "templates" / "TASK_GUIDE_template.md"
 CODE_REVIEW = ROOT / "skills" / "code-review" / "SKILL.md"
 CODEX_CAP = 8192  # lib/harness-fetch.sh skips a Codex skill body over 8 KB

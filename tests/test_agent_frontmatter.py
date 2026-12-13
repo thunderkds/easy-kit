@@ -23,11 +23,9 @@ TEMPLATE = ROOT / "templates" / "general-agent-template.md"
 
 REQUIRED_KEYS = ("name", "description", "tools", "model", "color")
 ALLOWED_COLORS = {"red", "blue", "green", "yellow", "purple", "orange", "pink", "cyan"}
-BASE_COLORS = {
-    "common-infrastructure": "orange",
-    "backend-developer": "blue",
-    "frontend-developer": "purple",
-    "qa-expert": "green",
+BASE_COLORS = {  # T414: four role guides became two
+    "implementer": "blue",
+    "reviewer": "green",
 }
 
 
@@ -67,7 +65,7 @@ FILES = _agent_files()
 
 def test_agent_files_found():
     """Anti-vacuity: the globs must find the base team and at least one pack agent."""
-    assert len(list(AGENTS_DIR.glob("*.md"))) >= 4, "agents/ glob found fewer than 4 files"
+    assert len(list(AGENTS_DIR.glob("*.md"))) >= 2, "agents/ glob found fewer than 2 files"  # T414: 4 -> 2 roles
     assert list(ROOT.glob("packs/*/agents/*.md")), "packs/*/agents/*.md glob found nothing"
 
 

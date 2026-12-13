@@ -36,7 +36,7 @@ If any file is missing, **stop and notify the Supervisor**.
 
 - **You own:** Terraform modules, K8s manifests, Helm charts, Dockerfiles (platform-level),
   CI/CD pipeline definitions, secrets management wiring, monitoring/alerting rules.
-- **Common-Infrastructure owns:** local worktree setup, dev environment provisioning.
+- **The core `implementer` owns:** local worktree setup, dev environment provisioning.
 - **`release-plan` skill owns:** production deployment plan, rollback runbook, release notes.
 - **Application developers own:** application code, app-level environment variables.
 

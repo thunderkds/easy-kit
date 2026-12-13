@@ -30,7 +30,7 @@ TEMPLATE = ROOT / "templates" / "general-agent-template.md"
 CLAUDE_MD = ROOT / "AGENTS.md"
 ROLE_GUIDES = [
     ROOT / "agents" / name
-    for name in ("backend.md", "frontend.md", "qa.md", "common-infrastructure.md")
+    for name in ("implementer.md", "reviewer.md")  # T414: four role guides became two
 ]
 
 

@@ -2,8 +2,10 @@
 
 `pre_tool_locked_oracle.py` is a PreToolUse hook for Edit|Write|MultiEdit|NotebookEdit. A guide
 lists oracle files on one `**Locked oracle**:` line. While that task's board row is In Progress, a
-sub-agent that is not `qa-expert` (bare or `easy-kit:qa-expert`) is denied an Edit or Write to
-them. The main thread (no `agent_id`: the Supervisor) and `qa-expert` pass.
+sub-agent that is not `reviewer` (bare or `easy-kit:reviewer`) is denied an Edit or Write to
+them. The main thread (no `agent_id`: the Supervisor) and `reviewer` pass. (T414: the judge was
+`qa-expert` until the four role guides became `implementer` and `reviewer`; the old names are now
+plain sub-agents and are denied.)
 
 Every test calls the hook script directly (subprocess, `CLAUDE_PROJECT_DIR` set to a temp
 project), never through `.claude/settings.json` (AC6). Replay (AC7): commit 7448c0cd, T082's
@@ -23,9 +25,10 @@ REPO = Path(__file__).resolve().parents[3]
 HOOK = REPO / ".claude" / "hooks" / "pre_tool_locked_oracle.py"
 ORACLE = ".claude/hooks/tests/test_agent_guide_dedup.py"
 SECOND = "tests/test_second_oracle.py"
-IMPLEMENTERS = ["common-infrastructure", "backend-developer", "frontend-developer",
-                "easy-kit:backend-developer", "easy-kit:common-infrastructure", "general-purpose"]
-JUDGES = ["qa-expert", "easy-kit:qa-expert"]
+IMPLEMENTERS = ["implementer", "easy-kit:implementer", "common-infrastructure", "backend-developer",
+                "frontend-developer", "easy-kit:backend-developer", "easy-kit:common-infrastructure",
+                "general-purpose", "qa-expert", "easy-kit:qa-expert"]  # T414: the old judge is denied too
+JUDGES = ["reviewer", "easy-kit:reviewer"]
 
 
 def board(**sections):
@@ -108,7 +111,7 @@ def test_ac1_every_edit_tool_is_covered(locked, tool):
     assert verdict(run_hook(locked, edit_event(locked, agent_type="common-infrastructure", tool=tool))) == "deny"
 
 
-# --- AC2: qa-expert and the main thread pass ----------------------------------------------
+# --- AC2: reviewer and the main thread pass ----------------------------------------------
 
 @pytest.mark.parametrize("agent_type", JUDGES)
 def test_ac2_qa_expert_is_allowed(locked, agent_type):
@@ -176,7 +179,7 @@ def test_ac4_subagent_with_missing_agent_type_is_denied(locked):
     assert verdict(proc) == "deny"
 
 
-@pytest.mark.parametrize("agent_type", ["", 7, ["qa-expert"], "QA-EXPERT", "qa-expert "])
+@pytest.mark.parametrize("agent_type", ["", 7, ["reviewer"], "REVIEWER", "reviewer "])
 def test_ac4_odd_agent_type_is_not_a_judge(locked, agent_type):
     event = edit_event(locked, agent_type="x")
     event["agent_type"] = agent_type
@@ -220,7 +223,7 @@ def test_ac4_import_failure_denies_a_bound_caller_and_passes_the_supervisor(lock
     bound = run_hook(locked, edit_event(locked, agent_type="common-infrastructure"), hook=lone / HOOK.name)
     assert verdict(bound) == "deny" and "lib" in reason(bound)
     assert verdict(run_hook(locked, edit_event(locked, agent_id=None), hook=lone / HOOK.name)) == "allow"
-    assert verdict(run_hook(locked, edit_event(locked, agent_type="qa-expert"), hook=lone / HOOK.name)) == "allow"
+    assert verdict(run_hook(locked, edit_event(locked, agent_type="reviewer"), hook=lone / HOOK.name)) == "allow"
 
 
 # --- Edge cases ---------------------------------------------------------------------------
@@ -396,7 +399,7 @@ def test_ac7_t082_replay_implementer_less_than_to_less_equal_is_denied(tmp_path)
     proc = run_hook(root, event)
     assert verdict(proc) == "deny"
     assert "tasks/TASK_GUIDE_T066.md" in reason(proc)
-    for same_edit_by in (edit_event(root, agent_type="qa-expert"), edit_event(root, agent_id=None)):
+    for same_edit_by in (edit_event(root, agent_type="reviewer"), edit_event(root, agent_id=None)):
         assert verdict(run_hook(root, same_edit_by)) == "allow"
 
 
@@ -409,7 +412,7 @@ def test_ac5_template_documents_the_optional_locked_oracle_line():
     text = TEMPLATE.read_text(encoding="utf-8")
     line = next(row for row in text.splitlines() if "**Locked oracle**:" in row)
     assert not line.startswith("**Locked oracle**:"), "the template line must stay inert"
-    assert "In Progress" in line and "qa-expert" in line
+    assert "In Progress" in line and "reviewer" in line
 
 
 def test_ac5_an_unedited_template_locks_nothing(tmp_path):
@@ -419,14 +422,14 @@ def test_ac5_an_unedited_template_locks_nothing(tmp_path):
 
 
 def test_ac5_implementer_guides_need_no_mention():
-    for name in ("common-infrastructure", "backend", "frontend", "qa"):
+    for name in ("implementer", "reviewer"):  # T414: four role guides became two
         assert "Locked oracle" not in (REPO / "agents" / f"{name}.md").read_text(encoding="utf-8")
 
 
 def test_the_one_line_of_doctrine_names_the_lock():
     text = (REPO / "docs" / "claude-md" / "pipeline-stages.md").read_text(encoding="utf-8")
     line = next(row for row in text.splitlines() if "Locked oracle" in row)
-    assert "In Progress" in line and "qa-expert" in line
+    assert "In Progress" in line and "reviewer" in line
 
 
 def test_the_template_and_doctrine_say_the_hook_must_be_wired_and_state_the_limit():

@@ -34,7 +34,7 @@ If any file is missing, **stop and notify the Supervisor**.
 
 - **You own:** API spec files, request/response models, versioning logic, auth middleware contracts,
   rate-limiting headers, pagination conventions, error response schemas.
-- **Core `backend-developer` owns:** business logic behind the endpoints, data access, service layer.
+- **Core `implementer` owns:** business logic behind the endpoints, data access, service layer.
 - **QA owns:** consumer-driven contract test suite, end-to-end API regression testing.
 
 ## API design checklist

@@ -26,7 +26,7 @@ the row on. The harness does expose `SubagentStop` (and `TaskCompleted`), which
 fire on genuine completion, but their payloads carry only `session_id` /
 `transcript_path` / `agent_id` / `agent_type` — no `tool_input`, no spawn
 prompt, no task identifier. `SubagentStop` matchers filter on *agent type*, and
-one agent type (e.g. `common-infrastructure`) serves many tasks, so the event
+one agent type (e.g. `implementer`) serves many tasks, so the event
 cannot say *which* task finished. `resolve_task_id` has nothing structural to
 work from, and guessing is the defect being removed.
 

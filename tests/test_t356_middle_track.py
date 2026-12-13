@@ -100,6 +100,21 @@ def test_ac5_middle_row_reads_as_extended():
     assert not re.compile(m.group(1), re.IGNORECASE).search(row)
 
 
+# The owner allowed hook and settings changes for T413-T415 only (2026-12-12). A changed file passes
+# only when every commit since the fork point that touched it names one of those tickets, so a later
+# branch cannot change these files unseen (review round 1 of T414, F9).
+OWNER_ALLOWED_HOOK_TASKS = ("T413", "T414", "T415")
+
+
+def _changed_by_allowed_tasks_only(base, rel):
+    log = subprocess.run(["git", "log", "--format=%s", f"{base}..HEAD", "--", rel], cwd=ROOT,
+                         capture_output=True, text=True)
+    if log.returncode != 0 or not log.stdout.strip():
+        return False  # fail closed; an uncommitted change has no commit to name a task
+    names = re.compile(r"\b(?:%s)\b" % "|".join(OWNER_ALLOWED_HOOK_TASKS))
+    return all(names.search(subject) for subject in log.stdout.splitlines())
+
+
 def test_ac6_no_hook_or_settings_change():
     base = subprocess.run(["git", "merge-base", "HEAD", "main"], cwd=ROOT,
                           capture_output=True, text=True)
@@ -109,4 +124,5 @@ def test_ac6_no_hook_or_settings_change():
         ["git", "diff", "--name-only", base.stdout.strip(), "--",
          ".claude/hooks", ".claude/settings.json", ".claude/settings.local.json"],
         cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    assert out.strip() == "", f"hook or settings files changed: {out}"
+    changed = {rel for rel in out.split() if not _changed_by_allowed_tasks_only(base.stdout.strip(), rel)}
+    assert not changed, f"hook or settings files changed: {sorted(changed)}"

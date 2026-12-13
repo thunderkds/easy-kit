@@ -12,7 +12,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 SKILL = ROOT / "skills" / "resolve-question" / "SKILL.md"
 THINKING = ROOT / "skills" / "thinking-report" / "SKILL.md"
-ROLE_GUIDES = ["backend", "frontend", "common-infrastructure", "qa"]
+ROLE_GUIDES = ["implementer", "reviewer"]  # T414: four role guides became two
 QUESTION_LINE = "Question (if blocked): [fact|choice] <question>"
 
 

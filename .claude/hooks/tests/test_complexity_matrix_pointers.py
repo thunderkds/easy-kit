@@ -43,11 +43,9 @@ POINTER_FILES = [
 ]
 
 # The channel that actually carries the matrix since T066.
-ROLE_GUIDES = [
-    "agents/common-infrastructure.md",
-    "agents/backend.md",
-    "agents/frontend.md",
-    "agents/qa.md",
+ROLE_GUIDES = [  # T414: four role guides became two
+    "agents/implementer.md",
+    "agents/reviewer.md",
 ]
 
 RETIRED_TARGET = "general-agent-template.md"

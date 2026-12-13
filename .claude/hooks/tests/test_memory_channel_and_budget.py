@@ -66,10 +66,8 @@ SHIPPING_FILES = [
     "skills/wake/SKILL.md",
     "skills/learn/SKILL.md",
     "templates/general-agent-template.md",
-    "agents/common-infrastructure.md",
-    "agents/backend.md",
-    "agents/frontend.md",
-    "agents/qa.md",
+    "agents/implementer.md",  # T414: four role guides became two
+    "agents/reviewer.md",
     ".claude/hooks/post_bash_memory_update.py",
     ".claude/hooks/post_agent_move_to_review.py",
 ]
