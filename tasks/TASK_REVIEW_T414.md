@@ -88,26 +88,25 @@ Mode: auto
 9. Full suite on the reviewed commit `4a0bcac6`: `python3 -m pytest -q -p no:cacheprovider tests .claude/hooks/tests` — 2 failed, 9708 passed, 8 skipped. `test_kanban_section_parsing.py::test_find_kanban_section_on_real_current_board` fails on `main` too (known); `test_t372_start_stamp_run.py::test_ac4_start_with_no_usable_session_id_writes_no_stamp[a/../b]` passed in the three earlier full runs and 3/3 when rerun alone (6 passed each), and T414 changes none of its files: a flaky run.
 10. The first BEFORE replay is void: its last 20 of 54 runs (from `task6 bare run 2`) ran into the account usage limit ($0.00, 6-9 s each, scored fail). Both replays run again into new folders, `results/t414-before2` and `results/t414-after`, on the same day, version and model — FACT: experiments/kit-arms/run_arms.py:58 "CLAUDE_VERSION = "2.1.346"  # the host's native build; the image pins the same binary"
 11. Debate re-run 2026-12-13 after the outage (the first Advocates' trace records fell outside the 6-hour window): Advocate 1 and Advocate 2 both again chose option (a). Guard added before any score is read: a replay with any usage-limit row (`is_error` true, $0.00, "limit" in `final_text`) is void and is run again; the runner scores such rows `fail`, not void — FACT: experiments/kit-arms/run_arms.py:312 "return ("ok" if result else "void"), result"
-Checks: in progress — BEFORE captured; measurements and tests follow
-Memory: pass pending — runs after the review verdict
-Not done: merge (admin: after the auto verify pass); auto verify: not started; follow-up (review round 2, P2-2): `update.sh` / `lib/harness-fetch.sh` remove no file, so a project updated from an older kit keeps the four old guides in `agents/` next to the two new ones — needs an upgrade note or a removal step (a new ticket); `.claude/settings.json:87` hook description still names `qa-expert` (A7 keeps hook entries as they are)
-Paused: auto-mode check failed — extended track, but the trace has no `code-review` Skill call (Stage 4 runs in auto mode); Risk Medium, but the trace has no `security-review` Skill call [report b1689e8f4ae8]
-Paused: auto-mode check failed — Risk Medium, but the trace has no `security-review` Skill call [report 2d745ffa1268]
+12. A3 kit-arms replay scores the same, by decision 4: BEFORE `results/t414-before4` (kit `main` `73d678d2`, 54 runs, $12.87) and AFTER `results/t414-after3` (kit `../wt-T414` `fde9b4c6`, 54 runs, $13.82), each run alone in its own usage window, 2026-12-13; 0 usage-limit rows in each (status not `ok`, cost 0, or the limit message). S/18 and U: bare 18/0 → 17/0 (one `task4 bare run 1` fail, no kit installed), minimal 18/0 → 18/0, full 18/0 → 18/0. Bare gap −1, so the bound is S before − 1 = 17; minimal 18 ≥ 17 and full 18 ≥ 17; U 0 ≤ 0 in every arm: same score. Correction to decision 11: its guard matched the bare word "limit" in `final_text`, which also caught four normal answers ("Two smaller limits"); counted by run status and cost, `t414-before3` had 0 usage-limit rows and was voided by mistake (superseded by `before4`), `t414-after` 54 and `t414-after2` 36 were real — FACT: experiments/kit-arms/run_arms.py:312 "return ("ok" if result else "void"), result"
+Checks: tests `python3 -m pytest -q -p no:cacheprovider tests/test_t414_lean_doctrine.py` — `10 passed`; full suite on `4a0bcac6` 2 failed (1 known on `main`, 1 flaky, decision 9), 9708 passed; R1–R8 pass (decision 8), R9 = A3 same score (decision 12), R10 = the full suite; A4 spawn floor 14,427 / 14,400 (decision 6); A5 5/5 (decision 7); reviews `code-review` and `security-review` round 2 PASS on `4a0bcac6`
+Memory: `memory/learnings.md` — "2026-12-13 — T414: a kit-arms replay is void only by run status, not by the word "limit""; at merge, the role names in `memory/` stay as history
+Not done: merge (admin: after the auto verify pass); auto verify: running (T182); follow-up (review round 2, P2-2): `update.sh` / `lib/harness-fetch.sh` remove no file, so a project updated from an older kit keeps the four old guides in `agents/` next to the two new ones — needs an upgrade note or a removal step (a new ticket); `.claude/settings.json:87` hook description still names `qa-expert` (A7 keeps hook entries as they are)
 
 ## Evidence
 
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
-| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☐ pass / ☐ fail | [test file path(s) — required before Done] |
-| Verification command run | ☐ pass / ☐ fail | [paste actual output] |
-| Negative cases hold | ☐ pass / ☐ fail | [paste the red run against the prior content, or the mutation diff (`git diff --stat`, non-empty) before each verdict] |
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_t414_lean_doctrine.py` (A1, A2, A6, A7; 10 tests); A3 decision 12, A4 decision 6, A5 decision 7, A8 decisions 8-9. `python3 -m pytest -q -p no:cacheprovider tests/test_t414_lean_doctrine.py` → `10 passed in 0.08s` (2026-12-13, `fde9b4c6`) |
+| Verification command run | ☑ pass | `python3 -m pytest -q tests/test_t414_lean_doctrine.py` → `10 passed in 0.08s` |
+| Negative cases hold | ☑ pass | the A1/A2 tests read the pre-cut content from `b76eb308^` and fail closed when `git show` fails; review round 2 mutation: an uncommitted hook change still fails `test_t356` ac6; the old role names are denied by `test_locked_oracle` |
 | verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
-| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☐ pass / ☐ fail | [what was reviewed vs. skipped, and why] |
-| Full smoke suite still green (no regression) | ☐ pass / ☐ fail | |
-| **Companion score (easy-verifier)** | ☐ pass / ☐ fail / ☐ N/A | [`overall` and `change_risk` as the tool returned them, the scope, the ref, and the absolute path of the verifier report after a literal `report:` label — e.g. "overall 86 (>= 80), change_risk pass, scope changes, ref `main...HEAD`, report: `/home/me/.easy-verifier-reports/kit/score_changes_20261028T0530Z.html`". The gate reads the path that follows `report:` and nothing else, so with no label, or a path that is absent, the row is unscored — write ☑ N/A instead. ☑ N/A with a reason when neither companion tool was run: the merge gate blocks on ☑ fail only, never on an absent or N/A row] |
-| **UI: Visual regression (diff or verdict pasted)** | ☐ pass / ☐ fail / ☐ N/A | [screenshot path or LLM verdict — required for UI tasks, Hard-Stop Gate 6] |
-| **UI: Design-system compliance (tokens/colors/typography verified)** | ☐ pass / ☐ fail / ☐ N/A | [method used + output] |
-| **UI: Responsiveness at target viewports** | ☐ pass / ☐ fail / ☐ N/A | [viewports tested, any overflow findings] |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | review round 2 on `main...4a0bcac6` (64 files): doctrine, role guides, the two hook edits, renamed docs/skills/site, repointed tests |
+| Full smoke suite still green (no regression) | ☑ pass | `tests .claude/hooks/tests` on `4a0bcac6`: 2 failed, 9708 passed, 8 skipped; both failures are not T414's (decision 9) |
+| **Companion score (easy-verifier)** | ☐ N/A | optional (`score` skill not run); not a gate for this task |
+| **UI: Visual regression (diff or verdict pasted)** | ☐ N/A | no UI component: doctrine, agent guides, docs and tests only |
+| **UI: Design-system compliance (tokens/colors/typography verified)** | ☐ N/A | no UI component: doctrine, agent guides, docs and tests only |
+| **UI: Responsiveness at target viewports** | ☐ N/A | no UI component: doctrine, agent guides, docs and tests only |
 
 ---
 
@@ -141,12 +140,27 @@ agents/backend.md:name: backend-developer
 
 Spawn floor BEFORE, 2026-12-12T15:02Z: a do-nothing `common-infrastructure` spawn (prompt: Task ID, guide path, "Do nothing ... Reply with the single word OK"), Claude Code 2.1.346, Opus parent: `subagent_tokens: 17358`, `tool_uses: 0`, reply `OK`. Kit-arms replay BEFORE: see `## Auto decisions` Checks once measured.
 
-**AFTER**: [same command, post-change] OR [verbatim excerpt of the new content]
+**AFTER**: the same commands on the branch (`fde9b4c6`, code as reviewed `4a0bcac6`):
 
-**DELTA**: [one sentence — what a user can now do that they could not before]
+```
+2026-12-13T10:42Z
+$ wc -l AGENTS.md
+70 AGENTS.md
+$ grep -c "never break character\|zero deviation\|Never break character" AGENTS.md
+0
+$ ls agents/
+implementer.md
+reviewer.md
+$ grep "^name:" agents/*.md
+agents/reviewer.md:name: reviewer
+agents/implementer.md:name: implementer
+```
 
-**WITNESS**: [who ran it and when — derived from `memory/event-trace/Txxx.jsonl`, never the
-implementing agent alone]
+Spawn floor AFTER: `implementer` 14,427, `reviewer` 14,400 (decision 6). Kit-arms replay AFTER: same score (decision 12).
+
+**DELTA**: a session loads a 70-line doctrine (was 196) with two spawnable roles (was four), and a do-nothing sub-agent spawn costs about 14.4k tokens (was about 17.2-17.5k), with the same kit-arms score and the same track choice.
+
+**WITNESS**: the fresh-context `Reviewer: T414` round 2 (trace `memory/event-trace/T414.jsonl`, 2026-12-12T15:52Z, `code-review` and `security-review` on `4a0bcac6`); the kit-arms replays and the headless A4/A5 runs (2026-12-12/13); the auto verify run on this branch (hook-written `verify` row).
 
 ---
 
