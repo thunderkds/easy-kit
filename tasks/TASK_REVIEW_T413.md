@@ -291,3 +291,92 @@ The `security-review` skill was invoked; it scoped itself to the main checkout's
 ### Fixes applied by the reviewer
 
 None (read-only review).
+
+## Review round 3 (merge of upgrading)
+
+Reviewer: T413, fresh context, on commit d558b9d82a70dc9463675c1f4dd235e4d239b825
+
+**Verdict: FAIL** — one P1. The resolved `test_ac6_no_hook_or_settings_change` is weaker than the rule on parent `738085ed` (`upgrading`) for two paths. Nothing else in the merge is wrong: the two branches work together and the suites agree with both parents.
+
+### Scope (blast radius)
+
+The merge `d558b9d8`, parents `e120e4b9` (T413) and `738085ed` (`upgrading` = main `5cd45e3f` + merged T414). Read: `git show --cc d558b9d8` (hand-resolved hunks: `tests/test_t356_middle_track.py`, `site/docs.html`, `site/index.html`; `tasks/TASK_GUIDE_T413.md` kept as T413's), `git diff 738085ed d558b9d8` (18 files, all T413's), and from `git diff e120e4b9 d558b9d8` (66 files, all T414's) the hook files and the tests that pin facts both branches changed. Read in full: `.claude/hooks/interrupt_trace.py`, `tests/test_subagent_sandbox_profile.py:150-210`, rounds 1 and 2 of this file. Not read again: T414's doctrine text (reviewed in `tasks/TASK_REVIEW_T414.md`).
+
+`lane_check.py tasks/TASK_GUIDE_T413.md e120e4b9...HEAD`: `lane: C2, 63 files, 1683 lines, EXCEEDS (files 63 > 14; lines 1683 > 500); unpredicted: …` (warn-only; the 63 files are T414's, brought in by the merge).
+
+Entry point: reachable after the merge (`hooks/hooks.json` and `plugin/hooks/hooks.json` `"Interrupt"` entry, `.claude/settings.json` `"Interrupt"` entry, `skills/wake/SKILL.md:37` runs `stop_reasons.py`). `skills/wake/SKILL.md` is 8138 bytes (cap 8192).
+
+### Commands run by the reviewer (HEAD = d558b9d8, worktree clean before and after)
+
+```
+$ python3 -m pytest -q -p no:cacheprovider tests/test_t413_cc_upkeep.py tests/test_t414_lean_doctrine.py tests/test_t356_middle_track.py
+46 passed in 1.04s
+
+$ python3 -m pytest -q -p no:cacheprovider tests/test_plugin_package.py tests/test_plugin_names.py tests/test_subagent_sandbox_profile.py tests/test_site_content.py tests/test_site_story.py tests/test_site_visual_first.py tests/test_skill_codex_cap_t355.py tests/test_agents_md_primary.py .claude/hooks/tests/test_locked_oracle.py .claude/hooks/tests/test_agent_guide_dedup.py
+423 passed, 1 skipped in 22.45s
+
+$ python3 -m pytest -q -p no:cacheprovider tests .claude/hooks/tests
+FAILED .claude/hooks/tests/test_kanban_section_parsing.py::test_find_kanban_section_on_real_current_board
+1 failed, 9743 passed, 8 skipped, 850 subtests passed in 597.26s (0:09:57)
+```
+
+The one failure is not from the merge. It reads the live board (`T147 owns a row under 'In Progress' … resolved it to 'None'`), and it fails the same way at each parent, run in a throwaway clone:
+
+```
+== e120e4b9   1 failed, 18 passed in 0.28s
+== 738085ed   1 failed, 18 passed in 0.24s
+== d558b9d8   1 failed, 18 passed in 0.25s
+```
+
+Shell suites (CI) not run by the reviewer.
+
+Probes of `test_ac6`, run in a throwaway clone of this worktree at `d558b9d8` (`main` = `3ee67289`, fork point `5cd45e3f`); no file of this worktree was changed. "MERGE rule" is `tests/test_t356_middle_track.py` at `d558b9d8`; "T414 rule" is the same file at `738085ed`, placed on the merged tree.
+
+```
+P0 merge as is, clean                                              MERGE rule: passed
+P1 merged tree, clean                                              T414 rule:  passed
+P2 commit "feat(T500): …" to .claude/hooks/interrupt_trace.py      MERGE rule: passed   T414 rule: FAILED
+P2 commit "feat(T500): …" to .claude/settings.json                 MERGE rule: passed   T414 rule: FAILED
+P2 commit "feat(T500): …" to .claude/hooks/pre_tool_locked_oracle.py   MERGE rule: FAILED   T414 rule: FAILED
+P2 commit "feat(T500): …" to .claude/hooks/stop_review_reminder.py     MERGE rule: FAILED   T414 rule: FAILED
+P3 uncommitted change to .claude/hooks/interrupt_trace.py          MERGE rule: passed   T414 rule: passed
+P3 uncommitted change to .claude/hooks/pre_tool_locked_oracle.py   MERGE rule: passed   T414 rule: passed
+P3 uncommitted change to .claude/hooks/stop_review_reminder.py     MERGE rule: FAILED   T414 rule: FAILED
+```
+
+Commit subjects that touched hooks or settings since the fork point (`git log --format=%s 5cd45e3f..HEAD -- .claude/hooks .claude/settings.json .claude/settings.local.json`): 10 commits, each names T413 or T414; `interrupt_trace.py` and `.claude/settings.json` are touched only by `f4e07bbc feat(T413): …` and the merge.
+
+### Findings (code-review, confidence gate applied)
+
+**P0** — None.
+
+**P1**
+
+| # | File:line | Finding and failure scenario | Conf. | Action |
+|---|---|---|---|---|
+| R3-1 | `tests/test_t356_middle_track.py:103-109`, `:136-140` | The merge weakens a check that parent `738085ed` holds. On `upgrading`, a changed hook or settings file passes only when every commit that touched it names T413, T414 or T415 (`_changed_by_allowed_tasks_only`, written for T414 round 1 F9: "a later branch cannot change these files unseen"). The merge adds `rel not in OWNER_ALLOWED_HOOK_CHANGES`, so `.claude/settings.json` and `.claude/hooks/interrupt_trace.py` skip that rule on every later branch. Scenario (probe P2): after this merge a later ticket commits a change to `.claude/settings.json` (for example it removes or repoints a hook entry) or to `interrupt_trace.py`; `test_ac6` passes, and on `upgrading` today it fails. Other pins still catch part of it for `settings.json` (`tests/test_subagent_sandbox_profile.py:160-210` names the allowed lines against `main`, `tests/test_plugin_package.py:44-45` pins count and equality with the plugin); nothing but its own tests catches a later edit of `interrupt_trace.py`. The named set is also not needed: probe P1 shows T414's rule alone passes on the merged tree, because the only commit on those two files names T413. This is round 2's F9 (P3 then, "after T415: decide whether the two names stay"), now a weakening against a parent, so the owner rule "no check may be removed or weakened" applies. Against parent `e120e4b9` the two named paths are no wider than before. | 100 | Take T414's side of the conflict whole: delete `OWNER_ALLOWED_HOOK_CHANGES` and its comment (`:103-109`) and the `rel not in OWNER_ALLOWED_HOOK_CHANGES` clause (`:139`), and drop the "Both rules hold" comment. Then run the three test files again. Not applied by the reviewer (the spawn prompt says edit no code or test). |
+
+**P2** — None.
+
+**P3**
+
+| # | File:line | Finding | Conf. | Action |
+|---|---|---|---|---|
+| R3-2 | `tests/test_t356_middle_track.py:103-104`; `memory/decisions.md` T413 entry ("the named list in `tests/test_t356_middle_track.py`") | The comment "Any other change fails" is no longer true after the merge (a file whose commits all name T413-T415 also passes). The T413 decision entry names the list as a pin to move when a hook is added. Both go stale with R3-1's fix. | 100 | Fix the comment with R3-1; the Supervisor corrects the memory entry. |
+| R3-3 | `.claude/settings.json:87`, `tests/test_subagent_sandbox_profile.py:178` | The T290 hook description still says "other than qa-expert"; T414 made the judge `reviewer` (`.claude/hooks/pre_tool_locked_oracle.py:52`). The same text is on `738085ed`, so the merge did not cause it. Description text only; the hook reads `JUDGES`, not this line. | 100 | Follow-up under T414 or T415 (the line is pinned by test_sc5). No change in this merge. |
+
+**Needs validation** — None new.
+
+### The Supervisor's three questions
+
+1. **test_ac6 against each parent.** Against `e120e4b9` (T413's rule: only the two named files pass): the merge lets more files pass, namely any hook or settings file whose commits all name T413-T415. That part is T414's rule, already on `upgrading`, and it is what lets T414's five changed hook files and nine hook test files pass. Against `738085ed` (T414's rule): weaker for the two named paths (R3-1). The uncommitted-change gap is **not new in this merge**: under T414's rule alone an uncommitted change to `pre_tool_locked_oracle.py` also passes (probe P3), because `git diff` reads the working tree and `git log` reads only commits. An uncommitted change to a file that no allowed commit touched still fails under both rules. That gap belongs to T414's rule on `upgrading`; it is worth its own follow-up, outside this merge.
+2. **T413 with T414's renames.** Works. `interrupt_trace.py`, `stop_reasons.py`, `references/stop-reasons.md` and `tests/test_t413_cc_upkeep.py` name no role agent and do not read `JUDGES` or `AGENTS.md`. `hooks/hooks.json` equals `plugin/hooks/hooks.json`, and the plugin list equals the settings list at 16 (`tests/test_plugin_package.py` passes). `SAFE_ARGS` keeps `stop_reasons.py` beside T414's `AGENT_NAMES = ("implementer", "reviewer")`. The site shows "2 spawnable roles" and "blocking hooks (of 16)" on both pages, and the Interrupt row is in the hook table; the three site test files pass.
+3. **Other semantic conflicts.** None found. T414's hook edits are role-name text and the `JUDGES` set; T413 added one new hook file and one settings entry; they share no line. Round 2's sentence "No existing hook file changed" now holds for T413's own commits only: `git diff main...HEAD -- .claude/hooks` on this branch also shows T414's reviewed changes.
+
+### Security review (Risk Medium)
+
+The `security-review` skill was invoked. As in round 2 it scoped itself to the main checkout's diff against the remote (other tasks' files), so I applied its method and false-positive filters to the merge by hand. **No finding at or above its confidence bar.** The hand-resolved hunks hold no runtime code: one test and two count strings on the site. The combination adds no path from event text to a gate: the Interrupt record keeps the constant `tool_name` `Interrupt`, which neither the merge gate nor the locked-oracle hook reads, and T414's `JUDGES` rename does not touch it. R3-1 is a weakened test pin, not a runtime hole; it is reported under code-review because of the owner rule.
+
+### Fixes applied by the reviewer
+
+None (read-only review; the spawn prompt forbids code and test edits).
