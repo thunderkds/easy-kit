@@ -269,7 +269,7 @@ def test_ac5_the_agent_team_step_asks_only_when_craft_agent_proposes_a_role():
 
 
 def test_ac5_agents_md_craft_agent_and_brainstorming_agree():
-    agents = _read("AGENTS.md")
+    agents = _read("AGENTS.md") + _read("docs/claude-md/supervisor-rules.md")  # T414: moved word for word to docs/claude-md/supervisor-rules.md
     bullet = next(l for l in agents.splitlines() if l.startswith("- **Stage 1, step Agent team**"))
     assert CONDITION.search(bullet), bullet
     craft = _read("skills/craft-agent/SKILL.md")

@@ -7,7 +7,7 @@
 
 ## When to use this pack
 
-Select when the project delivers a native or cross-platform mobile application. The core `frontend-developer` agent understands web UI; this pack adds the mobile-specific mindset: platform lifecycle, app-store constraints, device fragmentation, and offline-first patterns.
+Select when the project delivers a native or cross-platform mobile application. The core `implementer` agent understands web UI; this pack adds the mobile-specific mindset: platform lifecycle, app-store constraints, device fragmentation, and offline-first patterns.
 
 **Select this pack when your project involves:**
 - Flutter or React Native cross-platform apps
@@ -15,7 +15,7 @@ Select when the project delivers a native or cross-platform mobile application. 
 - Mobile SDKs, plugins, or packages published to pub.dev / npm / Maven
 - Projects with push notifications, background tasks, deep links, or biometric auth
 
-**Do NOT select if:** the project is a web app that happens to be mobile-responsive — the core `frontend-developer` is sufficient.
+**Do NOT select if:** the project is a web app that happens to be mobile-responsive — the core `implementer` is sufficient.
 
 ---
 
@@ -28,7 +28,7 @@ Select when the project delivers a native or cross-platform mobile application. 
 | `platform-compatibility` | Skill | iOS/Android API level checks, deprecation, device fragmentation |
 
 **Boundary from core agents:**
-- Core `frontend-developer` handles: web components, browser DOM, CSS, web accessibility
+- Core `implementer` handles: web components, browser DOM, CSS, web accessibility
 - This pack's `mobile-developer` handles: platform widgets, navigation stacks, hot-reload workflow, native API bridging, app lifecycle (foreground/background/terminated), app-store submission constraints
 
 ---

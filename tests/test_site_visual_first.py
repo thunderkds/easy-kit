@@ -433,6 +433,18 @@ DUPLICATES_OF_A_VISUAL_LABEL = {
     "26fa89d6f34a": "the hook row names `.env`, secrets, keys and production configs (T387)",
     # T359: the `pm` pack is the seventh pack, so the packs count reads 7.
     "ad14bdffefcc": "the packs count reads 7 with the `pm` pack (T359)",
+    # T414: the four role agents became implementer and reviewer (T414).
+    "9741d6fdd3e3": "the roles count reads 2: the four role agents became implementer and reviewer (T414)",
+    "17fa6b77d592": "the lead says two roles: the four role agents became implementer and reviewer (T414)",
+    "77d0fb13dfa2": "backend trigger: the four role agents became implementer and reviewer (T414)",
+    "32286dd49f69": "backend card: the four role agents became implementer and reviewer (T414)",
+    "04d85d6ac68a": "common-infrastructure trigger: the four role agents became implementer and reviewer (T414)",
+    "b661452ddde0": "common-infrastructure card: the four role agents became implementer and reviewer (T414)",
+    "d469edbbe2b8": "frontend trigger: the four role agents became implementer and reviewer (T414)",
+    "b5b7b63cae46": "frontend card: the four role agents became implementer and reviewer (T414)",
+    "6d1e1f4569aa": "qa trigger: the four role agents became implementer and reviewer (T414)",
+    "f5e9d7a02f39": "qa card: the four role agents became implementer and reviewer (T414)",
+    "941282602229": "the template card says both roles: the four role agents became implementer and reviewer (T414)",
 }
 
 

@@ -96,11 +96,31 @@ Words (T375): a word that holds a quote, a backslash or `$'…'` is also read as
 (`sens''itive-paths.txt`, `sensitive-pa\ths.txt`, `-d$'elete'`). A part the shell still builds
 (`${x}`, `$x`) next to literal text is read as `*` and globbed (`sens${x}itive-paths.txt`).
 
+Shell spellings (T378): words are read a second time with quotes paired as the shell pairs them, and
+a built part is also cut before quotes are removed (`.e"$x"nv`). The folder rule and the read test
+judge lines both as written and as a backslash-newline joins them. Adjacent built parts are one `*`,
+never `**`; a typed `*` beside a variable keeps its meaning (`certs/*$x` is `certs/**`). An
+absolute pattern, in a word with a variable, with a `**` or two wildcard folders in a row asks,
+unwalked, also under `[admin]` and `[ticket]` (no log line): `mkdir /tmp/b/$A/$B`, `ls $SRC/**/x`.
+The same holds for a fragment the quotes cut out of such a word (`"$ROOT"/**/x`, `"$D"/**`), and,
+when the command holds `${ …; }` code, for a path read from a quoted word (`echo "${ ls /**/zz; }"`).
+A `scheme://` URL is not walked. Every disk search goes through `search_disk` (the owner's choice
+after review round 4): a `**` search that starts outside the current folder, or from the filesystem
+root, asks, unwalked, whatever the command and whoever typed the `**` (`grep -r K "$PWD"/**/*.ts`,
+`ls /usr/**/x.h`, `cat ../../**/x`), and so does one with a `..` after a wildcard part
+(`cat */../../**/x`). A `**` inside the current folder is still walked, a link
+inside it is followed, and a relative pattern with many variable folders can be slow. Unquoted
+`$D/**` is silent (a word of variables only).
+Code in `"${ …; }"` is read for paths, not by the folder rule (`echo "${ rm -rf config; }"` is
+silent).
+
 Recorded limitations (cut list, TASK_GUIDE_T146; T363; T375):
-* A word that is only a variable (`cat "$F"`), `eval`, `$'\x65'` escapes, and the code of
-  `python -c` / `node -e` spans are not resolved (T363 option C, T375). A built part is a `*`:
-  it stays in one folder (a variable holding `/` is missed) and it finds only a file that exists
-  (`echo x > .env$x` with no `.env` is silent) (T375 Debate). A built part made by `$(…)` or a
+* A word that is only a variable (`cat "$F"`), `eval` and `$'\x65'` escapes are not resolved, and
+  the code of `python -c` / `node -e` spans is read for names only, never run (T363 option C,
+  T375). A built part is a `*`:
+  it stays in one folder (a variable holding `/` is missed) and its glob finds only a file that
+  exists (`echo x > server$x.pem` with no such file is silent) (T375 Debate). A word of variables
+  and punctuation only (`/$a/$b`) is not read. A built part made by `$(…)` or a
   backtick is not read (`sens$(true)itive-paths.txt`), nor the default text in `${F:-.env}`.
   A short literal prefix next to a built part asks when it globs a sensitive file (`"se$x"` finds `server.pem`). The folder rule does not read a
   built part (`find config -d${E}elete`, `rm -r conf${x}ig`). A quoted value after `=` is read even
@@ -221,6 +241,20 @@ GLOB_CHARS = re.compile(r"[*?\[]")
 SHELL_WORD_PATTERN = re.compile(r"""(?:[^\s;&|<>()`'"\\]|\\[\s\S]|\$?'[^'\s]*'|\$?"[^"\s]*")+""")
 SHELL_WORD_MARKS = re.compile(r"""['"\\]|\$[{\w@*!]""")
 BUILT_PART_PATTERN = re.compile(r"\$\{[^}]*\}|\$\w+|\$[@*!]")
+# T378: `${ cmd; }` and `${| cmd; }` (bash 5.3) run a command. A second reading keeps them as code.
+SPARING_PART_PATTERN = re.compile(r"\$\{(?![\s|])[^}]*\}|\$\w+|\$[@*!]")
+# T378: quotes and escapes paired as the shell pairs them: a backslash escapes inside `"…"` and
+# `$'…'`, never inside `'…'`.
+QUOTE_SOURCE = r"""\$'(?:\\[\s\S]|[^'\\])*'|'[^']*'|\$?"(?:\\[\s\S]|[^"\\])*"|\\[\s\S]"""
+QUOTE_PATTERN = re.compile(QUOTE_SOURCE)
+LEXED_WORD_PATTERN = re.compile(r"""(?:%s|[^\s;&|<>()`'"\\])+""" % QUOTE_SOURCE)
+SUBSTITUTION_PATTERN = re.compile(r"\$\(|`|\$\{[\s|]")
+# T378: stands where a built part was, so a `*` the user typed is told apart from one a variable made.
+BUILT_MARK = "\x01"
+# Two or more built parts with no typed `*` beside them: one folder level, never a `**`.
+VARIABLE_RUN_PATTERN = re.compile(r"(?<![*\x01])\x01{2,}(?![*\x01])")
+# T378: `scheme://…` is a URL, not a folder to walk; `file:` names a local path.
+URL_SCHEME_PATTERN = re.compile(r"(?<![\w+.-])(?!(?i:file):)[A-Za-z][\w+.-]+:\Z")
 # T382: one quoted atom or escape of a shell word.
 QUOTED_ATOM_PATTERN = re.compile(r"""\$?'(?P<single>[^']*)'|\$?"(?P<double>[^"]*)"|\\(?P<escaped>[\s\S])""")
 # Round 7: a quoted span with a space is a message only behind these commands; behind `bash -c`,
@@ -511,6 +545,7 @@ def command_tokens(command, cwd):
               if double or single]
     text = strip_quoted_spans(unheredoc)
     masked = unexpanded_globs(text)
+    refuse_wide_fragments(masked)
     tokens.extend(w for w in WHOLE_WORD_PATTERN.findall(text) if DOT_PIECE_PATTERN.search(w))
     for match in TOKEN_PATTERN.finditer(text):
         start, end = match.span()
@@ -518,8 +553,7 @@ def command_tokens(command, cwd):
         if BRACE_PATTERN.search(match.group()):  # T363: `.claude/{a,b}` names both paths
             tokens.extend(capped_brace_expansion(match.group()))
         if GLOB_CHARS.search(masked[start:end]):
-            matches = glob.iglob(os.path.join(cwd, match.group()), recursive=True)
-            tokens.extend(itertools.islice(matches, MAX_GLOB_MATCHES))
+            tokens.extend(search_disk(cwd, match.group()))
     tokens.extend(dequoted_tokens(unheredoc, cwd))  # before strip_quoted_spans blanks a data command's spans
     return tokens
 
@@ -566,6 +600,71 @@ def blank_spaced_spans(text):
     return "".join(out)
 
 
+def search_disk(folder, pattern, recursive=True):
+    """The one place the hook expands a wildcard pattern on disk (T378, the owner's choice after
+    review round 4): at most `MAX_GLOB_MATCHES` matches of `pattern`, read from `folder`. A recursive
+    search (a `**` folder) that starts outside `folder`, or with `folder` the filesystem root, raises:
+    main() asks, unwalked. So no command, and no reading of one, starts a `**` search outside the
+    current folder. Recorded limit (review R5-P3-1): a link met during the search is followed, so a
+    link inside the folder can still lead the search out of it."""
+    full = os.path.join(folder, pattern)
+    parts = full.split("/")
+    if recursive and "**" in parts:
+        fixed = parts[:next(i for i, part in enumerate(parts) if GLOB_CHARS.search(part))]
+        start, home = os.path.realpath("/".join(fixed) or "/"), os.path.realpath(folder)
+        # a `..` after a wildcard part climbs out unseen (`*/../../**/x`, review round 5)
+        if home == "/" or not (start + "/").startswith(home + "/") or ".." in parts[len(fixed):]:
+            raise ValueError(f"`{pattern}` would search the disk outside the current folder")
+    return list(itertools.islice(glob.iglob(full, recursive=recursive), MAX_GLOB_MATCHES))
+
+
+def blank_lexed_messages(text):
+    """`text` with quotes paired as the shell pairs them (T378): a quoted span with a space behind a
+    `MESSAGE_COMMAND_PATTERN` command, with no executor, turns into spaces. In any other quoted span
+    a glob character becomes `_`: the shell expands no quoted glob. A span with a substitution is
+    code and stays as it is."""
+    out, segment_start, scanned = list(text), 0, 0
+    for match in QUOTE_PATTERN.finditer(text):
+        for boundary in SEGMENT_BOUNDARY_PATTERN.finditer(text, scanned, match.start()):
+            segment_start = boundary.end()
+        scanned = match.end()
+        span = match.group()
+        if SUBSTITUTION_PATTERN.search(span):
+            continue
+        if (span[0] != "\\" and re.search(r"\s", span) and not SPAN_EXECUTOR_PATTERN.search(span)
+                and MESSAGE_COMMAND_PATTERN.match(text[segment_start:match.start()])):
+            out[match.start():match.end()] = " " * len(span)
+        else:
+            out[match.start():match.end()] = GLOB_CHARS.sub("_", span)
+    return "".join(out)
+
+
+def too_wide(token):
+    """True for an absolute pattern that walks the machine: a `**` folder in it, or two `*` folders
+    in a row (`.` and `..` not counted) (T378)."""
+    if not token.startswith("/"):
+        return False
+    parts = [part for part in token.split("/") if part not in ("", ".", "..")]
+    return "**" in parts or any("*" in first and "*" in second for first, second in zip(parts, parts[1:]))
+
+
+def refuse_wide_fragments(masked):
+    """Raise, before the main loop globs anything, for a too-wide pattern it would cut out of a word
+    that holds a variable or `${ …; }` code: `"$ROOT"/**/x` is globbed as `/**/x` (T378)."""
+    for word in LEXED_WORD_PATTERN.findall(masked):
+        if not BUILT_PART_PATTERN.search(re.sub(r"'[^']*'", "", word)):
+            continue
+        for token in TOKEN_PATTERN.finditer(word):
+            url = token.group().startswith("//") and URL_SCHEME_PATTERN.search(word[max(0, token.start() - 20):token.start()])
+            if not url and GLOB_CHARS.search(token.group()):
+                refuse_too_wide(token.group())
+
+
+def refuse_too_wide(token):
+    if too_wide(token):
+        raise ValueError(f"a variable or `${{ …; }}` code beside `{token}` makes it too wide a pattern to search")
+
+
 def dequoted_tokens(text, cwd):
     """T375: path-like tokens of each word of `text` that mixes a quote, a backslash or a `$` part
     with plain text, read as the shell reads it (`sens''itive-paths.txt`, `sensitive-pa\\ths.txt`). `text`
@@ -575,30 +674,47 @@ def dequoted_tokens(text, cwd):
     and as empty (`$E.env` is `.env`; a `*` never matches a leading dot). A word with no literal
     text (`"$F"`) is a recorded limit."""
     found = []
-    for match in SHELL_WORD_PATTERN.finditer(blank_spaced_spans(text)):
-        word = match.group()
+    brace_code = re.search(r"\$\{[\s|]", text)  # `${ …; }` may split into words: judge the whole text
+    words = [m.group() for m in SHELL_WORD_PATTERN.finditer(blank_spaced_spans(text))]
+    # T378: a second reading pairs quotes as the shell does. It only adds words.
+    words += [m.group() for m in LEXED_WORD_PATTERN.finditer(blank_lexed_messages(text))]
+    for word in dict.fromkeys(words):
         if not SHELL_WORD_MARKS.search(word):
             continue
         if WHOLLY_QUOTED_PATTERN.fullmatch(word) and not BUILT_PART_PATTERN.search(
                 re.sub(r"'[^']*'", "", word)):
             continue  # data behind a data command; a built part in it is read (round 2 P2-B)
-        word = shell_word(re.sub(r"'[^']*'", lambda m: m.group().replace("$", "\0"), word))  # `$` in '…' is a letter
-        readings = [word.replace("\0", "$")]
-        built = BUILT_PART_PATTERN.sub("*", word)
-        if built != word:
-            if not built.strip("*/"):
-                continue
-            readings = [built.replace("\0", "$"), BUILT_PART_PATTERN.sub("", word).replace("\0", "$")]
-        for reading in readings:
-            for token in TOKEN_PATTERN.finditer(reading):
+        raw = re.sub(r"'[^']*'", lambda m: m.group().replace("$", "\0"), word)  # `$` in '…' is a letter
+        plain = shell_word(raw)
+        literal, built = [plain], []
+        # built parts are cut after dequoting (T375) and before it (T378: a quote ends a name); each
+        # with and without `${ …; }` as a part, so the code reading only adds words (T378)
+        for source, dequote in ((plain, str), (raw, shell_word)):
+            for part in (BUILT_PART_PATTERN, SPARING_PART_PATTERN):
+                marked = part.sub(BUILT_MARK, source)
+                if marked == source:
+                    continue
+                marked = dequote(marked)
+                if marked.strip("*/" + BUILT_MARK):
+                    built += [VARIABLE_RUN_PATTERN.sub("*", marked).replace(BUILT_MARK, "*"),
+                              marked.replace(BUILT_MARK, "")]
+                if part is SPARING_PART_PATTERN:
+                    literal = []
+        for reading in dict.fromkeys(literal + built):
+            shown = reading.replace("\0", "$")
+            for token in TOKEN_PATTERN.finditer(shown):
                 if not re.search(r"[A-Za-z0-9]", token.group()) and not DOT_GLOB_PATTERN.search(token.group()):
                     continue  # `TOKEN_PATTERN` splits at `=` and `:`: a piece of only `*`, `/`, `.`, `-`, `_` or `?` is no name (rounds 2-3)
                 found.append(token.group())
                 if BRACE_PATTERN.search(token.group()):
                     found.extend(capped_brace_expansion(token.group()))
                 if GLOB_CHARS.search(token.group()):
-                    matches = glob.iglob(os.path.join(cwd, token.group()), recursive=True)
-                    found.extend(itertools.islice(matches, MAX_GLOB_MATCHES))
+                    if reading in built or brace_code:
+                        before = shown[max(0, token.start() - 20):token.start()]
+                        if token.group().startswith("//") and URL_SCHEME_PATTERN.search(before):
+                            continue
+                        refuse_too_wide(token.group())
+                    found.extend(search_disk(cwd, token.group()))
     return found
 
 
@@ -1005,8 +1121,7 @@ def folder_hits(command, cwd, roots, patterns):
         for arg, where in dict.fromkeys((a, w) for a in targets for w in wheres):
             # each (argument, folder) once: both readings and every `cd` folder share the budget
             base = os.path.join(where, os.path.expanduser(arg))
-            folders = ([base] if not GLOB_CHARS.search(arg) else
-                       list(itertools.islice(glob.iglob(base), MAX_GLOB_MATCHES)))
+            folders = [base] if not GLOB_CHARS.search(arg) else search_disk(where, base, recursive=False)
             for reached in folders:
                 # T382: also the folder the OS reaches through `link/..`
                 names = [f for f in dict.fromkeys((os.path.normpath(reached), os.path.realpath(reached)))
@@ -1084,7 +1199,8 @@ def only_reads(tool_name, tool_input):
     if re.search(r"[<>]|\btee\b", text):
         return False
     seen = False
-    for segment in SEGMENT_BOUNDARY_PATTERN.split(text):
+    # both readings, as in `folder_hits`: `find config -de\⏎lete` is no read (T378, T409)
+    for segment in SEGMENT_BOUNDARY_PATTERN.split(text) + SEGMENT_BOUNDARY_PATTERN.split(join_continuations(text)):
         # the shell drops quotes and backslashes inside a word (`-de''lete` is `-delete`)
         if re.search(r"\$['\"][^'\"]*\\", segment):
             return False  # security review: `$'\x65lete'` decodes to `elete`; dequoting would hide it

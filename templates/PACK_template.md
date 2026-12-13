@@ -27,7 +27,7 @@
 | `[skill-name]` | Skill | [one-line skill description] |
 
 **Boundary from core agents:**
-- Core `backend-developer` / `frontend-developer` handles: [what core handles]
+- Core `implementer` handles: [what core handles]
 - This pack's `[agent-name]` handles: [what the pack agent handles that core doesn't]
 
 ---

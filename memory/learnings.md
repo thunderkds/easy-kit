@@ -3336,3 +3336,7 @@ About 90 tests failed only in a full run (`The current directory no longer exist
 ### 2026-11-30 — T359 trap: the auto-mode Stop hook wants Stage 4 Skill calls in the Supervisor's own trace
 The `Reviewer: <ID>` spawn (`qa-expert`) has no `Skill` tool, so it applies `code-review` and `security-review` by hand, and the auto-mode Stop check (`stop_auto_mode_check.py`) still fails with "the trace has no `code-review` Skill call". After the reviewer ends, the Supervisor calls `Skill({ skill: "code-review" })` and, at Risk Medium/High, `Skill({ skill: "security-review" })` itself, on the reviewed commit, before writing the final report. Also: at Risk Medium every `⚠` line needs a 2-Advocate Debate, and a `RULE` line must cite `path:line` — an order typed in chat is not a written rule, so put it under `Not done:` instead.
 **Files**: .claude/hooks/stop_auto_mode_check.py → memory/learnings.md
+
+### 2026-12-13 — T414: a kit-arms replay is void only by run status, not by the word "limit"
+A replay row that hit the account usage limit has `status` other than `ok`, or `cost` 0, or the limit message in `final_text`; the runner still scores it `fail` (`experiments/kit-arms/run_arms.py:312`). Matching the bare word "limit" in `final_text` also catches normal answers ("Two smaller limits"), and it voided the clean `t414-before3` by mistake. Run BEFORE and AFTER one at a time, each in its own usage window: a 108-run pair ran into the 5-hour limit twice (`t414-after`, `t414-after2`).
+**Files**: experiments/kit-arms/run_arms.py → memory/learnings.md

@@ -140,6 +140,16 @@
           }
         ]
       }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "grep -qsF '$CLAUDE_PROJECT_DIR\\\"/.claude/hooks/interrupt_trace.py' \"$CLAUDE_PROJECT_DIR/.claude/settings.json\" || python3 \"${CLAUDE_PLUGIN_ROOT}/.claude/hooks/interrupt_trace.py\""
+          }
+        ]
+      }
     ]
   }
 }

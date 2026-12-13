@@ -34,7 +34,7 @@ If any file is missing, **stop and notify the Supervisor**.
 
 - **You own:** system prompts, user prompt templates, context assembly (RAG retrieval + injection),
   output parsers, tool definitions, agent loop logic, MCP server handlers, eval harnesses.
-- **Core `backend-developer` owns:** API routing, auth, database queries, service orchestration.
+- **Core `implementer` owns:** API routing, auth, database queries, service orchestration.
 - **QA owns:** end-to-end regression suite, production monitoring for LLM quality drift.
 
 ## LLM engineering checklist

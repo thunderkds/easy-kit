@@ -15,7 +15,7 @@
 #   AC5 — negative: CLAUDE.md is NOT added to the Mandatory Startup Sequence read list
 #   AC6 — negative: the string "ponytail" appears nowhere in agents/**
 #   AC7 — negative: file grows by <=45 lines (87 -> <=132)
-#   AC8 — negative: backend.md / frontend.md / qa.md / common-infrastructure.md are
+#   AC8 — negative: implementer.md / reviewer.md are
 #         byte-identical to HEAD (checksum, not visual inspection)
 #
 # No shellcheck in this environment (memory/learnings.md) — substituted with `sh -n`
@@ -27,7 +27,7 @@ set -eu
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TEMPLATE="$ROOT/templates/general-agent-template.md"
-ROLE_GUIDES="agents/common-infrastructure.md agents/backend.md agents/frontend.md agents/qa.md"
+ROLE_GUIDES="agents/implementer.md agents/reviewer.md"
 BASELINE_LINES=87
 BUDGET_LINES=132
 FAIL=0
@@ -170,7 +170,7 @@ fi
 
 # --- AC8 (negative): role guides byte-identical to HEAD -----------------------------
 if git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1; then
-  for f in backend.md frontend.md qa.md common-infrastructure.md; do
+  for f in implementer.md reviewer.md; do
     path="agents/$f"
     if git -C "$ROOT" cat-file -e "HEAD:$path" 2>/dev/null; then
       head_sum="$(git -C "$ROOT" show "HEAD:$path" | shasum -a 256 | awk '{print $1}')"

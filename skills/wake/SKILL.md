@@ -34,7 +34,7 @@ Read all five sources in parallel. If any source fails or is missing, record the
 | Git history | Run `git log --oneline -10` via Bash tool | `"No git history found."` (if no commits) or `"Not a git repository."` (if git fails) |
 | `PROJECT_KANBAN.md` | Read full file, then filter to rows with status `In Progress` or `🔄` | `"No KANBAN found — project may be new or not yet planned."` |
 | `memory/MEMORY.md` | Run `python3 "${CLAUDE_SKILL_DIR}/scripts/memory_sections.py"` via Bash (read-only; prints the Decisions and Learning Records entries only). Never read the whole file | Script prints `"No MEMORY.md found."`; any failure = missing |
-| Uncommitted work in In Progress worktrees | Run `python3 "${CLAUDE_SKILL_DIR}/scripts/dirty_worktrees.py"` via Bash (read-only; prints one `Txxx <worktree> N modified, M untracked` line per In Progress task whose worktree has uncommitted changes, nothing otherwise) | No output = nothing to report; any failure is treated the same, never halt |
+| Uncommitted work in In Progress worktrees | Run `python3 "${CLAUDE_SKILL_DIR}/scripts/dirty_worktrees.py"` via Bash (read-only; prints one `Txxx <worktree> N modified, M untracked` line per In Progress task whose worktree has uncommitted changes, nothing otherwise). Then `python3 "${CLAUDE_SKILL_DIR}/scripts/stop_reasons.py"` (T413) | No output = nothing to report; any failure is treated the same, never halt |
 | `memory/learning-records/LR-*.md` | Read all `.md` files; keep only those with `status: active` in frontmatter; sort by filename descending; take top 3 | `"No active Learning Records yet."` (same note if folder does not exist) |
 
 If this skill is invoked when the conversation already has substantial context (not a cold start), prepend a one-line note at the very top of the briefing:
@@ -67,6 +67,7 @@ Filter `PROJECT_KANBAN.md` to rows whose status column contains `In Progress` or
 ```
 
 Then, under the list, emit each line from `dirty_worktrees.py` prefixed `⚠ uncommitted:`. This means *either* a background agent died mid-task *or* another live session is still working there — check the worktree's latest commit time and ask before relaunching or touching it. Omit when the script printed nothing.
+Then emit each `stop_reasons.py` line prefixed `⚠ stopped:` (`references/stop-reasons.md`).
 
 **Graceful degradation**:
 - If `PROJECT_KANBAN.md` does not exist: emit `"No KANBAN found — project may be new or not yet planned."`.
@@ -124,7 +125,6 @@ The 50-line cap is a hard constraint. Never emit more than 50 lines total.
 
 | Situation | Behaviour |
 |---|---|
-| No git repo | Section 1: `"Not a git repository."` — continue with remaining sections |
 | Git repo with 0 commits | Section 1: `"No commits yet."` |
 | KANBAN exists, no in-progress tasks | Section 2: `"No tasks currently in progress."` |
 | `dirty_worktrees.py` prints nothing or fails | Omit the `⚠ uncommitted:` lines — no note |
@@ -132,7 +132,6 @@ The 50-line cap is a hard constraint. Never emit more than 50 lines total.
 | All LRs are superseded | Section 4: `"No active Learning Records yet."` |
 | `memory/learning-records/` folder absent | Section 4: `"No active Learning Records yet."` |
 | MEMORY.md has no Decisions or LR section | Section 3: emit the raw `## Index` block as-is |
-| Very active repo (10 commits would push past 50 lines) | Line-count gate truncates Section 1 to 5 commits first |
 | Invoked mid-session | Prepend: `"Note: invoked mid-session — this is a live snapshot, not a session-start state."` |
 
 ---

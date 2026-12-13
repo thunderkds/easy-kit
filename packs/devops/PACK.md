@@ -16,7 +16,7 @@ Select when the project's primary deliverable is infrastructure, deployment auto
 - CI/CD pipeline authoring (GitHub Actions, GitLab CI, Buildkite, CircleCI)
 - Platform engineering: internal developer platforms, GitOps workflows, ArgoCD
 
-**Do NOT select if:** infra files are a small supporting concern for an app project — the core `backend-developer` can handle a Dockerfile and a GitHub Actions workflow without this pack.
+**Do NOT select if:** infra files are a small supporting concern for an app project — the core `implementer` can handle a Dockerfile and a GitHub Actions workflow without this pack.
 
 ---
 
@@ -29,7 +29,7 @@ Select when the project's primary deliverable is infrastructure, deployment auto
 | `deployment-checklist` | Skill | Zero-downtime deploy checklist, health-check verification, rollback triggers |
 
 **Boundary from core agents:**
-- Core `backend-developer` handles: application Dockerfiles, simple CI steps, environment variables
+- Core `implementer` handles: application Dockerfiles, simple CI steps, environment variables
 - This pack's `devops-engineer` handles: infrastructure definitions, multi-service orchestration, platform-level concerns, secrets management architecture, cost/quota awareness
 
 ---
