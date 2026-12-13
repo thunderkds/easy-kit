@@ -104,6 +104,29 @@ def test_ac5_middle_row_reads_as_extended():
 # only when every commit since the fork point that touched it names one of those tickets, so a later
 # branch cannot change these files unseen (review round 1 of T414, F9).
 OWNER_ALLOWED_HOOK_TASKS = ("T413", "T414", "T415")
+# A narrower leave, for named paths only. T389: the owner, 2026-12-10, "The owner allows the edit of
+# .claude/hooks/pre_bash_block_unsafe_merge.py for rule A (cf712e78)"; its tests sit under
+# `.claude/hooks/tests/`. A T389 commit to any other hook or settings file still fails.
+OWNER_ALLOWED_HOOK_PATHS = {
+    "T389": (".claude/hooks/pre_bash_block_unsafe_merge.py", ".claude/hooks/tests/"),
+}
+
+
+def _allowed_tasks(rel):
+    """The tickets whose commits may change `rel`: T413-T415 for every file, a path leave for its paths."""
+    return list(OWNER_ALLOWED_HOOK_TASKS) + [
+        task for task, paths in OWNER_ALLOWED_HOOK_PATHS.items()
+        if any(rel == p or (p.endswith("/") and rel.startswith(p)) for p in paths)]
+
+
+def test_ac6_a_path_leave_covers_only_its_paths():
+    assert "T389" in _allowed_tasks(".claude/hooks/pre_bash_block_unsafe_merge.py")
+    assert "T389" in _allowed_tasks(".claude/hooks/tests/test_t389_merged_ref.py")
+    for rel in (".claude/hooks/stop_review_reminder.py", ".claude/settings.json",
+                ".claude/settings.local.json", ".claude/hooks/pre_bash_block_unsafe_merge.py.bak",
+                ".claude/hooks/lib/verify_record.py"):
+        assert "T389" not in _allowed_tasks(rel), rel
+    assert _allowed_tasks(".claude/hooks/stop_review_reminder.py") == ["T413", "T414", "T415"]
 
 
 def _changed_by_allowed_tasks_only(base, rel):
@@ -111,7 +134,7 @@ def _changed_by_allowed_tasks_only(base, rel):
                          capture_output=True, text=True)
     if log.returncode != 0 or not log.stdout.strip():
         return False  # fail closed; an uncommitted change has no commit to name a task
-    names = re.compile(r"\b(?:%s)\b" % "|".join(OWNER_ALLOWED_HOOK_TASKS))
+    names = re.compile(r"\b(?:%s)\b" % "|".join(_allowed_tasks(rel)))
     return all(names.search(subject) for subject in log.stdout.splitlines())
 
 
