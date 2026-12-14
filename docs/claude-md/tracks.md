@@ -636,8 +636,10 @@ hash-object`, which never rewrite the index), a tracked file marked `--assume-un
 `--skip-worktree`, any untracked file (the tests could import, source or read it, docs included), any
 ignored file outside `__pycache__` folders and `.claude/hooks/.state/` (a direct-child
 `memory/event-trace/*.jsonl`, the headless run's trace, and a direct-child `.claude/verify-runs/*.log`,
-the run's own log, excepted; never their subfolders), an empty untracked folder, a git setting under
-which git can miss a change (`core.fileMode=false`, `core.trustctime=false`, `core.checkStat=minimal`),
+the run's own log, and pytest's `.pytest_cache/`, excepted; never their subfolders, and never through a
+link), a folder the index does not hold (empty ones included) that no trusted file explains, a git
+setting under which git can miss a change (`core.fileMode=false`, `core.trustctime=false`,
+`core.checkStat=minimal`, any `core.fsmonitor`),
 or a file the run created that
 could not be moved out. A test-only task run from a checkout that holds other untracked files is so
 `blocked`, as it was before T423. When every exit code is 0 it writes `☑ pass` with the Notes

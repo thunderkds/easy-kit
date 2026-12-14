@@ -767,3 +767,108 @@ def test_r3_7_an_empty_untracked_folder_is_blocked(tmp_path):
     tav._stop(project, env)
     result, notes = tav._wait_row(checkout)
     assert result == "☐ blocked" and "untracked folders could change the test run" in notes, (result, notes)
+
+
+# ── review round 4 ───────────────────────────────────────────────────────────────────────────
+def test_r4_1_the_test_run_leaves_no_pytest_cache(tmp_path):
+    """R4-1 (P1): the hook runs pytest with its cache plugin off, so the next run is not blocked."""
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST})
+    tav._stop(project, env)
+    assert tav._wait_row(checkout)[0] == "☑ pass"
+    tav._run_finished(project, tav.TASK, checkout)
+    assert not (checkout / ".pytest_cache").exists()
+
+
+def test_r4_1_a_pytest_cache_from_before_is_trusted(tmp_path):
+    """R4-1 (owner: "Trust it"): a `.pytest_cache/` from an earlier pytest run does not block."""
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST})
+    cache = checkout / ".pytest_cache"
+    (cache / "v" / "cache").mkdir(parents=True)
+    (cache / ".gitignore").write_text("*\n", encoding="utf-8")  # pytest's own: git calls it ignored
+    (cache / "v" / "cache" / "lastfailed").write_text("{}", encoding="utf-8")
+    tav._stop(project, env)
+    assert tav._wait_row(checkout)[0] == "☑ pass"
+
+
+def test_r4_2_a_folder_the_move_emptied_is_removed(tmp_path):
+    """R4-2 (owner: "Remove new empties"): the call makes `newdir/junk.txt`; the file is moved out
+    and the folder it emptied, new since the call, is removed, so the run reaches the tests."""
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST}, create=["newdir/junk.txt"])
+    tav._stop(project, env)
+    assert tav._wait_row(checkout)[0] == "☑ pass"
+    assert not (checkout / "newdir").exists()
+
+
+def test_r4_2_a_folder_from_before_the_call_is_kept(tmp_path):
+    """R4-2: a folder that existed before the call is never removed, even when the move empties it
+    (a stray `skills/verify/SKILL.md`); the run then ends `blocked` on it, failing closed."""
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST})
+    (checkout / "skills" / "verify").mkdir(parents=True)
+    (checkout / "skills" / "verify" / "SKILL.md").write_text("x\n", encoding="utf-8")
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert (checkout / "skills" / "verify").is_dir()
+    assert result == "☐ blocked" and "untracked folders could change the test run" in notes, (result, notes)
+
+
+def test_r4_3_a_folder_holding_only_trusted_files_is_blocked(tmp_path):
+    """R4-3: `out/` exists only through `out/__pycache__/x.pyc`; a test that needs `out/` must not pass."""
+    needs = "import os\n\n\ndef test_dir():\n    assert os.path.isdir('out')\n"
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_dir.py": needs})
+    (checkout / "out" / "__pycache__").mkdir(parents=True)
+    (checkout / "out" / "__pycache__" / "x.pyc").write_bytes(b"\x00")
+    _ignore(checkout, "out/__pycache__/")
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert result == "☐ blocked" and "untracked folders could change the test run" in notes, (result, notes)
+
+
+def test_r4_4_an_fsmonitor_hook_is_blocked(tmp_path):
+    """R4-4: `core.fsmonitor` can tell git that nothing changed."""
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST})
+    tav._git(checkout, "config", "core.fsmonitor", str(tmp_path / "no-change-hook"))
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert result == "☐ blocked" and "core.fsmonitor is set" in notes, (result, notes)
+
+
+def test_r4_5_a_trusted_name_that_is_a_link_is_blocked(tmp_path):
+    """R4-5: `memory/event-trace/h.jsonl` as a link to a folder of code is not a trusted file."""
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST})
+    code = tmp_path / "code"
+    code.mkdir()
+    (code / "conftest.py").write_text("x = 1\n", encoding="utf-8")
+    (checkout / "memory" / "event-trace").mkdir(parents=True)
+    os.symlink(code, checkout / "memory" / "event-trace" / "h.jsonl")
+    _ignore(checkout, "memory/event-trace/")
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert result == "☐ blocked", (result, notes)
+
+
+def test_r4_7_git_that_cannot_list_untracked_files_is_blocked(tmp_path):
+    """R4-7: a git failure while listing untracked files ends `blocked`, never a pass."""
+    import shutil
+    real = shutil.which("git")
+    wrap = tmp_path / "wrap"
+    wrap.mkdir()
+    (wrap / "git").write_text("#!/bin/sh\nfor a in \"$@\"; do [ \"$a\" = \"--others\" ] && exit 128; done\n"
+                              f"exec {real} \"$@\"\n", encoding="utf-8")
+    (wrap / "git").chmod(0o755)
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST})
+    tav._stop(project, dict(env, PATH=f"{wrap}{os.pathsep}{env['PATH']}"))
+    result, notes = tav._wait_row(checkout)
+    assert result == "☐ blocked", (result, notes)
+
+
+def test_r4_7_no_single_merge_base_is_blocked(tmp_path):
+    """R4-7 (round 1 M13): a criss-cross history has two merge bases; the base is not one commit."""
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST})
+    branch_tip = _head(checkout)
+    _commit(project, "docs/main_side.md", "main side\n")
+    main_tip = tav._git(project, "rev-parse", "HEAD").strip()
+    tav._git(project, "merge", "--no-ff", "--no-edit", branch_tip)
+    tav._git(checkout, "merge", "--no-ff", "--no-edit", main_tip)
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert result != "☑ pass", (result, notes)

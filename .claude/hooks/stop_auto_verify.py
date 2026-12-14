@@ -580,6 +580,8 @@ def _run_tests(checkout, commands, cache):
         argv = shlex.split(command)
         if argv[:1] == ["python3"]:
             argv[0] = sys.executable
+            if "pytest" in argv and argv[argv.index("pytest") - 1] == "-m":  # R4-1: no `.pytest_cache/`
+                argv[argv.index("pytest") + 1:argv.index("pytest") + 1] = ["-p", "no:cacheprovider"]
         elif argv[:1] == ["bash"]:  # R1-4: never a `bash` the checkout ships, whatever PATH holds
             argv[0] = shutil.which("bash", path=absolute) or ""
             if not argv[0]:
@@ -673,13 +675,16 @@ def _stat_untrusted(top):
     hide an edit that keeps size and mtime. Read-only `git config --get`; exit 1 means unset (git's
     default, which is safe); any other failure raises."""
     for key, unsafe, flag in (("core.fileMode", "false", "--bool"), ("core.trustctime", "false", "--bool"),
-                              ("core.checkStat", "minimal", None)):
+                              ("core.checkStat", "minimal", None), ("core.fsmonitor", None, None)):
         argv = ["git", "-C", top, "config"] + ([flag] if flag else []) + ["--get", key]
         proc = subprocess.run(argv, capture_output=True, text=True, timeout=vr.GIT_TIMEOUT_S,
                               env=dict(os.environ, GIT_NO_REPLACE_OBJECTS="1"))
         if proc.returncode not in (0, 1):
             raise RuntimeError(f"git config --get {key}")
-        if proc.stdout.strip().lower() == unsafe:
+        value = proc.stdout.strip().lower()
+        if unsafe is None and value not in ("", "false", "0", "no", "off"):  # R4-4: a hook can say "no change"
+            return f"{key} is set, which lets git miss a changed file"
+        if unsafe is not None and value == unsafe:
             return f"{key}={unsafe} lets git miss a changed file"
     return ""
 
@@ -688,11 +693,50 @@ def _stat_untrusted(top):
 # test could load, run or read it. `__pycache__` is Python's own bytecode for the committed sources; the
 # hooks' `.state/` folder is this kit's own runtime state, written by the hooks during the session.
 IGNORED_TRUSTED_DIRS = ("__pycache__",)
-IGNORED_TRUSTED_PREFIXES = (".claude/hooks/.state/",)
+IGNORED_TRUSTED_PREFIXES = (".claude/hooks/.state/", ".pytest_cache/")  # R4-1 (owner): pytest's cache,
+# never read by the hook's test run, which turns the cache plugin off
 # Review R3-1, R3-2 (Debate, 3 Advocates): the kit's other runtime output, only as direct-child files
 # of one suffix: the headless run's trace (`post_tool_trace.py`) and the run's own log or retry lock.
 # Never a whole folder: `.claude/verify-runs/*.created/` holds moved files, a `conftest.py` among them.
 IGNORED_TRUSTED_FILES = (("memory/event-trace/", ".jsonl"), (".claude/verify-runs/", ".log"))
+
+
+def _trusted_folder(folder):
+    """A folder (`a/b/`) the trusted ignored files may live in, or a parent of one."""
+    return ("__pycache__" in folder.split("/") or folder.startswith(IGNORED_TRUSTED_PREFIXES)
+            or any(prefix.startswith(folder) or folder.startswith(prefix)
+                   for prefix in IGNORED_TRUSTED_PREFIXES + tuple(f for f, _ in IGNORED_TRUSTED_FILES)))
+
+
+def _walk_folders(top):
+    """Every folder under `top` as `a/b/`, `.git` and links not entered."""
+    found = set()
+    for root, dirs, _ in os.walk(top):
+        dirs[:] = [d for d in dirs if d != ".git" and not os.path.islink(os.path.join(root, d))]
+        rel = os.path.relpath(root, top)
+        if rel != ".":
+            found.add(rel.replace(os.sep, "/") + "/")
+    return found
+
+
+def _untracked_folders(top):
+    """R3-7, R4-3: folders the index does not hold and no trusted file explains (empty ones included)."""
+    tracked = set()
+    for path in _git_paths(top, "ls-files", "-z", "--full-name"):
+        parts = path.split("/")[:-1]
+        tracked.update("/".join(parts[:k]) + "/" for k in range(1, len(parts) + 1))
+    return sorted(folder for folder in _walk_folders(top) if folder not in tracked and not _trusted_folder(folder))
+
+
+def remove_new_empties(top, folders_before):
+    """R4-2 (owner): remove a folder the hook's move emptied that did not exist before the call."""
+    for folder in sorted(_walk_folders(top) - folders_before, key=len, reverse=True):
+        full = os.path.join(top, folder)
+        try:
+            if not os.path.islink(full.rstrip("/")) and not os.listdir(full):
+                os.rmdir(full)
+        except OSError as exc:
+            print(f"folder not removed: {shown(folder)} ({type(exc).__name__})", flush=True)
 
 
 def _trusted_ignored(path):
@@ -712,7 +756,7 @@ def tree_differs(top, head, report_rel, kept):
       * any untracked file (`kept`, the files left after the call's were moved): the tests could
         import, source or read it, and the commit does not hold it;
       * a git setting under which `git diff-index` misses a change (`_stat_untrusted`, R3-5, R3-6);
-      * an untracked folder, empty ones included (`--directory`, R3-7);
+      * a folder the index does not hold, empty ones included, unless trusted files explain it (R3-7, R4-3);
       * any ignored file outside `__pycache__` folders and `.claude/hooks/.state/`, other than a
         direct-child `memory/event-trace/*.jsonl` or `.claude/verify-runs/*.log` (R3-1, R3-2).
     Any git doubt is a reason."""
@@ -722,9 +766,7 @@ def tree_differs(top, head, report_rel, kept):
                                timeout=vr.GIT_TIMEOUT_S, env=dict(os.environ, GIT_NO_REPLACE_OBJECTS="1"))
         ignored = _git_paths(top, "ls-files", "--others", "--ignored", "--exclude-standard", "-z",
                              "--full-name")
-        # R3-7 (Debate): git lists no empty folder unless asked with `--directory`
-        folders = sorted(path for path in _git_paths(top, "ls-files", "--others", "--exclude-standard",
-                                                      "--directory", "-z", "--full-name") if path.endswith("/"))
+        folders = _untracked_folders(top)
         unsafe = _stat_untrusted(top)
     except Exception as exc:
         return f"git cannot compare the checkout with the commit ({type(exc).__name__})"
@@ -734,12 +776,11 @@ def tree_differs(top, head, report_rel, kept):
                     if entry[:1].islower() or entry[:1] == b"S")
     changed.discard(report_rel)
     untracked_code = sorted(kept)  # round 3: a test can read a docs-only file too
-    ignored_code = sorted(path for path in ignored if not _trusted_ignored(path))
+    real_top = os.path.realpath(top)
+    ignored_code = sorted(path for path in ignored if not _trusted_ignored(path)  # R4-5: never through a link
+                          or os.path.realpath(os.path.join(top, path)) != os.path.join(real_top, path))
     if unsafe:
         return unsafe
-    # a listed folder that holds an untracked or ignored file is judged by those files' own rules
-    listed = set(kept) | set(ignored)
-    folders = [folder for folder in folders if not any(path.startswith(folder) for path in listed)]
     for found, why in ((changed, "the checkout has uncommitted changes, so the tests would not run the commit"),
                        (hidden, "tracked files are marked assume-unchanged or skip-worktree"),
                        (untracked_code, "untracked files could change the test run"),
@@ -804,8 +845,9 @@ def one_base(checkout, head):
     return bases[0] if len(bases) == 1 and vr.SHA_PATTERN.match(bases[0]) else None
 
 
-def move_created(top, before, checkout, dest):
-    """Move what appeared since `before`; say so when git cannot list the files (R1-3)."""
+def move_created(top, before, checkout, dest, folders_before=None):
+    """Move what appeared since `before`; say so when git cannot list the files (R1-3). Then remove
+    the folders that move emptied and that were not there before the call (R4-2)."""
     if top is None:
         return
     now = untracked(checkout)[1]
@@ -813,6 +855,8 @@ def move_created(top, before, checkout, dest):
         print("untracked files not read (git) after the run — nothing moved", flush=True)
         return
     move_out(top, now - before, dest)
+    if folders_before is not None:
+        remove_new_empties(top, folders_before)
 
 
 def stray(path):
@@ -932,6 +976,7 @@ def run():
     # T423: a stray `/verify` skill is moved out before the call; what the run creates, after it
     dest = os.path.join(ROOT, RUNS_REL, os.path.basename(log_rel)[:-len(".log")] + ".created")
     top, before = untracked(checkout)
+    folders_before = _walk_folders(top) if top is not None else None
     if top is None:
         print("untracked files not read (git) — nothing will be moved", flush=True)
     else:
@@ -944,7 +989,7 @@ def run():
     else:
         verdict, session, reason = parse(out)
     base, paths = None, ()
-    move_created(top, before, checkout, dest)  # R1-1: what the call made never reaches the test run
+    move_created(top, before, checkout, dest, folders_before)  # R1-1: what the call made never reaches the test run
     if verdict == "skip":  # T289: the only verdict git can turn into a pass
         tests = vr.test_only_change(checkout, head)
         if tests:  # T423: the hook runs the changed tests itself; their exit codes decide
@@ -965,7 +1010,7 @@ def run():
                 base = one_base(checkout, head)
                 if base is None:
                     verdict, reason = "blocked", "the tests passed, but git gives no single merge-base"
-            move_created(top, before, checkout, dest)
+            move_created(top, before, checkout, dest, folders_before)
         else:
             verdict, reason, base, paths = settle_skip(checkout, head)
     print(f"verdict: {verdict}" + (f" ({reason})" if reason else ""), flush=True)
