@@ -319,7 +319,7 @@ def test_r2_4_the_run_never_rewrites_the_index(tmp_path):
     os.utime(checkout / "tests" / "test_ok.py", None)  # stale stat data: a refreshing git would write
     before = index.read_bytes()
     tav._stop(project, env)
-    tav._wait_row(checkout)
+    assert tav._wait_row(checkout)[0] == "☑ pass"  # R3-3: the run reached the tests
     tav._run_finished(project, tav.TASK, checkout)
     assert index.read_bytes() == before
 
@@ -680,3 +680,69 @@ def test_ac5_the_auto_verify_section_names_the_test_run_and_the_moved_files():
     text = " ".join(TRACKS.read_text(encoding="utf-8").split())
     assert "`tests-pass`" in text
     assert "`.claude/verify-runs/<log name>.created/`" in text
+
+
+# ── review round 3 ───────────────────────────────────────────────────────────────────────────
+def test_r3_1_the_trace_the_headless_run_writes_does_not_block(tmp_path):
+    """R3-1 (P1): the real `claude -p` writes `memory/event-trace/_untagged.jsonl` (ignored) in the checkout."""
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST},
+                                      create={"memory/event-trace/_untagged.jsonl": "{}\n"})
+    _ignore(checkout, "memory/event-trace/")
+    tav._stop(project, env)
+    assert tav._wait_row(checkout)[0] == "☑ pass"
+
+
+def test_r3_2_a_run_log_in_the_checkout_does_not_block(tmp_path):
+    """R3-2: in the main checkout the run's own `.claude/verify-runs/<ID>-<sha12>.log` is in the tree."""
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST})
+    (checkout / ".claude" / "verify-runs").mkdir(parents=True, exist_ok=True)
+    (checkout / ".claude" / "verify-runs" / "T1-0123456789ab.log").write_text("x\n", encoding="utf-8")
+    _ignore(checkout, ".claude/verify-runs/")
+    tav._stop(project, env)
+    assert tav._wait_row(checkout)[0] == "☑ pass"
+
+
+@pytest.mark.parametrize("rel, folder", [
+    (".claude/verify-runs/T1-0123456789ab.created/conftest.py", ".claude/verify-runs/"),
+    ("memory/event-trace/x.py", "memory/event-trace/"),
+    ("memory/event-trace/sub/a.jsonl", "memory/event-trace/"),
+])
+def test_r3_1_only_direct_child_runtime_files_are_trusted(tmp_path, rel, folder):
+    """The Debate: never a whole folder; a moved `conftest.py` in `.created/` still blocks."""
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_bad.py": BAD_TEST})
+    (checkout / rel).parent.mkdir(parents=True, exist_ok=True)
+    (checkout / rel).write_text(SKIP_ALL, encoding="utf-8")
+    _ignore(checkout, folder)
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert result == "☐ blocked" and "ignored files could change the test run" in notes, (result, notes)
+
+
+def test_r3_3_a_staged_change_is_blocked(tmp_path):
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_bad.py": BAD_TEST})
+    (checkout / "tests" / "test_bad.py").write_text(GOOD_TEST, encoding="utf-8")
+    tav._git(checkout, "add", "tests/test_bad.py")
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert result == "☐ blocked" and "uncommitted changes" in notes, (result, notes)
+
+
+def test_r3_4_a_forged_pyc_in_pycache_is_never_loaded(tmp_path):
+    """R3-4: a `.pyc` with the source's mtime and size, built from other code, is not imported."""
+    import importlib.util
+    import py_compile
+    uses = "import helper_mod\n\n\ndef test_value():\n    assert helper_mod.VALUE == 2\n"
+    project, checkout, env, _ = _task(tmp_path, {"tests/helper_mod.py": "VALUE = 1\n", "tests/test_value.py": uses})
+    source = checkout / "tests" / "helper_mod.py"
+    forged_src = tmp_path / "forged" / "helper_mod.py"
+    forged_src.parent.mkdir()
+    forged_src.write_text("VALUE = 2\n", encoding="utf-8")
+    st = source.stat()
+    os.utime(forged_src, ns=(st.st_atime_ns, st.st_mtime_ns))
+    pyc = Path(importlib.util.cache_from_source(str(source)))
+    pyc.parent.mkdir(exist_ok=True)
+    py_compile.compile(str(forged_src), cfile=str(pyc), doraise=True)
+    _ignore(checkout, "tests/__pycache__/")
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert result == "☑ fail", (result, notes)

@@ -554,8 +554,16 @@ def run_tests(checkout, commands):
     absolute folders of PATH), cwd = the checkout, all inside one `timeout_s()` limit of their own,
     output to the run log (bytes that are not UTF-8 are replaced). Returns (verdict, reason):
     `tests-pass` when every exit code is 0, `fail` on any other exit code, `blocked` when pytest is
-    missing, a command cannot start or the time runs out."""
+    missing, a command cannot start or the time runs out. Python reads and writes bytecode only in
+    a new empty folder (`PYTHONPYCACHEPREFIX`, review R3-4): a `.pyc` in the checkout's trusted
+    `__pycache__` folders is never loaded."""
+    with tempfile.TemporaryDirectory(prefix="auto-verify-pycache-") as cache:
+        return _run_tests(checkout, commands, cache)
+
+
+def _run_tests(checkout, commands, cache):
     env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_PROJECT_DIR", BOARD_ENV)}
+    env["PYTHONPYCACHEPREFIX"] = cache
     deadline = time.monotonic() + timeout_s()
     print(f"python: {sys.executable}", flush=True)
     if any(command.startswith("python3 ") for command in commands):
@@ -603,9 +611,6 @@ def run_tests(checkout, commands):
 
 # an untracked path starting so may shadow the built-in `/verify` (guide AC 3: `skills/verify*`)
 STRAY = ("skills/verify", ".claude/skills/verify", ".claude/commands/verify")
-# R1-1: an untracked file that can change what pytest runs or how (the tree is then not the commit)
-TEST_CONFIG = ("conftest.py", "pytest.ini", "pyproject.toml", "setup.cfg", "tox.ini", "sitecustomize.py",
-               "usercustomize.py")
 
 
 def shown(rel):
@@ -667,6 +672,18 @@ def _changed_since(top, head):
 # hooks' `.state/` folder is this kit's own runtime state, written by the hooks during the session.
 IGNORED_TRUSTED_DIRS = ("__pycache__",)
 IGNORED_TRUSTED_PREFIXES = (".claude/hooks/.state/",)
+# Review R3-1, R3-2 (Debate, 3 Advocates): the kit's other runtime output, only as direct-child files
+# of one suffix: the headless run's trace (`post_tool_trace.py`) and the run's own log or retry lock.
+# Never a whole folder: `.claude/verify-runs/*.created/` holds moved files, a `conftest.py` among them.
+IGNORED_TRUSTED_FILES = (("memory/event-trace/", ".jsonl"), (".claude/verify-runs/", ".log"))
+
+
+def _trusted_ignored(path):
+    """True for an ignored file the test run may ignore (R2-1, round 3, R3-1)."""
+    if path.startswith(IGNORED_TRUSTED_PREFIXES) or set(path.split("/")[:-1]) & set(IGNORED_TRUSTED_DIRS):
+        return True
+    return any(path.startswith(folder) and "/" not in path[len(folder):] and path.endswith(suffix)
+               for folder, suffix in IGNORED_TRUSTED_FILES)
 
 
 def tree_differs(top, head, report_rel, kept):
@@ -677,7 +694,8 @@ def tree_differs(top, head, report_rel, kept):
       * a tracked file marked `--assume-unchanged` or `--skip-worktree`, which hides its edits (R2-5);
       * any untracked file (`kept`, the files left after the call's were moved): the tests could
         import, source or read it, and the commit does not hold it;
-      * any ignored file outside `__pycache__` folders and `.claude/hooks/.state/`.
+      * any ignored file outside `__pycache__` folders and `.claude/hooks/.state/`, other than a
+        direct-child `memory/event-trace/*.jsonl` or `.claude/verify-runs/*.log` (R3-1, R3-2).
     Any git doubt is a reason."""
     try:
         changed = _changed_since(top, head)
@@ -693,8 +711,7 @@ def tree_differs(top, head, report_rel, kept):
                     if entry[:1].islower() or entry[:1] == b"S")
     changed.discard(report_rel)
     untracked_code = sorted(kept)  # round 3: a test can read a docs-only file too
-    ignored_code = sorted(path for path in ignored if not path.startswith(IGNORED_TRUSTED_PREFIXES)
-                          and not set(path.split("/")[:-1]) & set(IGNORED_TRUSTED_DIRS))
+    ignored_code = sorted(path for path in ignored if not _trusted_ignored(path))
     for found, why in ((changed, "the checkout has uncommitted changes, so the tests would not run the commit"),
                        (hidden, "tracked files are marked assume-unchanged or skip-worktree"),
                        (untracked_code, "untracked files could change the test run"),

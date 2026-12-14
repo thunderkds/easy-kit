@@ -634,7 +634,9 @@ without running anything when the checkout is not the commit: a tracked file who
 from it, staged or not (the task's result file excepted; read with `git diff-index` and `git
 hash-object`, which never rewrite the index), a tracked file marked `--assume-unchanged` or
 `--skip-worktree`, any untracked file (the tests could import, source or read it, docs included), any
-ignored file outside `__pycache__` folders and `.claude/hooks/.state/`, or a file the run created that
+ignored file outside `__pycache__` folders and `.claude/hooks/.state/` (a direct-child
+`memory/event-trace/*.jsonl`, the headless run's trace, and a direct-child `.claude/verify-runs/*.log`,
+the run's own log, excepted; never their subfolders), or a file the run created that
 could not be moved out. A test-only task run from a checkout that holds other untracked files is so
 `blocked`, as it was before T423. When every exit code is 0 it writes `☑ pass` with the Notes
 `auto-run by hook, session <id>, commit <sha>, log <file>, tests run by hook (<commands>) — pass` (minimal
