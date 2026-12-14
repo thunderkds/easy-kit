@@ -92,3 +92,130 @@ first implementation commit] OR [verbatim excerpt of the prior content, for non-
 
 **WITNESS**: [who ran it and when — derived from `memory/event-trace/Txxx.jsonl`, never the
 implementing agent alone]
+
+---
+
+## Review round 1
+
+Agent: reviewer (fresh context; wrote none of the code under review)
+Task: T423 — verify run: test-only SKIP verdict, moved-out files, `--retry`
+Reviewed: `210c059a..fef0857e` on `feat/t423-verify-run` (code last changed in `1469ee94`), in `../wt-T423`
+Status: ready-for-review
+**Verdict: FAIL — 1 P1 (R1-1), 0 P0.** 7 P2, 6 P3.
+
+Skills: this spawn has no `Skill` tool, so `Skill({ skill: "code-review" })` and `Skill({ skill: "security-review" })` could not be called and the trace will show no such call from this agent. I did both reviews by hand: the phases of `skills/code-review/SKILL.md` (scope, reachability, stale-reference sweep, the always-on personas plus security, adversarial and over-engineering), and a security pass over the new command run, the file move and the record reader. The Supervisor must decide whether the gate that reads the trace accepts that.
+
+Lane check: `python3 scripts/lane_check.py tasks/TASK_GUIDE_T423.md 210c059a...fef0857e` printed `lane: C2, 10 files, 962 lines, EXCEEDS (lines 962 > 500); unpredicted: …` (the guide has no Files to Change list, so every file is "unpredicted"). Warn-only.
+
+Scope: `.claude/hooks/stop_auto_verify.py`, `.claude/hooks/lib/verify_record.py`, `.claude/hooks/lib/auto_closeout.py`, the 5 test files of the diff, `docs/claude-md/tracks.md`, and the readers of the run record (`pre_bash_block_unsafe_merge.py:814`, `:2752`, `:2834`, `verify_record.auto_row_confirmed`; all go through `record_confirms_pass`; the gate file is not in the diff). Not reviewed: the rest of the gate, the close-out beyond `record_gaps`.
+
+Probes: 4 files under the reviewer's scratch folder, run against the hook copy of `fef0857e` with the fixtures of `test_t423_verify_run.py` (`T423_WT=<worktree> python3 -B -m pytest -p no:cacheprovider <file>`). Nothing in the worktree was changed. A probe asserts the behaviour the guide or the hard rule wants, so a FAILED probe is a finding. Result: 22 probes, 8 failed (R1-1 to R1-4, R1-6, R1-9 below), 14 passed.
+
+### What holds (checked, with the probe or control)
+
+- Hard rule, SKIP on a branch with a runtime file: stays `blocked`, the tests are not run, the record says `blocked` (probe `test_pe_a_skip_with_a_runtime_file_and_passing_tests_never_runs_the_tests`: passed; mutant M2 "run the tests on any SKIP" is killed by the task's tests).
+- `record_confirms_pass` on `tests-pass`: needs the full-hash `base`, an ancestor of the commit and of the default branch, and a test-only `base..commit` with a test path. The same record re-pointed at a later commit that adds a runtime file is refused; an unknown verdict word is refused (probe `test_pe_gate_allows_…`: passed; mutants M1 and M15 killed). Every reader of the record goes through this function. A forged `tests-pass` needs more than a forged `pass`, so the diff adds no new way to forge a record.
+- `--retry`: one run per code. Held for: the blocked row not committed; committed before the retry; the retry's row committed after it; 6 `--retry` calls at once (exit codes `[0, 1, 1, 1, 1, 1]`, 2 `claude` calls in all); a hand-typed `auto-run by hook … ☐ blocked` row (one run, then refused); minimal track (`verify:` line, both the pass and the second-blocked case, a user's line, no line); the task's own worktree with the lock in the main checkout; a task not at Ready for Review; an unknown ID; a `fail` written by the hook's own test run (neither `--retry` nor `--start` starts). Usage errors exit 2 before any project lookup.
+- `move_out`: a tracked file the run edited and an ignored file stay; a symlink the run created is moved as a link and its target outside the checkout is untouched; nothing is deleted (mutant M5 killed).
+- `run_tests`: argv lists, no shell; the commands are built only from paths that passed `SAFE_PATH` and start with `tests/` or `.claude/hooks/tests/`, so no path can add an option or a second command. The time limit gives `☐ blocked` and the process group is killed (probe `test_q2`, 3 of 3 runs clean after one first run that still listed the child 0.5 s after the row was written; not reproduced, not claimed).
+- Docs: no wording about the 4 hand steps is left in `AGENTS.md`, `site/`, `templates/`, `skills/`, `agents/`, `docs/claude-md/` (grep for `unwritten state`, `reset the hook`, `delete that run's log`, `e5c0e26`, `in these steps`, `step 4 below`: only two unrelated hits about the `Not done:` slot in the hook). `### Admin tag` keeps every T306 rule that the guide says stays.
+- Moved pins: `test_t306` (guide, "Pins this ticket moves"), `test_t403` AC 3 (the same list), `test_auto_verify_skip_pass.py` (`tests/conftest.py` leaves `OUTSIDE`; the case is still pinned by `test_t403` AC 3 `[tests/conftest.py]`, which asserts no `no runtime surface` note), `test_t189_ac6` (`ls-files` joins the read-only set). No other assertion is loosened. See R1-12 for the citation of the last two.
+
+### P0 — Must fix
+
+None.
+
+### P1 — Should fix before merge
+
+**R1-1. A `tests-pass` is written, and the merge gate allows the merge, for a commit whose own test fails: the hook runs the tests on the working tree and records the result against `commit <sha>`.** `.claude/hooks/stop_auto_verify.py:784-793` (`run()`), `:549-593` (`run_tests`). Confidence 100.
+The two halves of the proof read different content. `test_only_change` and the gate's `record_confirms_pass` read the committed range `base..commit`. `run_tests` runs `pytest` in the checkout, with whatever is there: an uncommitted edit of a tracked test, an untracked helper or `conftest.py` that was never `git add`ed, or a file the headless call itself left (the created files are moved only after the test run, `:796-798`; the guide's Approach 2 says "after the run (and after the test run)").
+Scenario: the Supervisor fixes a failing test in the worktree, forgets to commit the fix (or commits the test and forgets `git add` for the helper it imports), moves the task to Ready for Review and starts the run. The run answers SKIP, the hook's tests pass on the working tree, the row says `☑ pass … tests run by hook (…) — pass` for the commit that still fails, the close-out can move the row to Done and `[admin]` merges the failing commit. Before T423 this input ended `☐ blocked`. This is the owner's hard rule: the hook "must still refuse when … tests have not passed".
+Probe (`test_review_probes2.py::test_q1…`, FAILED as a finding):
+
+```python
+project, checkout, env, _ = t._task(tmp_path, {"tests/test_bad.py": t.BAD_TEST})
+(checkout / "tests" / "test_bad.py").write_text(t.GOOD_TEST, encoding="utf-8")  # not committed
+tav._stop(project, env)
+result, notes = tav._wait_row(checkout)
+```
+
+Printed: `row: ☑ pass | tree exit 0 | committed exit 1` and `gate: ('allow', '')` (`tav._merge`, `git merge feat/t951`; "committed exit" is `pytest tests/test_bad.py` after `git stash` of the edit).
+Second probe, the file the call left (`test_pc_a_file_the_model_call_left_does_not_decide_the_test_run`): the stub `claude` writes a root `conftest.py` that marks every test `skip`; the committed test is `assert False`; the row is `☑ pass … tests run by hook (python3 -B -m pytest tests/test_bad.py) — pass`.
+A model PASS has the same weakness today (the model also runs in the working tree), but that is a model's judgement; this is the first pass the hook decides by itself and signs with a commit hash.
+Action: before `run_tests`, (a) move the files the call created (a second `untracked` / `move_out` step, as the Approach says); (b) write `blocked` with a reason when the working tree is not the commit for the test run: any tracked change other than the file that holds the result (`git diff --name-only HEAD`, read-only) or any untracked, not ignored file under `tests/`, `.claude/hooks/tests/`, or named `conftest.py` / `pytest.ini` / `pyproject.toml` / `tox.ini` / `setup.cfg`. Add both probes as red tests. If the owner accepts the working-tree run instead, that is an owner decision to record, not a default.
+
+### P2 — Recommended
+
+**R1-2. Test output that is not UTF-8 crashes the run: no verdict, no record, no row, and neither `--start` nor `--retry` can start again.** `stop_auto_verify.py:575-579` (`text=True` on the `Popen`, strict decode in `communicate`). Confidence 100.
+Probe (`test_review_probes3.py`): the branch changes `tests/test_x.sh` = `printf '\377\n'; exit 0`. The log ends with `UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 0`, the row stays `☐ pass / ☐ fail / ☐ N/A`, `--start` prints `a run for commit 0f78faadbbfb already started`, `--retry` prints `its result is not the hook's own `blocked` result for this code — nothing started`. It fails closed (no pass), but it brings back the hand step that item 4 removes (delete the log), and the files the run created are not moved. Any uncaught exception in `run_tests` has the same end.
+Action: read bytes and decode with `errors="replace"`; wrap the test run so that any exception is `blocked` with its type as the reason.
+
+**R1-3. One file name that is not UTF-8 switches the whole move off.** `stop_auto_verify.py:599-607` (`untracked` uses `vr._git`, `text=True`), `:797-798`. Confidence 100.
+Probe (`test_pd_a_non_utf8_file_name_does_not_switch_the_move_off`): an untracked `caf\xe9.txt` is in the checkout before the run; the stub creates `junk.txt`. Log: `untracked files not read (git) — nothing will be moved`; after the run `git status` still shows `?? junk.txt`. With such a name created during the run, `untracked(checkout)[1]` is `None` after the run and `(now or set()) - before` moves nothing and prints nothing. The pre-flight move of a stray `skills/verify/` (the cause of the two "no single verdict line" runs in item 4) is off too. Nothing is lost; AC 3 does not hold.
+Action: read the `ls-files -z` output as bytes (`os.fsdecode`), and print a line when the read after the run fails.
+
+**R1-4. `bash <suite>` is looked up on PATH from the checkout; decision 8's own reason covers it.** `stop_auto_verify.py:568-575` (only `python3` is replaced). Confidence 100.
+Probe (`test_pc_bash_is_not_looked_up_in_the_checkout`): `tests/test_x.sh` is `exit 1`, an untracked `bash` that exits 0 lies in the checkout, PATH starts with `.` (the same set-up as the task's own `python3` test). Row: `☑ pass … tests run by hook (bash tests/test_x.sh) — pass`. Low likelihood (a PATH with `.`), but `memory/learnings.md` records the rule for `python3` only.
+Action: resolve `bash` once with `shutil.which` against a PATH without relative entries (or refuse a result inside the checkout), `blocked` when there is none.
+
+**R1-5. Tests do not pin four things the report claims (mutants survive the 37 tests).** `.claude/hooks/tests/test_t423_verify_run.py`. Confidence 100. Controls on a `git archive fef0857e` copy, one byte-changing edit each, `pytest -x` on the task's test file:
+
+| Mutant | Result | What is not pinned |
+|---|---|---|
+| M4: drop the `.retry.log` scan in `retry_due` (`:378-388`) | `37 passed` | decision 6: one retry per code when the blocked row is committed **before** the retry (the retry then names a new commit and would get a new lock name). `test_ac4_retry_after_the_retry_was_committed…` (`:342`) is caught by the exclusive log alone. The reviewer's `test_review_probes4.py` passes on the real hook and fails on M4 |
+| M9: keep the bare `python3` (`:570`) | `37 passed` | decision 8. `test_ac1_the_hook_runs_the_tests_with_its_own_interpreter` (`:155`) asserts only the `python: …` log line; the planted `python3` exits 0, so both interpreters give a pass |
+| M7: `record_gaps` refuses `tests-pass` again | `37 passed` | `test_ac1_a_closed_out_tests_pass_is_not_refused_by_the_close_out` (`:186`): the close-out stops earlier (`report incomplete: Memory:`), so `record_gaps` never runs |
+| M14: a timeout is `fail`, not `blocked` | `37 passed` | AC 1 "a command that cannot start or times out: `☐ blocked`" has no test (nor has "cannot start") |
+| M13: no single merge-base still writes the pass row | `37 passed` | the `blocked` at `:791-793` (the gate refuses the record without `base`, so this is defence in depth) |
+
+Also without a test in the task's file, though AC 4 names them: `--retry` on the minimal track and from the task's own worktree (both work: reviewer probes `test_pa_*`, `test_pb_*`).
+Action: add those tests; make the planted `python3` exit 1 (or write a marker file) so M9 goes red; give the close-out fixture a complete report.
+
+**R1-6. The pre-flight move takes any untracked path that starts with `skills/verify`, not only the skill that shadows `/verify`.** `stop_auto_verify.py:596`, `:655-656`. Confidence 100.
+Probe (`test_pd_a_wip_skill_whose_name_only_starts_with_verify_stays`): an untracked `skills/verify-claims/SKILL.md` that was there before the run is moved to `.claude/verify-runs/<log>.created/`, a folder git ignores, on every run in that checkout. The guide's AC 3 does say `skills/verify*`, so the code follows the guide; but only `skills/verify/…` and `.claude/commands/verify.md` (or `verify/`) shadow the built-in, and AC 3 also says other untracked files present before the run are left.
+Action: match `skills/verify/`, `.claude/skills/verify/`, `.claude/commands/verify.md`, `.claude/commands/verify/` exactly; fix the guide and `tracks.md` wording with it. Owner's call if the wide match is wanted.
+
+**R1-7. A file another session creates in the checkout during the run goes to an ignored folder, and only the run log says so.** `stop_auto_verify.py:796-798`; guide Edge Case 4; `tracks.md` "Files the run leaves". Confidence 75 (the behaviour is certain and is the guide's choice; the severity is a judgement).
+A minimal-track task has the main checkout as its checkout. A run there lasts up to 2 time limits (R1-8), and every new untracked file in the main checkout in that window (a new `tasks/TASK_GUIDE_*.md` before its commit, a `tasks/SESSION_REPORT_*.md`, another ticket's patch file) is moved out. The session that wrote it then gets `pathspec did not match` from `git add`, and `git status` shows nothing, because `.claude/verify-runs/` is ignored. Nothing is deleted. No probe: this is the designed behaviour of `test_ac3_files_the_run_created_are_moved_out_not_deleted`.
+Action (pick one, the owner's call): print the count and the `.created` path in the run's last log line and in the `Not done:` slot text; or move only what the run's own process tree could have written (4-C, a throwaway worktree, is on the cut list).
+
+**R1-14. The hook's test run hands `CLAUDE_AUTO_VERIFY_RUN=1` to the tests, and 2 tests of this repo fail under it: a healthy branch gets a false `☑ fail`, which is never retried.** `stop_auto_verify.py:555` (the environment keeps everything but `CLAUDE_PROJECT_DIR` and `CLAUDE_AUTO_VERIFY_BOARD`; `start()` set the flag at `:247`). Confidence 100.
+Probe: `env -u CLAUDE_PROJECT_DIR CLAUDE_AUTO_VERIFY_RUN=1 python3 -B -m pytest -q -p no:cacheprovider tests` printed `2 failed, 2912 passed, 1 skipped`: `tests/test_plugin_names.py::test_stop_auto_verify_start_from_a_plugin_finds_the_project` and `::test_a_setup_install_run_from_an_empty_folder_keeps_its_own_project` (`'T900: inside an auto verify run (CLAUDE_AUTO_VERIFY_RUN=1) — nothing started'`). Both pass without the flag (`2 passed`), and with only `CLAUDE_PROJECT_DIR` unset. A test-only branch that changes `tests/test_plugin_names.py`, or any `conftest.py`, helper or fixture under `tests/` (the whole dir runs), and is answered SKIP, ends `☑ fail` and starts a fix round with nothing to fix. It fails closed.
+Action: remove `CLAUDE_AUTO_VERIFY_RUN` from the environment of `run_tests` (the tests are not a headless session), and add a test that the test process does not see it.
+
+### P3 — Optional
+
+**R1-8.** `run_tests` starts a new `timeout_s()` clock (`:556`) after `call_claude` used its own (`:536`), plus 60 s for the probe: a run can last twice the limit. AC 1, the docstring (`:551-552`) and `tracks.md` say "inside the run's time limit". Say "its own time limit" or share one deadline. Also the test output reaches the log only when a command ends (`:588`).
+**R1-9.** `move_out` removes a folder that was there, empty, before the run (`:637-643`; probe `test_pd_an_empty_folder_that_was_there_before_the_run_stays`: `scratch/` is gone). The docstring says "folders the move emptied"; `tracks.md` does not name the folder removal at all.
+**R1-10.** Dead code: `found = vr.docs_only_change(checkout, head) if not tests else None` (`:786`) is never read (`settle_skip` computes it again). `COMMANDS` (`:120`) is defined but the three checks above it spell the tuple out again.
+**R1-11.** Stale wording: `verify_record.py:78` ("a SKIP on it is `blocked`"), `stop_auto_verify.py:507` ("so a SKIP on it is `blocked` too"), `test_t403_test_only_verify.py:8` ("a SKIP on it is `blocked`, never a pass").
+**R1-12.** Decision 7 cites the guide's "Pins this ticket moves" as its RULE for 4 pins; that list names 2 (`test_t403`, `test_t306`). The other 2 follow from item 1 and from the `ls-files` choice, and the guide's AC 3 still names `git --no-optional-locks status --porcelain -z --untracked-files=all`, which the code does not use. Add both pins and the `ls-files` wording to the guide.
+**R1-13.** Design note for the owner, no action asked: a branch that changes a `conftest.py`, a helper or a fixture runs the whole `tests/` or `.claude/hooks/tests/` dir. In this repo `.claude/hooks/tests` has a known failure that reads the live board (`test_find_kanban_section_on_real_current_board`), so such a branch gets `☑ fail` from the hook, and a `fail` is never retried.
+
+### Needs validation
+
+| File | Line | Lead | Missing fact | Safe check |
+|---|---|---|---|---|
+| `stop_auto_verify.py` | 770, 621-626 | `<log>.created` or `.claude/verify-runs` being a symlink would send moved files outside the main checkout; the guide's Approach 2 asks that each path "stay inside … the destination", and only the source side is checked | whether anything but the user can create that link (the folder is ignored and in the main checkout) | a fixture with `<log>.created` as a link to a temp folder |
+
+### Security review (by hand; Risk High)
+
+- Command run: no shell, fixed argv shapes, paths validated before they reach a command; no injection found. The interpreter is `sys.executable`; `bash` is not pinned (R1-4).
+- Trust boundary: the hook now runs the branch's test code itself, with the user's rights and the hook's environment (all variables but `CLAUDE_PROJECT_DIR` and `CLAUDE_AUTO_VERIFY_BOARD`), outside the model's permission layer. Test code can write anywhere the user can, the run-record folder included. That is not new: the Supervisor's own `pytest` calls and the headless `/verify` already run the same code with the same rights. No new secret is exposed and nothing is sent anywhere.
+- Record integrity: see "What holds". The one way to a wrong pass found is R1-1 (the content tested is not the content named).
+- File move: no delete, no path with `..` or an absolute path, no move through a symlinked folder, tracked and ignored files untouched. Open: R1-3 (move switched off), R1-6 (too wide a match), the destination lead above.
+- Git: the new calls are `rev-parse`, `ls-files --others`, `merge-base`; none writes.
+
+### Evidence (commands run by the reviewer, 2026-12-14)
+
+| Check | Result | Output |
+|---|---|---|
+| Verification command `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t423_verify_run.py` | pass | `37 passed in 15.86s` (the same with `CLAUDE_AUTO_VERIFY_RUN=1` set: `37 passed in 15.85s`) |
+| `python3 -B -m pytest -q -p no:cacheprovider tests` at `fef0857e` | pass | `2914 passed, 1 skipped, 6 subtests passed in 183.67s (0:03:03)` |
+| `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests` at `fef0857e` | pass but the known one | `1 failed, 7100 passed, 7 skipped, 844 subtests passed in 576.81s (0:09:36)` — the failure is `test_kanban_section_parsing.py::test_find_kanban_section_on_real_current_board`, the live board, AC 7's exception `` |
+| `tests` again under the test run's environment (`CLAUDE_AUTO_VERIFY_RUN=1`, no `CLAUDE_PROJECT_DIR`) | 2 failed (R1-14) | `2 failed, 2912 passed, 1 skipped, 6 subtests passed in 183.66s (0:03:03)` |
+| Reviewer probes (4 files, 22 tests) | 8 failed, 14 passed | failed: `test_pc_an_uncommitted_fix…`, `test_q1_gate_verdict…` (R1-1), `test_pc_a_file_the_model_call_left…` (R1-1), `test_pc_bash…` (R1-4), `test_pd_a_non_utf8_file_name…` (R1-3), `test_pd_a_wip_skill…` (R1-6), `test_pd_an_empty_folder…` (R1-9), `test_r1_test_output_that_is_not_utf8…` (R1-2); of the 14, `test_q2…` failed in the first of its 4 runs (not claimed) |
+| Mutation controls (15, on a `git archive` copy) | 10 killed, 5 survive | R1-5 |
+| Worktree after the review | unchanged but this file | `git status --short`: ` M tasks/TASK_REVIEW_T423.md` |
+
+Note on this file: before the review it already had one uncommitted line, the hook's `Paused: auto-mode check failed — …` under `## Auto decisions`. The review commit holds only this `## Review round 1` section; that line is left uncommitted, as found.
