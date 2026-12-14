@@ -344,3 +344,117 @@ It is a race of the old fixture with that retention policy; it can hit any two t
 | Worktree after the review | unchanged but this file | `git status --short`: ` M tasks/TASK_REVIEW_T423.md` |
 
 Note on this file: the uncommitted hook line `Paused: auto-mode check failed — …` under `## Auto decisions` is left uncommitted and in place, as found. The review commit holds only this `## Review round 2` section.
+
+---
+
+## Review round 3
+
+Agent: reviewer (fresh context; wrote none of the code under review)
+Task: T423 — verify run: test-only SKIP verdict, moved-out files, `--retry`
+Reviewed: `210c059a..e68d5fdb` on `feat/t423-verify-run` in `../wt-T423`; fix rounds 2 and 3 are `9de0271d..e68d5fdb` (`37d9cc5d`, `c84b869f`, `e68d5fdb`)
+Status: ready-for-review
+**Verdict: FAIL — 1 P1 (R3-1), 0 P0.** 2 P2, 6 P3.
+
+Skills: `Skill({ skill: "code-review" })` and `Skill({ skill: "security-review" })` were both called in this spawn. `security-review` again loaded the diff of the main checkout (branch `main`), so I did its three phases by hand on `210c059a..e68d5fdb` and started no sub-task for it. `code-review` Phase 4 (apply safe fixes) was not done: the spawn's rule is "change no code".
+
+Lane check: `python3 scripts/lane_check.py tasks/TASK_GUIDE_T423.md 210c059a...e68d5fdb` printed `lane: C2, 10 files, 1366 lines, EXCEEDS (lines 1366 > 500); unpredicted: …` (warn-only, as in rounds 1 and 2).
+
+Probes: `test_r3_probes.py` (14 tests) in the reviewer's scratch folder (`/tmp/claude-1000/s/257802561314/scratchpad/r3/`), run with the fixtures of `test_t423_verify_run.py` against the worktree (`T423_WT=<worktree> python3 -B -m pytest -p no:cacheprovider <file>`). A probe asserts what the hard rule, the guide or the owner's item 1 wants, so a FAILED probe is a finding. Result at `e68d5fdb`: 8 failed, 6 passed (5 controls and the real-worktree check). Nothing in the worktree was changed.
+
+### Round 2 findings and the round 3 leads: status
+
+| Finding | Status at `e68d5fdb` | Check |
+|---|---|---|
+| R2-1 (P1) | **fixed** by the strict rule: any untracked file, and any ignored file outside `__pycache__` folders and `.claude/hooks/.state/`, is `blocked` (`stop_auto_verify.py:695-703`) | round 2 probes `test_a`, `test_b`, `test_i` now pass; `test_r2_1_any_untracked_file_is_blocked` ×3 and `test_r2_1_an_ignored_code_file_is_blocked` are red on the `9de0271d` hook |
+| R2-2 | fixed: the untracked list is read again after the first move; a new entry or an unread list is `blocked` (`:906-911`) | round 2 probe `test_c` passes; `test_r2_2_…could_not_be_moved_blocks` red on `9de0271d` |
+| R2-3 | M8 and M9 have tests (`test_r2_3_…`), M12 is gone with the wider rule; the skip-all `conftest.py` body is in. Still no test: M13 (`now is None` gives `blocked`) and round 1's M13 (no single merge-base). See R3-3 | read; the two `test_r2_3_…` tests pass |
+| R2-4 | fixed: `git diff-index` and `git hash-object` (no `-w`) replace `git diff` (`:637-662`) | round 2 probe `test_j` passes (index bytes unchanged); `test_r2_4_…` red on `9de0271d` |
+| R2-5 | fixed: `git ls-files -v -z`, a lower-case tag or `S` is `blocked` (`:684-693`) | round 2 probe `test_d` ×2 passes; `test_r2_5_…` ×2 red on `9de0271d` |
+| R2-6 | kept, decision 16, `FACT` with a line that matches (`stop_auto_verify.py:530`). Round 2 probes `test_e`, `test_f` still fail, as recorded | read |
+| R2-7 | relabelled `RULE` (decision 13), citing the hook's docstring line 85. The round 2 action was "so the owner sees R1-14": the decision still carries no `⚠ decided for you`. See R3-9 | read |
+| Lead 1 (file mode) | fixed with the default `core.fileMode`: the two modes of `git diff-index --raw` are compared (`:656`) | `test_r3_a_mode_only_change_is_blocked` red on the `37d9cc5d` hook. Not with `core.fileMode=false`: R3-5 |
+| Lead 2 (an untracked doc) | fixed (`untracked_code = sorted(kept)`, `:695`) | `test_r3_an_untracked_doc_a_test_reads_is_blocked` red on `37d9cc5d` |
+| Lead 3 (an ignored data file) | fixed (`:696-697`) | `test_r3_an_ignored_data_file_is_blocked` red on `37d9cc5d` |
+
+Red runs, each on a `git archive e68d5fdb` copy with only `stop_auto_verify.py` replaced by the older one: on the `9de0271d` hook `11 failed, 54 passed` (the author's 8 of that time, plus round 3's tests that hook also fails); on the `37d9cc5d` hook `5 failed, 60 passed` (`test_r2_1_an_ignored_code_file…`, `test_r3_an_untracked_doc…`, `test_r3_an_ignored_data_file…`, `test_r3_a_mode_only_change…`, `test_r1_4_a_bash_the_checkout_ships…`), as the author reported.
+
+### What holds (checked)
+
+- `_changed_since`: an intent-to-add file (`git add -N`), a tracked test replaced by a link, a deleted tracked file, and a file staged and then put back in the tree are all `☐ blocked` (probes `test_c`, `test_e`, `test_g`, `test_h`: passed). The check compares with the `head` the run was started for, not with `HEAD`, so a commit made during the run is seen. `git hash-object -- <path>` applies the same clean and end-of-line filters as `git status`, so a file git calls clean is called clean here.
+- `__pycache__`: a `.pyc` in `__pycache__` with no `.py` beside its folder is not imported (PEP 3147), the committed test then fails: row `☑ fail` (probe `test_b`: passed). Pytest does not collect inside `__pycache__`.
+- No git state is written: the new calls are `diff-index` (twice), `hash-object` without `-w`, `rev-parse --verify`, `ls-files -v`, `ls-files --others [--ignored]`. Round 2's index probe passes.
+- `--retry`, `move_out`, `run_tests` and the record reader are not changed by fix rounds 2 and 3 (`git diff 9de0271d..e68d5fdb -- .claude/hooks/stop_auto_verify.py`: only `_changed_since`, `tree_differs` and the re-listing in `run()`); `verify_record.py` and `auto_closeout.py` are unchanged since `9de0271d`.
+- Hard rule: fix rounds 2 and 3 remove no refusal and loosen no old pin. Every input that ended `blocked` before T423 and now ends `☑ pass` needs a deliberate set-up or an unusual test (R3-4 to R3-7, and decision 16); none is the "forgot `git add`" class of R1-1 and R2-1.
+- Usability, the real task worktree: the hook's own `untracked()` and `tree_differs()` on `../wt-T423` at `e68d5fdb` return `set()` and `''` (probe `test_m`: passed; 0 untracked files, ignored files only under `__pycache__`, no index flag). So a run is not blocked by what is in the worktree now. It is blocked by what the run itself adds: R3-1.
+
+### P0 — Must fix
+
+None.
+
+### P1 — Should fix before merge
+
+**R3-1. In a real run the test-only path always ends `☐ blocked`: the headless `/verify` call itself leaves an ignored file in the checkout, and fix round 3 blocks on it.** `.claude/hooks/stop_auto_verify.py:668-669` (`IGNORED_TRUSTED_*`), `:696-697`, `:913`; `.claude/hooks/post_tool_trace.py:44-45`, `:160`. Confidence 90 (the block is certain and probed; that every real run writes the file rests on the two T422 runs below).
+`call_claude` runs `claude -p "/verify <ID>"` with cwd = the checkout and without `CLAUDE_PROJECT_DIR` (`:530-532`), so that session's project is the checkout. The kit's PostToolUse hook `post_tool_trace.py` (wired in `.claude/settings.json:50`; it has no `CLAUDE_AUTO_VERIFY_RUN` check) then appends every tool call of that session to `<checkout>/memory/event-trace/_untagged.jsonl` (or `<ID>.jsonl`). `.gitignore` ignores `memory/event-trace/`, so `move_created` does not move it (it reads `ls-files --others --exclude-standard`), and `tree_differs` then finds an ignored file outside `__pycache__` and `.claude/hooks/.state/`: `blocked (ignored files could change the test run: memory/event-trace/_untagged.jsonl)`. The tests never run.
+Evidence that the real run writes it: `../wt-T422/memory/event-trace/_untagged.jsonl` has 7 entries stamped `2026-12-14T09:13`-`09:14` UTC, the first a `Skill` `wake` call at `09:13:10`, and 11 stamped `09:29`-`09:30`; the two T422 run logs in the main checkout, `.claude/verify-runs/T422-f8bc3f87879d.log` and `T422-4b44e0183100.log`, were created at `16:13:07 +0700` and `16:29:00 +0700` and last written at `16:14:53` and `16:31:02` (`"num_turns":11` and `14`). 19 of the 28 `../wt-*` worktrees on this machine hold a `memory/event-trace/` file.
+Probe (`test_n_the_trace_the_real_headless_run_writes`, FAILED): the stub `claude` writes that one file as the real session does; the committed test passes.
+
+```python
+project, checkout, env, _ = t._task(tmp_path, {"tests/test_ok.py": t.GOOD_TEST},
+                                    create={"memory/event-trace/_untagged.jsonl": "{}\n"})
+tav._stop(project, env); result, notes = tav._wait_row(checkout)
+```
+
+Printed: `row: ☐ blocked | … — blocked (ignored files could change the test run: memory/event-trace/_untagged.jsonl)`. The same with the trace there before the run, which is the state of a session that works in the task's own worktree (`test_k…`, FAILED).
+Why P1: it fails closed, so the hard rule holds. But the owner's item 1 ("A test-only change gets a real verify verdict (run the tests), not SKIP written as blocked") and AC 1's pass and fail results are then reached only with the stub `claude`, which writes no trace; at `9de0271d` the path worked in a real run, so fix rounds 2 and 3 took the feature away. `--retry` cannot help: the second run blocks on the same file. Usability check 4 of this review ("a normal run here is not always `blocked`") therefore fails for the run, though the worktree is clean now.
+Action (the author's or the owner's choice, each with the probe as a red test): (a) add the kit's own runtime folders the headless session writes, `memory/event-trace/` at least, to `IGNORED_TRUSTED_PREFIXES`, by the reason already given for `.claude/hooks/.state/` ("this kit's own runtime state, written by the hooks during the session"), and say so in AC 1 and `tracks.md`; or (b) block only on ignored files that were not there before the call and are not under those folders. A test that reads the live trace is then trusted like one that reads `.state/`; that is an owner decision to record.
+
+### P2 — Recommended
+
+**R3-2. A task whose checkout is the main checkout is always `blocked` on the test-only path, by the run's own log; decision 17 and `tracks.md` give another reason.** `stop_auto_verify.py:696-697`; `docs/claude-md/tracks.md` `### Auto verify (Stop hook)` ("A test-only task run from a checkout that holds other untracked files is so `blocked`"); decision 17. Confidence 100.
+`start()` writes the run log to `<main checkout>/.claude/verify-runs/<ID>-<sha12>.log` before the run, and `.gitignore` ignores that folder. For a minimal-track task (its checkout is the main checkout) the log is an ignored file outside the trusted set.
+Probe (`test_l_usability_a_clean_main_checkout`, FAILED): main checkout on a task branch, no untracked file, no ignored file (`git ls-files --others --ignored --exclude-standard` prints nothing), passing test: `row: ☐ blocked | … (ignored files could change the test run: .claude/verify-runs/T951-a416889a6bad.log)`.
+On the question put to this review: I agree that this is no weaker than before T423 (the same input ended `blocked` at `210c059a`, and no check is removed). I do not agree with the reason as written: the owner's untracked files are not what blocks; a spotless main checkout is blocked too, so item 1 never reaches a minimal-track task. Add `.claude/verify-runs/` to the trusted prefixes (the hook writes it; the tests' `.created/` copies are under it, so name the log files only if that is too wide), or say in decision 17 and `tracks.md` that the test-only run works only in a task's own worktree.
+
+**R3-3. Tests do not pin three checks of the fix rounds.** `.claude/hooks/tests/test_t423_verify_run.py`. Confidence 100.
+
+| Mutant (on a `git archive e68d5fdb` copy) | Result | What is not pinned |
+|---|---|---|
+| `changed = set(staged)` → `changed = set()` (`:644`) | `65 passed` | a staged change blocks. No test stages anything; the staged paths are also taken out of the content check (`set(looks) - staged`, `:654`), so with this mutant a staged fix of a failing test is not seen at all. Round 2's probe `test_g` and this round's `test_h` cover it and pass on the real hook |
+| not run (read): `now is None` → `blocked` (`:907-908`) | no test | round 2's M13 |
+| not run (read): no single merge-base → `blocked` (`:919-921`) | no test | round 1's M13 |
+
+Also `test_r2_4_the_run_never_rewrites_the_index` does not assert the row: a touched, unchanged file must still give `☑ pass` (the `hash-object` half of `_changed_since`); it does today (round 2 probe `test_j` prints `☑ pass`).
+Action: add a staged-change test and a row assertion; the other two need a failing git, so a unit test of `tree_differs` / `one_base` with a stubbed call is enough.
+
+### P3 — Optional
+
+Each of R3-4 to R3-7 is a `☑ pass … tests run by hook` for a commit whose own test fails on a clean clone, so each touches the hard rule. Each needs a deliberate step or an unusual test, as R2-5 did, so P3. They are listed so that the owner decides, not the reviewer.
+
+**R3-4. `__pycache__` is trusted, and Python loads a `.pyc` whose header names the source's mtime and size without reading the source.** `stop_auto_verify.py:668`, `:697`. Probe `test_a_forged_pyc…` (FAILED): committed `tests/helper.py` returns False; `tests/__pycache__/helper.cpython-314.pyc` is built from other code with the committed file's mtime and size; `git status` is empty; row `☑ pass`. `-B` stops the writing of bytecode, not the reading. Not reachable by accident (an edit of the same size in the same second after a run that wrote bytecode). Action if wanted: give the test run `PYTHONPYCACHEPREFIX=<a new empty folder>` in `run_tests`' environment; Python and pytest's assertion rewriting then ignore every `__pycache__` in the checkout, and the trusted folder holds nothing a test run loads.
+**R3-5. `core.fileMode=false` hides the file mode change that lead 1 closed.** `:656`. Probe `test_d…` (FAILED): `git config core.fileMode false`, then `chmod +x tests/tool.sh`: row `☑ pass`; `test_r3_a_mode_only_change_is_blocked` covers the default setting only. With that setting git reports the index mode for the working tree. Action if wanted: compare `os.stat` with the mode at `head` for the paths the tests could run, or `blocked` when `core.fileMode` is false.
+**R3-6. An edit that keeps size and mtime is not seen when `core.trustctime=false`.** `:645-647` (`diff-index` lists by stat data). Probe `test_f…` (FAILED): `git status` is empty too, so this is git's own meaning of clean. Recorded, no action asked.
+**R3-7. Two things outside git's lists still reach the test run.** (a) An empty untracked folder: git lists none, and `move_out` leaves the folder of a moved file in place (R1-9), so a test that writes into `out/` passes here and fails on a clean clone (probe `test_i…`, FAILED). (b) The result file is excepted (`changed.discard(report_rel)`, `:694`), so a committed test that reads its own task's report passes on an uncommitted edit of it (probe `test_j…`, FAILED). (b) cannot be closed while the hook writes its row into that file. Recorded; say both in `tracks.md` if wanted.
+**R3-8.** Dead code: `TEST_CONFIG` (`stop_auto_verify.py:606-608`) has no reader since `c84b869f` (`grep -n TEST_CONFIG`: the definition only). Its comment still names R1-1's pattern rule.
+**R3-9.** Decision 13 (R2-7): the label is now `RULE`, the cited line is the hook's own docstring about the headless session's Stop hooks, and there is still no `⚠ decided for you`. The owner still cannot see from the report that a healthy branch that changes `tests/test_plugin_names.py` or a shared helper gets a false `☑ fail` (R1-14). Add the flag.
+
+### Security review (by hand on `210c059a..e68d5fdb`; Risk High)
+
+- Phase 1 and 2 (context, comparison with the existing patterns): the hook keeps its patterns: argv lists, no shell, `GIT_NO_REPLACE_OBJECTS=1` and a 5 s limit on every git call, paths from git read as bytes. The new calls take `head` (a full hash checked by the caller) and paths that git itself printed; `hash-object -- <path>` and `rev-parse --verify <head>:<path>` cannot read a path as an option.
+- Phase 3 (the pass is the asset): the record reader is unchanged and sound (round 1). The content tested is now the commit's, with the exceptions R3-4 to R3-7 and decision 16 (the user's own pytest environment). None gives a new way to forge a record, and each needs write access to the checkout or its git config, which already lets the same actor commit a passing test.
+- File move: unchanged since round 2 (no delete, no folder removed, no move through a link).
+- No secret, network call or new privilege in the diff. No HIGH or MEDIUM vulnerability in the skill's sense (code execution, injection, data exposure) found.
+
+### Evidence (commands run by the reviewer, 2026-12-14)
+
+| Check | Result | Output |
+|---|---|---|
+| Verification command `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t423_verify_run.py` | pass | `65 passed in 28.77s` |
+| The test file on the `9de0271d` hook / on the `37d9cc5d` hook | red | `11 failed, 54 passed in 31.10s` / `5 failed, 60 passed in 30.27s` |
+| `python3 -B -m pytest -q -p no:cacheprovider tests` at `e68d5fdb` | pass | `2914 passed, 1 skipped, 6 subtests passed in 192.26s (0:03:12)` |
+| `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests` at `e68d5fdb` | pass but the known one | `1 failed, 7128 passed, 7 skipped, 844 subtests passed in 618.15s (0:10:18)` — the failure is `test_kanban_section_parsing.py::test_find_kanban_section_on_real_current_board`, the live board, AC 7's exception |
+| Reviewer probes `test_r3_probes.py` (14) | 8 failed, 6 passed | failed: `test_n…`, `test_k…` (R3-1), `test_l…` (R3-2), `test_a…` (R3-4), `test_d…` (R3-5), `test_f…` (R3-6), `test_i…`, `test_j…` (R3-7); passed: controls `test_b`, `test_c`, `test_e`, `test_g`, `test_h`, and `test_m` (the real worktree) |
+| Round 2 probes `test_r2_probes.py` (11) on `e68d5fdb` | 2 failed, 9 passed | failed: `test_e…`, `test_f…` (R2-6, kept by decision 16); the 7 others that failed in round 2 now pass |
+| Mutation control (1, on a `git archive e68d5fdb` copy) | survives | R3-3 |
+| Worktree after the review | unchanged but this file | `git status --short`: ` M tasks/TASK_REVIEW_T423.md` |
+
+Note on this file: the uncommitted hook line `Paused: auto-mode check failed — …` under `## Auto decisions` is left uncommitted and in place, as found. The review commit holds only this `## Review round 3` section.
