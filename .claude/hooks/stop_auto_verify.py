@@ -634,24 +634,60 @@ def untracked(checkout):
         return None, None
 
 
+def _changed_since(top, head):
+    """R2-4: the tracked paths whose index or working-tree content differs from `head`, read-only.
+    `git diff-index --cached` gives the staged ones; `git diff-index` (no refresh) lists every path
+    whose stat data looks changed, and each is kept only when its content (`git hash-object`, no
+    `-w`) is not the blob at `head`, or it is gone or a link. Raises on any git failure."""
+    staged = _git_paths(top, "diff-index", "--cached", "--name-only", "-z", "--no-renames", head, "--")
+    changed = set(staged)
+    for path in sorted(_git_paths(top, "diff-index", "--name-only", "-z", "--no-renames", head, "--") - staged):
+        full = os.path.join(top, path)
+        if not os.path.isfile(full) or os.path.islink(full):
+            changed.add(path)
+            continue
+        blob = vr._git(top, "rev-parse", "--verify", "-q", f"{head}:{path}").strip()
+        if vr._git(top, "hash-object", "--", path).strip() != blob:
+            changed.add(path)
+    return changed
+
+
+# R2-1: an ignored file the tests could still load or run (a `__pycache__` folder is Python's own)
+IGNORED_CODE = (".py", ".pyc", ".pyo", ".pth", ".so", ".sh", ".ini", ".cfg", ".toml")
+
+
 def tree_differs(top, head, report_rel, kept):
-    """R1-1: why the checkout is not the commit `head` for a test run, or ''. A tracked file that
-    differs from `head` (staged or not; the task's result file excepted), or an untracked file left
-    from before the run (`kept`) under a test folder, named like a pytest config or at the top level
-    as a `.py`/`.pth` file. Any git doubt is a reason."""
+    """R1-1, R2-1: why the checkout is not the commit `head` for a test run, or ''. Any of:
+      * a tracked file that differs from `head`, staged or not (the task's result file excepted),
+        read with plumbing that never rewrites the index (R2-4: `git diff`, even with
+        `--no-optional-locks`, refreshes stale stat data and writes it; `_changed_since`);
+      * a tracked file marked `--assume-unchanged` or `--skip-worktree`, which hides its edits (R2-5);
+      * an untracked file (`kept`, the files left after the call's were moved) that is not docs-only:
+        the tests could import, source or read it, and the commit does not hold it;
+      * an ignored file named like code or a test config, outside a `__pycache__` folder.
+    Any git doubt is a reason."""
     try:
-        changed = _git_paths(top, "diff", "--name-only", "-z", "--no-renames", head, "--")
+        changed = _changed_since(top, head)
+        flags = subprocess.run(["git", "-C", top, "ls-files", "-v", "-z"], capture_output=True,
+                               timeout=vr.GIT_TIMEOUT_S, env=dict(os.environ, GIT_NO_REPLACE_OBJECTS="1"))
+        ignored = _git_paths(top, "ls-files", "--others", "--ignored", "--exclude-standard", "-z",
+                             "--full-name")
     except Exception as exc:
         return f"git cannot compare the checkout with the commit ({type(exc).__name__})"
+    if flags.returncode != 0:
+        return "git cannot read the index flags"
+    hidden = sorted(os.fsdecode(entry[2:]) for entry in flags.stdout.split(b"\0")
+                    if entry[:1].islower() or entry[:1] == b"S")
     changed.discard(report_rel)
-    risky = sorted(path for path in kept if path.startswith(vr.TEST_DIRS)
-                   or path.rsplit("/", 1)[-1] in TEST_CONFIG
-                   or ("/" not in path and path.endswith((".py", ".pth"))))
-    if changed:
-        return "the checkout has uncommitted changes, so the tests would not run the commit: " + \
-            ", ".join(shown(path) for path in sorted(changed)[:5])
-    if risky:
-        return "untracked files could change the test run: " + ", ".join(shown(path) for path in risky[:5])
+    untracked_code = sorted(path for path in kept if not vr.docs_only_path(path))
+    ignored_code = sorted(path for path in ignored if "__pycache__" not in path.split("/")
+                          and (path.endswith(IGNORED_CODE) or path.rsplit("/", 1)[-1] in TEST_CONFIG))
+    for found, why in ((changed, "the checkout has uncommitted changes, so the tests would not run the commit"),
+                       (hidden, "tracked files are marked assume-unchanged or skip-worktree"),
+                       (untracked_code, "untracked files could change the test run"),
+                       (ignored_code, "ignored code files could change the test run")):
+        if found:
+            return f"{why}: " + ", ".join(shown(path) for path in sorted(found)[:5])
     return ""
 
 
@@ -854,8 +890,14 @@ def run():
         tests = vr.test_only_change(checkout, head)
         if tests:  # T423: the hook runs the changed tests itself; their exit codes decide
             paths = vr.test_run_commands(tests, lambda path: os.path.isfile(os.path.join(checkout, path)))
-            differs = ("untracked files not read (git)" if top is None else
-                       tree_differs(top, head, os.path.relpath(os.path.realpath(report_path), top), before))
+            now = untracked(checkout)[1] if top is not None else None
+            if now is None:
+                differs = "untracked files not read (git)"
+            elif now - before:  # R2-2: a file the call left that could not be moved still decides
+                differs = "files the run created could not be moved out: " + \
+                    ", ".join(shown(path) for path in sorted(now - before)[:5])
+            else:
+                differs = tree_differs(top, head, os.path.relpath(os.path.realpath(report_path), top), now)
             if differs:
                 verdict, reason = "blocked", differs
             else:

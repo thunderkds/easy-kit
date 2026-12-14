@@ -630,10 +630,11 @@ If the run still answers a lone SKIP, the hook runs those commands itself (T423)
 list with no shell (`python3` is the hook's own interpreter), from the repository root, with a time limit of
 its own (`CLAUDE_AUTO_VERIFY_TIMEOUT_S` again), with the output in the run log. `bash` is looked up only in
 the absolute folders of PATH. First the hook moves out what the call created, and it writes `blocked`
-without running anything when the checkout is not the commit: a tracked file that differs from it (the
-task's result file excepted), or an untracked file from before the run under `tests/` or
-`.claude/hooks/tests/`, named like a pytest config (`conftest.py`, `pytest.ini`, `pyproject.toml`,
-`setup.cfg`, `tox.ini`, `sitecustomize.py`, `usercustomize.py`), or a top-level `.py` or `.pth` file. When every exit code is 0 it writes `☑ pass` with the Notes
+without running anything when the checkout is not the commit: a tracked file whose content differs from
+it, staged or not (the task's result file excepted; read with `git diff-index` and `git hash-object`,
+which never rewrite the index), a tracked file marked `--assume-unchanged` or `--skip-worktree`, an
+untracked file that is not docs-only (the tests could import, source or read it), an ignored code or
+pytest config file outside `__pycache__`, or a file the run created that could not be moved out. When every exit code is 0 it writes `☑ pass` with the Notes
 `auto-run by hook, session <id>, commit <sha>, log <file>, tests run by hook (<commands>) — pass` (minimal
 track: the same words in the `verify:` line), and a run record that says `tests-pass` and names the `base`
 commit. The merge gate and the close-out trust that record only while git still shows a test-only change

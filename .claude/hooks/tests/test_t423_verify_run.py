@@ -49,7 +49,7 @@ def _commit(checkout, rel, text="x\n"):
 
 def _stub(tmp_path, output, create=()):
     """A fake `claude` that answers `output`, records what it saw, and creates `create` files in
-    its cwd (the task's checkout), as a headless run might."""
+    its cwd (the task's checkout), as a headless run might: a list of paths, or {path: text}."""
     stub_dir = tmp_path / "bin"
     stub_dir.mkdir(exist_ok=True)
     out = tmp_path / "stub_out.txt"
@@ -63,9 +63,9 @@ def _stub(tmp_path, output, create=()):
         "    f.write(json.dumps({'argv': sys.argv[1:], 'cwd': os.getcwd(),\n"
         "        'saw_skill': any(os.path.exists(p) for p in ('skills/verify/SKILL.md',\n"
         "                                                     '.claude/commands/verify.md'))}) + '\\n')\n"
-        f"for rel in {list(create)!r}:\n"
+        f"for rel, text in {dict(create) if isinstance(create, dict) else {r: 'made by the run' + chr(10) for r in create}!r}.items():\n"
         "    os.makedirs(os.path.dirname(rel) or '.', exist_ok=True)\n"
-        "    open(rel, 'w').write('made by the run\\n')\n"
+        "    open(rel, 'w').write(text)\n"
         f"sys.stdout.write(open({str(out)!r}, encoding='utf-8').read())\n", encoding="utf-8")
     script.chmod(0o755)
     return stub_dir, calls
@@ -83,6 +83,18 @@ def _task(tmp_path, changes, output=SKIP, create=()):
     stub_dir, calls = _stub(tmp_path, output, create)
     env = tav._env(tmp_path, project, stub_dir)
     return project, checkout, env, calls
+
+
+def _ignore(checkout, name):
+    """Make `name` ignored by this checkout only (`info/exclude`), as an ignored, untracked file."""
+    exclude = Path(tav._git(checkout, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude"))
+    exclude.parent.mkdir(parents=True, exist_ok=True)
+    with exclude.open("a", encoding="utf-8") as f:
+        f.write(f"/{name}\n")
+
+
+SKIP_ALL = ("import pytest\n\n\ndef pytest_collection_modifyitems(items):\n"
+            "    for item in items:\n        item.add_marker(pytest.mark.skip)\n")
 
 
 def _head(checkout):
@@ -158,7 +170,8 @@ def test_ac1_the_hook_runs_the_tests_with_its_own_interpreter(tmp_path):
     branch's checkout, and the run log names it."""
     project, checkout, env, _ = _task(tmp_path, {"tests/test_bad.py": BAD_TEST})
     (checkout / "python3").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
-    (checkout / "python3").chmod(0o755)  # untracked: a committed one would make the branch not test-only
+    (checkout / "python3").chmod(0o755)  # ignored, untracked: committed, the branch is not test-only
+    _ignore(checkout, "python3")
     env = dict(env, PATH=f".{os.pathsep}{env['PATH']}")
     tav._stop(project, env)
     tav._wait_row(checkout)
@@ -209,11 +222,99 @@ def test_r1_1_an_uncommitted_fix_never_passes_the_commit(tmp_path):
 
 def test_r1_1_a_file_the_call_left_never_reaches_the_test_run(tmp_path):
     """R1-1 (P1): the headless run leaves a root `conftest.py`; it is moved out before the tests run."""
-    project, checkout, env, _ = _task(tmp_path, {"tests/test_bad.py": BAD_TEST}, create=["conftest.py"])
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_bad.py": BAD_TEST}, create={"conftest.py": SKIP_ALL})
     tav._stop(project, env)
     result, notes = tav._wait_row(checkout)
-    assert result == "☑ fail", (result, notes)
+    assert result == "☑ fail", (result, notes)  # R2-3: a skip-all conftest would pass if it stayed
     assert not (checkout / "conftest.py").exists()
+
+
+# ── review round 2 ───────────────────────────────────────────────────────────────────────────
+USES = "import newmod\n\n\ndef test_uses():\n    assert newmod.VALUE == 1\n"
+
+
+@pytest.mark.parametrize("rel, text, test", [
+    ("src/newmod.py", "VALUE = 1\n", ("tests/test_uses.py", "import sys; sys.path.insert(0, 'src')\n" + USES)),
+    ("lib/helper.sh", "ok() { return 0; }\n", ("tests/test_x.sh", ". lib/helper.sh\nok\n")),
+    ("notes.txt", "x\n", ("tests/test_bad.py", BAD_TEST)),
+])
+def test_r2_1_any_untracked_file_that_is_not_docs_only_is_blocked(tmp_path, rel, text, test):
+    """R2-1 (P1): a helper the commit forgot (`git add` missed) must not make the commit pass."""
+    project, checkout, env, _ = _task(tmp_path, {test[0]: test[1]})
+    (checkout / rel).parent.mkdir(parents=True, exist_ok=True)
+    (checkout / rel).write_text(text, encoding="utf-8")
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert result == "☐ blocked" and "untracked files could change the test run" in notes, (result, notes)
+
+
+def test_r2_1_an_ignored_code_file_is_blocked(tmp_path):
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_bad.py": BAD_TEST})
+    (checkout / "tests" / "helper.pyc").write_bytes(b"\x00")
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert result == "☐ blocked" and "ignored code files" in notes, (result, notes)
+
+
+def test_r2_1_untracked_docs_only_files_do_not_block(tmp_path):
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST})
+    (checkout / "docs").mkdir()
+    (checkout / "docs" / "draft.md").write_text("x\n", encoding="utf-8")
+    tav._stop(project, env)
+    assert tav._wait_row(checkout)[0] == "☑ pass"
+
+
+def test_r2_2_a_file_the_call_left_that_could_not_be_moved_blocks(tmp_path):
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_bad.py": BAD_TEST}, create={"conftest.py": SKIP_ALL})
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    runs = project / ".claude" / "verify-runs"
+    runs.mkdir(parents=True, exist_ok=True)
+    os.symlink(elsewhere, runs / f"{tav.TASK}-{_head(checkout)[:12]}.created")
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert result == "☐ blocked" and "could not be moved out" in notes, (result, notes)
+
+
+def test_r2_4_the_run_never_rewrites_the_index(tmp_path):
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST})
+    index = Path(tav._git(checkout, "rev-parse", "--path-format=absolute", "--git-path", "index"))
+    time.sleep(1.1)  # past the commit's second, so the index entry is not racy-clean
+    os.utime(checkout / "tests" / "test_ok.py", None)  # stale stat data: a refreshing git would write
+    before = index.read_bytes()
+    tav._stop(project, env)
+    tav._wait_row(checkout)
+    tav._run_finished(project, tav.TASK, checkout)
+    assert index.read_bytes() == before
+
+
+@pytest.mark.parametrize("flag", ["--assume-unchanged", "--skip-worktree"])
+def test_r2_5_a_hidden_edit_is_blocked(tmp_path, flag):
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_bad.py": BAD_TEST})
+    tav._git(checkout, "update-index", flag, "tests/test_bad.py")
+    (checkout / "tests" / "test_bad.py").write_text(GOOD_TEST, encoding="utf-8")
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert result == "☐ blocked" and "assume-unchanged or skip-worktree" in notes, (result, notes)
+
+
+def test_r2_3_an_uncommitted_result_file_still_runs_the_tests(tmp_path):
+    """R2-3 M8: the state of every `--retry` (the blocked row not committed) must still run."""
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST})
+    report = checkout / "tasks" / f"TASK_REVIEW_{tav.TASK}.md"
+    report.write_text(report.read_text(encoding="utf-8") + "\nan edit\n", encoding="utf-8")
+    tav._stop(project, env)
+    assert tav._wait_row(checkout)[0] == "☑ pass"
+
+
+def test_r2_3_a_file_the_tests_create_is_moved_out(tmp_path):
+    """R2-3 M9 (Edge Case 1): what the hook's own test run leaves is moved too."""
+    maker = "def test_makes():\n    open('made_by_test.txt', 'w').write('x')\n"
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_makes.py": maker})
+    tav._stop(project, env)
+    assert tav._wait_row(checkout)[0] == "☑ pass"
+    tav._run_finished(project, tav.TASK, checkout)
+    assert not (checkout / "made_by_test.txt").exists()
 
 
 @pytest.mark.parametrize("rel", ["tests/conftest.py", "conftest.py", "pytest.ini", "evil.pth"])
@@ -247,6 +348,7 @@ def test_r1_4_a_bash_the_checkout_ships_never_runs_the_suite(tmp_path):
     project, checkout, env, _ = _task(tmp_path, {"tests/test_x.sh": "exit 1\n"})
     (checkout / "bash").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     (checkout / "bash").chmod(0o755)
+    _ignore(checkout, "bash")
     tav._stop(project, dict(env, PATH=f".{os.pathsep}{env['PATH']}"))
     result, notes = tav._wait_row(checkout)
     assert result == "☑ fail", (result, notes)
