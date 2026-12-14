@@ -612,7 +612,7 @@ this list, the hook writes `☑ pass` with the Notes
 - a `*.md` file in the repository root, except `AGENTS.md`, `CLAUDE.md`, `CLAUDE_LEGACY.md`,
   `PROJECT_KANBAN.md`, `PROJECT_SPEC.md`, `PROJECT_KANBAN_SITE.md` and `PROJECT_SPEC_SITE.md`.
 
-A `tests/**/test_*.sh` suite is never in the list, so a SKIP on it is `blocked`. When the branch
+A `tests/**/test_*.sh` suite is never in the list, so a SKIP on it is never a `skip-pass`. When the branch
 changes one (added or modified, a regular file with a safe name, not under `tests/lib/`), the hook
 names each such suite in the `/verify` request and asks for PASS or FAIL by its exit code (T368,
 `verify_record.shell_suites_changed`); a branch with no changed suite gets `/verify <ID>` alone.
@@ -627,8 +627,13 @@ the commands to run from the repository root: `python3 -B -m pytest <file>` for 
 fixture, a deleted file), because it can change every test there. The run answers PASS or FAIL by the
 exit code; SKIP is not an answer. This request replaces the shell-suite one for such a branch.
 If the run still answers a lone SKIP, the hook runs those commands itself (T423): each as an argument
-list with no shell (`python3` is the hook's own interpreter), from the repository root, inside the run's
-time limit, with the output in the run log. When every exit code is 0 it writes `☑ pass` with the Notes
+list with no shell (`python3` is the hook's own interpreter), from the repository root, with a time limit of
+its own (`CLAUDE_AUTO_VERIFY_TIMEOUT_S` again), with the output in the run log. `bash` is looked up only in
+the absolute folders of PATH. First the hook moves out what the call created, and it writes `blocked`
+without running anything when the checkout is not the commit: a tracked file that differs from it (the
+task's result file excepted), or an untracked file from before the run under `tests/` or
+`.claude/hooks/tests/`, named like a pytest config (`conftest.py`, `pytest.ini`, `pyproject.toml`,
+`setup.cfg`, `tox.ini`, `sitecustomize.py`, `usercustomize.py`), or a top-level `.py` or `.pth` file. When every exit code is 0 it writes `☑ pass` with the Notes
 `auto-run by hook, session <id>, commit <sha>, log <file>, tests run by hook (<commands>) — pass` (minimal
 track: the same words in the `verify:` line), and a run record that says `tests-pass` and names the `base`
 commit. The merge gate and the close-out trust that record only while git still shows a test-only change
@@ -638,9 +643,10 @@ and a PASS or FAIL answer is read as for every task.
 
 **Files the run leaves (T423).** The hook lists the untracked files of the task's checkout (ignored files
 excluded) before the call and after the run. It moves each file the run created, and before the call any
-untracked `skills/verify*`, `.claude/skills/verify*` or `.claude/commands/verify*` (it would shadow the
-built-in `/verify`), to the same path under `.claude/verify-runs/<log name>.created/` in the main checkout,
-and names each one in the run log. It deletes nothing, and it leaves the other untracked files that were
+untracked `skills/verify*`, `.claude/skills/verify*` or `.claude/commands/verify*` (it may shadow the
+built-in `/verify`; a `skills/verify-x/` is moved too, and the log names it), to the same path under `.claude/verify-runs/<log name>.created/` in the main checkout,
+and names each one in the run log. It deletes nothing and removes no folder; a destination folder that is a
+link moves nothing, and it leaves the other untracked files that were
 there before the run. A file another session creates in the same checkout during the run is moved too; the
 log names it.
 

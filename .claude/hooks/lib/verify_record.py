@@ -75,7 +75,7 @@ VERIFY_LINE = re.compile(rf"^[ \t]*{BULLET}?[ \t]*verify:[ \t]*(?P<result>[^—\
 #     agents and hooks: STEERING_EXCEPT, GUIDE_NAME);
 # T403: no file under `tests/` or `.claude/hooks/tests/` (TEST_DIRS) is docs-only. A branch that changes
 # only test files and docs-only files is test-only (`test_only_change`): `/verify` is asked to run them
-# and answer PASS or FAIL by exit code, and a SKIP on it is `blocked`.
+# and answer PASS or FAIL by exit code; a SKIP on it is never a `skip-pass` (T423: the hook runs the tests).
 # Everything else has a runtime surface (`skills/`, `agents/`, `templates/`, `AGENTS.md`, `CLAUDE.md`,
 # the hook scripts, `scripts/`, `lib/`, `site/`, code). The exceptions and the steering names are
 # compared in lower case, so a case-folding file system cannot reach them through another spelling;

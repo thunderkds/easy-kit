@@ -5,7 +5,7 @@ A branch that changed only test files (and docs-only files such as its review) u
 from the headless run. The hook took that SKIP as a pass only for docs-only paths, and that list
 held `test_*.py` but never `conftest.py`, a `.sh` file, `tests/lib/` or a helper. Rule A (the user,
 2026-11-30): a test-only diff is its own class. The `/verify` request names every changed test file
-and asks for PASS or FAIL by exit code; a SKIP on it is `blocked`, never a pass.
+and asks for PASS or FAIL by exit code; a SKIP on it was `blocked` (since T423 the hook runs the tests).
 
   AC 1  any file under `tests/` or `.claude/hooks/tests/` (`conftest.py` too) is a test path
   AC 2  the request names each changed test file and asks for PASS or FAIL by exit code

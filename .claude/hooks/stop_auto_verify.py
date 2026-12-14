@@ -73,8 +73,9 @@ T423: a lone SKIP on a test-only branch (`verify_record.test_only_change`) is se
 run of the changed tests (`run_tests`: argv lists, no shell, cwd = the checkout, the run's time limit):
 every exit 0 is `☑ pass` with `tests run by hook (<commands>)` and a `tests-pass` record with its `base`,
 which the gate re-checks like a `skip-pass`; any other exit is `☑ fail`; no start, no pytest for this interpreter or the time
-limit is `blocked`. Before the call, an untracked `skills/verify*`, `.claude/skills/verify*` or
-`.claude/commands/verify*` is moved out of the checkout; after the run, every untracked file the run
+limit is `blocked`, and so is a checkout that is not the commit (`tree_differs`). Before the call, an
+untracked `skills/verify*`, `.claude/skills/verify*` or `.claude/commands/verify*` is moved out of the
+checkout; after the run, every untracked file the run
 created is too, to `.claude/verify-runs/<log name>.created/` in the main checkout (never deleted; the
 log names each). `--retry <ID>` starts one more run only on the hook's own `blocked` result for the same
 code, locked by the exclusive log `<ID>-<blocked commit>.retry.log`: no row reset, commit or log delete.
@@ -504,7 +505,8 @@ def verify_request(task_id, checkout, head):
     """The `-p` text: `/verify <ID>`, plus, when the branch changes shell test suites, a request to
     run each (T368). A `.sh` suite is never docs-only (T289), so a SKIP on it always blocked.
     T403: a branch that changes only test files (and docs-only files) gets the run commands for
-    every changed test file instead; no test path is docs-only, so a SKIP on it is `blocked` too."""
+    every changed test file instead; no test path is docs-only, so a SKIP on it is never a `skip-pass`
+    (T423: `run()` then runs the tests itself)."""
     tests = vr.test_only_change(checkout, head)
     if tests:
         commands = vr.test_run_commands(tests, lambda path: os.path.isfile(os.path.join(checkout, path)))
@@ -548,10 +550,11 @@ def call_claude(checkout, head=None):
 
 def run_tests(checkout, commands):
     """T423: run the changed tests of a test-only branch (`vr.test_run_commands`) after a SKIP answer.
-    Each command is an argv list (no shell; `python3` is this interpreter), cwd = the checkout, all
-    inside one `timeout_s()` limit, output to the run log. Returns (verdict, reason): `tests-pass`
-    when every exit code is 0, `fail` on any other exit code, `blocked` when a command cannot start
-    or the time runs out."""
+    Each command is an argv list (no shell; `python3` is this interpreter, `bash` is found only in the
+    absolute folders of PATH), cwd = the checkout, all inside one `timeout_s()` limit of their own,
+    output to the run log (bytes that are not UTF-8 are replaced). Returns (verdict, reason):
+    `tests-pass` when every exit code is 0, `fail` on any other exit code, `blocked` when pytest is
+    missing, a command cannot start or the time runs out."""
     env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_PROJECT_DIR", BOARD_ENV)}
     deadline = time.monotonic() + timeout_s()
     print(f"python: {sys.executable}", flush=True)
@@ -563,16 +566,21 @@ def run_tests(checkout, commands):
             return "blocked", f"pytest could not be checked ({type(exc).__name__})"
         if probe.returncode != 0:
             return "blocked", f"pytest is not installed for {sys.executable}"
+    absolute = os.pathsep.join(d for d in env.get("PATH", "").split(os.pathsep) if os.path.isabs(d))
     failed = []
     for command in commands:
         argv = shlex.split(command)
         if argv[:1] == ["python3"]:
             argv[0] = sys.executable
+        elif argv[:1] == ["bash"]:  # R1-4: never a `bash` the checkout ships, whatever PATH holds
+            argv[0] = shutil.which("bash", path=absolute) or ""
+            if not argv[0]:
+                return "blocked", "no `bash` in an absolute PATH folder"
         print(f"$ {command}", flush=True)
         try:
             proc = subprocess.Popen(argv, cwd=checkout, env=env, stdin=subprocess.DEVNULL,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                                    start_new_session=True)
+                                    encoding="utf-8", errors="replace", start_new_session=True)
         except OSError as exc:
             return "blocked", f"the test command could not start ({type(exc).__name__})"
         try:
@@ -593,7 +601,26 @@ def run_tests(checkout, commands):
     return vr.TESTS_PASS, ""
 
 
-STRAY = ("skills/verify", ".claude/skills/verify", ".claude/commands/verify")  # would shadow `/verify`
+# an untracked path starting so may shadow the built-in `/verify` (guide AC 3: `skills/verify*`)
+STRAY = ("skills/verify", ".claude/skills/verify", ".claude/commands/verify")
+# R1-1: an untracked file that can change what pytest runs or how (the tree is then not the commit)
+TEST_CONFIG = ("conftest.py", "pytest.ini", "pyproject.toml", "setup.cfg", "tox.ini", "sitecustomize.py",
+               "usercustomize.py")
+
+
+def shown(rel):
+    """A path as the log shows it: bytes that are not UTF-8 as `\\xNN`, never a crash."""
+    return os.fsencode(rel).decode("utf-8", "backslashreplace")
+
+
+def _git_paths(top, *args):
+    """The NUL-separated paths a read-only git command prints, as file-system strings (R1-3: a name
+    that is not UTF-8 keeps its bytes). Raises on any git failure."""
+    done = subprocess.run(["git", "-C", top, *args], capture_output=True, timeout=vr.GIT_TIMEOUT_S,
+                          env=dict(os.environ, GIT_NO_REPLACE_OBJECTS="1"))
+    if done.returncode != 0:
+        raise OSError(done.stderr.decode("utf-8", "replace").strip())
+    return {os.fsdecode(path) for path in done.stdout.split(b"\0") if path}
 
 
 def untracked(checkout):
@@ -601,29 +628,66 @@ def untracked(checkout):
     (None, None) on any git doubt. Read-only: `git ls-files --others` writes nothing, not even the index."""
     try:
         top = vr._git(checkout, "rev-parse", "--show-toplevel").strip()
-        out = vr._git(top, "ls-files", "--others", "--exclude-standard", "-z", "--full-name")
+        return os.path.realpath(top), _git_paths(top, "ls-files", "--others", "--exclude-standard", "-z",
+                                                 "--full-name")
     except Exception:
         return None, None
-    return os.path.realpath(top), {path for path in out.split("\0") if path}
+
+
+def tree_differs(top, head, report_rel, kept):
+    """R1-1: why the checkout is not the commit `head` for a test run, or ''. A tracked file that
+    differs from `head` (staged or not; the task's result file excepted), or an untracked file left
+    from before the run (`kept`) under a test folder, named like a pytest config or at the top level
+    as a `.py`/`.pth` file. Any git doubt is a reason."""
+    try:
+        changed = _git_paths(top, "diff", "--name-only", "-z", "--no-renames", head, "--")
+    except Exception as exc:
+        return f"git cannot compare the checkout with the commit ({type(exc).__name__})"
+    changed.discard(report_rel)
+    risky = sorted(path for path in kept if path.startswith(vr.TEST_DIRS)
+                   or path.rsplit("/", 1)[-1] in TEST_CONFIG
+                   or ("/" not in path and path.endswith((".py", ".pth"))))
+    if changed:
+        return "the checkout has uncommitted changes, so the tests would not run the commit: " + \
+            ", ".join(shown(path) for path in sorted(changed)[:5])
+    if risky:
+        return "untracked files could change the test run: " + ", ".join(shown(path) for path in risky[:5])
+    return ""
+
+
+def _no_link_below(root, path):
+    """True when no folder from `root` down to `path`'s folder is a symlink (R1 lead: a planted
+    `.created` link would send the moved files elsewhere)."""
+    rel = os.path.relpath(os.path.dirname(path), root)
+    here = root
+    for part in [] if rel == "." else rel.split(os.sep):
+        here = os.path.join(here, part)
+        if os.path.islink(here):
+            return False
+    return not os.path.islink(root)
 
 
 def move_out(top, paths, dest_root):
     """T423: move each untracked `paths` entry (relative to `top`) to the same path under `dest_root`;
-    never delete one. A path that leaves `top`, or whose folder is a link, stays where it is; a taken
-    destination gets a `.1`, `.2` … suffix. Folders the move emptied are removed (empty ones only).
-    One log line per path."""
+    never delete one, and remove no folder (R1-9). A path that leaves `top`, or whose folder is a link,
+    stays where it is, and so does one whose destination folder is a link; a taken destination gets a
+    `.1`, `.2` … suffix. One log line per path."""
+    runs = os.path.dirname(dest_root)
     for rel in sorted(paths):
         source = os.path.join(top, rel)
         folder = os.path.realpath(os.path.dirname(source))
         if (os.path.isabs(rel) or ".." in rel.split("/") or not os.path.lexists(source)
                 or (folder != top and not folder.startswith(top + os.sep))
                 or folder != os.path.normpath(os.path.dirname(source))):
-            print(f"not moved (outside the checkout, or gone): {rel}", flush=True)
+            print(f"not moved (outside the checkout, or gone): {shown(rel)}", flush=True)
             continue
         target, n = os.path.join(dest_root, rel), 0
         while os.path.lexists(target):
             n += 1
             target = os.path.join(dest_root, f"{rel}.{n}")
+        if not _no_link_below(runs, target):
+            print(f"not moved (a link in the destination): {shown(rel)}", flush=True)
+            continue
         try:
             os.makedirs(os.path.dirname(target), exist_ok=True)
             try:
@@ -631,16 +695,9 @@ def move_out(top, paths, dest_root):
             except OSError:
                 shutil.move(source, target)
         except Exception as exc:
-            print(f"not moved ({type(exc).__name__}): {rel}", flush=True)
+            print(f"not moved ({type(exc).__name__}): {shown(rel)}", flush=True)
             continue
-        print(f"moved out: {rel} -> {target}", flush=True)
-        parent = os.path.dirname(source)
-        while parent != top and parent.startswith(top + os.sep):
-            try:
-                os.rmdir(parent)  # only an empty folder; anything else raises and stops the walk
-            except OSError:
-                break
-            parent = os.path.dirname(parent)
+        print(f"moved out: {shown(rel)} -> {shown(target)}", flush=True)
 
 
 def one_base(checkout, head):
@@ -652,8 +709,19 @@ def one_base(checkout, head):
     return bases[0] if len(bases) == 1 and vr.SHA_PATTERN.match(bases[0]) else None
 
 
+def move_created(top, before, checkout, dest):
+    """Move what appeared since `before`; say so when git cannot list the files (R1-3)."""
+    if top is None:
+        return
+    now = untracked(checkout)[1]
+    if now is None:
+        print("untracked files not read (git) after the run — nothing moved", flush=True)
+        return
+    move_out(top, now - before, dest)
+
+
 def stray(path):
-    return any(path == s or path.startswith(s) for s in STRAY)
+    return path.startswith(STRAY)
 
 
 def settle_skip(checkout, head):
@@ -781,21 +849,24 @@ def run():
     else:
         verdict, session, reason = parse(out)
     base, paths = None, ()
+    move_created(top, before, checkout, dest)  # R1-1: what the call made never reaches the test run
     if verdict == "skip":  # T289: the only verdict git can turn into a pass
         tests = vr.test_only_change(checkout, head)
-        found = vr.docs_only_change(checkout, head) if not tests else None
         if tests:  # T423: the hook runs the changed tests itself; their exit codes decide
             paths = vr.test_run_commands(tests, lambda path: os.path.isfile(os.path.join(checkout, path)))
-            verdict, reason = run_tests(checkout, paths)
+            differs = ("untracked files not read (git)" if top is None else
+                       tree_differs(top, head, os.path.relpath(os.path.realpath(report_path), top), before))
+            if differs:
+                verdict, reason = "blocked", differs
+            else:
+                verdict, reason = run_tests(checkout, paths)
             if verdict == vr.TESTS_PASS:
                 base = one_base(checkout, head)
                 if base is None:
                     verdict, reason = "blocked", "the tests passed, but git gives no single merge-base"
+            move_created(top, before, checkout, dest)
         else:
             verdict, reason, base, paths = settle_skip(checkout, head)
-    if top is not None:
-        now = untracked(checkout)[1]
-        move_out(top, (now or set()) - before, dest)
     print(f"verdict: {verdict}" + (f" ({reason})" if reason else ""), flush=True)
     try:
         vr.write_record(ROOT, task_id, head, verdict, session, log_rel, base=base,

@@ -61,7 +61,8 @@ def _stub(tmp_path, output, create=()):
         "import json, os, sys\n"
         f"with open({str(calls)!r}, 'a') as f:\n"
         "    f.write(json.dumps({'argv': sys.argv[1:], 'cwd': os.getcwd(),\n"
-        "        'saw_skill': os.path.exists('skills/verify')}) + '\\n')\n"
+        "        'saw_skill': any(os.path.exists(p) for p in ('skills/verify/SKILL.md',\n"
+        "                                                     '.claude/commands/verify.md'))}) + '\\n')\n"
         f"for rel in {list(create)!r}:\n"
         "    os.makedirs(os.path.dirname(rel) or '.', exist_ok=True)\n"
         "    open(rel, 'w').write('made by the run\\n')\n"
@@ -155,7 +156,7 @@ def test_ac1_the_run_log_names_each_command_and_its_exit_code(tmp_path):
 def test_ac1_the_hook_runs_the_tests_with_its_own_interpreter(tmp_path):
     """The Debate (3 Advocates): `python3` is the hook's `sys.executable`, never a PATH lookup in the
     branch's checkout, and the run log names it."""
-    project, checkout, env, _ = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST})
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_bad.py": BAD_TEST})
     (checkout / "python3").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     (checkout / "python3").chmod(0o755)  # untracked: a committed one would make the branch not test-only
     env = dict(env, PATH=f".{os.pathsep}{env['PATH']}")
@@ -163,6 +164,7 @@ def test_ac1_the_hook_runs_the_tests_with_its_own_interpreter(tmp_path):
     tav._wait_row(checkout)
     log = tav._run_finished(project, tav.TASK, checkout)
     assert f"python: {sys.executable}" in log, log
+    assert tav._row(checkout)[0] == "☑ fail"  # R1-5 M9: the planted `python3` (exit 0) never ran
 
 
 def test_ac1_no_pytest_for_the_interpreter_is_blocked_not_fail(tmp_path):
@@ -184,11 +186,92 @@ def test_ac1_a_model_pass_or_fail_on_a_test_only_branch_is_read_as_today(tmp_pat
 
 
 def test_ac1_a_closed_out_tests_pass_is_not_refused_by_the_close_out(tmp_path):
-    project, checkout, env, _ = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST})
+    project, checkout = tav._project(tmp_path, review=tav.COMPLETE, worktree=True)  # a complete report
+    _commit(checkout, "tests/test_ok.py", GOOD_TEST)
+    stub_dir, _ = _stub(tmp_path, SKIP)
+    env = tav._env(tmp_path, project, stub_dir)
     tav._stop(project, env)
     tav._wait_row(checkout)
-    log = tav._run_finished(project, tav.TASK, checkout)
+    log = tav._wait_close(project, tav.TASK, checkout)
     assert "not pass" not in log, log
+    assert f"{tav.TASK}: moved to Done" in log, log  # R1-5 M7: the close-out reaches and accepts it
+
+
+# ── review round 1 ───────────────────────────────────────────────────────────────────────────
+def test_r1_1_an_uncommitted_fix_never_passes_the_commit(tmp_path):
+    """R1-1 (P1): the commit's own test fails; the working tree holds an uncommitted passing copy."""
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_bad.py": BAD_TEST})
+    (checkout / "tests" / "test_bad.py").write_text(GOOD_TEST, encoding="utf-8")
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert result == "☐ blocked" and "uncommitted" in notes, (result, notes)
+
+
+def test_r1_1_a_file_the_call_left_never_reaches_the_test_run(tmp_path):
+    """R1-1 (P1): the headless run leaves a root `conftest.py`; it is moved out before the tests run."""
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_bad.py": BAD_TEST}, create=["conftest.py"])
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert result == "☑ fail", (result, notes)
+    assert not (checkout / "conftest.py").exists()
+
+
+@pytest.mark.parametrize("rel", ["tests/conftest.py", "conftest.py", "pytest.ini", "evil.pth"])
+def test_r1_1_an_untracked_test_config_from_before_is_blocked(tmp_path, rel):
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_bad.py": BAD_TEST})
+    (checkout / rel).write_text("import pytest\n", encoding="utf-8")
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert result == "☐ blocked" and "untracked files could change the test run" in notes, (result, notes)
+
+
+def test_r1_2_test_output_that_is_not_utf8_still_gives_a_verdict(tmp_path):
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_x.sh": "printf '\\377\\n'\nexit 0\n"})
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert result == "☑ pass", (result, notes)
+
+
+def test_r1_3_an_untracked_name_that_is_not_utf8_does_not_stop_the_move(tmp_path):
+    project, checkout, env, _ = _task(tmp_path, {"src/app.py": "print(2)\n"}, output=PASS, create=["junk.txt"])
+    fd = os.open(os.path.join(os.fsencode(str(checkout)), b"odd\xff.txt"), os.O_CREAT | os.O_WRONLY, 0o644)
+    os.close(fd)
+    tav._stop(project, env)
+    tav._wait_row(checkout)
+    tav._run_finished(project, tav.TASK, checkout)
+    assert not (checkout / "junk.txt").exists()
+    assert os.path.exists(os.path.join(os.fsencode(str(checkout)), b"odd\xff.txt"))
+
+
+def test_r1_4_a_bash_the_checkout_ships_never_runs_the_suite(tmp_path):
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_x.sh": "exit 1\n"})
+    (checkout / "bash").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    (checkout / "bash").chmod(0o755)
+    tav._stop(project, dict(env, PATH=f".{os.pathsep}{env['PATH']}"))
+    result, notes = tav._wait_row(checkout)
+    assert result == "☑ fail", (result, notes)
+
+
+def test_r1_5_the_test_run_time_limit_gives_blocked(tmp_path):
+    slow = "import time\ndef test_slow():\n    time.sleep(30)\n"
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_slow.py": slow})
+    tav._stop(project, dict(env, CLAUDE_AUTO_VERIFY_TIMEOUT_S="2"))
+    result, notes = tav._wait_row(checkout)
+    assert result == "☐ blocked" and "timed out" in notes, (result, notes)
+
+
+def test_r1_lead_a_link_at_the_destination_moves_nothing(tmp_path):
+    project, checkout, env, _ = _task(tmp_path, {"src/app.py": "print(2)\n"}, output=PASS, create=["junk.txt"])
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    runs = project / ".claude" / "verify-runs"
+    runs.mkdir(parents=True, exist_ok=True)
+    os.symlink(elsewhere, runs / f"{tav.TASK}-{_head(checkout)[:12]}.created")
+    tav._stop(project, env)
+    tav._wait_row(checkout)
+    tav._run_finished(project, tav.TASK, checkout)
+    assert list(elsewhere.iterdir()) == []
+    assert (checkout / "junk.txt").exists()
 
 
 # ── AC 2 — the record is trusted only while git backs it ────────────────────────────────────
@@ -299,10 +382,12 @@ def _blocked(tmp_path):
 
 
 def _retry_finished(project, checkout):
-    log = project / ".claude" / "verify-runs" / f"{tav.TASK}-{_head(checkout)[:12]}.retry.log"
-    deadline = time.monotonic() + tav.WAIT_S
+    runs = project / ".claude" / "verify-runs"
+    deadline, log = time.monotonic() + tav.WAIT_S, None
     while time.monotonic() < deadline:
-        if log.exists() and "verdict:" in log.read_text() and tav._wait_row(checkout):
+        found = sorted(runs.glob(f"{tav.TASK}-*.retry.log"))  # named by the blocked commit
+        log = found[0] if len(found) == 1 else None
+        if log and "verdict:" in log.read_text() and tav._wait_row(checkout):
             tav._settle(0.5)  # the row and the slot are written after the verdict line
             return log.read_text()
         time.sleep(0.1)
@@ -347,6 +432,30 @@ def test_ac4_retry_after_the_retry_was_committed_starts_nothing(tmp_path):
     tav._git(checkout, "commit", "-qm", "the second blocked row")
     again = _hook(project, env, "--retry", tav.TASK)
     assert again.returncode == 1, again.stdout
+
+
+def test_r1_5_one_retry_when_both_rows_are_committed(tmp_path):
+    """R1-5 M4: the blocked row is committed before the retry, the retry's row after it; the
+    `.retry.log` scan still sees the retry for the same code."""
+    project, checkout, env, calls, cells = _blocked(tmp_path)
+    tav._git(checkout, "add", "-A")
+    tav._git(checkout, "commit", "-qm", "the blocked row")
+    assert _hook(project, env, "--retry", tav.TASK).returncode == 0
+    _retry_finished(project, checkout)
+    tav._git(checkout, "add", "-A")
+    tav._git(checkout, "commit", "-qm", "the retry's blocked row")
+    again = _hook(project, env, "--retry", tav.TASK)
+    assert again.returncode == 1 and "already started" in again.stdout, again.stdout
+
+
+def test_r1_5_retry_from_the_tasks_own_worktree(tmp_path):
+    project, checkout, env, calls, cells = _blocked(tmp_path)
+    _answer(tmp_path, PASS)
+    result = subprocess.run([sys.executable, str(checkout / ".claude" / "hooks" / "stop_auto_verify.py"),
+                             "--retry", tav.TASK], stdin=subprocess.DEVNULL, capture_output=True,
+                            text=True, cwd=checkout, env=env, timeout=60)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert _wait_cells(checkout, cells)[0] == "☑ pass"
 
 
 @pytest.mark.parametrize("output, expected", [(FAIL, "☑ fail"), (PASS, "☑ pass")])
