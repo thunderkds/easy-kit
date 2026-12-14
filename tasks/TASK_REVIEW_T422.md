@@ -52,25 +52,24 @@ Mode: auto
 3. T422 may change `.claude/hooks/` and its tests — RULE: `tasks/TASK_GUIDE_T422.md` § Questions Log (the owner, 2026-12-14: hook leave extended to T422-T425)
 4. E3 (the loop binding also reading the task's own worktree board) is not built — DEBATED: do not build (Advocate 1: no worktree read, improve the refusal text; Advocate 2: no worktree read, improve the refusal text; Advocate 3: no worktree read, docstring and message only). All three: the read changes a result only for a main-board row in Todo, missing or Done without a note, and there it turns a refusal into an allow ⚠ decided for you — please review
 5. The bound scope (another ticket's row blocks only when the command may carry its commits, for every other ticket and every `[admin]` binding) covers merges only; the `main` push keeps the T348 rule; the loop judges a task-branch push against the local default branch, not HEAD (review round 1, F3) — DEBATED: merges only (Advocate 1: merges and the `main` push, not the task-branch push, fix the HEAD gap; Advocate 2: merges and the `main` push, not the task-branch push, fix the HEAD gap; Advocate 3: merges and the `main` push, not the task-branch push). The Supervisor chose an option narrower than all three proposals, by Decide rule 2 (the smaller change; it moves no T348/T380 pin; item 3 names a merge); the HEAD gap is fixed as the Advocates proposed ⚠ decided for you — please review
-Checks: in progress — review rounds 1-3 FAIL (`2977a3fd`, `8792c8e9`, `866f20f7`); round 4 PASS (`0bb171bf`, no P0/P1; P2-1, P2-2, P2-4, P3-2, P3-3 fixed with tests red on that gate, P2-3 and P3-1 named as known limits in tracks.md); review round 5 next on the fix commit
-Memory: nothing new — the memory pass runs after the review verdict
-Not done: merge (admin: after the auto verify pass; into `upgrading` only); auto verify: not started; `code-review` and `security-review` (Stage 4, reviewer spawn)
-Paused: auto-mode check failed — extended track, but the trace has no `code-review` Skill call (Stage 4 runs in auto mode); Risk High, but the trace has no `security-review` Skill call [report 561c519f4fcf]
+Checks: tests `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t422_gate_scope.py` — 137 passed at `748c985c`; full suites at `748c985c` — `tests` 2918 passed, 1 skipped; `.claude/hooks/tests` 7064 passed, 1 failed (`test_find_kanban_section_on_real_current_board`, reads the live board, fails on main too); reviews code-review + security-review — rounds 1-3 FAIL (`2977a3fd`, `8792c8e9`, `866f20f7`, every finding fixed with a test red on the reviewed gate), round 4 PASS (`0bb171bf`), round 5 PASS (`748c985c`, no P0/P1); real run: the gate is run on fixture repos by the tests (auto-checked, not /verify)
+Memory: memory/learnings.md — 2026-12-14 T422: read git line output as bytes split on `\n`; `merge-base --all`
+Not done: merge into `upgrading` (admin: after the auto verify pass); auto verify: running (T182); round-5 P2-1 (no test for the git-error clause of AC 6) and P3-1..P3-6 left for T415 AC 9 — the code is frozen at the reviewed commit; round-4 P2-3 (`~0`/`^0`/commit-id spellings skip the marker and T341 checks, the T341 part older than T422) needs its own ticket ⚠ decided for you — please review
 
 ## Evidence
 
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
-| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☐ pass / ☐ fail | [test file path(s) — required before Done] |
-| Verification command run | ☐ pass / ☐ fail | [paste actual output] |
-| Negative cases hold | ☐ pass / ☐ fail | [paste the red run against the prior content, or the mutation diff (`git diff --stat`, non-empty) before each verdict] |
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `.claude/hooks/tests/test_t422_gate_scope.py` (written in this task): `137 passed in 212.25s` (review round 5, `748c985c`); AC 7 by the named `test_t410_own_worktree_evidence.py` tests |
+| Verification command run | ☑ pass | `python3 -B -m pytest -q -p no:cacheprovider tests` → `2918 passed, 1 skipped, 6 subtests passed in 210.01s`; `.claude/hooks/tests` → `1 failed, 7064 passed, 7 skipped, 844 subtests passed in 667.03s` (the 1: `test_find_kanban_section_on_real_current_board`, live board, fails on main too) |
+| Negative cases hold | ☑ pass | BEFORE at `ad29b8cb`: `19 failed, 45 passed`; each review round's tests red on the reviewed gate: round 1 `8 failed`, round 2 `20 failed`, round 3 `6 failed, 2 passed`, round 4 `3 failed`; AC 8 differential: 0 kept reasons lost against `ad29b8cb` |
 | verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
-| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☐ pass / ☐ fail | [what was reviewed vs. skipped, and why] |
-| Full smoke suite still green (no regression) | ☐ pass / ☐ fail | |
-| **Companion score (easy-verifier)** | ☐ pass / ☐ fail / ☐ N/A | [`overall` and `change_risk` as the tool returned them, the scope, the ref, and the absolute path of the verifier report after a literal `report:` label — e.g. "overall 86 (>= 80), change_risk pass, scope changes, ref `main...HEAD`, report: `/home/me/.easy-verifier-reports/kit/score_changes_20261028T0530Z.html`". The gate reads the path that follows `report:` and nothing else, so with no label, or a path that is absent, the row is unscored — write ☑ N/A instead. ☑ N/A with a reason when neither companion tool was run: the merge gate blocks on ☑ fail only, never on an absent or N/A row] |
-| **UI: Visual regression (diff or verdict pasted)** | ☐ pass / ☐ fail / ☐ N/A | [screenshot path or LLM verdict — required for UI tasks, Hard-Stop Gate 6] |
-| **UI: Design-system compliance (tokens/colors/typography verified)** | ☐ pass / ☐ fail / ☐ N/A | [method used + output] |
-| **UI: Responsiveness at target viewports** | ☐ pass / ☐ fail / ☐ N/A | [viewports tested, any overflow findings] |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | diff `ad29b8cb..748c985c`, 8 files; callers `_gate`, `admin_refusal`, `auto_mode_blocker`, `branch_carries_task_work` (T250/T348/T401), `merged_ref_blockers`, `session_work.worked_on`; old-vs-new gate probes by the reviewers |
+| Full smoke suite still green (no regression) | ☑ pass | same run as the verification row; the only failure is the known live-board test |
+| **Companion score (easy-verifier)** | ☑ N/A | neither companion tool was run (optional) |
+| **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | no UI: a hook change |
+| **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | no UI: a hook change |
+| **UI: Responsiveness at target viewports** | ☑ N/A | no UI: a hook change |
 
 ---
 
@@ -124,9 +123,8 @@ FAILED .claude/hooks/tests/test_t422_gate_scope.py::test_ac6_a_task_branch_with_
 ```
 The red cases: "Tasks still In Progress: T901" (E2), "`[admin]` does not allow this command: main names no single task" (E1), no leftover-marker refusal.
 
-**AFTER** (the same command; final count in the Evidence row): `95 passed` at `2977a3fd` (the 64 above, 30 AC 8 differential cases against `ad29b8cb`, and the loop task-branch push test, red on `caef71e9`: `assert 'Tasks still In Progress: T901' in ''`).
+**AFTER** (the same command): `137 passed` at `748c985c`; earlier `95 passed` at `2977a3fd` (the 64 above, 30 AC 8 differential cases against `ad29b8cb`, and the loop task-branch push test, red on `caef71e9`: `assert 'Tasks still In Progress: T901' in ''`).
 
 **DELTA**: a session can merge `main` into its own ticket branch, and merge a verified ticket while another ticket is open, with no owner prompt; a branch with leftover conflict markers, and a loop push that carries a held ticket's work, are now refused.
 
-**WITNESS**: [who ran it and when — derived from `memory/event-trace/T422.jsonl`, never the
-implementing agent alone]
+**WITNESS**: Reviewer: T422 round 5 (fresh-context Fable spawn, 2026-12-14) ran the AFTER command on `748c985c` (`137 passed in 212.25s`); spawns and Skill calls in `memory/event-trace/T422.jsonl`
