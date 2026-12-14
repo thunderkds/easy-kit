@@ -71,8 +71,8 @@ Before writing any code:
 | 2 | The merge gate, run from the main checkout, finds the auto verify record of a ticket that ran in its own worktree, and refuses when there is none | item 2 |
 | 3 | A merge of ticket A is not refused because of another ticket's row (In Progress, or a fail row); a merge of A is still refused when A itself lacks review, verify or tests | item 3, E2 |
 | 4 | After an auto verify run, `git status` in the worktree shows no file the run created; a `blocked` run can be retried once by one command, with no hand edit of the row | item 4, E4 |
-| 5 | A ticket's session may merge the default branch (or the shared integration branch) into the ticket's own branch with no owner prompt; the same command into any other branch, or with conflicts left in, is still refused | item 5, E1 |
-| 6 | `PROJECT_KANBAN.md` and `memory/learnings.md` merge with both sides kept (a merge driver or attribute), proven by a test merge of two branches that each add a row or an entry | item 6, E6 |
+| 5 | A ticket's session may merge the default branch (`EASY_KIT_DEFAULT_BRANCH`, only; owner 2026-12-14) into the ticket's own branch with no owner prompt; the same command into any other branch, or with conflicts left in, is still refused | item 5, E1 |
+| 6 | When a merge stops on `PROJECT_KANBAN.md` or `memory/learnings.md`, `scripts/merge_keep_both.py` resolves it keeping both sides with no hand edit (board by task ID, learnings by entry, no duplicate row), proven by a test merge of two branches that each add a row or an entry (owner, 2026-12-14: resolver script, no `merge=` attribute) | item 6, E6 |
 | 7 | Done when: a test runs one whole extended-track ticket through review record, auto verify, an update from `main` with a conflict, resolution, re-check and merge, with zero owner prompts; and the same run with a failing test, a missing review or a failed verify is refused at the merge | goal |
 | 8 | Negative: every refusal in the merge gate that exists on `upgrading` (`ad29b8cb`) for unreviewed, unverified or untested code still refuses (a differential run over the existing gate tests: 0 commands newly allowed that the old gate refused for those reasons) | hard rule |
 | 9 | A person is still asked for: a secret or credential in the change, discarding work (`reset --hard`, `branch -D`, `clean -f`, force push), a deploy, an incident close | goal ("real risk") |
@@ -89,7 +89,7 @@ Before writing any code:
 | 1 | a temp repo with a ticket whose verified code merges and a second ticket In Progress | the merge passes | automated test |
 | 2 | the same, with the ticket's verify row `fail` | the merge is refused | automated test |
 | 3 | `git merge main` in the ticket's worktree under `[admin]` | allowed; in another task's branch: refused | automated test |
-| 4 | two branches each adding a board row | `git merge` keeps both, no conflict | automated test |
+| 4 | two branches each adding a board row, merged | `scripts/merge_keep_both.py` keeps both rows, no duplicate | automated test |
 | 5 | the end-to-end ticket run (AC 7) | zero owner prompts; refused on each missing check | automated test |
 
 ### Verification Command (exact, runnable)
@@ -123,7 +123,18 @@ N/A: no UI component (hooks, scripts, docs and tests only).
 **Vital slice**: AC 3 and AC 5 (the two refusals that stopped this session for the owner, E1 and E2), then AC 7.
 **Cut list**: set by the analysis; never an AC, a stage or a gate.
 
-To be filled from the Fable analysis (`docs/brainstorming/BRAINSTORMING_LOG_T415.md`): per item the chosen change, the test, and the slice order. The guide is revised and committed before any code.
+From the Fable analysis (`docs/brainstorming/BRAINSTORMING_LOG_T415.md`, `9724aa2e`) and the owner's answers of 2026-12-14:
+
+- **Split** (owner: "Sub-tickets T422-T425"). Each sub-ticket has its own guide, review and auto verify, and merges into `upgrading`:
+  - **T422** gate scope: items 3 and 5, E1-E3 (AC 2 test pair, AC 3, AC 5, the AC 8 differential harness). C3, Risk High. Vital slice; first.
+  - **T423** verify run: items 1 and 4 (AC 1, AC 4). C2, Risk High.
+  - **T424** keep-both resolver: item 6 (AC 6), `scripts/merge_keep_both.py`. C2, Risk Medium.
+  - **T425** Debate filing: E5 (a `Task ID:` line in the Advocate and Scanner templates). C1, Risk Low.
+  - **T415 (this guide)**: AC 7 end to end (extends the T410 `World` harness in `.claude/hooks/tests/test_t410_own_worktree_evidence.py`), AC 8 final differential run, AC 9 (a doctrine pin for the real-risk stops), AC 10, and `docs/claude-md/tracks.md` as built; after T422-T424 are in `upgrading`.
+- **Item 6** (owner: "Resolver script"): no `merge=` attribute (it would trip the T295 refusal of every `[admin]` merge and push); the script keeps both sides by task ID (board) and by entry (learnings).
+- **Item 5** (owner: "Default branch only"): only `EASY_KIT_DEFAULT_BRANCH` may be merged into the session's own ticket branch with no prompt; merging `upgrading` in still needs the owner.
+- **Hook leave**: the owner's "Allow for T413-T415" extends to T422-T425; each sub-ticket adds its ID to `OWNER_ALLOWED_HOOK_TASKS` in `tests/test_t356_middle_track.py` in its first commit, citing this answer.
+- Decided by the Supervisor from the analysis' recommendations (no owner rule changes): E3 keeps "binds only the named task" after checking the session's tag form; E6 conflicts in `AUTHORISED_TASKS` stay a hand resolve; AC 9 is proven by a doctrine pin; E5 keeps T293 for a new session.
 
 ---
 
@@ -180,3 +191,4 @@ Test first per slice: each AC gets a red run on `ad29b8cb` before its change. Th
 
 - 2026-12-12 Q (Supervisor to owner): how to handle `.claude/hooks/` and `.claude/settings.json`? A (owner): "Allow for T413-T415".
 - 2026-12-13 Owner: merge into `upgrading`, never `main`; "we will review the upgrading when need to merge on main".
+- 2026-12-14 Q (Supervisor to owner, from the Fable analysis): split; item 6 mechanism; item 5 scope. A (owner): "Sub-tickets T422-T425 (Recommended)"; "Resolver script (Recommended)"; "Default branch only (Recommended)".
