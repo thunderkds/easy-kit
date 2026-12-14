@@ -43,13 +43,19 @@ Memory: <each entry the memory pass wrote, as `file — entry` | nothing new>
 Not done: merge (yours); <auto verify: running (T182) | auto verify: <result> | /verify (yours), with [admin] only after the one retry also ended blocked>
 
 -->
+
+## Auto decisions
+
 Mode: auto
 1. Track extended, C3, Risk High — RULE: `AGENTS.md` § Tracks ("C2 or above; Risk Medium or High" pick the extended track)
 2. The branch starts from `upgrading` (`ad29b8cb`) and merges into `upgrading` only — RULE: `tasks/TASK_GUIDE_T422.md` § Questions Log (the owner's T415 split, 2026-12-14)
-3. T422 may change `.claude/hooks/` — RULE: `tasks/TASK_GUIDE_T422.md` § Questions Log (the owner, 2026-12-14: hook leave extended to T422-T425)
-Checks: in progress — guide written; no code and no test yet
-Memory: nothing new — no code yet
-Not done: merge (admin: after the auto verify pass; into `upgrading` only); auto verify: not started; tests first, implementation, `code-review` and `security-review`, Debates for the Supervisor's choices
+3. T422 may change `.claude/hooks/` and its tests — RULE: `tasks/TASK_GUIDE_T422.md` § Questions Log (the owner, 2026-12-14: hook leave extended to T422-T425)
+4. E3 (the loop binding also reading the task's own worktree board) is not built — DEBATED: do not build (Advocate 1: no worktree read, improve the refusal text; Advocate 2: no worktree read, improve the refusal text; Advocate 3: no worktree read, docstring and message only). All three: the read changes a result only for a main-board row in Todo, missing or Done without a note, and there it turns a refusal into an allow
+5. The bound scope (another ticket's row blocks only when the command may carry its commits, for every other ticket and every `[admin]` binding) covers merges only; the task-branch push and the `main` push keep the T348 rule; and the loop sets no bound scope for a task-branch push (from its own worktree HEAD is the pushed branch, so the carry check could never refuse) — DEBATED: merges only (Advocate 1: merges and the `main` push, not the task-branch push, fix the HEAD gap; Advocate 2: merges and the `main` push, not the task-branch push, fix the HEAD gap; Advocate 3: merges and the `main` push, not the task-branch push). Decide rule 2 (the smaller change; it moves no T348/T380 pin; item 3 names a merge) over the three proposals' `main` push ⚠ decided for you — please review
+Checks: in progress — tests `python3 -m pytest -q .claude/hooks/tests/test_t422_gate_scope.py` (BEFORE at ad29b8cb 19 failed, 45 passed; AFTER 95 passed); full suite running
+Memory: nothing new — the memory pass runs after the review verdict
+Not done: merge (admin: after the auto verify pass; into `upgrading` only); auto verify: not started; `code-review` and `security-review` (Stage 4, reviewer spawn)
+Paused: auto-mode check failed — extended track, but the trace has no `code-review` Skill call (Stage 4 runs in auto mode); Risk High, but the trace has no `security-review` Skill call [report 561c519f4fcf]
 
 ## Evidence
 

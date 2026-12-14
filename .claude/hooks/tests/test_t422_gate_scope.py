@@ -398,3 +398,32 @@ def test_ac8_no_refusal_for_the_merged_ticket_turns_into_an_allow(gate, tmp_path
                 newly_refused.append((session_key, command, where, new))
     for session_key, command, where, new in newly_refused:  # only the marker refusal is new
         assert state == "markers" and MARKERS in new, (session_key, command, where, new)
+
+
+# ── the T422 Debate: a loop task-branch push keeps every lane check ─────────────────────────────
+def test_debate_a_loop_task_branch_push_carrying_another_tickets_work_is_refused(gate, tmp_path):
+    """T900 closed out (Done, with this run's note: the loop binds, T197 does not narrow); its branch
+    carries T901's commits. From its own worktree HEAD is the pushed branch, so the carry check proves
+    nothing there: the loop sets no bound scope for that push, and T901's row still blocks."""
+    from test_t317_loop_binding import TAG_AT, pass_written_at
+    from test_t317_loop_binding import spawn
+    from test_t317_fix_round import START
+    from test_admin_tag import bash
+    from test_t354_loop_closed_out_row import note, verified_sha
+    fx = gate(board(in_progress=(B,)))
+    b_path = other_ticket(fx)
+    git(fx.wt, "merge", "-q", "--no-edit", B_BRANCH)
+    auto_verified(fx)
+    pass_written_at(fx, TAG_AT + 60)
+    with open(fx.kanban, encoding="utf-8") as f:
+        text = f.read()
+    with open(fx.kanban, "w", encoding="utf-8") as f:
+        f.write(text.replace("### Done\n", f"### Done\n- [ ] **{A}** — fixture {A} | agent | C1 | "
+                             f"Risk: Low | P1 | {note(verified_sha(fx))}\n"))
+    path = transcript(tmp_path, [  # the loop holds T900 and T901
+        human("run the board [admin]", TAG_AT), spawn(A, TAG_AT + 10),
+        wrote(os.path.join(b_path, "tasks", f"TASK_REVIEW_{B}.md"), TAG_AT + 15),
+        bash(START.format(tid=A), "/", TAG_AT + 20)])
+    control = reason(PUSH + " origin " + A_BRANCH, fx.wt, path) or ""
+    assert "not the task" not in control, control  # the loop bound T900
+    assert f"Tasks still In Progress: {B}" in control, control

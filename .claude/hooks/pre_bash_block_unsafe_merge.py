@@ -3119,9 +3119,12 @@ def admin_refusal(command, cwd, transcript_path, admin, tag=None):
                           or _closed_out_since(task_id, branch, where, started))
                      and counted is not None and len(counted) + 1 <= cap
                      and _pass_recorded_since(task_id, branch, where, started))
-            if bound and tag == "admin":
+            if bound and tag == "admin" and (main_push or actions[0][0][0] == "merge"):
                 # The `main` push publishes the merged branch on top of the remote's real `main`, so
-                # another task's work is judged against that commit, not the local HEAD.
+                # another task's work is judged against that commit, not the local HEAD. T422: not
+                # for a task-branch push: from its own worktree HEAD is the pushed branch, so the
+                # carry check could never refuse (the T422 Debate); that push keeps every lane
+                # check, as `PARKED_FREE` does.
                 loop_bound = (task_id, [(w, b) for _, b, w in sorted(targets)], frozenset(others),
                               _remote_main(where) if main_push else "HEAD")
         if bound and tag != "ticket" and actions[0][0][0] == "merge":
