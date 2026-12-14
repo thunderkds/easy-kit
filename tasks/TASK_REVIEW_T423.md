@@ -44,6 +44,21 @@ Not done: merge (yours); <auto verify: running (T182) | auto verify: <result> | 
 
 -->
 
+## Auto decisions
+
+Mode: auto
+1. Track extended, C2, Risk High — RULE: `AGENTS.md` § Tracks ("C2 or above; Risk Medium or High" pick the extended track)
+2. The branch starts from `upgrading` (`210c059a`, T422 merged) and merges into `upgrading` only — RULE: `tasks/TASK_GUIDE_T423.md` § Questions Log (the owner, 2026-12-14: "Start T423 now by the normal flow, merging into upgrading only.")
+3. T423 may change `.claude/hooks/` and its tests — RULE: `tasks/TASK_GUIDE_T423.md` § Requirement (the owner's hook leave, extended to T422-T425 on 2026-12-14; T423 is in `OWNER_ALLOWED_HOOK_TASKS`, `tests/test_t356_middle_track.py:108`)
+4. Options 1-A (the hook runs the tests on a test-only SKIP), 4-A (move created files out, never delete) and 4-E (`--retry <ID>`) — RULE: `tasks/TASK_GUIDE_T423.md` § Approach (from the T415 analysis the owner approved with the split)
+5. Files the run created are moved, never deleted — RULE: `docs/claude-md/tracks.md` `### Stops that stay` ("an action that deletes or overwrites data with no backup")
+6. One retry per code: `--retry` also refuses when any `<ID>-<sha12>.retry.log` names a commit of the same code, not only the blocked commit — FACT: `tasks/TASK_GUIDE_T423.md:63` "a second `--retry` for the same blocked code starts nothing (exit 1)"
+7. The pins of T306 (4 hand steps) and T403 / `test_auto_verify_skip_pass.py` (a test-only SKIP stays `blocked`) are moved, each docstring says why; `test_t189_ac6` gains the read-only `ls-files` — RULE: `tasks/TASK_GUIDE_T423.md` § Requirement ("Pins this ticket moves")
+8. The hook's test run uses its own interpreter (`sys.executable`), and an interpreter with no pytest is `blocked` — DEBATED: `sys.executable` plus a pytest check (Advocate 1: keep `sys.executable`, add a test that pins it; Advocate 2: `sys.executable` plus a pytest pre-check that maps a missing pytest to `blocked`, and log the interpreter; Advocate 3: `sys.executable` plus the pytest check, and also map pytest exit codes 2-5 to `blocked`). Exit codes 2-5 stay `fail`: a collection error is a broken test, and Decide rule 2 picks the smaller change. ⚠ decided for you — please review
+Checks: tests `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t423_verify_run.py` — 37 passed at `1469ee94`; red run at `210c059a`: 30 failed, 5 passed; full suites: pending
+Memory: memory/learnings.md — 2026-12-14 T423: a hook that runs a branch's tests uses its own `sys.executable`; a missing pytest is `blocked`; new git calls in the verify hook stay read-only (`ls-files`)
+Not done: merge into `upgrading` (admin: after the auto verify pass); <auto verify: running (T182)>
+
 ## Evidence
 
 | Check | Result | Notes / output snippet |
