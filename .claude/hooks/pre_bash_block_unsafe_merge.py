@@ -2839,6 +2839,100 @@ def _pass_recorded_since(task_id, branch, where, when):
     return False
 
 
+# --- T422: a ticket merges the default branch into its own branch ---------------------------------
+#
+# The "update merge": exactly `git merge [--no-edit|--no-ff|--ff-only] <default branch>`, one git
+# command (`cd <dir> &&` may stand before it), run where a branch that names exactly one task T is
+# checked out, by a session that worked on T (or, under `[admin]`, whose request names T). Nothing
+# reaches the default branch: it brings the default branch's commits, which are nobody's open work
+# (T401), into T's branch. It needs no pass and no other ticket's row blocks it. The merge commit is
+# new code on T's branch, so T's later merge is refused until a fresh reviewer record and a fresh
+# auto verify pass cover the new tip (`vr.same_code`, T341). Every other shape is judged as before.
+UPDATE_MERGE_OPTIONS = frozenset({"--no-edit", "--no-ff", "--ff-only"})
+# T422: set by `admin_refusal` when it allowed an update merge under `[admin]`: `(task ID, directory)`.
+# `_gate` resets it.
+UPDATE_BOUND = None
+
+
+def update_merge_task(command, cwd, transcript_path, request_text=None):
+    """`(task ID, directory)` when `command` is an update merge (above) of this session's ticket, or
+    None. `request_text` is the `[admin]` request's text (a ticket it names counts as this session's);
+    None reads only this session's own work. None on any doubt."""
+    try:
+        segments = _command_segments(command) or []
+        gits = [tokens for tokens, _, _ in segments if not tokens or tokens[0] != "cd"]
+        if len(gits) != 1 or gits[0][:2] != ["git", "merge"]:
+            return None
+        scan = _scan_command(command)
+        actions = _git_actions(command, cwd)
+        if scan.doubt or len(scan.verbs) != 1 or not actions or len(actions) != 1:
+            return None
+        args, where = actions[0]
+        default = _main_branch()
+        if (where is None or args[0] != "merge" or default is None
+                or {a for a in args[1:] if a.startswith("-")} - UPDATE_MERGE_OPTIONS
+                or [a for a in args[1:] if not a.startswith("-")] != [default]):
+            return None
+        found = _git(where, "rev-parse", "--verify", "--quiet", f"refs/heads/{default}^{{commit}}")
+        head = _git(where, "symbolic-ref", "--quiet", "HEAD")
+        if (found is None or found.returncode != 0 or head is None or head.returncode != 0
+                or not head.stdout.strip().startswith("refs/heads/")):
+            return None
+        branch = head.stdout.strip()[len("refs/heads/"):]
+        id_regex = re.compile(task_id_pattern(ROOT, bounded=True), re.IGNORECASE)
+        task_id = _ref_task_id(branch, id_regex) if branch != default else None
+        if task_id is None:
+            return None
+        if request_text is not None and task_id in _named_tasks(request_text, id_regex):
+            return task_id, where
+        calls = session_work.load_work(transcript_path)
+        with open(KANBAN, encoding="utf-8") as f:
+            rows = auto_mode.board_rows(f.read())
+        row = next((r for tid, r in rows if tid.upper() == task_id), None)
+        if calls is None or not session_work.worked_on(
+                calls, task_id, session_work.task_worktrees(ROOT, task_id, row)):
+            return None
+        return task_id, where
+    except Exception:
+        return None
+
+
+# T422: `git diff --check` names a line that a merge would bring in and that looks like a conflict
+# marker left by a resolution. Run with the C locale, so the text is git's own.
+LEFTOVER_MARKER = "leftover conflict marker"
+
+
+def conflict_marker_blockers(command, cwd):
+    """T422: one line per task branch a `git merge` brings in whose own lines (`HEAD...<branch>`)
+    hold a leftover conflict marker, or that git cannot check. Only adds refusals."""
+    blockers = []
+    try:
+        id_regex = re.compile(task_id_pattern(ROOT, bounded=True), re.IGNORECASE)
+        for where, ref in _merged_refs(command, cwd):
+            if where is None or _ref_task_id(ref, id_regex) is None:
+                continue
+            try:
+                done = subprocess.run(
+                    ["git", "-C", where, "diff", "--check", "--no-ext-diff", "--no-textconv",
+                     f"HEAD...{ref}", "--"], capture_output=True, text=True,
+                    timeout=GIT_WORKTREE_TIMEOUT_S,
+                    env={**os.environ, **(OFFLINE_ENV if OFFLINE else {}), "LC_ALL": "C",
+                         "LANGUAGE": ""})
+            except Exception:
+                done = None
+            if done is None or done.returncode not in (0, 2):
+                blockers.append(f"cannot check {ref} for leftover conflict markers (git failed)")
+                continue
+            hits = [line.split(":")[0] for line in done.stdout.splitlines()
+                    if line.endswith(LEFTOVER_MARKER)]
+            if hits:
+                blockers.append(f"{ref} has a {LEFTOVER_MARKER} in {', '.join(sorted(set(hits)))}: "
+                                "finish the conflict resolution, commit it, then merge")
+    except Exception as exc:
+        blockers.append(f"the conflict-marker check failed ({type(exc).__name__})")
+    return blockers
+
+
 def admin_refusal(command, cwd, transcript_path, admin, tag=None):
     """Why `[admin]` (`admin` = `(timestamp, text)` of the request) does not allow `command`, or
     None when it does. Never raises: an error is a refusal.
@@ -2894,6 +2988,16 @@ def admin_refusal(command, cwd, transcript_path, admin, tag=None):
         actions = _git_actions(command, cwd)
         if not actions:
             return "cannot tell which branch this command merges or pushes"
+        # T422: the update merge of this session's own ticket (`update_merge_task`). `[ticket]`
+        # allows no merge. The repository checks still apply.
+        update = None if tag == "ticket" else update_merge_task(command, cwd, transcript_path, text)
+        if update is not None:
+            repo_refusal = _admin_repo_refusal(update[1])
+            if repo_refusal:
+                return repo_refusal
+            global UPDATE_BOUND
+            UPDATE_BOUND = update
+            return None
         id_regex = re.compile(task_id_pattern(ROOT, bounded=True), re.IGNORECASE)
         targets, main_push = set(), False
         for args, where in actions:
@@ -3012,11 +3116,14 @@ def admin_refusal(command, cwd, transcript_path, admin, tag=None):
                           or _closed_out_since(task_id, branch, where, started))
                      and counted is not None and len(counted) + 1 <= cap
                      and _pass_recorded_since(task_id, branch, where, started))
-            if bound and tag == "admin":
-                # The `main` push publishes the merged branch on top of the remote's real `main`, so
-                # another task's work is judged against that commit, not the local HEAD.
-                loop_bound = (task_id, [(w, b) for _, b, w in sorted(targets)], frozenset(others),
-                              _remote_main(where) if main_push else "HEAD")
+        if bound and tag != "ticket":
+            # T348, T422: every `[admin]` binding (the loop, a named task, a new guide, a short yes)
+            # judges the merge or push on its own task: another ticket's row blocks only when the
+            # command may bring in its commits. The `main` push publishes the merged branch on top
+            # of the remote's real `main`, so that work is judged against that commit, not HEAD.
+            where = sorted(targets)[0][2]
+            loop_bound = (task_id, [(w, b) for _, b, w in sorted(targets)],
+                          _remote_main(where) if main_push else "HEAD")
         if not bound:
             held = ("its only task In Progress or Ready for Review" if tag == "ticket" else
                     f"one of at most {LOOP_CAP['admin']} tasks it holds In Progress or Ready for "
@@ -4041,8 +4148,9 @@ def _gate():
 
     # T250 G1: the folder holding this session's transcript, where a user `/verify` line's own
     # session file is looked up. No path, no folder: such a line never passes.
-    global TRANSCRIPTS_DIR, LOOP_BOUND, PARKED_FREE
+    global TRANSCRIPTS_DIR, LOOP_BOUND, PARKED_FREE, UPDATE_BOUND
     LOOP_BOUND = None  # T348: only this call's `[admin]` check may set it
+    UPDATE_BOUND = None  # T422: the same
     PARKED_FREE = frozenset()  # T380: the same
     transcript_path = event.get("transcript_path")
     if isinstance(transcript_path, str) and os.path.isabs(transcript_path):
@@ -4203,20 +4311,26 @@ def _gate():
         in_progress = [tid for tid in in_progress if tid.upper() == scoped]
         ready_review = [tid for tid in ready_review if tid.upper() == scoped]
 
-    # T348: the `[admin]` loop runs up to 3 tickets at once. When its binding allowed this merge or
-    # push, the other tasks this session holds do not block it, unless the command brings in their
-    # commits (`branch_carries_task_work`, true on any doubt). Every other task keeps every check.
+    # T348, T422: when an `[admin]` binding allowed this merge or push for one task, another
+    # ticket's row does not block it, unless the command may bring in that ticket's commits
+    # (`branch_carries_task_work`, true on any doubt: no known branch, a missing ref, a git error).
+    # The bound task's own row keeps every check.
     if LOOP_BOUND is not None:
-        _, loop_refs, loop_others, loop_head = LOOP_BOUND
+        bound_task, loop_refs, loop_head = LOOP_BOUND
         loop_rows = dict(tasks_in_section("In Progress", id_pattern, with_lines=True))
         loop_rows.update(tasks_in_section("Ready for Review", id_pattern, with_lines=True))
 
         def carried(tid):
-            return (tid.upper() not in loop_others or branch_carries_task_work(
+            return (tid.upper() == bound_task or branch_carries_task_work(
                 command, event.get("cwd"), tid, loop_rows.get(tid, ""), refs=loop_refs,
                 head=loop_head))
         in_progress = [tid for tid in in_progress if carried(tid)]
         ready_review = [tid for tid in ready_review if carried(tid)]
+
+    # T422: an update merge brings only the default branch's commits, nobody's open work (T401),
+    # into the session's own ticket branch, and publishes nothing: no row blocks it.
+    if (UPDATE_BOUND or update_merge_task(command, event.get("cwd"), transcript_path)) is not None:
+        in_progress, ready_review = [], []
 
     # T380: a parked ticket of this `[admin]` session does not block the command it allowed.
     in_progress = [tid for tid in in_progress if tid.upper() not in PARKED_FREE]
@@ -4298,6 +4412,8 @@ def _gate():
 
     # T341: per merged (or narrowed pushed) branch, never in the board-wide loop above.
     blockers.extend(review_blockers(command, event.get("cwd"), scannable, narrowed_push))
+    # T422: a task branch whose own lines still hold a conflict marker is not merged.
+    blockers.extend(conflict_marker_blockers(command, event.get("cwd")))
 
     if blockers:
         result = {

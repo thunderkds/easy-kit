@@ -56,10 +56,10 @@ From the owner's T415 items (2026-12-12), slice 1:
 |---|----------------------|-----------|
 | 1 | Under any `[admin]` binding of task A (named, guide, short yes, loop), another ticket B's In Progress or Ready for Review row (with no pass or a fail row) does not refuse A's merge, unless the merged ref may carry B's commits (`branch_carries_task_work` True, which is True on any doubt) | item 3, E2 |
 | 2 | A's own checks all stay: A In Progress, A's verify `fail`/missing/uncommitted, rule A, no reviewer record on the merged code, no test run: each still refuses | hard rule |
-| 3 | The session loop binding finds A's closed-out row on A's own worktree board as well as the main checkout's board; with no own `--start` in this session, or no pass, nothing binds | E3 |
+| 3 | E3, not built (decided at Stage 3, see Approach 2): with the row In Progress on the main board, the task's own In Progress check refuses its merge whatever the binding reads; with the row in Ready for Review or Done on the main board, the loop already binds (`test_t317_fix_round.py` `test_r4_control_*`, `test_t354_*`). No test added | E3 |
 | 4 | `git merge [--no-edit\|--no-ff\|--ff-only] <default branch>` run in the session's own ticket's worktree (or the main checkout with that branch checked out) is allowed with no prompt, tagged or untagged, when the session worked on that ticket or the `[admin]` request names it | item 5, E1 |
 | 5 | Still refused: the same command in another ticket's worktree the session never worked on; `git merge <other task branch>`; `git merge main <other>` (octopus); `git merge upgrading`; `git pull`; a chained command; and, after an update merge, the merge of the ticket until a fresh reviewer record and auto verify pass cover the new tip | item 5, hard rule |
-| 6 | A merge or default-branch push whose brought-in task tip has leftover conflict markers (`git diff --check` "leftover conflict marker") is refused | item 5 ("with conflicts left in") |
+| 6 | A `git merge` that brings in a task branch whose own lines (`git diff --check HEAD...<branch>`) hold a leftover conflict marker is refused; a git error in that check refuses too | item 5 ("with conflicts left in") |
 | 7 | AC 2 of T415: from the main checkout the gate finds the verify record of a ticket that ran in its own worktree, and refuses when the record is gone (test pair) | item 2 |
 | 8 | Differential run: the old gate (`ad29b8cb`) and the new gate over the existing gate suites' command events: every "old block, new allow" event is one of the named new shapes, and none had an old reason of no pass, uncommitted row, rule A, no reviewer record, no test run, failed row of the merged task, parked, failed score | hard rule |
 | 9 | Full suite passes (known board-reading failure `test_find_kanban_section_on_real_current_board` excepted) | regression |
@@ -74,7 +74,6 @@ From the owner's T415 items (2026-12-12), slice 1:
 |---|-------|--------|-----|
 | 1 | A verified + reviewed; B In Progress, worked on by this session; `merge A [admin]` | allowed (red today: "Tasks still In Progress: T952") | test |
 | 2 | A's branch cut from B's branch | refused | test |
-| 3 | session tag, row closed out on A's worktree board, no task named | allowed (red today: the E3 text) | test |
 | 4 | `git merge main` in A's own worktree, A worked on | allowed (red today: "main names no single task") | test |
 | 5 | A's tip holds `<<<<<<<` / `>>>>>>>` lines | refused | test |
 
@@ -107,9 +106,9 @@ N/A: no UI component (hook, tests and docs only).
 From the analysis (options 3-A, E3 with 3-A, 5-A, the conflict-marker refusal, 2-A):
 
 1. **Bound task for every `[admin]` binding (3-A).** `admin_refusal` records the bound task and refs for the named, guide and short-yes bindings, as it does for the loop (`LOOP_BOUND`). `_gate` drops another ticket's row from the In Progress and Ready for Review checks only when `branch_carries_task_work` is False for it. The cap of 3 stays on the loop binding. Untagged sessions keep T250 (3-B is cut).
-2. **Two-board loop binding (E3).** `_ready_for_review` and `_closed_out_since` read the row from the main checkout's board and from the task's own worktree board (`am.own_worktree`). The proof stays the hook's: close-out note session and commit, the run record at or after this session's start, the pass, the branch holding the commit.
+2. **E3: not built.** The two-board read was planned for the loop binding. It cannot change a result: when the main board shows the row In Progress, the pipeline gate refuses the task's own merge ("Tasks still In Progress: <ID>") whatever the binding reads; when it shows Ready for Review, or Done with the close-out note, the loop binds already. Reading a worktree board to drop the task's own In Progress row would weaken a check (hard rule). The other cause of E3 (a verify run started in an earlier session; T317 R1 needs this session's own `--start`) is the owner's rule and stays.
 3. **Update merge (5-A).** One new allowed shape, read before the "names no single task" refusal and the untagged In Progress check; all conditions in AC 4 must hold, else the command is judged as today. Under a tag, `_admin_repo_refusal`, the one-git-command rule and the `-c` rule still apply. Nothing reaches the default branch; the new merge commit makes the old pass and reviewer record not cover the tip, so the later merge of the ticket is refused until both are renewed.
-4. **Conflict-marker refusal.** For each task tip a merge or default-branch push brings in, refuse on `git diff --check <default>...<tip>` lines that say "leftover conflict marker". Only adds a refusal.
+4. **Conflict-marker refusal.** For each task branch a `git merge` brings in, refuse on `git diff --check HEAD...<branch>` lines that say "leftover conflict marker" (C locale); a git error refuses. Merges only: a `[admin]` push of the default branch needs the session's own merge, which this check already judged. Only adds a refusal.
 5. **Tests:** `.claude/hooks/tests/test_t422_gate_scope.py`, with the T410 `World` and the `test_merge_gate_t210.py` fixtures; the differential harness in the same file (old gate via `git archive ad29b8cb .claude/hooks`).
 6. **Docs:** `docs/claude-md/tracks.md` `### Admin tag` and `### Session tags` (the update merge; another ticket's row; the two boards).
 

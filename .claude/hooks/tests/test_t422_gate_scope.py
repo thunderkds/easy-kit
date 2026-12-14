@@ -33,6 +33,13 @@ MARKERS = "leftover conflict marker"
 OURS, SEP, THEIRS = "<" * 7 + " HEAD", "=" * 7, ">" * 7 + " main"
 
 
+def board(in_progress=(), ready=(), done=()):
+    """The fixture board, with T901's row naming its branch (as the Supervisor writes at Stage 3)."""
+    return kanban(in_progress, ready, done).replace(
+        f"fixture {B} | agent | C1 | Risk: Low | P1",
+        f"fixture {B} | agent | C1 | Risk: Low | P1 | Started 2026-12-14: branch `{B_BRANCH}`")
+
+
 def other_ticket(fx, base="main"):
     """T901's own worktree on `feat/t901-y`, cut from `base`, with one commit of its own."""
     path = os.path.join(fx.root, "wt-t901")
@@ -49,7 +56,7 @@ def session(tmp_path, fx, request, worked=(A, B), b_path=None):
     if A in worked:
         entries.append(wrote(os.path.join(fx.wt, "tasks", f"TASK_REVIEW_{A}.md"), -600))
     if B in worked:
-        entries.append(wrote(os.path.join(b_path or fx.wt, "b.txt"), -500))
+        entries.append(wrote(os.path.join(b_path or fx.wt, "tasks", f"TASK_REVIEW_{B}.md"), -500))
     return transcript(tmp_path, entries)
 
 
@@ -61,14 +68,14 @@ def merge_a(fx, tmp_path, request=f"[admin] merge {A}", **kw):
 @pytest.mark.parametrize("request_text", [f"[admin] merge {A}", f"merge {A} [admin]"])
 def test_ac1_another_tickets_in_progress_row_does_not_refuse_the_bound_merge(gate, tmp_path,
                                                                             request_text):
-    fx = gate(kanban(in_progress=(B,), ready=(A,)))
+    fx = gate(board(in_progress=(B,), ready=(A,)))
     b_path = other_ticket(fx)
     auto_verified(fx)
     assert merge_a(fx, tmp_path, request_text, b_path=b_path) is None
 
 
 def test_ac1_another_tickets_unverified_ready_row_does_not_refuse_the_bound_merge(gate, tmp_path):
-    fx = gate(kanban(ready=(A, B)))
+    fx = gate(board(ready=(A, B)))
     b_path = other_ticket(fx)
     write(os.path.join(fx.tasks, f"TASK_REVIEW_{B}.md"),
           f"# TASK_REVIEW - {B}\n\n## Evidence\n\n| Check | Result | Notes |\n|---|---|---|\n"
@@ -79,14 +86,14 @@ def test_ac1_another_tickets_unverified_ready_row_does_not_refuse_the_bound_merg
 
 def test_ac1_control_untagged_the_session_rule_of_t250_stays(gate, tmp_path):
     """Untagged, a ticket this session worked on still blocks (T250; 3-B is on the cut list)."""
-    fx = gate(kanban(in_progress=(B,), ready=(A,)))
+    fx = gate(board(in_progress=(B,), ready=(A,)))
     b_path = other_ticket(fx)
     auto_verified(fx)
     assert B_IN_PROGRESS in (merge_a(fx, tmp_path, f"merge {A}", b_path=b_path) or "")
 
 
 def test_ac1_a_branch_cut_from_the_other_ticket_still_refuses(gate, tmp_path):
-    fx = gate(kanban(in_progress=(B,), ready=(A,)))
+    fx = gate(board(in_progress=(B,), ready=(A,)))
     b_path = other_ticket(fx)
     git(fx.wt, "merge", "-q", "--no-edit", B_BRANCH)  # A's branch now carries B's commit
     auto_verified(fx)
@@ -102,7 +109,7 @@ def test_ac1_a_ticket_with_no_known_branch_still_refuses(gate, tmp_path):
 
 # ── AC 2 — A's own checks all stay ─────────────────────────────────────────────────────────────
 def test_ac2_a_in_progress_still_refuses(gate, tmp_path):
-    fx = gate(kanban(in_progress=(A, B)))
+    fx = gate(board(in_progress=(A, B)))
     b_path = other_ticket(fx)
     auto_verified(fx)
     text = merge_a(fx, tmp_path, b_path=b_path) or ""
@@ -110,13 +117,13 @@ def test_ac2_a_in_progress_still_refuses(gate, tmp_path):
 
 
 def test_ac2_a_without_a_pass_still_refuses(gate, tmp_path):
-    fx = gate(kanban(in_progress=(B,), ready=(A,)))
+    fx = gate(board(in_progress=(B,), ready=(A,)))
     b_path = other_ticket(fx)
     assert NO_PASS in (merge_a(fx, tmp_path, b_path=b_path) or "")
 
 
 def test_ac2_a_without_a_reviewer_record_still_refuses(gate, tmp_path):
-    fx = gate(kanban(in_progress=(B,), ready=(A,)))
+    fx = gate(board(in_progress=(B,), ready=(A,)))
     b_path = other_ticket(fx)
     auto_verified(fx, reviewed=False)
     text = merge_a(fx, tmp_path, b_path=b_path) or ""
@@ -124,7 +131,7 @@ def test_ac2_a_without_a_reviewer_record_still_refuses(gate, tmp_path):
 
 
 def test_ac2_more_code_after_the_pass_still_refuses(gate, tmp_path):
-    fx = gate(kanban(in_progress=(B,), ready=(A,)))
+    fx = gate(board(in_progress=(B,), ready=(A,)))
     b_path = other_ticket(fx)
     auto_verified(fx)
     write(os.path.join(fx.wt, "late.py"), "x = 1\n")
@@ -147,13 +154,13 @@ UPDATES = [MERGE + " main", MERGE + " --no-edit main", MERGE + " --no-ff main", 
 @pytest.mark.parametrize("command", UPDATES)
 @pytest.mark.parametrize("request_text", [f"go on with {A}", f"go on with {A} [admin]", "run the board [admin]"])
 def test_ac4_the_default_branch_merges_into_the_own_ticket_branch(gate, tmp_path, command, request_text):
-    fx = gate(kanban(in_progress=(A,)))
+    fx = gate(board(in_progress=(A,)))
     main_moved(fx)
     assert reason(command, fx.wt, session(tmp_path, fx, request_text, worked=(A,))) is None
 
 
 def test_ac4_from_the_main_checkout_with_the_ticket_branch_checked_out(gate, tmp_path):
-    fx = gate(kanban(in_progress=(A,)))
+    fx = gate(board(in_progress=(A,)))
     git(fx.wt, "checkout", "-q", "--detach")
     git(fx.main, "checkout", "-q", "-b", "scratch")
     git(fx.main, "checkout", "-q", A_BRANCH)
@@ -163,7 +170,7 @@ def test_ac4_from_the_main_checkout_with_the_ticket_branch_checked_out(gate, tmp
 
 
 def test_ac4_another_ticket_in_progress_does_not_refuse_the_update(gate, tmp_path):
-    fx = gate(kanban(in_progress=(A, B), ready=()))
+    fx = gate(board(in_progress=(A, B), ready=()))
     b_path = other_ticket(fx)
     main_moved(fx)
     assert reason(MERGE + " main", fx.wt, session(tmp_path, fx, f"go on with {A}",
@@ -171,9 +178,9 @@ def test_ac4_another_ticket_in_progress_does_not_refuse_the_update(gate, tmp_pat
 
 
 # ── AC 5 — what stays refused ──────────────────────────────────────────────────────────────────
-@pytest.mark.parametrize("request_text", [f"go on with {B}", f"go on with {B} [admin]"])
+@pytest.mark.parametrize("request_text", [f"go on with {A}", f"go on with {A} [admin]", "run the board [admin]"])
 def test_ac5_a_ticket_this_session_never_worked_on_is_refused(gate, tmp_path, request_text):
-    fx = gate(kanban(in_progress=(A, B)))
+    fx = gate(board(in_progress=(A, B)))
     b_path = other_ticket(fx)
     assert reason(MERGE + " main", b_path, session(tmp_path, fx, request_text, worked=(A,))) is not None
 
@@ -181,7 +188,7 @@ def test_ac5_a_ticket_this_session_never_worked_on_is_refused(gate, tmp_path, re
 @pytest.mark.parametrize("source", [B_BRANCH, "main " + B_BRANCH, "upgrading"])
 @pytest.mark.parametrize("request_text", [f"go on with {A}", f"go on with {A} [admin]"])
 def test_ac5_another_source_is_refused(gate, tmp_path, source, request_text):
-    fx = gate(kanban(in_progress=(A, B)))
+    fx = gate(board(in_progress=(A, B)))
     b_path = other_ticket(fx)
     git(fx.main, "branch", "upgrading")
     assert reason(MERGE + " " + source, fx.wt, session(tmp_path, fx, request_text, b_path=b_path,
@@ -195,24 +202,24 @@ def test_ac5_another_source_is_refused(gate, tmp_path, source, request_text):
     MERGE + " --abort", MERGE + " --continue"])
 @pytest.mark.parametrize("request_text", [f"go on with {A}", f"go on with {A} [admin]"])
 def test_ac5_other_shapes_are_refused(gate, tmp_path, command, request_text):
-    fx = gate(kanban(in_progress=(A,)))
+    fx = gate(board(in_progress=(A,)))
     assert reason(command, fx.wt, session(tmp_path, fx, request_text, worked=(A,))) is not None
 
 
 def test_ac5_the_main_checkout_on_main_is_not_a_ticket_branch(gate, tmp_path):
-    fx = gate(kanban(in_progress=(A,)))
+    fx = gate(board(in_progress=(A,)))
     assert reason(MERGE + " main", fx.main, session(tmp_path, fx, f"go on with {A} [admin]",
                                                        worked=(A,))) is not None
 
 
 def test_ac5_ticket_tag_still_allows_no_merge(gate, tmp_path):
-    fx = gate(kanban(in_progress=(A,)))
+    fx = gate(board(in_progress=(A,)))
     assert reason(MERGE + " main", fx.wt, session(tmp_path, fx, f"go on with {A} [ticket]",
                                                      worked=(A,))) is not None
 
 
 def test_ac5_after_the_update_the_ticket_needs_a_fresh_pass(gate, tmp_path):
-    fx = gate(kanban(ready=(A,)))
+    fx = gate(board(ready=(A,)))
     auto_verified(fx)
     assert merge_a(fx, tmp_path, worked=(A,)) is None  # control: the pass covers the tip
     main_moved(fx)
@@ -230,7 +237,7 @@ def with_markers(fx):
 
 @pytest.mark.parametrize("request_text", [f"[admin] merge {A}", f"merge {A}"])
 def test_ac6_a_task_branch_with_leftover_markers_is_refused(gate, tmp_path, request_text):
-    fx = gate(kanban(ready=(A,)))
+    fx = gate(board(ready=(A,)))
     with_markers(fx)
     auto_verified(fx)
     text = merge_a(fx, tmp_path, request_text, worked=(A,)) or ""
@@ -238,7 +245,7 @@ def test_ac6_a_task_branch_with_leftover_markers_is_refused(gate, tmp_path, requ
 
 
 def test_ac6_control_the_same_branch_without_markers_merges(gate, tmp_path):
-    fx = gate(kanban(ready=(A,)))
+    fx = gate(board(ready=(A,)))
     write(os.path.join(fx.wt, "notes.md"), "top\na\nb\n")
     git(fx.wt, "add", "-A")
     git(fx.wt, "commit", "-qm", "T900: notes")
@@ -248,7 +255,7 @@ def test_ac6_control_the_same_branch_without_markers_merges(gate, tmp_path):
 
 def test_ac6_markers_already_on_main_are_not_the_branchs(gate, tmp_path):
     """Only the lines the branch adds count: `git diff --check HEAD...<branch>`."""
-    fx = gate(kanban(ready=(A,)))
+    fx = gate(board(ready=(A,)))
     write(os.path.join(fx.main, "old.md"), "\n".join([OURS, "a", SEP, "b", THEIRS, ""]))
     git(fx.main, "add", "-A")
     git(fx.main, "commit", "-qm", "main: an old file with markers")
