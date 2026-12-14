@@ -1226,10 +1226,11 @@ does not allow the same command a second time. The default branch's name must na
 tag or another ref with the same name, or a symbolic `refs/heads/<name>`, refuses. The merge commit is new code on the ticket's branch, so its later merge is
 refused until a fresh reviewer and a fresh auto verify pass cover the new tip. If the update stops on
 a conflict, resolve it and conclude with `git commit`. A merge refuses a task branch whose own lines
-(`git diff -U0 HEAD...<branch>`) still hold a leftover conflict marker: an opening `<<<<<<<` or a
+(`git diff -U0 --text HEAD...<branch>`) still hold a leftover conflict marker: an opening `<<<<<<<` or a
 closing `>>>>>>>` line among the lines the branch adds (a lone `=======` or `|||||||` line, such as a
-Markdown heading, is text). A git error in that check refuses too. Known limit: a file git treats as
-binary shows no lines, so a marker in it is not seen. Another ticket's row is judged by every merge
+Markdown heading, is text). A git error in that check refuses too. Known limits: a UTF-16 file and a
+marker size other than 7 are not seen, and the check reads only a merged ref that names a ticket
+(a `~0`, `^0` or commit-id spelling of it is not read). Another ticket's row is judged by every merge
 base of the two branches, not one (a criss-cross history). While a working-tree copy parks anything, it also refuses a `gh` merge, a
 merge or push whose refs it cannot read, and a merge or push that follows another git write in one
 command. The check fetches nothing: in a partial clone, a report it cannot read locally refuses the

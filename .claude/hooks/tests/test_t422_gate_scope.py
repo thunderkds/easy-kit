@@ -254,7 +254,7 @@ def test_ac6_control_the_same_branch_without_markers_merges(gate, tmp_path):
 
 
 def test_ac6_markers_already_on_main_are_not_the_branchs(gate, tmp_path):
-    """Only the lines the branch adds count: `git diff --check HEAD...<branch>`."""
+    """Only the lines the branch adds count: `the added lines of git diff -U0 HEAD...<branch>`."""
     fx = gate(board(ready=(A,)))
     write(os.path.join(fx.main, "old.md"), "\n".join([OURS, "a", SEP, "b", THEIRS, ""]))
     git(fx.main, "add", "-A")
@@ -599,5 +599,34 @@ def test_r3_4_a_short_yes_binding_judges_the_merge_on_its_own_ticket(gate, tmp_p
         {"type": "assistant", "timestamp": human("x", -600)["timestamp"], "sessionId": "x",
          "message": {"role": "assistant", "content": [{"type": "text", "text": f"Merge {A} now?"}]}},
         human("yes", -500)])
-    text = reason(MERGE + " " + A_BRANCH, fx.main, path)
-    assert text is None or B_IN_PROGRESS not in text, text
+    assert reason(MERGE + " " + A_BRANCH, fx.main, path) is None
+
+
+# ── review round 4 ─────────────────────────────────────────────────────────────────────────────
+def _marker_branch(fx, name, content):
+    write(os.path.join(fx.wt, name), content)
+    git(fx.wt, "add", "-A")
+    git(fx.wt, "commit", "-qm", "T900: " + name)
+    auto_verified(fx)
+
+
+BLOCK = "\n".join(["top", OURS, "a", SEP, "b", THEIRS, ""])
+
+
+def test_r4_1_diff_relative_does_not_hide_a_marker_outside_the_directory(gate, tmp_path):
+    fx = gate(board(ready=(A,)))
+    _marker_branch(fx, "notes.md", BLOCK)
+    git(fx.main, "config", "diff.relative", "true")
+    os.makedirs(os.path.join(fx.main, "sub"), exist_ok=True)
+    text = reason(MERGE + " " + A_BRANCH, os.path.join(fx.main, "sub"),
+                  session(tmp_path, fx, f"merge {A}", worked=(A,)))
+    assert MARKERS in (text or "")
+
+
+@pytest.mark.parametrize("how", ["nul", "attribute"])
+def test_r4_2_a_file_git_calls_binary_is_still_scanned(gate, tmp_path, how):
+    fx = gate(board(ready=(A,)))
+    if how == "attribute":
+        write(os.path.join(fx.main, ".git", "info", "attributes"), "*.md -diff\n")
+    _marker_branch(fx, "notes.md", ("\0" if how == "nul" else "") + BLOCK)
+    assert MARKERS in (merge_a(fx, tmp_path, worked=(A,)) or "")

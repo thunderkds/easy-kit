@@ -2938,7 +2938,8 @@ def conflict_marker_blockers(command, cwd):
     line (an opening `<<<<<<<` or a closing `>>>>>>>`; a lone `=======` or `|||||||` is text), or that
     git cannot check. Reads the added lines of `git diff -U0 HEAD...<branch>` as bytes (review R2-1,
     R3-2: no line or path parsing that a form feed, a lone CR or a crafted file name could shift).
-    Only adds refusals. Known limit: a file git treats as binary shows no lines."""
+    `--text` shows a file git would call binary; `--no-relative` the whole tree (review round 4).
+    Only adds refusals. Known limits: a UTF-16 file; a marker size other than 7."""
     blockers = []
     try:
         id_regex = re.compile(task_id_pattern(ROOT, bounded=True), re.IGNORECASE)
@@ -2951,7 +2952,8 @@ def conflict_marker_blockers(command, cwd):
             try:
                 done = subprocess.run(
                     ["git", "-C", where, "-c", "core.quotePath=true", "diff", "-U0", "--no-color",
-                     "--no-ext-diff", "--no-textconv", "--no-renames", f"HEAD...{ref}", "--"],
+                     "--no-ext-diff", "--no-textconv", "--no-renames", "--no-relative", "--text",
+                     f"HEAD...{ref}", "--"],
                     capture_output=True, timeout=GIT_WORKTREE_TIMEOUT_S,
                     env={**os.environ, **(OFFLINE_ENV if OFFLINE else {}), "LC_ALL": "C"})
             except Exception:
@@ -2970,7 +2972,9 @@ def conflict_marker_blockers(command, cwd):
                 elif in_hunk and line.startswith((b"+" + b"<" * 7, b"+" + b">" * 7)):
                     files.add(current)
             if files:
-                blockers.append(f"{ref} has a {LEFTOVER_MARKER} in {', '.join(sorted(files))}: "
+                names = [_shown(name) for name in sorted(files)[:5]] + (
+                    [f"and {len(files) - 5} more"] if len(files) > 5 else [])
+                blockers.append(f"{ref} has a {LEFTOVER_MARKER} in {', '.join(names)}: "
                                 "finish the conflict resolution, commit it, then merge")
     except Exception as exc:
         blockers.append(f"the conflict-marker check failed ({type(exc).__name__})")
