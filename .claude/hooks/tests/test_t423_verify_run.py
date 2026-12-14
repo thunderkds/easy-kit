@@ -1,0 +1,389 @@
+#!/usr/bin/env python3
+"""T423 (T415 slice 2) — the auto verify run: a real verdict for a test-only SKIP, no stray file left
+in the checkout, and one retry of a `blocked` run with one command.
+
+  AC 1  a lone SKIP on a test-only branch: the hook runs the changed tests itself; every exit 0 is
+        `☑ pass` (record `tests-pass`), any other exit `☑ fail`
+  AC 2  a `tests-pass` record counts only while git backs it (`record_confirms_pass`); a SKIP on a
+        branch with one runtime file stays `blocked`
+  AC 3  untracked files the run created are moved, never deleted, to
+        `.claude/verify-runs/<log name>.created/`; a stray `skills/verify/` is moved before the call
+  AC 4  `--retry <ID>`: one new run, only on the hook's own `blocked` result for the same code
+  AC 5  `docs/claude-md/tracks.md` says so
+
+Every git repo and `claude` here is constructed; the real `claude` never runs.
+"""
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = Path(HERE).resolve().parents[2]
+sys.path.insert(0, HERE)
+sys.path.insert(0, str(REPO / "tests"))
+sys.path.insert(0, str(REPO / ".claude" / "hooks" / "lib"))
+import test_auto_verify as tav  # noqa: E402  (module only: its tests are not re-collected)
+import verify_record as vr  # noqa: E402
+
+TRACKS = REPO / "docs" / "claude-md" / "tracks.md"
+SKIP = tav._verdict_output("**Verdict:** SKIP")
+PASS = tav._verdict_output("**Verdict:** PASS")
+FAIL = tav._verdict_output("**Verdict:** FAIL")
+BLOCKED = tav._verdict_output("**Verdict:** BLOCKED")
+GOOD_TEST = "def test_ok():\n    assert True\n"
+BAD_TEST = "def test_bad():\n    assert False\n"
+
+
+def _commit(checkout, rel, text="x\n"):
+    path = Path(checkout) / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    tav._git(checkout, "add", "-A")
+    tav._git(checkout, "commit", "-qm", f"change {rel}")
+
+
+def _stub(tmp_path, output, create=()):
+    """A fake `claude` that answers `output`, records what it saw, and creates `create` files in
+    its cwd (the task's checkout), as a headless run might."""
+    stub_dir = tmp_path / "bin"
+    stub_dir.mkdir(exist_ok=True)
+    out = tmp_path / "stub_out.txt"
+    out.write_text(output, encoding="utf-8")
+    calls = tmp_path / "stub_calls.jsonl"
+    script = stub_dir / "claude"
+    script.write_text(
+        f"#!{sys.executable}\n"
+        "import json, os, sys\n"
+        f"with open({str(calls)!r}, 'a') as f:\n"
+        "    f.write(json.dumps({'argv': sys.argv[1:], 'cwd': os.getcwd(),\n"
+        "        'saw_skill': os.path.exists('skills/verify')}) + '\\n')\n"
+        f"for rel in {list(create)!r}:\n"
+        "    os.makedirs(os.path.dirname(rel) or '.', exist_ok=True)\n"
+        "    open(rel, 'w').write('made by the run\\n')\n"
+        f"sys.stdout.write(open({str(out)!r}, encoding='utf-8').read())\n", encoding="utf-8")
+    script.chmod(0o755)
+    return stub_dir, calls
+
+
+def _answer(tmp_path, output):
+    (tmp_path / "stub_out.txt").write_text(output, encoding="utf-8")
+
+
+def _task(tmp_path, changes, output=SKIP, create=()):
+    """A task branch in its own worktree with `changes` ({path: text}) committed, a stub `claude`."""
+    project, checkout = tav._project(tmp_path, worktree=True)
+    for rel, text in changes.items():
+        _commit(checkout, rel, text)
+    stub_dir, calls = _stub(tmp_path, output, create)
+    env = tav._env(tmp_path, project, stub_dir)
+    return project, checkout, env, calls
+
+
+def _head(checkout):
+    return tav._git(checkout, "rev-parse", "HEAD")
+
+
+def _record(tmp_path, sha):
+    found = list((tmp_path / "anchors").glob(f"**/verify-runs/{tav.TASK}-{sha}.json"))
+    assert len(found) == 1, found
+    return json.loads(found[0].read_text(encoding="utf-8"))
+
+
+def _status(checkout):
+    return subprocess.run(["git", "-C", str(checkout), "status", "--porcelain", "--untracked-files=all"],
+                          capture_output=True, text=True, check=True).stdout
+
+
+def _hook(project, env, *args):
+    return subprocess.run([sys.executable, str(project / ".claude" / "hooks" / "stop_auto_verify.py"), *args],
+                          stdin=subprocess.DEVNULL, capture_output=True, text=True, cwd=project, env=env,
+                          timeout=60)
+
+
+def _wait_cells(checkout, changed_from):
+    deadline = time.monotonic() + tav.WAIT_S
+    cells = None
+    while time.monotonic() < deadline:
+        cells = tav._wait_row(checkout)
+        if cells != changed_from:
+            return cells
+        time.sleep(0.1)
+    raise AssertionError(f"the row was never rewritten: {cells}")
+
+
+# ── AC 1 — a test-only SKIP gets the hook's own test run ─────────────────────────────────────
+def test_ac1_a_skip_on_a_test_only_branch_with_passing_tests_is_a_pass(tmp_path):
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST})
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert result == "☑ pass", (result, notes)
+    assert "tests run by hook" in notes and notes.endswith("— pass"), notes
+    record = _record(tmp_path, _head(checkout))
+    assert record["verdict"] == vr.TESTS_PASS
+    assert vr.SHA_PATTERN.match(record["base"])
+
+
+def test_ac1_a_skip_on_a_test_only_branch_with_a_failing_test_is_a_fail(tmp_path):
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_bad.py": BAD_TEST})
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert result == "☑ fail" and "pass" not in notes.lower(), (result, notes)
+    assert _record(tmp_path, _head(checkout))["verdict"] == "fail"
+
+
+def test_ac1_every_command_must_exit_0(tmp_path):
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST,
+                                                 ".claude/hooks/tests/test_bad.py": BAD_TEST})
+    tav._stop(project, env)
+    result, _ = tav._wait_row(checkout)
+    assert result == "☑ fail"
+
+
+def test_ac1_the_run_log_names_each_command_and_its_exit_code(tmp_path):
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST})
+    tav._stop(project, env)
+    tav._wait_row(checkout)
+    log = (project / ".claude" / "verify-runs" / f"{tav.TASK}-{_head(checkout)[:12]}.log").read_text()
+    assert "pytest tests/test_ok.py" in log and "exit 0" in log, log
+
+
+def test_ac1_a_model_pass_or_fail_on_a_test_only_branch_is_read_as_today(tmp_path):
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_bad.py": BAD_TEST}, output=PASS)
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert result == "☑ pass" and "tests run by hook" not in notes, notes
+
+
+def test_ac1_a_closed_out_tests_pass_is_not_refused_by_the_close_out(tmp_path):
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST})
+    tav._stop(project, env)
+    tav._wait_row(checkout)
+    log = tav._run_finished(project, tav.TASK, checkout)
+    assert "not pass" not in log, log
+
+
+# ── AC 2 — the record is trusted only while git backs it ────────────────────────────────────
+def test_ac2_a_skip_on_a_branch_with_one_runtime_file_stays_blocked(tmp_path):
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST, "src/app.py": "print(2)\n"})
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert result == "☐ blocked" and "pass" not in notes.lower(), (result, notes)
+
+
+def _branch(tmp_path, changes):
+    project, checkout = tav._project(tmp_path, worktree=True)
+    for rel, text in changes.items():
+        _commit(checkout, rel, text)
+    head = _head(checkout)
+    base = tav._git(checkout, "merge-base", "main", head)
+    return str(checkout), head, base
+
+
+def test_ac2_record_confirms_a_tests_pass_on_a_test_only_range(tmp_path):
+    checkout, head, base = _branch(tmp_path, {"tests/test_ok.py": GOOD_TEST})
+    assert vr.record_confirms_pass(checkout, {"verdict": vr.TESTS_PASS, "commit": head, "base": base}) is True
+
+
+def test_ac2_record_refuses_a_tests_pass_over_a_runtime_file(tmp_path):
+    checkout, head, base = _branch(tmp_path, {"tests/test_ok.py": GOOD_TEST, "src/app.py": "print(2)\n"})
+    assert vr.record_confirms_pass(checkout, {"verdict": vr.TESTS_PASS, "commit": head, "base": base}) is False
+
+
+def test_ac2_record_refuses_a_tests_pass_over_docs_only_files(tmp_path):
+    checkout, head, base = _branch(tmp_path, {"docs/note.md": "x\n"})
+    assert vr.record_confirms_pass(checkout, {"verdict": vr.TESTS_PASS, "commit": head, "base": base}) is False
+
+
+@pytest.mark.parametrize("bad", [None, "", "abc", "0" * 40])
+def test_ac2_record_refuses_a_tests_pass_with_a_bad_base(tmp_path, bad):
+    checkout, head, _ = _branch(tmp_path, {"tests/test_ok.py": GOOD_TEST})
+    record = {"verdict": vr.TESTS_PASS, "commit": head}
+    if bad is not None:
+        record["base"] = bad
+    assert vr.record_confirms_pass(checkout, record) is False
+
+
+def test_ac2_record_refuses_a_tests_pass_whose_base_is_not_on_main(tmp_path):
+    checkout, head, _ = _branch(tmp_path, {"tests/test_ok.py": GOOD_TEST, "tests/test_two.py": GOOD_TEST})
+    first = tav._git(checkout, "rev-parse", "HEAD~1")  # a branch commit, not an ancestor of main
+    assert vr.record_confirms_pass(checkout, {"verdict": vr.TESTS_PASS, "commit": head, "base": first}) is False
+
+
+# ── AC 3 — the run leaves no stray file ──────────────────────────────────────────────────────
+CREATED = ["skills/verify/SKILL.md", "junk.txt"]
+
+
+def test_ac3_files_the_run_created_are_moved_out_not_deleted(tmp_path):
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST}, create=CREATED)
+    tav._stop(project, env)
+    tav._wait_row(checkout)
+    status = _status(checkout)
+    for rel in CREATED:
+        assert f"?? {rel}" not in status, status
+        assert not (checkout / rel).exists(), rel
+    moved = project / ".claude" / "verify-runs" / f"{tav.TASK}-{_head(checkout)[:12]}.created"
+    for rel in CREATED:
+        assert (moved / rel).read_text() == "made by the run\n", rel
+    log = tav._run_finished(project, tav.TASK, checkout)
+    for rel in CREATED:
+        assert rel in log, log
+
+
+def test_ac3_untracked_files_present_before_the_run_stay(tmp_path):
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST}, create=["junk.txt"])
+    (checkout / "mine.txt").write_text("the user's\n", encoding="utf-8")
+    tav._stop(project, env)
+    tav._wait_row(checkout)
+    assert (checkout / "mine.txt").read_text() == "the user's\n"
+    assert "?? mine.txt" in _status(checkout)
+
+
+@pytest.mark.parametrize("stray", ["skills/verify/SKILL.md", ".claude/commands/verify.md"])
+def test_ac3_a_stray_verify_skill_is_moved_before_the_call(tmp_path, stray):
+    project, checkout, env, calls = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST})
+    (checkout / stray).parent.mkdir(parents=True, exist_ok=True)
+    (checkout / stray).write_text("stale\n", encoding="utf-8")
+    tav._stop(project, env)
+    tav._wait_row(checkout)
+    [call] = tav._calls(calls)
+    assert call["saw_skill"] is False
+    assert not (checkout / stray).exists()
+    moved = project / ".claude" / "verify-runs" / f"{tav.TASK}-{_head(checkout)[:12]}.created"
+    assert (moved / stray).read_text() == "stale\n"
+
+
+def test_ac3_a_file_made_by_a_model_pass_run_is_moved_too(tmp_path):
+    project, checkout, env, _ = _task(tmp_path, {"src/app.py": "print(2)\n"}, output=PASS, create=["junk.txt"])
+    tav._stop(project, env)
+    tav._wait_row(checkout)
+    assert "junk.txt" not in _status(checkout)
+
+
+# ── AC 4 — one retry with one command ────────────────────────────────────────────────────────
+def _blocked(tmp_path):
+    project, checkout, env, calls = _task(tmp_path, {"src/app.py": "print(2)\n"}, output=BLOCKED)
+    tav._stop(project, env)
+    cells = tav._wait_row(checkout)
+    assert cells[0] == "☐ blocked"
+    tav._run_finished(project, tav.TASK, checkout)
+    return project, checkout, env, calls, cells
+
+
+def test_ac4_retry_starts_one_new_run_on_the_hooks_blocked_row(tmp_path):
+    project, checkout, env, calls, cells = _blocked(tmp_path)
+    _answer(tmp_path, PASS)
+    result = _hook(project, env, "--retry", tav.TASK)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "retry" in result.stdout
+    assert _wait_cells(checkout, cells)[0] == "☑ pass"
+    assert len(tav._calls(calls)) == 2
+
+
+def test_ac4_a_second_retry_for_the_same_code_starts_nothing(tmp_path):
+    project, checkout, env, calls, cells = _blocked(tmp_path)
+    assert _hook(project, env, "--retry", tav.TASK).returncode == 0
+    tav._settle(2.0)
+    again = _hook(project, env, "--retry", tav.TASK)
+    assert again.returncode == 1, again.stdout
+    assert "nothing started" in again.stdout
+    tav._settle(1.0)
+    assert len(tav._calls(calls)) == 2
+
+
+def test_ac4_retry_still_works_after_the_blocked_row_is_committed(tmp_path):
+    project, checkout, env, calls, cells = _blocked(tmp_path)
+    tav._git(checkout, "add", "-A")
+    tav._git(checkout, "commit", "-qm", "the blocked row")
+    _answer(tmp_path, PASS)
+    assert _hook(project, env, "--retry", tav.TASK).returncode == 0
+    assert _wait_cells(checkout, cells)[0] == "☑ pass"
+
+
+def test_ac4_retry_after_the_retry_was_committed_starts_nothing(tmp_path):
+    project, checkout, env, calls, cells = _blocked(tmp_path)
+    assert _hook(project, env, "--retry", tav.TASK).returncode == 0
+    tav._settle(2.0)
+    tav._run_finished(project, tav.TASK, checkout)
+    tav._git(checkout, "add", "-A")
+    tav._git(checkout, "commit", "-qm", "the second blocked row")
+    again = _hook(project, env, "--retry", tav.TASK)
+    assert again.returncode == 1, again.stdout
+
+
+@pytest.mark.parametrize("output, expected", [(FAIL, "☑ fail"), (PASS, "☑ pass")])
+def test_ac4_retry_refuses_a_fail_or_a_pass(tmp_path, output, expected):
+    project, checkout, env, calls = _task(tmp_path, {"src/app.py": "print(2)\n"}, output=output)
+    tav._stop(project, env)
+    assert tav._wait_row(checkout)[0] == expected
+    tav._settle(1.0)
+    result = _hook(project, env, "--retry", tav.TASK)
+    assert result.returncode == 1 and "nothing started" in result.stdout, result.stdout
+    assert len(tav._calls(calls)) == 1
+
+
+def test_ac4_retry_refuses_the_unwritten_row(tmp_path):
+    project, checkout, env, calls = _task(tmp_path, {"src/app.py": "print(2)\n"})
+    result = _hook(project, env, "--retry", tav.TASK)
+    assert result.returncode == 1 and "nothing started" in result.stdout, result.stdout
+    assert tav._calls(calls) == []
+
+
+def test_ac4_retry_refuses_a_row_the_user_filled(tmp_path):
+    project, checkout, env, calls = _task(tmp_path, {"src/app.py": "print(2)\n"})
+    tav._set_row(checkout, f"☑ pass | /verify by the user, session abc, commit {_head(checkout)}")
+    result = _hook(project, env, "--retry", tav.TASK)
+    assert result.returncode == 1, result.stdout
+    assert tav._calls(calls) == []
+
+
+def test_ac4_retry_refuses_a_blocked_row_for_other_code(tmp_path):
+    project, checkout, env, calls, cells = _blocked(tmp_path)
+    _commit(checkout, "src/app.py", "print(3)\n")
+    result = _hook(project, env, "--retry", tav.TASK)
+    assert result.returncode == 1 and "nothing started" in result.stdout, result.stdout
+
+
+def test_ac4_retry_inside_an_auto_verify_run_starts_nothing(tmp_path):
+    project, checkout, env, calls, cells = _blocked(tmp_path)
+    result = _hook(project, dict(env, CLAUDE_AUTO_VERIFY_RUN="1"), "--retry", tav.TASK)
+    assert result.returncode == 1, result.stdout
+
+
+@pytest.mark.parametrize("args", [["--retry"], ["--retry", "T951", "T952"]])
+def test_ac4_retry_takes_exactly_one_task_id(tmp_path, args):
+    project, checkout, env, calls = _task(tmp_path, {"src/app.py": "print(2)\n"})
+    result = _hook(project, env, *args)
+    assert result.returncode == 2 and "usage: stop_auto_verify.py --retry <TASK_ID>" in result.stderr
+
+
+def test_ac4_the_stop_hook_never_reruns_a_blocked_row_for_the_same_code(tmp_path):
+    project, checkout, env, calls, cells = _blocked(tmp_path)
+    tav._stop(project, env)
+    tav._settle(1.0)
+    assert len(tav._calls(calls)) == 1
+
+
+# ── AC 5 — the doctrine ──────────────────────────────────────────────────────────────────────
+def _admin_tag():
+    import re
+    text = TRACKS.read_text(encoding="utf-8")
+    m = re.search(r"^### Admin tag[^\n]*\n(.*?)(?=^##+ |\Z)", text, re.M | re.S)
+    return " ".join(m.group(1).split())
+
+
+def test_ac5_the_admin_tag_retry_is_one_command():
+    body = _admin_tag()
+    assert "`python3 .claude/hooks/stop_auto_verify.py --retry <ID>`" in body
+    assert "Reset the hook's `blocked` result to the unwritten state" not in body
+    assert "It never starts a third run" in body
+
+
+def test_ac5_the_auto_verify_section_names_the_test_run_and_the_moved_files():
+    text = " ".join(TRACKS.read_text(encoding="utf-8").split())
+    assert "`tests-pass`" in text
+    assert "`.claude/verify-runs/<log name>.created/`" in text
