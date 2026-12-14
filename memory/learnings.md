@@ -3340,3 +3340,7 @@ The `Reviewer: <ID>` spawn (`qa-expert`) has no `Skill` tool, so it applies `cod
 ### 2026-12-13 — T414: a kit-arms replay is void only by run status, not by the word "limit"
 A replay row that hit the account usage limit has `status` other than `ok`, or `cost` 0, or the limit message in `final_text`; the runner still scores it `fail` (`experiments/kit-arms/run_arms.py:312`). Matching the bare word "limit" in `final_text` also catches normal answers ("Two smaller limits"), and it voided the clean `t414-before3` by mistake. Run BEFORE and AFTER one at a time, each in its own usage window: a 108-run pair ran into the 5-hour limit twice (`t414-after`, `t414-after2`).
 **Files**: experiments/kit-arms/run_arms.py → memory/learnings.md
+
+### 2026-12-14 — T422: read git's line output as bytes split on `\n`, never `splitlines()` or text mode
+git counts lines by `\n` only. Python's `str.splitlines()` also splits on a form feed, a lone CR, VT and U+2028, and `text=True` turns a lone CR into `\n`; one such character above a conflict marker shifted the line index and the merge gate let the marker through (review R2-1). A file name may hold the same characters (R3-2), so the marker check scans the added lines of `git diff -U0 --text --no-relative HEAD...<ref>` as bytes and parses no path. Also: `git merge-base` without `--all` names one base; on a criss-cross history the other may be another ticket's own commit (R3-1).
+**Files**: .claude/hooks/pre_bash_block_unsafe_merge.py → memory/learnings.md

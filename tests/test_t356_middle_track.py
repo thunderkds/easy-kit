@@ -100,10 +100,12 @@ def test_ac5_middle_row_reads_as_extended():
     assert not re.compile(m.group(1), re.IGNORECASE).search(row)
 
 
-# The owner allowed hook and settings changes for T413-T415 only (2026-12-12). A changed file passes
-# only when every commit since the fork point that touched it names one of those tickets, so a later
-# branch cannot change these files unseen (review round 1 of T414, F9).
-OWNER_ALLOWED_HOOK_TASKS = ("T413", "T414", "T415")
+# The owner allowed hook and settings changes for T413-T415 only (2026-12-12), extended on 2026-12-14
+# to T422-T425, the sub-tickets of T415, for those tickets only ("The owner answered Q187 with option
+# 1 … extends the hook leave from T413-T415 to T422-T425, for those tickets only"). A changed file
+# passes only when every commit since the fork point that touched it names one of those tickets, so a
+# later branch cannot change these files unseen (review round 1 of T414, F9).
+OWNER_ALLOWED_HOOK_TASKS = ("T413", "T414", "T415", "T422", "T423", "T424", "T425")
 # A narrower leave, for named paths only. T389: the owner, 2026-12-10, "The owner allows the edit of
 # .claude/hooks/pre_bash_block_unsafe_merge.py for rule A (cf712e78)"; the four test files are the
 # ones T389 changed for it (review round 8 of T389, R8-1: a folder prefix would let T389 change the
@@ -118,7 +120,7 @@ OWNER_ALLOWED_HOOK_PATHS = {
 
 
 def _allowed_tasks(rel):
-    """The tickets whose commits may change `rel`: T413-T415 for every file, a path leave for its paths."""
+    """The tickets whose commits may change `rel`: the leave's tickets (T413-T415, T422-T425) for every file, a path leave for its paths."""
     return list(OWNER_ALLOWED_HOOK_TASKS) + [
         task for task, paths in OWNER_ALLOWED_HOOK_PATHS.items()
         if rel in paths]
@@ -132,7 +134,7 @@ def test_ac6_a_path_leave_covers_only_its_paths():
                 ".claude/hooks/lib/verify_record.py", ".claude/hooks/tests/test_locked_oracle.py",
                 ".claude/hooks/tests/conftest.py"):
         assert "T389" not in _allowed_tasks(rel), rel
-    assert _allowed_tasks(".claude/hooks/stop_review_reminder.py") == ["T413", "T414", "T415"]
+    assert _allowed_tasks(".claude/hooks/stop_review_reminder.py") == list(OWNER_ALLOWED_HOOK_TASKS)
 
 
 def _changed_by_allowed_tasks_only(base, rel):

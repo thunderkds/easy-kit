@@ -1208,7 +1208,30 @@ incoming ref changes), the merge gate refuses every merge and every push to the 
 brings in its work, with a tag or without, whatever section its row is in. It judges `git pull . <ref>`
 and `git rebase <ref>` the same way. A commit that is already on the local default branch is never a
 parked ticket's work for a merge or `git pull .` (T401), so `git merge main` into a task branch is not
-refused only because the branch is behind `main`. While a working-tree copy parks anything, it also refuses a `gh` merge, a
+refused only because the branch is behind `main`.
+
+**The update merge (T422).** A ticket's session may merge the default branch into the ticket's own
+branch with no question, without a tag or under `[admin]` (under `[auto]` every merge stays yours): exactly `git merge [--no-edit|--no-ff|--ff-only]
+<default branch>` (the setting `EASY_KIT_DEFAULT_BRANCH`, default `main`), one git command, run where a
+branch that names exactly one task is checked out, by a session that worked on that task (under
+`[admin]`, also when the request names it). It needs no pass, and no row blocks it: it brings in only
+commits that are already on the default branch, and it publishes nothing. Under `[admin]` the
+repository checks still apply (hooks, config, attributes). `[ticket]` allows no merge. Any other
+branch (another ticket's branch, `upgrading`), more than one branch, a strategy option, `--squash`,
+`git pull`, `git -c`, `--abort` or `--continue`, a chained command, or a ticket this session did not
+work on: judged as before. Only a call that may write counts as work on the ticket here (an edit, or
+a Bash command in its worktree that is not on the read-only list); a call the gate would judge as a
+merge, push or pull (in any form it reads), a spawn and a test run do not, so a refused update merge
+does not allow the same command a second time. The default branch's name must name only that branch: a
+tag or another ref with the same name, or a symbolic `refs/heads/<name>`, refuses. The merge commit is new code on the ticket's branch, so its later merge is
+refused until a fresh reviewer and a fresh auto verify pass cover the new tip. If the update stops on
+a conflict, resolve it and conclude with `git commit`. A merge refuses a task branch whose own lines
+(`git diff -U0 --text HEAD...<branch>`) still hold a leftover conflict marker: an opening `<<<<<<<` or a
+closing `>>>>>>>` line among the lines the branch adds (a lone `=======` or `|||||||` line, such as a
+Markdown heading, is text). A git error in that check refuses too. Known limits: a UTF-16 file and a
+marker size other than 7 are not seen, and the check reads only a merged ref that names a ticket
+(a `~0`, `^0` or commit-id spelling of it is not read). Another ticket's row is judged by every merge
+base of the two branches, not one (a criss-cross history). While a working-tree copy parks anything, it also refuses a `gh` merge, a
 merge or push whose refs it cannot read, and a merge or push that follows another git write in one
 command. The check fetches nothing: in a partial clone, a report it cannot read locally refuses the
 command. Known limits:
@@ -1285,8 +1308,14 @@ No hook writes or reads this file. Each ticket keeps its own final report.
   tag or a resume do (T372). The other three bindings read the latest tag request.
   When the loop binds the merge, the task branch push or the `main` push, the other tasks this
   session holds do not block it, unless the command brings in their commits (for the `main` push:
-  past the remote's real `main`); on any doubt they block. Every other task on the board keeps every
-  check.
+  past the remote's real `main`); on any doubt they block (T348). For a merge, under any of the four
+  bindings, this holds for every other ticket's row, not only the ones this session holds: an In
+  Progress row, or a Ready for Review row with no pass or a fail row, blocks only when the merge may
+  bring in that ticket's commits; on any doubt (no known branch, a missing ref, a git error) it
+  blocks (T422). The bound task's own row keeps every check: In Progress, its pass, rule A, its
+  reviewer record and its test run. Pushes keep the T348 rule; the loop judges a task branch push
+  against the local default branch (from its own worktree HEAD is the pushed branch, so a HEAD check
+  could never refuse). Without a tag, T250's rule stays: a ticket this session worked on blocks.
 - `[ticket]`: only a plain push of the task branch to `origin`, to the same name, after a passed auto
   verify, for the loop's task only; under `[ticket]` the session holds no other task In Progress or
   Ready for Review. The gate blocks a merge, a `main` push, a pull, a force push, a

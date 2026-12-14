@@ -197,10 +197,18 @@ GATE_REL = ".claude/hooks/pre_bash_block_unsafe_merge.py"
 #   T414 — message text only: the reviewer-spawn hint names `subagent_type: "reviewer"` (was `qa-expert`),
 #          because T414 (owner, upgrade 1) replaced the four role guides with implementer and reviewer.
 #          No check changes.
+#   T422 — gate scope (T415 slice 1): under every `[admin]` binding another ticket's row blocks only
+#          when the command may bring in its commits (`branch_carries_task_work`); the update merge
+#          (`update_merge_task`: `git merge <default branch>` into the session's own ticket branch)
+#          needs no pass and no row blocks it; a merged task branch with a leftover conflict marker is
+#          refused (`conflict_marker_blockers`) (`tasks/TASK_GUIDE_T422.md`). The owner, 2026-12-12:
+#          T415 items 3 and 5; 2026-12-14: "Sub-tickets T422-T425", "Default branch only", and the
+#          hook leave extended to T422-T425.
 AUTHORISED_TASKS = ("T182", "T188", "T190", "T197", "T196", "T210", "T211", "T232", "T250", "T284",
                     "T289", "T291", "T296", "T295", "T308", "T309", "T317", "T323", "T326", "T341",
                     "T320", "T354", "T321", "T372", "T370", "T365", "T346", "T348", "T380", "T379",
-                    "T205", "T325", "T401", "T404", "T400", "T410", "T408", "T389", "T414")
+                    "T205", "T325", "T401", "T404", "T400", "T410", "T408", "T389", "T414",
+                    "T422")
 
 
 def _git(root, *args):
