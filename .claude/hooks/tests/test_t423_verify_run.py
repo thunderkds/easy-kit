@@ -152,6 +152,30 @@ def test_ac1_the_run_log_names_each_command_and_its_exit_code(tmp_path):
     assert "pytest tests/test_ok.py" in log and "exit 0" in log, log
 
 
+def test_ac1_the_hook_runs_the_tests_with_its_own_interpreter(tmp_path):
+    """The Debate (3 Advocates): `python3` is the hook's `sys.executable`, never a PATH lookup in the
+    branch's checkout, and the run log names it."""
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST})
+    (checkout / "python3").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    (checkout / "python3").chmod(0o755)  # untracked: a committed one would make the branch not test-only
+    env = dict(env, PATH=f".{os.pathsep}{env['PATH']}")
+    tav._stop(project, env)
+    tav._wait_row(checkout)
+    log = tav._run_finished(project, tav.TASK, checkout)
+    assert f"python: {sys.executable}" in log, log
+
+
+def test_ac1_no_pytest_for_the_interpreter_is_blocked_not_fail(tmp_path):
+    """The Debate (Advocates 2 and 3): an interpreter with no pytest gives `blocked`, not a false `fail`."""
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST})
+    broken = tmp_path / "nopytest"
+    broken.mkdir()
+    (broken / "pytest.py").write_text("raise ImportError('no pytest here')\n", encoding="utf-8")
+    tav._stop(project, dict(env, PYTHONPATH=str(broken)))
+    result, notes = tav._wait_row(checkout)
+    assert result == "☐ blocked" and "pytest is not installed" in notes, (result, notes)
+
+
 def test_ac1_a_model_pass_or_fail_on_a_test_only_branch_is_read_as_today(tmp_path):
     project, checkout, env, _ = _task(tmp_path, {"tests/test_bad.py": BAD_TEST}, output=PASS)
     tav._stop(project, env)

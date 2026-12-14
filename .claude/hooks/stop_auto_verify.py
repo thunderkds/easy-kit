@@ -72,8 +72,8 @@ An empty or unreadable range, a rename, a symlink or one path outside the list l
 T423: a lone SKIP on a test-only branch (`verify_record.test_only_change`) is settled by the hook's own
 run of the changed tests (`run_tests`: argv lists, no shell, cwd = the checkout, the run's time limit):
 every exit 0 is `☑ pass` with `tests run by hook (<commands>)` and a `tests-pass` record with its `base`,
-which the gate re-checks like a `skip-pass`; any other exit is `☑ fail`; no start or the time limit is
-`blocked`. Before the call, an untracked `skills/verify*`, `.claude/skills/verify*` or
+which the gate re-checks like a `skip-pass`; any other exit is `☑ fail`; no start, no pytest for this interpreter or the time
+limit is `blocked`. Before the call, an untracked `skills/verify*`, `.claude/skills/verify*` or
 `.claude/commands/verify*` is moved out of the checkout; after the run, every untracked file the run
 created is too, to `.claude/verify-runs/<log name>.created/` in the main checkout (never deleted; the
 log names each). `--retry <ID>` starts one more run only on the hook's own `blocked` result for the same
@@ -452,8 +452,8 @@ def start_one(task_id, retry=False):
         print(f"{task_id}: nothing started ({type(exc).__name__}: {exc})")
         return 1
     if not started:
-        print(f"{task_id}: {RETRIED if retry else f'a run for commit {head[:12]} already started'} — "
-              f"nothing started; log {log_rel}")
+        print(f"{task_id}: {RETRIED} — nothing started; log {log_rel}" if retry else
+              f"{task_id}: a run for commit {head[:12]} already started — log {log_rel}")
         return 1
     print(f"{task_id}: auto verify {'retry (once for this code) ' if retry else ''}started for commit "
           f"{head[:12]} — log {log_rel}")
@@ -554,6 +554,15 @@ def run_tests(checkout, commands):
     or the time runs out."""
     env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_PROJECT_DIR", BOARD_ENV)}
     deadline = time.monotonic() + timeout_s()
+    print(f"python: {sys.executable}", flush=True)
+    if any(command.startswith("python3 ") for command in commands):
+        try:  # the Debate's guard: no pytest is an environment gap (`blocked`), not a failed test
+            probe = subprocess.run([sys.executable, "-c", "import pytest"], cwd=checkout, env=env,
+                                   stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+        except Exception as exc:
+            return "blocked", f"pytest could not be checked ({type(exc).__name__})"
+        if probe.returncode != 0:
+            return "blocked", f"pytest is not installed for {sys.executable}"
     failed = []
     for command in commands:
         argv = shlex.split(command)
@@ -588,21 +597,14 @@ STRAY = ("skills/verify", ".claude/skills/verify", ".claude/commands/verify")  #
 
 
 def untracked(checkout):
-    """T423: (the checkout's top folder, the set of its untracked paths, ignored files excluded), or
-    (None, None) on any git doubt. Read-only: `--no-optional-locks` keeps git from writing the index."""
+    """T423: (the checkout's top folder, the set of its untracked files, ignored files excluded), or
+    (None, None) on any git doubt. Read-only: `git ls-files --others` writes nothing, not even the index."""
     try:
         top = vr._git(checkout, "rev-parse", "--show-toplevel").strip()
-        out = vr._git(checkout, "--no-optional-locks", "status", "--porcelain=v1", "-z",
-                      "--untracked-files=all")
+        out = vr._git(top, "ls-files", "--others", "--exclude-standard", "-z", "--full-name")
     except Exception:
         return None, None
-    found, tokens = set(), iter(out.split("\0"))
-    for entry in tokens:
-        if entry[:1] in ("R", "C"):
-            next(tokens, None)  # a staged rename or copy carries its old path as the next token
-        elif entry.startswith("?? "):
-            found.add(entry[3:])
-    return os.path.realpath(top), found
+    return os.path.realpath(top), {path for path in out.split("\0") if path}
 
 
 def move_out(top, paths, dest_root):

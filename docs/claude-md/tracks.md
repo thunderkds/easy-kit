@@ -633,7 +633,7 @@ time limit, with the output in the run log. When every exit code is 0 it writes 
 track: the same words in the `verify:` line), and a run record that says `tests-pass` and names the `base`
 commit. The merge gate and the close-out trust that record only while git still shows a test-only change
 between `base` and the commit (`verify_record.record_confirms_pass`). Any other exit code writes `☑ fail`;
-a command that cannot start, or the time limit, writes `blocked`. The model's SKIP is never read as a pass,
+a command that cannot start, no pytest for that interpreter, or the time limit, writes `blocked`. The model's SKIP is never read as a pass,
 and a PASS or FAIL answer is read as for every task.
 
 **Files the run leaves (T423).** The hook lists the untracked files of the task's checkout (ignored files
@@ -950,7 +950,7 @@ command, from this session's transcript. It allows a `git merge` or `git push` o
    record counts only because the gate repeats the docs-only path check from git.
 
 With `[admin]`, the Supervisor starts the run itself: as soon as the task is at Ready for Review, it runs
-`--start <ID>` (the full command is in step 4 below) and waits for the verdict. It never runs `/verify` in
+`python3 .claude/hooks/stop_auto_verify.py --start <ID>` and waits for the verdict. It never runs `/verify` in
 its own session. Only on a pass does it go on to merge and push, without asking. On `blocked` or
 `fail` it merges nothing. A `fail` starts a **fix round** (T368): the Supervisor fixes the cause on the
 task branch, gets a fresh `Reviewer: <ID>` pass on the new commit (the merge gate checks the reviewer
