@@ -281,7 +281,8 @@ HOOK_REL = ".claude/hooks/pre_bash_block_unsafe_merge.py"
 # The reasons that must never turn into an allow for the merged ticket (T900).
 KEPT = [f"{A} has no passed auto verify", f"verify row for {A} is not committed",
         f"{A} (extended track) has no fresh reviewer record", f"no test run in memory/event-trace/{A}",
-        "Parked-ticket gate", "Failed-score gate"]
+        "Parked-ticket gate", "Failed-score gate",
+        "brings in commits of the task, but it is not the code its verify pass"]  # rule A (T389)
 KEPT_RE = [re.compile(rf"Tasks still In Progress:[^\n]*\b{A}\b"),
            re.compile(rf"missing Stage 5 verify evidence:[^\n]*\b{A}\b"),
            re.compile(rf"Evidence row marked fail:[^\n]*\b{A}\b")]
@@ -495,3 +496,50 @@ def test_r1_f4_an_opening_or_closing_marker_alone_is_refused(gate, tmp_path, lin
     git(fx.wt, "commit", "-qm", "T900: half resolved")
     auto_verified(fx)
     assert MARKERS in (merge_a(fx, tmp_path, worked=(A,)) or "")
+
+
+# ── review round 2 ─────────────────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize("above", ["\x0c", "x\ry", "x\u2028y", "x\x0by", "x\x1cy"])
+def test_r2_1_a_line_break_python_splits_on_does_not_hide_a_marker(gate, tmp_path, above):
+    """git counts lines by `\n` only; a form feed, lone CR or U+2028 above the marker must not shift it."""
+    fx = gate(board(ready=(A,)))
+    write(os.path.join(fx.wt, "n.py"), "\n".join(["x = 1", above, "y = 2", OURS, "a", SEP, "b", THEIRS,
+                                                 "z = 3", ""]))
+    git(fx.wt, "add", "-A")
+    git(fx.wt, "commit", "-qm", "T900: n.py")
+    auto_verified(fx)
+    assert MARKERS in (merge_a(fx, tmp_path, worked=(A,)) or "")
+
+
+def _spawn_for(task, offset):
+    from test_t317_loop_binding import spawn
+    entry = spawn(task, 0)
+    entry["timestamp"] = human("x", offset)["timestamp"]
+    return entry
+
+
+@pytest.mark.parametrize("prior", [
+    lambda b: ("bash", 'git "merge" main'), lambda b: ("bash", "git mer''ge main"),
+    lambda b: ("bash", "g=git; $g merge main"), lambda b: ("bash", 'gh pr "merge" 3'),
+    lambda b: ("bash", "gh api graphql -f query='mutation{mergePullRequest(input:{})}'"),
+    lambda b: ("bash", "python3 -m pytest -q"), lambda b: ("spawn", B)])
+@pytest.mark.parametrize("request_text", [f"go on with {A}", "run the board [admin]"])
+def test_r2_2_no_call_but_a_write_counts_as_work_for_the_update_merge(gate, tmp_path, monkeypatch,
+                                                                      prior, request_text):
+    from test_admin_tag import bash
+    fx = gate(board(in_progress=(A, B)))
+    b_path = other_ticket(fx)
+    monkeypatch.setattr(merge_gate, "ROOT", fx.main)
+    kind, value = prior(b_path)
+    entry = bash(value, b_path, -300) if kind == "bash" else _spawn_for(value, -300)
+    path = transcript(tmp_path, [human(request_text, -900), entry])
+    assert reason(MERGE + " main", b_path, path) is not None
+
+
+def test_r2_3_a_symbolic_default_branch_is_refused(gate, tmp_path):
+    fx = gate(board(in_progress=(A, B)))
+    b_path = other_ticket(fx)
+    git(fx.main, "checkout", "-q", "--detach")
+    git(fx.main, "symbolic-ref", "refs/heads/main", "refs/heads/" + B_BRANCH)
+    assert reason(MERGE + " main", fx.wt, session(tmp_path, fx, f"go on with {A}", worked=(A,),
+                                                     b_path=b_path)) is not None

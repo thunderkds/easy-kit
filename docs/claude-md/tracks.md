@@ -1219,9 +1219,10 @@ commits that are already on the default branch, and it publishes nothing. Under 
 repository checks still apply (hooks, config, attributes). `[ticket]` allows no merge. Any other
 branch (another ticket's branch, `upgrading`), more than one branch, a strategy option, `--squash`,
 `git pull`, `git -c`, `--abort` or `--continue`, a chained command, or a ticket this session did not
-work on: judged as before. A `git merge` or `git pull` call is not work on a ticket, so a refused
+work on: judged as before. Only a write counts as work on the ticket here: a call the gate would
+judge as a merge, push or pull (in any form it reads), a spawn and a test run do not, so a refused
 update merge does not allow its own retry. The default branch's name must name only that branch: a
-tag or another ref with the same name refuses. The merge commit is new code on the ticket's branch, so its later merge is
+tag or another ref with the same name, or a symbolic `refs/heads/<name>`, refuses. The merge commit is new code on the ticket's branch, so its later merge is
 refused until a fresh reviewer and a fresh auto verify pass cover the new tip. If the update stops on
 a conflict, resolve it and conclude with `git commit`. A merge refuses a task branch whose own lines
 (`git diff --check HEAD...<branch>`) still hold a leftover conflict marker: an opening `<<<<<<<` or a

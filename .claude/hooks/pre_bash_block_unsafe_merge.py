@@ -2879,6 +2879,8 @@ def update_merge_task(command, cwd, transcript_path, request_text=None):
         head = _git(where, "symbolic-ref", "--quiet", "HEAD")
         shadows = [_git(where, "show-ref", "--verify", "--quiet", ref)
                    for ref in (f"refs/{default}", f"refs/tags/{default}", f"refs/remotes/{default}")]
+        # Review R2-3: a symbolic `refs/heads/<default>` points at another branch: no update merge.
+        shadows.append(_git(where, "symbolic-ref", "--quiet", f"refs/heads/{default}"))
         if (found is None or found.returncode != 0 or word is None or word.returncode != 0
                 or word.stdout.strip() != found.stdout.strip()
                 or any(done is None or done.returncode != 1 for done in shadows)
@@ -2894,18 +2896,34 @@ def update_merge_task(command, cwd, transcript_path, request_text=None):
             return task_id, where
         calls = session_work.load_work(transcript_path)
         if calls is not None:
-            # Review F1: a merge or pull call (a refused one included) is not work on the ticket,
-            # else a refused update merge would authorise its own retry.
-            calls = [c for c in calls if c[0] != "Bash" or not any(
-                re.search(p, strip_quoted_spans(strip_heredoc_bodies(str((c[1] or {}).get(
-                    "command", ""))))) for p in BLOCKED_PATTERNS)]
+            # Review F1, R2-2: a call the gate itself would judge as a merge, push or pull (a refused
+            # one included, in any form it reads) is no work on the ticket, else a refused update
+            # merge would authorise its own retry. Here "worked on" allows, so it counts only
+            # writes: no spawn (a prompt that names the ticket) and no test run.
+            calls = [c for c in calls if c[0] != "Agent" and not (
+                c[0] == "Bash" and _gate_reads_as_publish(str((c[1] or {}).get("command", ""))))]
         with open(KANBAN, encoding="utf-8") as f:
             rows = auto_mode.board_rows(f.read())
         row = next((r for tid, r in rows if tid.upper() == task_id), None)
         if calls is None or not session_work.worked_on(
-                calls, task_id, session_work.task_worktrees(ROOT, task_id, row)):
+                calls, task_id, session_work.task_worktrees(ROOT, task_id, row),
+                test_runs_count=False):
             return None
         return task_id, where
+    except Exception:
+        return None
+
+
+def _gate_reads_as_publish(command):
+    """T422 R2-2: True when the gate would judge `command` as a merge, push or pull, or cannot tell."""
+    try:
+        scannable = strip_quoted_spans(strip_heredoc_bodies(command))
+        return bool(any(re.search(p, scannable) for p in BLOCKED_PATTERNS)
+                    or any(re.search(p, scannable) for p in AUTO_MODE_PATTERNS)
+                    or defines_git_alias(scannable) or gh_merge_hit(command)
+                    or hidden_git_verb(command))
+    except Exception:
+        return True
     except Exception:
         return None
 
@@ -2949,13 +2967,20 @@ def conflict_marker_blockers(command, cwd):
                     continue
                 # Review F4: only an opening or closing marker line, not a lone `=======` (a
                 # Markdown or RST heading) or `|||||||`. Read the blob itself: no filter, no textconv.
-                blob = _git(where, "cat-file", "-p", f"{ref}:{path}")
+                # Review R2-1: bytes, split on `\n` only, as git counts lines (text mode would turn a
+                # lone CR into a line break, and `splitlines` splits on a form feed or U+2028).
+                try:
+                    blob = subprocess.run(["git", "-C", where, "cat-file", "-p", f"{ref}:{path}"],
+                                          capture_output=True, timeout=GIT_WORKTREE_TIMEOUT_S,
+                                          env={**os.environ, **OFFLINE_ENV} if OFFLINE else None)
+                except Exception:
+                    blob = None
                 if blob is None or blob.returncode != 0:
                     hits.append(path)
                     continue
-                lines = blob.stdout.splitlines()
-                text = lines[int(rest) - 1] if 0 < int(rest) <= len(lines) else ""
-                if not text or text.startswith(("<" * 7, ">" * 7)):
+                lines = blob.stdout.split(b"\n")
+                text = lines[int(rest) - 1] if 0 < int(rest) <= len(lines) else b""
+                if not text or text.startswith((b"<" * 7, b">" * 7)):
                     hits.append(path)
             if hits:
                 blockers.append(f"{ref} has a {LEFTOVER_MARKER} in {', '.join(sorted(set(hits)))}: "
