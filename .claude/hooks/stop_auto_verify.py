@@ -69,6 +69,16 @@ whether every file the task's branch changed since it left `main` lies in the sh
 and the run record says `skip-pass`; the merge gate repeats the path check before it trusts that record.
 An empty or unreadable range, a rename, a symlink or one path outside the list leaves `blocked`.
 
+T423: a lone SKIP on a test-only branch (`verify_record.test_only_change`) is settled by the hook's own
+run of the changed tests (`run_tests`: argv lists, no shell, cwd = the checkout, the run's time limit):
+every exit 0 is `☑ pass` with `tests run by hook (<commands>)` and a `tests-pass` record with its `base`,
+which the gate re-checks like a `skip-pass`; any other exit is `☑ fail`; no start or the time limit is
+`blocked`. Before the call, an untracked `skills/verify*`, `.claude/skills/verify*` or
+`.claude/commands/verify*` is moved out of the checkout; after the run, every untracked file the run
+created is too, to `.claude/verify-runs/<log name>.created/` in the main checkout (never deleted; the
+log names each). `--retry <ID>` starts one more run only on the hook's own `blocked` result for the same
+code, locked by the exclusive log `<ID>-<blocked commit>.retry.log`: no row reset, commit or log delete.
+
 A row or line the user filled (a `☑` result that is not an `auto-run by hook` one) is never started
 over or overwritten, and neither is a `Not done:` slot the user wrote — that reason goes in the run
 log. The headless session's own Stop hooks see CLAUDE_AUTO_VERIFY_RUN=1 and do nothing, and `--start`
@@ -88,11 +98,13 @@ import json
 import os
 import re
 import shlex
+import shutil
 import signal
 import stat
 import subprocess
 import sys
 import tempfile
+import time
 from datetime import datetime, timezone
 
 RUNS_REL = os.path.join(".claude", "verify-runs")
@@ -105,16 +117,17 @@ from project_root import NO_PROJECT, exit_outside_kit_project, project_root, scr
 # $CLAUDE_PROJECT_DIR from `start()`, which sets it to the root it resolved (T234 D5): a `Bash` tool
 # call has none, and without it `--run` would resolve to the folder this file sits in.
 # call_claude() strips it for the headless `claude` alone.
-if sys.argv[1:2] != ["--start"]:
+COMMANDS = ("--start", "--retry")  # T423: `--retry` takes the same one task ID as `--start`
+if sys.argv[1:2] not in (["--start"], ["--retry"]):
     exit_outside_kit_project()
 # `--start` runs in a `Bash` tool call, where $CLAUDE_PROJECT_DIR is empty (T234 D5): it finds the
 # project from the cwd. The Stop hook gets the variable from the harness.
 # T206: `--start` takes exactly one task ID. A bare or extra-arg `--start` is a usage error: it exits 2
 # here, before any project lookup or `stop_hook()`, so it can never start a run for every due task.
-if sys.argv[1:2] == ["--start"] and len(sys.argv) != 3:
-    print("usage: stop_auto_verify.py --start <TASK_ID>", file=sys.stderr)
+if sys.argv[1:2] in (["--start"], ["--retry"]) and len(sys.argv) != 3:
+    print(f"usage: stop_auto_verify.py {sys.argv[1]} <TASK_ID>", file=sys.stderr)
     sys.exit(2)
-ROOT = script_project_root() if sys.argv[1:2] == ["--start"] else project_root()
+ROOT = script_project_root() if sys.argv[1:2] in (["--start"], ["--retry"]) else project_root()
 if ROOT is None:  # T234 D7: `--start` from a plugin, in no project: never read the plugin's board
     print(f"{sys.argv[2] if len(sys.argv) > 2 else '--start'}: {NO_PROJECT} — nothing started")
     sys.exit(1)
@@ -214,15 +227,17 @@ def eligible(task):
     return task.marker or every_task()
 
 
-def start(task, head, started_by=None, root=ROOT, script=None):
+def start(task, head, started_by=None, root=ROOT, script=None, log_name=None):
     """Start the detached run; return its log path (relative to `root`) and whether this call started
     it. `root` is the main checkout and `script` the hook file that does the run, this one by default
     (T410: `own_start`). The log is created exclusively first: it is the one lock the Stop hook and
     `--start` share, so one task and commit never run twice.
 
     T372: `started_by` (`--start` only) is the session that asked; the run writes it and the start
-    time into its record as the start stamp. The Stop hook passes none, so its runs carry no stamp."""
-    log_rel = os.path.join(RUNS_REL, f"{vr.safe_name(task.task_id, '_untagged')}-{head[:12]}.log")
+    time into its record as the start stamp. The Stop hook passes none, so its runs carry no stamp.
+
+    T423: `log_name` is `--retry`'s own lock, `<ID>-<blocked commit>.retry.log`."""
+    log_rel = os.path.join(RUNS_REL, log_name or f"{vr.safe_name(task.task_id, '_untagged')}-{head[:12]}.log")
     log_path = os.path.join(root, log_rel)
     os.makedirs(os.path.dirname(log_path), exist_ok=True)
     try:
@@ -336,10 +351,52 @@ def starting_session():
     return value if am.SESSION_ID.fullmatch(value) else None
 
 
-def start_one(task_id):
+NOT_BLOCKED = "its result is not the hook's own `blocked` result for this code"
+RETRIED = "its one retry for this code already started"
+RETRY_LOG = r"([0-9a-f]{12})\.retry\.log"
+
+
+def retry_due(task, head, runs_dir):
+    """T423: (the blocked commit, '') when `--retry` may start: the task's result is the hook's own
+    `blocked` row or `verify:` line (`auto-run by hook`, `☐ blocked`, no `☑`) for the same code as
+    `head`, and no `.retry.log` in `runs_dir` names a commit of the same code. Else (None, reason).
+    A `fail`, a `pass`, a result the user filled and the unwritten row are never retried."""
+    if task.minimal:
+        hit, result, notes = vr.record_verify_line(task.body)
+        if hit is None:
+            return None, NOT_BLOCKED
+    else:
+        row, _ = evidence_row(task.text or "")
+        if row is None:
+            return None, "no `verify` row under `## Evidence`"
+        result, notes = row.group("result"), row.group("notes")
+    verified = vr.ROW_COMMIT.search(notes)
+    if (vr.AUTO_ROW_TAG not in notes or "☑" in result or "blocked" not in result or not verified
+            or not vr.same_code(task.checkout, task.task_id, verified.group(1), head, report_rel(task))):
+        return None, NOT_BLOCKED
+    own = re.compile(re.escape(f"{vr.safe_name(task.task_id, '_untagged')}-") + RETRY_LOG)
+    for name in sorted(os.listdir(runs_dir)) if os.path.isdir(runs_dir) else ():
+        found = own.fullmatch(name)
+        if not found:
+            continue
+        try:
+            earlier = vr._git(task.checkout, "rev-parse", "--verify", "-q",
+                              f"{found.group(1)}^{{commit}}").strip()
+        except Exception:
+            return None, RETRIED  # a retry log git cannot place: fail closed
+        if vr.same_code(task.checkout, task.task_id, earlier, head, report_rel(task)):
+            return None, RETRIED
+    return verified.group(1), ""
+
+
+def start_one(task_id, retry=False):
     """T203 D2: `--start <ID>` — the Supervisor's entry. The same checks and the same detached
     `start()` as the Stop hook, for one task; prints one line (the log path, or why nothing
-    started) and returns at once. 0 when this call started a run, 1 otherwise."""
+    started) and returns at once. 0 when this call started a run, 1 otherwise.
+
+    T423: `--retry <ID>` (`retry`) makes the same checks, but in place of `due` it starts only on
+    the hook's own `blocked` result for this code (`retry_due`), and its lock is the exclusive log
+    `<ID>-<blocked commit>.retry.log`: one retry per code, with no row reset, commit or log delete."""
     if os.environ.get(CHILD_ENV):
         print(f"{task_id}: inside an auto verify run ({CHILD_ENV}=1) — nothing started")
         return 1
@@ -381,19 +438,25 @@ def start_one(task_id):
         if not head:
             print(f"{task_id}: no head commit in {task.checkout} — nothing started")
             return 1
-        reason = due(task, head)
+        if retry:
+            blocked, reason = retry_due(task, head, os.path.join(main, RUNS_REL))
+            log_name = f"{vr.safe_name(task_id, '_untagged')}-{(blocked or '')[:12]}.retry.log"
+        else:
+            reason, log_name = due(task, head), None
         if reason:
             print(f"{task_id}: {reason} — nothing started")
             return 1
-        log_rel, started = start(task, head, starting_session(), main, script)
+        log_rel, started = start(task, head, starting_session(), main, script, log_name)
         log_rel = os.path.join(main, log_rel) if linked else log_rel  # a path to follow from here
     except Exception as exc:  # fail open: one line, never a traceback
         print(f"{task_id}: nothing started ({type(exc).__name__}: {exc})")
         return 1
     if not started:
-        print(f"{task_id}: a run for commit {head[:12]} already started — log {log_rel}")
+        print(f"{task_id}: {RETRIED if retry else f'a run for commit {head[:12]} already started'} — "
+              f"nothing started; log {log_rel}")
         return 1
-    print(f"{task_id}: auto verify started for commit {head[:12]} — log {log_rel}")
+    print(f"{task_id}: auto verify {'retry (once for this code) ' if retry else ''}started for commit "
+          f"{head[:12]} — log {log_rel}")
     return 0
 
 
@@ -481,6 +544,114 @@ def call_claude(checkout, head=None):
         return None, f"timed out after {timeout_s()}s"
     print(out or "", err or "", sep="\n", flush=True)
     return out, ""
+
+
+def run_tests(checkout, commands):
+    """T423: run the changed tests of a test-only branch (`vr.test_run_commands`) after a SKIP answer.
+    Each command is an argv list (no shell; `python3` is this interpreter), cwd = the checkout, all
+    inside one `timeout_s()` limit, output to the run log. Returns (verdict, reason): `tests-pass`
+    when every exit code is 0, `fail` on any other exit code, `blocked` when a command cannot start
+    or the time runs out."""
+    env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_PROJECT_DIR", BOARD_ENV)}
+    deadline = time.monotonic() + timeout_s()
+    failed = []
+    for command in commands:
+        argv = shlex.split(command)
+        if argv[:1] == ["python3"]:
+            argv[0] = sys.executable
+        print(f"$ {command}", flush=True)
+        try:
+            proc = subprocess.Popen(argv, cwd=checkout, env=env, stdin=subprocess.DEVNULL,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                    start_new_session=True)
+        except OSError as exc:
+            return "blocked", f"the test command could not start ({type(exc).__name__})"
+        try:
+            out, _ = proc.communicate(timeout=max(1.0, deadline - time.monotonic()))
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except Exception:
+                proc.kill()
+            out, _ = proc.communicate()
+            print(out or "", flush=True)
+            return "blocked", f"the tests timed out after {timeout_s()}s"
+        print(out or "", f"exit {proc.returncode}", sep="\n", flush=True)
+        if proc.returncode != 0:
+            failed.append(command)
+    if failed:
+        return "fail", "the tests run by hook did not all exit 0: " + "; ".join(failed)
+    return vr.TESTS_PASS, ""
+
+
+STRAY = ("skills/verify", ".claude/skills/verify", ".claude/commands/verify")  # would shadow `/verify`
+
+
+def untracked(checkout):
+    """T423: (the checkout's top folder, the set of its untracked paths, ignored files excluded), or
+    (None, None) on any git doubt. Read-only: `--no-optional-locks` keeps git from writing the index."""
+    try:
+        top = vr._git(checkout, "rev-parse", "--show-toplevel").strip()
+        out = vr._git(checkout, "--no-optional-locks", "status", "--porcelain=v1", "-z",
+                      "--untracked-files=all")
+    except Exception:
+        return None, None
+    found, tokens = set(), iter(out.split("\0"))
+    for entry in tokens:
+        if entry[:1] in ("R", "C"):
+            next(tokens, None)  # a staged rename or copy carries its old path as the next token
+        elif entry.startswith("?? "):
+            found.add(entry[3:])
+    return os.path.realpath(top), found
+
+
+def move_out(top, paths, dest_root):
+    """T423: move each untracked `paths` entry (relative to `top`) to the same path under `dest_root`;
+    never delete one. A path that leaves `top`, or whose folder is a link, stays where it is; a taken
+    destination gets a `.1`, `.2` … suffix. Folders the move emptied are removed (empty ones only).
+    One log line per path."""
+    for rel in sorted(paths):
+        source = os.path.join(top, rel)
+        folder = os.path.realpath(os.path.dirname(source))
+        if (os.path.isabs(rel) or ".." in rel.split("/") or not os.path.lexists(source)
+                or (folder != top and not folder.startswith(top + os.sep))
+                or folder != os.path.normpath(os.path.dirname(source))):
+            print(f"not moved (outside the checkout, or gone): {rel}", flush=True)
+            continue
+        target, n = os.path.join(dest_root, rel), 0
+        while os.path.lexists(target):
+            n += 1
+            target = os.path.join(dest_root, f"{rel}.{n}")
+        try:
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            try:
+                os.replace(source, target)
+            except OSError:
+                shutil.move(source, target)
+        except Exception as exc:
+            print(f"not moved ({type(exc).__name__}): {rel}", flush=True)
+            continue
+        print(f"moved out: {rel} -> {target}", flush=True)
+        parent = os.path.dirname(source)
+        while parent != top and parent.startswith(top + os.sep):
+            try:
+                os.rmdir(parent)  # only an empty folder; anything else raises and stops the walk
+            except OSError:
+                break
+            parent = os.path.dirname(parent)
+
+
+def one_base(checkout, head):
+    """The one merge-base of the default branch and `head` (the `tests-pass` record's `base`), or None."""
+    try:
+        bases = vr._git(checkout, "merge-base", "--all", vr._base(), head).split()
+    except Exception:
+        return None
+    return bases[0] if len(bases) == 1 and vr.SHA_PATTERN.match(bases[0]) else None
+
+
+def stray(path):
+    return any(path == s or path.startswith(s) for s in STRAY)
 
 
 def settle_skip(checkout, head):
@@ -593,6 +764,15 @@ def run():
     marked = len(sys.argv) < 9 or sys.argv[8] == "marked"
     # T372: a `--start` run carries its start stamp as argv 9 and 10 (session, ISO time).
     started_by, started_at = sys.argv[9:11] if len(sys.argv) == 11 else (None, None)
+    # T423: a stray `/verify` skill is moved out before the call; what the run creates, after it
+    dest = os.path.join(ROOT, RUNS_REL, os.path.basename(log_rel)[:-len(".log")] + ".created")
+    top, before = untracked(checkout)
+    if top is None:
+        print("untracked files not read (git) — nothing will be moved", flush=True)
+    else:
+        strays = {path for path in before if stray(path)}
+        move_out(top, strays, dest)
+        before -= strays
     out, reason = call_claude(checkout, head)
     if reason:
         verdict, session = "blocked", "none"
@@ -600,7 +780,20 @@ def run():
         verdict, session, reason = parse(out)
     base, paths = None, ()
     if verdict == "skip":  # T289: the only verdict git can turn into a pass
-        verdict, reason, base, paths = settle_skip(checkout, head)
+        tests = vr.test_only_change(checkout, head)
+        found = vr.docs_only_change(checkout, head) if not tests else None
+        if tests:  # T423: the hook runs the changed tests itself; their exit codes decide
+            paths = vr.test_run_commands(tests, lambda path: os.path.isfile(os.path.join(checkout, path)))
+            verdict, reason = run_tests(checkout, paths)
+            if verdict == vr.TESTS_PASS:
+                base = one_base(checkout, head)
+                if base is None:
+                    verdict, reason = "blocked", "the tests passed, but git gives no single merge-base"
+        else:
+            verdict, reason, base, paths = settle_skip(checkout, head)
+    if top is not None:
+        now = untracked(checkout)[1]
+        move_out(top, (now or set()) - before, dest)
     print(f"verdict: {verdict}" + (f" ({reason})" if reason else ""), flush=True)
     try:
         vr.write_record(ROOT, task_id, head, verdict, session, log_rel, base=base,
@@ -613,11 +806,11 @@ def run():
     else:
         write_row(report_path, task_id,
                   vr.row_cells(head, verdict, session, log_rel, reason, paths))
-    skipped = ", skip (no runtime surface)" if verdict == vr.SKIP_PASS else ""
+    skipped = {vr.SKIP_PASS: ", skip (no runtime surface)", vr.TESTS_PASS: ", tests run by hook"}.get(verdict, "")
     write_slot(report_path, task_id, minimal,
                f"auto verify: {vr.RESULT_CELL[verdict]}{skipped} (session {session}, commit {head}, "
                f"log {log_rel})")
-    if verdict not in ("pass", vr.SKIP_PASS):
+    if verdict not in ("pass", vr.SKIP_PASS, vr.TESTS_PASS):
         return  # T189 D1: only a pass closes the task out; the row stays where it is
     if not marked:  # T203 D6: the Done move stays T189's scope — auto-mode tasks only
         print("close-out skipped: not an auto-mode task (no `Mode: auto` line) — nothing moved; "
@@ -633,8 +826,8 @@ def run():
 def main():
     if len(sys.argv) in (8, 9, 11) and sys.argv[1] == "--run":
         run()
-    elif len(sys.argv) == 3 and sys.argv[1] == "--start":
-        sys.exit(start_one(sys.argv[2]))
+    elif len(sys.argv) == 3 and sys.argv[1] in COMMANDS:
+        sys.exit(start_one(sys.argv[2], retry=sys.argv[1] == "--retry"))
     elif not os.environ.get(CHILD_ENV):
         stop_hook()
     sys.exit(0)

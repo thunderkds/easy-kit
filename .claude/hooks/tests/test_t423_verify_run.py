@@ -274,6 +274,17 @@ def _blocked(tmp_path):
     return project, checkout, env, calls, cells
 
 
+def _retry_finished(project, checkout):
+    log = project / ".claude" / "verify-runs" / f"{tav.TASK}-{_head(checkout)[:12]}.retry.log"
+    deadline = time.monotonic() + tav.WAIT_S
+    while time.monotonic() < deadline:
+        if log.exists() and "verdict:" in log.read_text() and tav._wait_row(checkout):
+            tav._settle(0.5)  # the row and the slot are written after the verdict line
+            return log.read_text()
+        time.sleep(0.1)
+    raise AssertionError(f"the retry never finished: {log}")
+
+
 def test_ac4_retry_starts_one_new_run_on_the_hooks_blocked_row(tmp_path):
     project, checkout, env, calls, cells = _blocked(tmp_path)
     _answer(tmp_path, PASS)
@@ -307,8 +318,7 @@ def test_ac4_retry_still_works_after_the_blocked_row_is_committed(tmp_path):
 def test_ac4_retry_after_the_retry_was_committed_starts_nothing(tmp_path):
     project, checkout, env, calls, cells = _blocked(tmp_path)
     assert _hook(project, env, "--retry", tav.TASK).returncode == 0
-    tav._settle(2.0)
-    tav._run_finished(project, tav.TASK, checkout)
+    _retry_finished(project, checkout)
     tav._git(checkout, "add", "-A")
     tav._git(checkout, "commit", "-qm", "the second blocked row")
     again = _hook(project, env, "--retry", tav.TASK)
