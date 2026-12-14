@@ -261,3 +261,140 @@ def test_ac6_markers_already_on_main_are_not_the_branchs(gate, tmp_path):
     git(fx.main, "commit", "-qm", "main: an old file with markers")
     auto_verified(fx)
     assert merge_a(fx, tmp_path, worked=(A,)) is None
+
+
+# ── AC 8 — differential run: the gate at `ad29b8cb` against this one ───────────────────────────
+# The old gate is loaded from git as its own module (its `lib/` is the same: T422 changes only the
+# gate file). Both judge every event of a matrix (board × session × command) on the same scratch
+# repo. An event the old gate refused and this one allows must be one of T422's named shapes, and
+# the old refusal must not be one of the reasons the hard rule keeps for the merged ticket.
+import io  # noqa: E402
+import json  # noqa: E402
+import re  # noqa: E402
+import subprocess  # noqa: E402
+import types  # noqa: E402
+
+from test_admin_tag import auto_verified as _verified  # noqa: E402,F811
+
+BASE = "ad29b8cb"
+HOOK_REL = ".claude/hooks/pre_bash_block_unsafe_merge.py"
+# The reasons that must never turn into an allow for the merged ticket (T900).
+KEPT = [f"{A} has no passed auto verify", f"verify row for {A} is not committed",
+        f"{A} (extended track) has no fresh reviewer record", f"no test run in memory/event-trace/{A}",
+        "Parked-ticket gate", "Failed-score gate"]
+KEPT_RE = [re.compile(rf"Tasks still In Progress:[^\n]*\b{A}\b"),
+           re.compile(rf"missing Stage 5 verify evidence:[^\n]*\b{A}\b"),
+           re.compile(rf"Evidence row marked fail:[^\n]*\b{A}\b")]
+
+
+def _old_gate():
+    repo = os.path.dirname(os.path.dirname(merge_gate.HOOKS_DIR))
+    done = subprocess.run(["git", "-C", repo, "show", f"{BASE}:{HOOK_REL}"], capture_output=True,
+                          text=True, timeout=30)
+    if done.returncode != 0:
+        pytest.skip(f"{BASE} is not in this clone")
+    module = types.ModuleType("merge_gate_t422_old")
+    module.__file__ = merge_gate.__file__
+    exec(compile(done.stdout.replace("\nmain()", "\n"), merge_gate.__file__, "exec"), module.__dict__)
+    return module
+
+
+@pytest.fixture(scope="module")
+def old_gate():
+    return _old_gate()
+
+
+def drive(module, command, cwd, transcript_path):
+    event = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": cwd,
+             "transcript_path": transcript_path}
+    saved = (sys.stdin, sys.stdout, sys.stderr)
+    sys.stdin, sys.stdout, sys.stderr = io.StringIO(json.dumps(event)), io.StringIO(), io.StringIO()
+    try:
+        try:
+            module.main()
+        except SystemExit:
+            pass
+        out = sys.stdout.getvalue()
+    finally:
+        sys.stdin, sys.stdout, sys.stderr = saved
+    return json.loads(out)["reason"] if out.strip() else None
+
+
+BOARDS = {"a-ready": dict(ready=(A,)), "a-ready+b-progress": dict(in_progress=(B,), ready=(A,)),
+          "a+b-ready": dict(ready=(A, B)), "a-progress": dict(in_progress=(A,)),
+          "a+b-progress": dict(in_progress=(A, B))}
+STATES = ["verified", "unreviewed", "no-pass", "late-code", "markers", "cut-from-b"]
+SESSIONS = {"untagged": (f"go on with {A}", (A, B)), "untagged-a": (f"go on with {A}", (A,)),
+            "named": (f"[admin] merge {A}", (A, B)), "named-a": (f"merge {A} [admin]", (A,)),
+            "tag-only": ("run the board [admin]", (A, B)), "idle": ("run the board [admin]", ())}
+# (command, where): "main" = the main checkout, "a" = T900's worktree, "b" = T901's worktree.
+COMMANDS = [(MERGE + " " + A_BRANCH, "main"), (MERGE + " --no-ff " + A_BRANCH, "main"),
+            (MERGE + " " + B_BRANCH, "main"), (MERGE + " " + A_BRANCH + " " + B_BRANCH, "main"),
+            (MERGE + " main", "a"), (MERGE + " --no-edit main", "a"), (MERGE + " main", "b"),
+            (MERGE + " " + B_BRANCH, "a"), (MERGE + " upgrading", "a"), (PULL, "a"),
+            (PULL + " . main", "a"), (MERGE + " -s ours main", "a"), (MERGE + " main && " + PUSH, "a"),
+            (PUSH + " origin " + A_BRANCH, "a"), (MERGE + " main", "main")]
+
+
+def _build(gate, tmp_path, monkeypatch, old, board_key, state):
+    fx = gate(board(**BOARDS[board_key]))
+    for name in ("KANBAN", "TASKS_DIR", "TRACE_DIR"):
+        monkeypatch.setattr(old, name, getattr(merge_gate, name))
+    monkeypatch.setattr(old, "worktree_tasks_dirs", merge_gate.worktree_tasks_dirs)
+    b_path = other_ticket(fx)
+    git(fx.main, "branch", "upgrading")
+    if state == "cut-from-b":
+        git(fx.wt, "merge", "-q", "--no-edit", B_BRANCH)
+    if state == "markers":
+        with_markers(fx)
+    if state != "no-pass":
+        _verified(fx, reviewed=state != "unreviewed")
+    if state == "late-code":
+        write(os.path.join(fx.wt, "late.py"), "x = 1\n")
+        git(fx.wt, "add", "-A")
+        git(fx.wt, "commit", "-qm", "T900: late code")
+    return fx, b_path
+
+
+def _update_shape(command, where, session_key):
+    """T422's update merge: the default branch into the worktree of a ticket this session worked on
+    (or, under `[admin]`, that its request names)."""
+    text, worked = SESSIONS[session_key]
+    owner = {"a": A, "b": B}.get(where)
+    return (command in (MERGE + " main", MERGE + " --no-edit main") and owner is not None
+            and (owner in worked or ("[admin]" in text and owner in text)))
+
+
+def _bound_shape(command, where, session_key, board_key):
+    """T422's bound merge: A's branch alone into main, bound under `[admin]` (by name, or by T900's
+    guide, which `auto_verified` commits after the request), with T901's row on the board."""
+    return (where == "main" and command.split()[-1] == A_BRANCH and len(command.split()) <= 4
+            and "[admin]" in SESSIONS[session_key][0] and "b" in board_key)
+
+
+@pytest.mark.parametrize("board_key", list(BOARDS))
+@pytest.mark.parametrize("state", STATES)
+def test_ac8_no_refusal_for_the_merged_ticket_turns_into_an_allow(gate, tmp_path, monkeypatch,
+                                                                   old_gate, board_key, state):
+    fx, b_path = _build(gate, tmp_path, monkeypatch, old_gate, board_key, state)
+    dirs = {"main": fx.main, "a": fx.wt, "b": b_path}
+    newly_allowed, newly_refused = [], []
+    for session_key, (text, worked) in SESSIONS.items():
+        path = session(tmp_path / session_key, fx, text, worked=worked, b_path=b_path)
+        for command, where in COMMANDS:
+            old = drive(old_gate, command, dirs[where], path)
+            new = drive(merge_gate, command, dirs[where], path)
+            if old is not None and new is None:
+                newly_allowed.append((session_key, command, where))
+                case = (session_key, command, where, old)
+                if _update_shape(command, where, session_key):
+                    # Nothing of the ticket is integrated; the lane checks for shipped work stay.
+                    assert "Parked-ticket gate" not in old and "Failed-score gate" not in old, case
+                    continue
+                assert _bound_shape(command, where, session_key, board_key), case
+                assert not any(k in old for k in KEPT), case
+                assert not any(r.search(old) for r in KEPT_RE), case
+            elif old is None and new is not None:
+                newly_refused.append((session_key, command, where, new))
+    for session_key, command, where, new in newly_refused:  # only the marker refusal is new
+        assert state == "markers" and MARKERS in new, (session_key, command, where, new)

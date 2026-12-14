@@ -2911,6 +2911,9 @@ def conflict_marker_blockers(command, cwd):
         for where, ref in _merged_refs(command, cwd):
             if where is None or _ref_task_id(ref, id_regex) is None:
                 continue
+            tip = _git(where, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+            if tip is not None and tip.returncode == 1:
+                continue  # no such commit: git cannot merge it either; other checks name the ref
             try:
                 done = subprocess.run(
                     ["git", "-C", where, "diff", "--check", "--no-ext-diff", "--no-textconv",
@@ -3116,14 +3119,16 @@ def admin_refusal(command, cwd, transcript_path, admin, tag=None):
                           or _closed_out_since(task_id, branch, where, started))
                      and counted is not None and len(counted) + 1 <= cap
                      and _pass_recorded_since(task_id, branch, where, started))
-        if bound and tag != "ticket":
-            # T348, T422: every `[admin]` binding (the loop, a named task, a new guide, a short yes)
-            # judges the merge or push on its own task: another ticket's row blocks only when the
-            # command may bring in its commits. The `main` push publishes the merged branch on top
-            # of the remote's real `main`, so that work is judged against that commit, not HEAD.
-            where = sorted(targets)[0][2]
-            loop_bound = (task_id, [(w, b) for _, b, w in sorted(targets)],
-                          _remote_main(where) if main_push else "HEAD")
+            if bound and tag == "admin":
+                # The `main` push publishes the merged branch on top of the remote's real `main`, so
+                # another task's work is judged against that commit, not the local HEAD.
+                loop_bound = (task_id, [(w, b) for _, b, w in sorted(targets)], frozenset(others),
+                              _remote_main(where) if main_push else "HEAD")
+        if bound and tag != "ticket" and actions[0][0][0] == "merge":
+            # T422: a merge under any `[admin]` binding (the loop, a named task, a new guide, a short
+            # yes) is judged on its own task: every other ticket's row blocks only when the merge may
+            # bring in its commits (`others` None). Pushes keep the rule above.
+            loop_bound = (task_id, [(w, b) for _, b, w in sorted(targets)], None, "HEAD")
         if not bound:
             held = ("its only task In Progress or Ready for Review" if tag == "ticket" else
                     f"one of at most {LOOP_CAP['admin']} tasks it holds In Progress or Ready for "
@@ -4311,19 +4316,24 @@ def _gate():
         in_progress = [tid for tid in in_progress if tid.upper() == scoped]
         ready_review = [tid for tid in ready_review if tid.upper() == scoped]
 
-    # T348, T422: when an `[admin]` binding allowed this merge or push for one task, another
-    # ticket's row does not block it, unless the command may bring in that ticket's commits
-    # (`branch_carries_task_work`, true on any doubt: no known branch, a missing ref, a git error).
+    # T348: the `[admin]` loop runs up to 3 tickets at once. When its binding allowed this merge or
+    # push, the other tasks this session holds do not block it, unless the command brings in their
+    # commits (`branch_carries_task_work`, true on any doubt: no known branch, a missing ref, a git
+    # error). T422: for a merge under any `[admin]` binding, every other ticket's row is judged so.
     # The bound task's own row keeps every check.
     if LOOP_BOUND is not None:
-        bound_task, loop_refs, loop_head = LOOP_BOUND
+        bound_task, loop_refs, loop_others, loop_head = LOOP_BOUND
         loop_rows = dict(tasks_in_section("In Progress", id_pattern, with_lines=True))
         loop_rows.update(tasks_in_section("Ready for Review", id_pattern, with_lines=True))
 
         def carried(tid):
-            return (tid.upper() == bound_task or branch_carries_task_work(
-                command, event.get("cwd"), tid, loop_rows.get(tid, ""), refs=loop_refs,
-                head=loop_head))
+            # `loop_others` None (T422, a merge): every other ticket; else only the ones this
+            # session holds (T348); the bound task's own row always stays.
+            if tid.upper() == bound_task or (loop_others is not None
+                                             and tid.upper() not in loop_others):
+                return True
+            return branch_carries_task_work(command, event.get("cwd"), tid, loop_rows.get(tid, ""),
+                                            refs=loop_refs, head=loop_head)
         in_progress = [tid for tid in in_progress if carried(tid)]
         ready_review = [tid for tid in ready_review if carried(tid)]
 

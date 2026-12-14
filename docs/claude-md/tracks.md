@@ -1298,12 +1298,15 @@ No hook writes or reads this file. Each ticket keeps its own final report.
   For the loop's task, "the tag request" is the request that turned the tag on. A later request with
   the same tag (for example a reply that only mentions `[admin]`) does not move it; `[stop]`, another
   tag or a resume do (T372). The other three bindings read the latest tag request.
-  When any of the four bindings allows the merge, the task branch push or the `main` push of one
-  task, another ticket's row (In Progress, or Ready for Review with no pass or a fail row) does not
-  block it, unless the command may bring in that ticket's commits (for the `main` push: past the
-  remote's real `main`); on any doubt (no known branch, a missing ref, a git error) it blocks (T348,
-  T422). The bound task's own row keeps every check: In Progress, its pass, rule A, its reviewer
-  record and its test run. Without a tag, T250's rule stays: a ticket this session worked on blocks.
+  When the loop binds the merge, the task branch push or the `main` push, the other tasks this
+  session holds do not block it, unless the command brings in their commits (for the `main` push:
+  past the remote's real `main`); on any doubt they block (T348). For a merge, under any of the four
+  bindings, this holds for every other ticket's row, not only the ones this session holds: an In
+  Progress row, or a Ready for Review row with no pass or a fail row, blocks only when the merge may
+  bring in that ticket's commits; on any doubt (no known branch, a missing ref, a git error) it
+  blocks (T422). The bound task's own row keeps every check: In Progress, its pass, rule A, its
+  reviewer record and its test run. Pushes keep the T348 rule. Without a tag, T250's rule stays: a
+  ticket this session worked on blocks.
 - `[ticket]`: only a plain push of the task branch to `origin`, to the same name, after a passed auto
   verify, for the loop's task only; under `[ticket]` the session holds no other task In Progress or
   Ready for Review. The gate blocks a merge, a `main` push, a pull, a force push, a
