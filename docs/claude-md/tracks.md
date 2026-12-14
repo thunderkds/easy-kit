@@ -1222,7 +1222,7 @@ branch (another ticket's branch, `upgrading`), more than one branch, a strategy 
 work on: judged as before. Only a call that may write counts as work on the ticket here (an edit, or
 a Bash command in its worktree that is not on the read-only list); a call the gate would judge as a
 merge, push or pull (in any form it reads), a spawn and a test run do not, so a refused update merge
-does not allow its own retry. The default branch's name must name only that branch: a
+does not allow the same command a second time. The default branch's name must name only that branch: a
 tag or another ref with the same name, or a symbolic `refs/heads/<name>`, refuses. The merge commit is new code on the ticket's branch, so its later merge is
 refused until a fresh reviewer and a fresh auto verify pass cover the new tip. If the update stops on
 a conflict, resolve it and conclude with `git commit`. A merge refuses a task branch whose own lines
