@@ -28,7 +28,7 @@
 From the owner's T415 items (2026-12-12), slice 1:
 - **Item 3:** "The gate judges only the ticket being merged: an old ticket's fail row must not block an unrelated merge."
 - **Item 5:** "The gate lets a ticket merge `main` into its own branch." Scope (owner, 2026-12-14): the default branch only (`EASY_KIT_DEFAULT_BRANCH`, default `main`); merging `upgrading` into a ticket branch still needs the owner.
-- **Item 2:** the gate finds the verify record of a ticket that ran in its worktree (done by T410; T422 adds one named test pair).
+- **Item 2:** the gate finds the verify record of a ticket that ran in its worktree (done by T410; T422 names its tests, AC 7).
 - **E3:** "T413 is not the task of the `[admin]` request" until the owner typed "merge T413 [admin]". Probable cause: the loop binding reads the row only from the main checkout's board, while since T410 the close-out moves it on the ticket's worktree board.
 
 **Hard rule (owner):** "No check may be removed or weakened: a hook may stop asking a person (item 4), but it must still refuse when review, verify or tests have not passed."
@@ -54,13 +54,13 @@ From the owner's T415 items (2026-12-12), slice 1:
 
 | # | Criterion (testable) | Traces to |
 |---|----------------------|-----------|
-| 1 | A `git merge` under any `[admin]` binding of task A (named, guide, short yes, loop): another ticket B's In Progress or Ready for Review row (with no pass or a fail row) does not refuse it, unless the merge may carry B's commits (`branch_carries_task_work` True, which is True on any doubt). Pushes keep the T348 rule (decided at Stage 3: for a task-branch push the carry check reads the pushed branch as HEAD, and the T348/T380 pins keep a ticket the session did not hold blocking the `main` push) | item 3, E2 |
+| 1 | A `git merge` under any `[admin]` binding of task A (named, guide, short yes, loop): another ticket B's In Progress or Ready for Review row (with no pass or a fail row) does not refuse it, unless the merge may carry B's commits (`branch_carries_task_work` True, which is True on any doubt). Pushes keep the T348 rule (decided at Stage 3: the T348/T380 pins keep a ticket the session did not hold blocking the `main` push); the loop judges a task-branch push against the local default branch, not HEAD (from its own worktree HEAD is the pushed branch; review round 1, F3) | item 3, E2 |
 | 2 | A's own checks all stay: A In Progress, A's verify `fail`/missing/uncommitted, rule A, no reviewer record on the merged code, no test run: each still refuses | hard rule |
 | 3 | E3, not built (decided at Stage 3, see Approach 2): with the row In Progress on the main board, the task's own In Progress check refuses its merge whatever the binding reads; with the row in Ready for Review or Done on the main board, the loop already binds (`test_t317_fix_round.py` `test_r4_control_*`, `test_t354_*`). No test added | E3 |
 | 4 | `git merge [--no-edit\|--no-ff\|--ff-only] <default branch>` run in the session's own ticket's worktree (or the main checkout with that branch checked out) is allowed with no prompt, tagged or untagged, when the session worked on that ticket or the `[admin]` request names it | item 5, E1 |
 | 5 | Still refused: the same command in another ticket's worktree the session never worked on; `git merge <other task branch>`; `git merge main <other>` (octopus); `git merge upgrading`; `git pull`; a chained command; and, after an update merge, the merge of the ticket until a fresh reviewer record and auto verify pass cover the new tip | item 5, hard rule |
 | 6 | A `git merge` that brings in a task branch whose own lines (`git diff --check HEAD...<branch>`) hold a leftover conflict marker is refused; a git error in that check refuses too | item 5 ("with conflicts left in") |
-| 7 | AC 2 of T415: from the main checkout the gate finds the verify record of a ticket that ran in its own worktree, and refuses when the record is gone (test pair) | item 2 |
+| 7 | AC 2 of T415: from the main checkout the gate finds the verify record of a ticket that ran in its own worktree, and refuses when the record is gone: covered by T410's tests, named here (`test_t410_own_worktree_evidence.py` `test_ac4_the_gate_finds_the_record_whoever_started_the_run`, `test_ac8_a_fail_or_blocked_run_counts_for_nothing`, `test_ac8_a_record_for_another_task_commit_or_session_is_refused`); T422 adds no copy (review F8) | item 2 |
 | 8 | Differential run: the old gate (`ad29b8cb`) and the new gate over the existing gate suites' command events: every "old block, new allow" event is one of the named new shapes, and none had an old reason of no pass, uncommitted row, rule A, no reviewer record, no test run, failed row of the merged task, parked, failed score | hard rule |
 | 9 | Full suite passes (known board-reading failure `test_find_kanban_section_on_real_current_board` excepted) | regression |
 
@@ -105,7 +105,7 @@ N/A: no UI component (hook, tests and docs only).
 
 From the analysis (options 3-A, E3 with 3-A, 5-A, the conflict-marker refusal, 2-A):
 
-1. **Bound task for every `[admin]` merge (3-A).** `admin_refusal` sets the bound scope for a merge under the named, guide, short-yes and loop bindings, with "others" = every other ticket. `_gate` drops another ticket's row from the In Progress and Ready for Review checks only when `branch_carries_task_work` is False for it. Pushes keep the T348 rule (loop only, held tickets only). The cap of 3 stays on the loop binding. Untagged sessions keep T250 (3-B is cut).
+1. **Bound task for every `[admin]` merge (3-A).** `admin_refusal` sets the bound scope for a merge under the named, guide, short-yes and loop bindings, with "others" = every other ticket. `_gate` drops another ticket's row from the In Progress and Ready for Review checks only when `branch_carries_task_work` is False for it. Pushes keep the T348 rule (loop only, held tickets only), with a task-branch push judged against the local default branch (review F3). The cap of 3 stays on the loop binding. Untagged sessions keep T250 (3-B is cut).
 2. **E3: not built.** The two-board read was planned for the loop binding. It cannot change a result: when the main board shows the row In Progress, the pipeline gate refuses the task's own merge ("Tasks still In Progress: <ID>") whatever the binding reads; when it shows Ready for Review, or Done with the close-out note, the loop binds already. Reading a worktree board to drop the task's own In Progress row would weaken a check (hard rule). The other cause of E3 (a verify run started in an earlier session; T317 R1 needs this session's own `--start`) is the owner's rule and stays.
 3. **Update merge (5-A).** One new allowed shape, read before the "names no single task" refusal and the untagged In Progress check; all conditions in AC 4 must hold, else the command is judged as today. Under a tag, `_admin_repo_refusal`, the one-git-command rule and the `-c` rule still apply. Nothing reaches the default branch; the new merge commit makes the old pass and reviewer record not cover the tip, so the later merge of the ticket is refused until both are renewed.
 4. **Conflict-marker refusal.** For each task branch a `git merge` brings in, refuse on `git diff --check HEAD...<branch>` lines that say "leftover conflict marker" (C locale); a git error refuses. Merges only: a `[admin]` push of the default branch needs the session's own merge, which this check already judged. Only adds a refusal.
@@ -122,7 +122,7 @@ From the analysis (options 3-A, E3 with 3-A, 5-A, the conflict-marker refusal, 2
 
 1. B's branch is unknown, or a ref is missing: `branch_carries_task_work` returns True, so B still blocks.
 2. The update merge stops on a conflict: the resolution is a `git commit`; the conflict-marker refusal catches markers left in.
-3. The default branch is not checked out anywhere, or `EASY_KIT_DEFAULT_BRANCH` names a missing branch: no update-merge shape; judged as today.
+3. `EASY_KIT_DEFAULT_BRANCH` names a missing branch, or a tag or `refs/<name>` shadows its name: no update-merge shape; judged as before (review F2, F7).
 4. The session's worktree has the default branch checked out: not a ticket branch; judged as today.
 
 ---

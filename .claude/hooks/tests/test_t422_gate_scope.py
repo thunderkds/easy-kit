@@ -403,16 +403,61 @@ def test_ac8_no_refusal_for_the_merged_ticket_turns_into_an_allow(gate, tmp_path
 # ── the T422 Debate: a loop task-branch push keeps every lane check ─────────────────────────────
 def test_debate_a_loop_task_branch_push_carrying_another_tickets_work_is_refused(gate, tmp_path):
     """T900 closed out (Done, with this run's note: the loop binds, T197 does not narrow); its branch
-    carries T901's commits. From its own worktree HEAD is the pushed branch, so the carry check proves
-    nothing there: the loop sets no bound scope for that push, and T901's row still blocks."""
-    from test_t317_loop_binding import TAG_AT, pass_written_at
-    from test_t317_loop_binding import spawn
-    from test_t317_fix_round import START
+    carries T901's commits. From its own worktree HEAD is the pushed branch, so a HEAD check proves
+    nothing; the push is judged against the default branch, and T901's row blocks."""
+    text = _closed_out_loop(gate, tmp_path, carry=True)
+    assert "not the task" not in text and f"Tasks still In Progress: {B}" in text, text
+
+
+# ── review round 1 ─────────────────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize("request_text", [f"go on with {A}", "run the board [admin]"])
+def test_r1_f1_a_refused_update_merge_does_not_authorise_its_retry(gate, tmp_path, monkeypatch,
+                                                                    request_text):
+    """F1: the session never worked on T901; its own refused `git merge main` in T901's worktree is a
+    Bash call there, but no work: the retry is refused too. ROOT points at the fixture, so the gate
+    finds T901's worktree by path."""
     from test_admin_tag import bash
+    fx = gate(board(in_progress=(A, B)))
+    b_path = other_ticket(fx)
+    monkeypatch.setattr(merge_gate, "ROOT", fx.main)
+    path = transcript(tmp_path, [human(request_text, -900),
+                                 bash(MERGE + " main", b_path, -300),
+                                 bash("cd " + b_path + " && " + PULL, b_path, -250)])
+    assert reason(MERGE + " main", b_path, path) is not None
+
+
+def test_r1_f1_control_real_work_in_the_worktree_counts(gate, tmp_path, monkeypatch):
+    from test_admin_tag import bash
+    fx = gate(board(in_progress=(A, B)))
+    b_path = other_ticket(fx)
+    monkeypatch.setattr(merge_gate, "ROOT", fx.main)
+    path = transcript(tmp_path, [human(f"go on with {B}", -900),
+                                 bash("touch notes.txt", b_path, -300)])
+    assert reason(MERGE + " main", b_path, path) is None
+
+
+@pytest.mark.parametrize("shadow", ["tag", "refs"])
+@pytest.mark.parametrize("request_text", [f"go on with {A}", f"go on with {A} [admin]"])
+def test_r1_f2_a_ref_that_shadows_the_default_branch_is_refused(gate, tmp_path, shadow, request_text):
+    fx = gate(board(in_progress=(A, B)))
+    b_path = other_ticket(fx)
+    if shadow == "tag":
+        git(fx.main, "tag", "main", B_BRANCH)
+    else:
+        git(fx.main, "update-ref", "refs/main", B_BRANCH)
+    assert reason(MERGE + " main", fx.wt, session(tmp_path, fx, request_text, worked=(A,),
+                                                     b_path=b_path)) is not None
+
+
+def _closed_out_loop(gate, tmp_path, carry):
+    from test_admin_tag import bash
+    from test_t317_loop_binding import TAG_AT, pass_written_at, spawn
+    from test_t317_fix_round import START
     from test_t354_loop_closed_out_row import note, verified_sha
     fx = gate(board(in_progress=(B,)))
     b_path = other_ticket(fx)
-    git(fx.wt, "merge", "-q", "--no-edit", B_BRANCH)
+    if carry:
+        git(fx.wt, "merge", "-q", "--no-edit", B_BRANCH)
     auto_verified(fx)
     pass_written_at(fx, TAG_AT + 60)
     with open(fx.kanban, encoding="utf-8") as f:
@@ -424,6 +469,29 @@ def test_debate_a_loop_task_branch_push_carrying_another_tickets_work_is_refused
         human("run the board [admin]", TAG_AT), spawn(A, TAG_AT + 10),
         wrote(os.path.join(b_path, "tasks", f"TASK_REVIEW_{B}.md"), TAG_AT + 15),
         bash(START.format(tid=A), "/", TAG_AT + 20)])
-    control = reason(PUSH + " origin " + A_BRANCH, fx.wt, path) or ""
-    assert "not the task" not in control, control  # the loop bound T900
-    assert f"Tasks still In Progress: {B}" in control, control
+    return reason(PUSH + " origin " + A_BRANCH, fx.wt, path) or ""
+
+
+def test_r1_f3_a_clean_loop_task_branch_push_keeps_the_t348_rule(gate, tmp_path):
+    """T348: a held ticket whose commits the pushed branch does not carry does not block."""
+    assert _closed_out_loop(gate, tmp_path, carry=False) == ""
+
+
+def test_r1_f4_a_lone_separator_line_is_not_a_marker(gate, tmp_path):
+    """A Markdown setext heading (`=======` under a title) is text, not a leftover marker."""
+    fx = gate(board(ready=(A,)))
+    write(os.path.join(fx.wt, "doc.md"), "Heading\n" + SEP + "\n\nbody\n" + "|" * 7 + " x\n")
+    git(fx.wt, "add", "-A")
+    git(fx.wt, "commit", "-qm", "T900: doc")
+    auto_verified(fx)
+    assert merge_a(fx, tmp_path, worked=(A,)) is None
+
+
+@pytest.mark.parametrize("lines", [[OURS, "a"], ["b", THEIRS]])
+def test_r1_f4_an_opening_or_closing_marker_alone_is_refused(gate, tmp_path, lines):
+    fx = gate(board(ready=(A,)))
+    write(os.path.join(fx.wt, "half.md"), "\n".join(["top", *lines, ""]))
+    git(fx.wt, "add", "-A")
+    git(fx.wt, "commit", "-qm", "T900: half resolved")
+    auto_verified(fx)
+    assert MARKERS in (merge_a(fx, tmp_path, worked=(A,)) or "")

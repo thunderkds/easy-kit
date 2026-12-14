@@ -2874,8 +2874,15 @@ def update_merge_task(command, cwd, transcript_path, request_text=None):
                 or [a for a in args[1:] if not a.startswith("-")] != [default]):
             return None
         found = _git(where, "rev-parse", "--verify", "--quiet", f"refs/heads/{default}^{{commit}}")
+        # Review F2: the word git merges must be the branch, not a tag or `refs/<name>` that shadows it.
+        word = _git(where, "rev-parse", "--verify", "--quiet", f"{default}^{{commit}}")
         head = _git(where, "symbolic-ref", "--quiet", "HEAD")
-        if (found is None or found.returncode != 0 or head is None or head.returncode != 0
+        shadows = [_git(where, "show-ref", "--verify", "--quiet", ref)
+                   for ref in (f"refs/{default}", f"refs/tags/{default}", f"refs/remotes/{default}")]
+        if (found is None or found.returncode != 0 or word is None or word.returncode != 0
+                or word.stdout.strip() != found.stdout.strip()
+                or any(done is None or done.returncode != 1 for done in shadows)
+                or head is None or head.returncode != 0
                 or not head.stdout.strip().startswith("refs/heads/")):
             return None
         branch = head.stdout.strip()[len("refs/heads/"):]
@@ -2886,6 +2893,12 @@ def update_merge_task(command, cwd, transcript_path, request_text=None):
         if request_text is not None and task_id in _named_tasks(request_text, id_regex):
             return task_id, where
         calls = session_work.load_work(transcript_path)
+        if calls is not None:
+            # Review F1: a merge or pull call (a refused one included) is not work on the ticket,
+            # else a refused update merge would authorise its own retry.
+            calls = [c for c in calls if c[0] != "Bash" or not any(
+                re.search(p, strip_quoted_spans(strip_heredoc_bodies(str((c[1] or {}).get(
+                    "command", ""))))) for p in BLOCKED_PATTERNS)]
         with open(KANBAN, encoding="utf-8") as f:
             rows = auto_mode.board_rows(f.read())
         row = next((r for tid, r in rows if tid.upper() == task_id), None)
@@ -2926,8 +2939,24 @@ def conflict_marker_blockers(command, cwd):
             if done is None or done.returncode not in (0, 2):
                 blockers.append(f"cannot check {ref} for leftover conflict markers (git failed)")
                 continue
-            hits = [line.split(":")[0] for line in done.stdout.splitlines()
-                    if line.endswith(LEFTOVER_MARKER)]
+            hits = []
+            for line in done.stdout.splitlines():
+                if not line.endswith(": " + LEFTOVER_MARKER):
+                    continue
+                path, _, rest = line[:-len(": " + LEFTOVER_MARKER)].rpartition(":")
+                if not path or not rest.isdigit():
+                    hits.append(path or line)
+                    continue
+                # Review F4: only an opening or closing marker line, not a lone `=======` (a
+                # Markdown or RST heading) or `|||||||`. Read the blob itself: no filter, no textconv.
+                blob = _git(where, "cat-file", "-p", f"{ref}:{path}")
+                if blob is None or blob.returncode != 0:
+                    hits.append(path)
+                    continue
+                lines = blob.stdout.splitlines()
+                text = lines[int(rest) - 1] if 0 < int(rest) <= len(lines) else ""
+                if not text or text.startswith(("<" * 7, ">" * 7)):
+                    hits.append(path)
             if hits:
                 blockers.append(f"{ref} has a {LEFTOVER_MARKER} in {', '.join(sorted(set(hits)))}: "
                                 "finish the conflict resolution, commit it, then merge")
@@ -3119,14 +3148,15 @@ def admin_refusal(command, cwd, transcript_path, admin, tag=None):
                           or _closed_out_since(task_id, branch, where, started))
                      and counted is not None and len(counted) + 1 <= cap
                      and _pass_recorded_since(task_id, branch, where, started))
-            if bound and tag == "admin" and (main_push or actions[0][0][0] == "merge"):
+            if bound and tag == "admin":
                 # The `main` push publishes the merged branch on top of the remote's real `main`, so
-                # another task's work is judged against that commit, not the local HEAD. T422: not
-                # for a task-branch push: from its own worktree HEAD is the pushed branch, so the
-                # carry check could never refuse (the T422 Debate); that push keeps every lane
-                # check, as `PARKED_FREE` does.
+                # another task's work is judged against that commit, not the local HEAD. T422: a
+                # task-branch push is judged against the local default branch: from its own worktree
+                # HEAD is the pushed branch, so a HEAD check could never refuse (the T422 Debate).
+                head = (_remote_main(where) if main_push else "HEAD"
+                        if actions[0][0][0] == "merge" else f"refs/heads/{_main_branch()}")
                 loop_bound = (task_id, [(w, b) for _, b, w in sorted(targets)], frozenset(others),
-                              _remote_main(where) if main_push else "HEAD")
+                              head)
         if bound and tag != "ticket" and actions[0][0][0] == "merge":
             # T422: a merge under any `[admin]` binding (the loop, a named task, a new guide, a short
             # yes) is judged on its own task: every other ticket's row blocks only when the merge may
