@@ -1,0 +1,134 @@
+# TASK_GUIDE — T422: Gate scope — a merge is judged on its own ticket, and a ticket may merge the default branch into its own branch
+**Date**: 2026-12-14
+**Complexity Level**: C3
+**Risk Level**: High
+**Priority**: P1
+**Assigned agent**: implementer (the Supervisor codes; Gate 1)
+**Agent guide**: `agents/implementer.md`
+**Analysis model**: Fable (`claude-fable-5-2`), for every `Reviewer: T422` spawn
+**Parent**: T415 (split by the owner, 2026-12-14: "Sub-tickets T422-T425"). Plan: `docs/brainstorming/BRAINSTORMING_LOG_T415.md` on `feat/t415-full-automation` (`9724aa2e`), items 2, 3, 5, E3 and AC 8.
+**Branch / worktree**: `feat/t422-gate-scope` in `../wt-T422`, based on `upgrading` (`ad29b8cb`). Merge target: `upgrading` only, never `main`.
+
+---
+
+## Mandatory Startup (Do Not Skip)
+
+1. Read `PROJECT_SPEC.md`
+2. Read the memory slice in your spawn prompt (`<!-- memory-slice -->`); read `memory/MEMORY.md` in full only if your work reaches what the slice misses
+3. Read this file completely
+4. Read `agents/implementer.md` (or `agents/reviewer.md` for a reviewer)
+5. Apply the C3 process from the Complexity matrix in your role guide
+6. Read `memory/codebase-map.md`
+7. Read the T415 analysis, sections 0, Item 2, Item 3, Item 5, E3, AC 8: `git -C ../wt-T415 show feat/t415-full-automation:docs/brainstorming/BRAINSTORMING_LOG_T415.md`
+
+---
+
+## Requirement (Pillar 1 — Adapt the requirement)
+
+From the owner's T415 items (2026-12-12), slice 1:
+- **Item 3:** "The gate judges only the ticket being merged: an old ticket's fail row must not block an unrelated merge."
+- **Item 5:** "The gate lets a ticket merge `main` into its own branch." Scope (owner, 2026-12-14): the default branch only (`EASY_KIT_DEFAULT_BRANCH`, default `main`); merging `upgrading` into a ticket branch still needs the owner.
+- **Item 2:** the gate finds the verify record of a ticket that ran in its worktree (done by T410; T422 adds one named test pair).
+- **E3:** "T413 is not the task of the `[admin]` request" until the owner typed "merge T413 [admin]". Probable cause: the loop binding reads the row only from the main checkout's board, while since T410 the close-out moves it on the ticket's worktree board.
+
+**Hard rule (owner):** "No check may be removed or weakened: a hook may stop asking a person (item 4), but it must still refuse when review, verify or tests have not passed."
+
+**Owner leave:** "Allow for T413-T415" for `.claude/hooks/` and `.claude/settings*.json`, extended by the owner on 2026-12-14 to T422-T425, for those tickets only ("The owner answered Q187 with option 1 … extends the hook leave from T413-T415 to T422-T425, for those tickets only"). T422 adds its ID to `OWNER_ALLOWED_HOOK_TASKS` (`tests/test_t356_middle_track.py`) and to `AUTHORISED_TASKS` (`.claude/hooks/tests/merge_gate_guard.py` + its pin) in its first hook commit.
+
+### Requirement Fidelity Gate (sign off BEFORE implementation)
+
+- [x] The analysis maps items 2, 3, 5 and E3 to code with path:line (BRAINSTORMING_LOG_T415.md)
+- [ ] Each change below names its red test
+- [ ] Each change states the refusal it keeps; none removes a refusal for unreviewed, unverified or untested code
+
+---
+
+## Dependencies & Reachability
+
+- Builds on T410 (`am.evidence_roots`, `am.own_worktree`), T348 (`LOOP_BOUND`), T250 (`session_owned_in_progress`), T401 (default-branch commits are nobody's), T389 (rule A), T341, T295.
+- Reachable by the PreToolUse Bash hook `.claude/hooks/pre_bash_block_unsafe_merge.py` (`.claude/settings.json`, `hooks/hooks.json`).
+
+---
+
+## Acceptance Criteria
+
+| # | Criterion (testable) | Traces to |
+|---|----------------------|-----------|
+| 1 | Under any `[admin]` binding of task A (named, guide, short yes, loop), another ticket B's In Progress or Ready for Review row (with no pass or a fail row) does not refuse A's merge, unless the merged ref may carry B's commits (`branch_carries_task_work` True, which is True on any doubt) | item 3, E2 |
+| 2 | A's own checks all stay: A In Progress, A's verify `fail`/missing/uncommitted, rule A, no reviewer record on the merged code, no test run: each still refuses | hard rule |
+| 3 | The session loop binding finds A's closed-out row on A's own worktree board as well as the main checkout's board; with no own `--start` in this session, or no pass, nothing binds | E3 |
+| 4 | `git merge [--no-edit\|--no-ff\|--ff-only] <default branch>` run in the session's own ticket's worktree (or the main checkout with that branch checked out) is allowed with no prompt, tagged or untagged, when the session worked on that ticket or the `[admin]` request names it | item 5, E1 |
+| 5 | Still refused: the same command in another ticket's worktree the session never worked on; `git merge <other task branch>`; `git merge main <other>` (octopus); `git merge upgrading`; `git pull`; a chained command; and, after an update merge, the merge of the ticket until a fresh reviewer record and auto verify pass cover the new tip | item 5, hard rule |
+| 6 | A merge or default-branch push whose brought-in task tip has leftover conflict markers (`git diff --check` "leftover conflict marker") is refused | item 5 ("with conflicts left in") |
+| 7 | AC 2 of T415: from the main checkout the gate finds the verify record of a ticket that ran in its own worktree, and refuses when the record is gone (test pair) | item 2 |
+| 8 | Differential run: the old gate (`ad29b8cb`) and the new gate over the existing gate suites' command events: every "old block, new allow" event is one of the named new shapes, and none had an old reason of no pass, uncommitted row, rule A, no reviewer record, no test run, failed row of the merged task, parked, failed score | hard rule |
+| 9 | Full suite passes (known board-reading failure `test_find_kanban_section_on_real_current_board` excepted) | regression |
+
+---
+
+## Evaluation & Acceptance
+
+### Success Criteria
+
+| # | Given | Expect | How |
+|---|-------|--------|-----|
+| 1 | A verified + reviewed; B In Progress, worked on by this session; `merge A [admin]` | allowed (red today: "Tasks still In Progress: T952") | test |
+| 2 | A's branch cut from B's branch | refused | test |
+| 3 | session tag, row closed out on A's worktree board, no task named | allowed (red today: the E3 text) | test |
+| 4 | `git merge main` in A's own worktree, A worked on | allowed (red today: "main names no single task") | test |
+| 5 | A's tip holds `<<<<<<<` / `>>>>>>>` lines | refused | test |
+
+### Verification Command (exact, runnable)
+
+```bash
+python3 -m pytest -q .claude/hooks/tests/test_t422_gate_scope.py
+```
+
+### Evidence
+
+See `tasks/TASK_REVIEW_T422.md`.
+
+---
+
+## Demonstration
+
+See `tasks/TASK_REVIEW_T422.md` (BEFORE: the red runs of the new tests against the gate at `ad29b8cb`).
+
+---
+
+## UI / Design Acceptance Criteria
+
+N/A: no UI component (hook, tests and docs only).
+
+---
+
+## Approach
+
+From the analysis (options 3-A, E3 with 3-A, 5-A, the conflict-marker refusal, 2-A):
+
+1. **Bound task for every `[admin]` binding (3-A).** `admin_refusal` records the bound task and refs for the named, guide and short-yes bindings, as it does for the loop (`LOOP_BOUND`). `_gate` drops another ticket's row from the In Progress and Ready for Review checks only when `branch_carries_task_work` is False for it. The cap of 3 stays on the loop binding. Untagged sessions keep T250 (3-B is cut).
+2. **Two-board loop binding (E3).** `_ready_for_review` and `_closed_out_since` read the row from the main checkout's board and from the task's own worktree board (`am.own_worktree`). The proof stays the hook's: close-out note session and commit, the run record at or after this session's start, the pass, the branch holding the commit.
+3. **Update merge (5-A).** One new allowed shape, read before the "names no single task" refusal and the untagged In Progress check; all conditions in AC 4 must hold, else the command is judged as today. Under a tag, `_admin_repo_refusal`, the one-git-command rule and the `-c` rule still apply. Nothing reaches the default branch; the new merge commit makes the old pass and reviewer record not cover the tip, so the later merge of the ticket is refused until both are renewed.
+4. **Conflict-marker refusal.** For each task tip a merge or default-branch push brings in, refuse on `git diff --check <default>...<tip>` lines that say "leftover conflict marker". Only adds a refusal.
+5. **Tests:** `.claude/hooks/tests/test_t422_gate_scope.py`, with the T410 `World` and the `test_merge_gate_t210.py` fixtures; the differential harness in the same file (old gate via `git archive ad29b8cb .claude/hooks`).
+6. **Docs:** `docs/claude-md/tracks.md` `### Admin tag` and `### Session tags` (the update merge; another ticket's row; the two boards).
+
+### Cut list
+
+3-B (untagged sessions drop T250) · 5-B (reuse the old review after a clean update merge) · the integration branch setting (owner: default branch only) · `git merge --continue` under a tag (stays refused; conclude with `git commit`) · `git pull` under `[admin]`.
+
+---
+
+## Edge Cases
+
+1. B's branch is unknown, or a ref is missing: `branch_carries_task_work` returns True, so B still blocks.
+2. The update merge stops on a conflict: the resolution is a `git commit`; the conflict-marker refusal catches markers left in.
+3. The default branch is not checked out anywhere, or `EASY_KIT_DEFAULT_BRANCH` names a missing branch: no update-merge shape; judged as today.
+4. The session's worktree has the default branch checked out: not a ticket branch; judged as today.
+
+---
+
+## Questions Log
+
+- 2026-12-14 Q (Supervisor to owner, T415): split; item 6; item 5 scope. A (owner): "Sub-tickets T422-T425 (Recommended)"; "Resolver script (Recommended)"; "Default branch only (Recommended)".
+- 2026-12-14 (owner): hook leave extended to T422-T425, for those tickets only.
