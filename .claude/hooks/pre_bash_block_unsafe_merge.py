@@ -1512,12 +1512,14 @@ def branch_carries_task_work(command, cwd, task_id, row, refs=None, head="HEAD",
             if where is None:
                 return True
             for branch in branches:
-                base = _git(where, "merge-base", f"{ref}^{{commit}}", f"{branch}^{{commit}}")
-                if base is None or base.returncode != 0 or not base.stdout.strip():
+                # T422 R3-1: every merge base (`--all`): with two (a criss-cross history) one of them
+                # may be the task's own commit, and the plain form names only one.
+                base = _git(where, "merge-base", "--all", f"{ref}^{{commit}}", f"{branch}^{{commit}}")
+                if base is None or base.returncode != 0 or not base.stdout.split():
                     return True
-                if not any(_is_ancestor(where, base.stdout.strip(), tip)
-                           for tip in (head, held) if tip):
-                    return True
+                for one in base.stdout.split():
+                    if not any(_is_ancestor(where, one, tip) for tip in (head, held) if tip):
+                        return True
         return False
     except Exception:
         return True
@@ -2900,7 +2902,7 @@ def update_merge_task(command, cwd, transcript_path, request_text=None):
             # one included, in any form it reads) is no work on the ticket, else a refused update
             # merge would authorise its own retry. Here "worked on" allows, so it counts only
             # writes: no spawn (a prompt that names the ticket) and no test run.
-            calls = [c for c in calls if c[0] != "Agent" and not (
+            calls = [c for c in calls if c[0] not in session_work.SPAWN_TOOLS and not (
                 c[0] == "Bash" and _gate_reads_as_publish(str((c[1] or {}).get("command", ""))))]
         with open(KANBAN, encoding="utf-8") as f:
             rows = auto_mode.board_rows(f.read())
@@ -2924,18 +2926,19 @@ def _gate_reads_as_publish(command):
                     or hidden_git_verb(command))
     except Exception:
         return True
-    except Exception:
-        return None
 
 
-# T422: `git diff --check` names a line that a merge would bring in and that looks like a conflict
-# marker left by a resolution. Run with the C locale, so the text is git's own.
+# T422: the refusal's words for a line that a merge would bring in and that is a conflict marker
+# left by a resolution.
 LEFTOVER_MARKER = "leftover conflict marker"
 
 
 def conflict_marker_blockers(command, cwd):
-    """T422: one line per task branch a `git merge` brings in whose own lines (`HEAD...<branch>`)
-    hold a leftover conflict marker, or that git cannot check. Only adds refusals."""
+    """T422: one line per task branch a `git merge` brings in that adds a leftover conflict marker
+    line (an opening `<<<<<<<` or a closing `>>>>>>>`; a lone `=======` or `|||||||` is text), or that
+    git cannot check. Reads the added lines of `git diff -U0 HEAD...<branch>` as bytes (review R2-1,
+    R3-2: no line or path parsing that a form feed, a lone CR or a crafted file name could shift).
+    Only adds refusals. Known limit: a file git treats as binary shows no lines."""
     blockers = []
     try:
         id_regex = re.compile(task_id_pattern(ROOT, bounded=True), re.IGNORECASE)
@@ -2947,43 +2950,27 @@ def conflict_marker_blockers(command, cwd):
                 continue  # no such commit: git cannot merge it either; other checks name the ref
             try:
                 done = subprocess.run(
-                    ["git", "-C", where, "diff", "--check", "--no-ext-diff", "--no-textconv",
-                     f"HEAD...{ref}", "--"], capture_output=True, text=True,
-                    timeout=GIT_WORKTREE_TIMEOUT_S,
-                    env={**os.environ, **(OFFLINE_ENV if OFFLINE else {}), "LC_ALL": "C",
-                         "LANGUAGE": ""})
+                    ["git", "-C", where, "-c", "core.quotePath=true", "diff", "-U0", "--no-color",
+                     "--no-ext-diff", "--no-textconv", "--no-renames", f"HEAD...{ref}", "--"],
+                    capture_output=True, timeout=GIT_WORKTREE_TIMEOUT_S,
+                    env={**os.environ, **(OFFLINE_ENV if OFFLINE else {}), "LC_ALL": "C"})
             except Exception:
                 done = None
-            if done is None or done.returncode not in (0, 2):
+            if done is None or done.returncode != 0:
                 blockers.append(f"cannot check {ref} for leftover conflict markers (git failed)")
                 continue
-            hits = []
-            for line in done.stdout.splitlines():
-                if not line.endswith(": " + LEFTOVER_MARKER):
-                    continue
-                path, _, rest = line[:-len(": " + LEFTOVER_MARKER)].rpartition(":")
-                if not path or not rest.isdigit():
-                    hits.append(path or line)
-                    continue
-                # Review F4: only an opening or closing marker line, not a lone `=======` (a
-                # Markdown or RST heading) or `|||||||`. Read the blob itself: no filter, no textconv.
-                # Review R2-1: bytes, split on `\n` only, as git counts lines (text mode would turn a
-                # lone CR into a line break, and `splitlines` splits on a form feed or U+2028).
-                try:
-                    blob = subprocess.run(["git", "-C", where, "cat-file", "-p", f"{ref}:{path}"],
-                                          capture_output=True, timeout=GIT_WORKTREE_TIMEOUT_S,
-                                          env={**os.environ, **OFFLINE_ENV} if OFFLINE else None)
-                except Exception:
-                    blob = None
-                if blob is None or blob.returncode != 0:
-                    hits.append(path)
-                    continue
-                lines = blob.stdout.split(b"\n")
-                text = lines[int(rest) - 1] if 0 < int(rest) <= len(lines) else b""
-                if not text or text.startswith((b"<" * 7, b">" * 7)):
-                    hits.append(path)
-            if hits:
-                blockers.append(f"{ref} has a {LEFTOVER_MARKER} in {', '.join(sorted(set(hits)))}: "
+            files, current, in_hunk = set(), "?", False
+            for line in done.stdout.split(b"\n"):
+                if line.startswith(b"diff --git "):
+                    in_hunk, current = False, "?"
+                elif not in_hunk and line.startswith(b"+++ "):
+                    current = line[4:].decode("utf-8", "replace").removeprefix("b/")
+                elif line.startswith(b"@@"):
+                    in_hunk = True
+                elif in_hunk and line.startswith((b"+" + b"<" * 7, b"+" + b">" * 7)):
+                    files.add(current)
+            if files:
+                blockers.append(f"{ref} has a {LEFTOVER_MARKER} in {', '.join(sorted(files))}: "
                                 "finish the conflict resolution, commit it, then merge")
     except Exception as exc:
         blockers.append(f"the conflict-marker check failed ({type(exc).__name__})")

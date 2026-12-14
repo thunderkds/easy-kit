@@ -1219,15 +1219,18 @@ commits that are already on the default branch, and it publishes nothing. Under 
 repository checks still apply (hooks, config, attributes). `[ticket]` allows no merge. Any other
 branch (another ticket's branch, `upgrading`), more than one branch, a strategy option, `--squash`,
 `git pull`, `git -c`, `--abort` or `--continue`, a chained command, or a ticket this session did not
-work on: judged as before. Only a write counts as work on the ticket here: a call the gate would
-judge as a merge, push or pull (in any form it reads), a spawn and a test run do not, so a refused
-update merge does not allow its own retry. The default branch's name must name only that branch: a
+work on: judged as before. Only a call that may write counts as work on the ticket here (an edit, or
+a Bash command in its worktree that is not on the read-only list); a call the gate would judge as a
+merge, push or pull (in any form it reads), a spawn and a test run do not, so a refused update merge
+does not allow its own retry. The default branch's name must name only that branch: a
 tag or another ref with the same name, or a symbolic `refs/heads/<name>`, refuses. The merge commit is new code on the ticket's branch, so its later merge is
 refused until a fresh reviewer and a fresh auto verify pass cover the new tip. If the update stops on
 a conflict, resolve it and conclude with `git commit`. A merge refuses a task branch whose own lines
-(`git diff --check HEAD...<branch>`) still hold a leftover conflict marker: an opening `<<<<<<<` or a
-closing `>>>>>>>` line (a lone `=======` or `|||||||` line, such as a Markdown heading, is text). A git
-error in that check refuses too. While a working-tree copy parks anything, it also refuses a `gh` merge, a
+(`git diff -U0 HEAD...<branch>`) still hold a leftover conflict marker: an opening `<<<<<<<` or a
+closing `>>>>>>>` line among the lines the branch adds (a lone `=======` or `|||||||` line, such as a
+Markdown heading, is text). A git error in that check refuses too. Known limit: a file git treats as
+binary shows no lines, so a marker in it is not seen. Another ticket's row is judged by every merge
+base of the two branches, not one (a criss-cross history). While a working-tree copy parks anything, it also refuses a `gh` merge, a
 merge or push whose refs it cannot read, and a merge or push that follows another git write in one
 command. The check fetches nothing: in a partial clone, a report it cannot read locally refuses the
 command. Known limits:

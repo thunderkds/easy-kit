@@ -280,7 +280,7 @@ BASE = "ad29b8cb"
 HOOK_REL = ".claude/hooks/pre_bash_block_unsafe_merge.py"
 # The reasons that must never turn into an allow for the merged ticket (T900).
 KEPT = [f"{A} has no passed auto verify", f"verify row for {A} is not committed",
-        f"{A} (extended track) has no fresh reviewer record", f"no test run in memory/event-trace/{A}",
+        f"{A} (extended track) has no fresh reviewer record", f"no verified tool call in memory/event-trace/{A}",
         "Parked-ticket gate", "Failed-score gate",
         "brings in commits of the task, but it is not the code its verify pass"]  # rule A (T389)
 KEPT_RE = [re.compile(rf"Tasks still In Progress:[^\n]*\b{A}\b"),
@@ -543,3 +543,61 @@ def test_r2_3_a_symbolic_default_branch_is_refused(gate, tmp_path):
     git(fx.main, "symbolic-ref", "refs/heads/main", "refs/heads/" + B_BRANCH)
     assert reason(MERGE + " main", fx.wt, session(tmp_path, fx, f"go on with {A}", worked=(A,),
                                                      b_path=b_path)) is not None
+
+
+# ── review round 3 ─────────────────────────────────────────────────────────────────────────────
+def test_r3_1_a_criss_cross_history_still_carries_the_other_tickets_commit(gate, tmp_path, monkeypatch):
+    """T901's own commit Y and a newer `main` commit X are both merge bases of T900's and T901's
+    branches; plain `git merge-base` names only X (in HEAD), `--all` names Y too."""
+    fx = gate(board(in_progress=(B,), ready=(A,)))
+    monkeypatch.setenv("GIT_COMMITTER_DATE", "2026-01-01T00:00:00Z")
+    b_path = other_ticket(fx)
+    git(fx.wt, "merge", "-q", "--no-edit", B_BRANCH)
+    monkeypatch.setenv("GIT_COMMITTER_DATE", "2026-06-01T00:00:00Z")
+    main_moved(fx)
+    git(fx.wt, "merge", "-q", "--no-edit", "main")
+    git(b_path, "merge", "-q", "--no-edit", "main")
+    monkeypatch.delenv("GIT_COMMITTER_DATE")
+    bases = git(fx.main, "merge-base", "--all", A_BRANCH, B_BRANCH).split()
+    assert len(bases) == 2, bases
+    auto_verified(fx)
+    assert B_IN_PROGRESS in (merge_a(fx, tmp_path, b_path=b_path) or "")
+
+
+@pytest.mark.parametrize("sep", ["\n", "\x0c", "\r", "\u2028"])
+def test_r3_2_a_crafted_file_name_does_not_hide_a_marker(gate, tmp_path, sep):
+    fx = gate(board(ready=(A,)))
+    write(os.path.join(fx.wt, "README.md"), "".join(f"line {n}\n" for n in range(1, 8)))
+    write(os.path.join(fx.wt, "x" + sep + "README.md"), "\n".join(["top", OURS, "a", SEP, "b", THEIRS, ""]))
+    git(fx.wt, "add", "-A")
+    git(fx.wt, "commit", "-qm", "T900: two files")
+    auto_verified(fx)
+    assert MARKERS in (merge_a(fx, tmp_path, worked=(A,)) or "")
+
+
+@pytest.mark.parametrize("tool", ["Agent", "Task"])
+def test_r3_3_a_spawn_under_either_tool_name_is_no_work(gate, tmp_path, monkeypatch, tool):
+    fx = gate(board(in_progress=(A, B)))
+    b_path = other_ticket(fx)
+    monkeypatch.setattr(merge_gate, "ROOT", fx.main)
+    entry = _spawn_for(B, -300)
+    entry["message"]["content"][0]["name"] = tool
+    path = transcript(tmp_path, [human(f"go on with {A}", -900), entry])
+    assert reason(MERGE + " main", b_path, path) is not None
+
+
+def test_r3_4_a_short_yes_binding_judges_the_merge_on_its_own_ticket(gate, tmp_path):
+    """AC 1, the short-yes binding: the Supervisor asked about T900, the user said yes."""
+    from test_admin_tag import tool_result
+    fx = gate(board(in_progress=(B,), ready=(A,)))
+    b_path = other_ticket(fx)
+    auto_verified(fx)
+    path = transcript(tmp_path, [
+        human("run the board [admin]", -900),
+        wrote(os.path.join(fx.wt, "tasks", f"TASK_REVIEW_{A}.md"), -800),
+        wrote(os.path.join(b_path, "tasks", f"TASK_REVIEW_{B}.md"), -700),
+        {"type": "assistant", "timestamp": human("x", -600)["timestamp"], "sessionId": "x",
+         "message": {"role": "assistant", "content": [{"type": "text", "text": f"Merge {A} now?"}]}},
+        human("yes", -500)])
+    text = reason(MERGE + " " + A_BRANCH, fx.main, path)
+    assert text is None or B_IN_PROGRESS not in text, text
