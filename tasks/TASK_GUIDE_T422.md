@@ -85,9 +85,7 @@ python3 -m pytest -q .claude/hooks/tests/test_t422_gate_scope.py
 
 ### Evidence
 
-See `tasks/TASK_REVIEW_T422.md`.
-
----
+> **Moved.** See tasks/TASK_REVIEW_T422.md.
 
 ## Demonstration
 
