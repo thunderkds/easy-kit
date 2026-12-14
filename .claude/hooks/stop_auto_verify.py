@@ -667,6 +667,23 @@ def _changed_since(top, head):
     return changed
 
 
+def _stat_untrusted(top):
+    """R3-5, R3-6 (Debate): the settings under which `git diff-index` misses a real change, or ''.
+    `core.fileMode=false` hides a `chmod +x`; `core.trustctime=false` and `core.checkStat=minimal`
+    hide an edit that keeps size and mtime. Read-only `git config --get`; exit 1 means unset (git's
+    default, which is safe); any other failure raises."""
+    for key, unsafe, flag in (("core.fileMode", "false", "--bool"), ("core.trustctime", "false", "--bool"),
+                              ("core.checkStat", "minimal", None)):
+        argv = ["git", "-C", top, "config"] + ([flag] if flag else []) + ["--get", key]
+        proc = subprocess.run(argv, capture_output=True, text=True, timeout=vr.GIT_TIMEOUT_S,
+                              env=dict(os.environ, GIT_NO_REPLACE_OBJECTS="1"))
+        if proc.returncode not in (0, 1):
+            raise RuntimeError(f"git config --get {key}")
+        if proc.stdout.strip().lower() == unsafe:
+            return f"{key}={unsafe} lets git miss a changed file"
+    return ""
+
+
 # R2-1, round 3: the ignored files trusted for a test run. Every other ignored file blocks, because a
 # test could load, run or read it. `__pycache__` is Python's own bytecode for the committed sources; the
 # hooks' `.state/` folder is this kit's own runtime state, written by the hooks during the session.
@@ -694,6 +711,8 @@ def tree_differs(top, head, report_rel, kept):
       * a tracked file marked `--assume-unchanged` or `--skip-worktree`, which hides its edits (R2-5);
       * any untracked file (`kept`, the files left after the call's were moved): the tests could
         import, source or read it, and the commit does not hold it;
+      * a git setting under which `git diff-index` misses a change (`_stat_untrusted`, R3-5, R3-6);
+      * an untracked folder, empty ones included (`--directory`, R3-7);
       * any ignored file outside `__pycache__` folders and `.claude/hooks/.state/`, other than a
         direct-child `memory/event-trace/*.jsonl` or `.claude/verify-runs/*.log` (R3-1, R3-2).
     Any git doubt is a reason."""
@@ -703,6 +722,10 @@ def tree_differs(top, head, report_rel, kept):
                                timeout=vr.GIT_TIMEOUT_S, env=dict(os.environ, GIT_NO_REPLACE_OBJECTS="1"))
         ignored = _git_paths(top, "ls-files", "--others", "--ignored", "--exclude-standard", "-z",
                              "--full-name")
+        # R3-7 (Debate): git lists no empty folder unless asked with `--directory`
+        folders = sorted(path for path in _git_paths(top, "ls-files", "--others", "--exclude-standard",
+                                                      "--directory", "-z", "--full-name") if path.endswith("/"))
+        unsafe = _stat_untrusted(top)
     except Exception as exc:
         return f"git cannot compare the checkout with the commit ({type(exc).__name__})"
     if flags.returncode != 0:
@@ -712,9 +735,15 @@ def tree_differs(top, head, report_rel, kept):
     changed.discard(report_rel)
     untracked_code = sorted(kept)  # round 3: a test can read a docs-only file too
     ignored_code = sorted(path for path in ignored if not _trusted_ignored(path))
+    if unsafe:
+        return unsafe
+    # a listed folder that holds an untracked or ignored file is judged by those files' own rules
+    listed = set(kept) | set(ignored)
+    folders = [folder for folder in folders if not any(path.startswith(folder) for path in listed)]
     for found, why in ((changed, "the checkout has uncommitted changes, so the tests would not run the commit"),
                        (hidden, "tracked files are marked assume-unchanged or skip-worktree"),
                        (untracked_code, "untracked files could change the test run"),
+                       (folders, "untracked folders could change the test run"),
                        (ignored_code, "ignored files could change the test run")):
         if found:
             return f"{why}: " + ", ".join(shown(path) for path in sorted(found)[:5])

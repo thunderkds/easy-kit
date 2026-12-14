@@ -746,3 +746,24 @@ def test_r3_4_a_forged_pyc_in_pycache_is_never_loaded(tmp_path):
     tav._stop(project, env)
     result, notes = tav._wait_row(checkout)
     assert result == "☑ fail", (result, notes)
+
+
+@pytest.mark.parametrize("key, value", [("core.fileMode", "false"), ("core.trustctime", "false"),
+                                        ("core.checkStat", "minimal")])
+def test_r3_5_6_a_git_setting_that_hides_changes_is_blocked(tmp_path, key, value):
+    """R3-5, R3-6 (Debate): under these settings `git diff-index` can miss a real change."""
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST})
+    tav._git(checkout, "config", key, value)
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert result == "☐ blocked" and f"{key}={value}" in notes, (result, notes)
+
+
+def test_r3_7_an_empty_untracked_folder_is_blocked(tmp_path):
+    """R3-7 (Debate): a test that needs a folder the commit does not hold."""
+    needs = "import os\n\n\ndef test_dir():\n    assert os.path.isdir('fixtures/empty')\n"
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_dir.py": needs})
+    (checkout / "fixtures" / "empty").mkdir(parents=True)
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert result == "☐ blocked" and "untracked folders could change the test run" in notes, (result, notes)
