@@ -169,10 +169,11 @@ def test_ac1_the_hook_runs_the_tests_with_its_own_interpreter(tmp_path):
     """The Debate (3 Advocates): `python3` is the hook's `sys.executable`, never a PATH lookup in the
     branch's checkout, and the run log names it."""
     project, checkout, env, _ = _task(tmp_path, {"tests/test_bad.py": BAD_TEST})
-    (checkout / "python3").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
-    (checkout / "python3").chmod(0o755)  # ignored, untracked: committed, the branch is not test-only
-    _ignore(checkout, "python3")
-    env = dict(env, PATH=f".{os.pathsep}{env['PATH']}")
+    planted = tmp_path / "planted"  # round 3: a file in the checkout now blocks first, so plant outside it
+    planted.mkdir()
+    (planted / "python3").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    (planted / "python3").chmod(0o755)
+    env = dict(env, PATH=f"{planted}{os.pathsep}{env['PATH']}")
     tav._stop(project, env)
     tav._wait_row(checkout)
     log = tav._run_finished(project, tav.TASK, checkout)
@@ -238,7 +239,7 @@ USES = "import newmod\n\n\ndef test_uses():\n    assert newmod.VALUE == 1\n"
     ("lib/helper.sh", "ok() { return 0; }\n", ("tests/test_x.sh", ". lib/helper.sh\nok\n")),
     ("notes.txt", "x\n", ("tests/test_bad.py", BAD_TEST)),
 ])
-def test_r2_1_any_untracked_file_that_is_not_docs_only_is_blocked(tmp_path, rel, text, test):
+def test_r2_1_any_untracked_file_is_blocked(tmp_path, rel, text, test):
     """R2-1 (P1): a helper the commit forgot (`git add` missed) must not make the commit pass."""
     project, checkout, env, _ = _task(tmp_path, {test[0]: test[1]})
     (checkout / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -253,15 +254,50 @@ def test_r2_1_an_ignored_code_file_is_blocked(tmp_path):
     (checkout / "tests" / "helper.pyc").write_bytes(b"\x00")
     tav._stop(project, env)
     result, notes = tav._wait_row(checkout)
-    assert result == "☐ blocked" and "ignored code files" in notes, (result, notes)
+    assert result == "☐ blocked" and "ignored files could change the test run" in notes, (result, notes)
 
 
-def test_r2_1_untracked_docs_only_files_do_not_block(tmp_path):
-    project, checkout, env, _ = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST})
+def test_r3_an_untracked_doc_a_test_reads_is_blocked(tmp_path):
+    """Round 3 lead 2: the test reads a doc the commit forgot; docs-only is no exception."""
+    reads = "from pathlib import Path\n\n\ndef test_doc():\n    assert Path('docs/x.md').read_text()\n"
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_doc.py": reads})
     (checkout / "docs").mkdir()
-    (checkout / "docs" / "draft.md").write_text("x\n", encoding="utf-8")
+    (checkout / "docs" / "x.md").write_text("x\n", encoding="utf-8")
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert result == "☐ blocked" and "untracked files could change the test run" in notes, (result, notes)
+
+
+def test_r3_an_ignored_data_file_is_blocked(tmp_path):
+    """Round 3 lead 3: an ignored file with no code suffix that a test reads."""
+    reads = "import json\n\n\ndef test_data():\n    assert json.load(open('data.json'))\n"
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_data.py": reads})
+    (checkout / "data.json").write_text("[1]\n", encoding="utf-8")
+    _ignore(checkout, "data.json")
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert result == "☐ blocked" and "ignored files could change the test run" in notes, (result, notes)
+
+
+def test_r3_pycache_and_hook_state_do_not_block(tmp_path):
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST})
+    (checkout / "tests" / "__pycache__").mkdir()
+    (checkout / "tests" / "__pycache__" / "x.pyc").write_bytes(b"\x00")
+    (checkout / ".claude" / "hooks" / ".state").mkdir(parents=True, exist_ok=True)
+    (checkout / ".claude" / "hooks" / ".state" / "s.json").write_text("{}", encoding="utf-8")
+    _ignore(checkout, ".claude/hooks/.state/")
     tav._stop(project, env)
     assert tav._wait_row(checkout)[0] == "☑ pass"
+
+
+def test_r3_a_mode_only_change_is_blocked(tmp_path):
+    """Round 3 lead 1: a committed 100644 script made executable in the working tree only."""
+    runs = "import subprocess\n\n\ndef test_tool():\n    assert subprocess.run(['./tests/tool.sh']).returncode == 0\n"
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_tool.py": runs, "tests/tool.sh": "#!/bin/sh\nexit 0\n"})
+    (checkout / "tests" / "tool.sh").chmod(0o755)
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert result == "☐ blocked" and "uncommitted changes" in notes and "tool.sh" in notes, (result, notes)
 
 
 def test_r2_2_a_file_the_call_left_that_could_not_be_moved_blocks(tmp_path):
@@ -350,6 +386,18 @@ def test_r1_4_a_bash_the_checkout_ships_never_runs_the_suite(tmp_path):
     (checkout / "bash").chmod(0o755)
     _ignore(checkout, "bash")
     tav._stop(project, dict(env, PATH=f".{os.pathsep}{env['PATH']}"))
+    result, notes = tav._wait_row(checkout)
+    assert result == "☐ blocked" and "ignored files could change the test run" in notes, (result, notes)
+
+
+def test_r1_4_a_relative_path_folder_is_never_searched_for_bash(tmp_path):
+    """R1-4 without the tree check: `bash` is looked up only in absolute PATH folders."""
+    project, checkout, env, _ = _task(tmp_path, {"tests/test_x.sh": "exit 1\n"})
+    planted = tmp_path / "rel"
+    planted.mkdir()
+    (planted / "bash").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    (planted / "bash").chmod(0o755)
+    tav._stop(project, dict(env, PATH=f"{os.path.relpath(planted, checkout)}{os.pathsep}{env['PATH']}"))
     result, notes = tav._wait_row(checkout)
     assert result == "☑ fail", (result, notes)
 
