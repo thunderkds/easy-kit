@@ -669,3 +669,87 @@ None.
 | Worktree after the review | unchanged but this file | `git status --short`: ` M tasks/TASK_REVIEW_T423.md` |
 
 Note on this file: the uncommitted hook line `Paused: auto-mode check failed — …` is left uncommitted and in place, as found. The review commit holds only this `## Review round 5` section.
+
+---
+
+## Review round 6
+
+Agent: reviewer (fresh context; wrote none of the code under review)
+Task: T423 — verify run: test-only SKIP verdict, moved-out files, `--retry`
+Reviewed: `210c059a..a5026bd8` on `feat/t423-verify-run` in `../wt-T423` (the whole change; code last changed in `55879336`)
+Status: ready-for-review
+**Verdict: FAIL — 1 P1 (R6-1), 0 P0.** 0 P2, 2 P3.
+
+Skills: this spawn has no `Skill` tool, so `Skill({ skill: "code-review" })` and `Skill({ skill: "security-review" })` could not be called, and the trace shows no such call from this agent. I followed `skills/code-review/SKILL.md` by hand (scope, reachability, personas, severity scale at `:22-28`) and the security review phases by hand on `210c059a..a5026bd8`. `code-review` Phase 4 (apply safe fixes) was not done: the spawn's rule is "change no code". Role file: `agents/qa.md` is not in this worktree; I used `agents/reviewer.md`, which holds the same doctrine.
+
+Probes: `test_r6_probes.py` (2 tests) in `/tmp/claude-1000/s/257802561314/scratchpad/r6/`, run with the fixtures of `test_t423_verify_run.py` (`T423_WT=<worktree> python3 -B -m pytest -p no:cacheprovider -s <file>`). A probe asserts what the owner's hard rule wants, so a FAILED probe is a finding. At `a5026bd8`: 1 failed (R6-1), 1 passed (control). Nothing in the worktree was changed.
+
+### Scope since round 5
+
+`git diff --stat 55879336 a5026bd8`: `tasks/TASK_REVIEW_T423.md | 126 +++++++++++++++++++++++++++++++++++++++-------` (1 file). No code, test or doc other than this report changed since round 5. The guide is the same on this branch and on `main` (`git diff a5026bd8 main -- tasks/TASK_GUIDE_T423.md`: empty).
+
+### Round 5 findings and the close-out: status
+
+| Item | Status at `a5026bd8` | Check |
+|---|---|---|
+| R5-1..R5-5 (P3) | recorded: decision 23, not fixed, a follow-up ticket | the cited line holds: `skills/code-review/SKILL.md:28` "`| **P3** | Style, minor improvement, documentation | Optional |`" |
+| Open P0-P2 from rounds 1-5 | none | each round's status table; round 5 P0-P2: none |
+| Evidence "New test(s)" / "Verification command run" | true | I ran the command: `85 passed in 46.67s` |
+| Evidence "Negative cases" and Demonstration BEFORE | true | `85a839a3` (19:12:39 +0700) changes only the test file, the guide and this report, before `508b4a84` (19:16:34); its test file on the `210c059a` hook (a `git archive 85a839a3` copy): `30 failed, 5 passed in 33.76s`. The per-round counts match rounds 2-5 |
+| Evidence "verify" row | true | `.claude/verify-runs/T423-8d2c6aba34d2.log` in the main checkout: `session_id` `797c41ba-e0b0-468a-9b31-fe06ad76aca9`, `"is_error":false`, last lines `verdict: pass` and `T423: moved to Done on …/PROJECT_KANBAN.md`; the log name is commit `8d2c6aba`'s; `8d2c6aba..a5026bd8` changes only this report (same code). The run record in the anchors folder was not read: this session's settings deny `Bash(*harness-anchors*)` |
+| Evidence "Full smoke suite" | true at `a5026bd8` | below |
+| Demonstration WITNESS | the fact holds, the cited file does not: R6-3 | |
+
+### P0 — Must fix
+
+None.
+
+### P1 — Should fix before merge
+
+**R6-1. A `tests-pass` is written, and the merge gate allows the merge, for a commit whose own test suite fails: a branch that changes a `test_*.py` module that other test files import runs only that file.** `.claude/hooks/lib/verify_record.py:137-138` (`test_run_commands`: a changed `test_*.py` that exists runs alone), `.claude/hooks/stop_auto_verify.py:994-1008` (`run()` runs exactly those commands), `:1009-1012` (`tests-pass`). Confidence 95 (the behaviour is certain and probed; the severity follows R1-1 and R2-1).
+In this repo test modules import other test modules: `tests/test_auto_verify.py` is imported by `tests/test_t372_start_stamp_run.py:16`, `tests/test_auto_verify_shell_suites_t368.py:25` and `.claude/hooks/tests/test_t423_verify_run.py:30` (the last one in the other test dir). A branch that changes only `tests/test_auto_verify.py` (rename a fixture helper, fix its own tests, forget the importers) is test-only by git; a SKIP answer sends it to the hook's run of `python3 -B -m pytest tests/test_auto_verify.py`, which passes; the row says `☑ pass … tests run by hook`, the record says `tests-pass`, the gate re-checks only the path class (`record_confirms_pass`), the close-out moves the row and `[admin]` merges a commit whose importers cannot even be collected. On the base hook the same input ends `☐ blocked` and the gate blocks. The owner's hard rule (tasks/TASK_GUIDE_T423.md:33): "it must still refuse when review, verify or tests have not passed". None of the written gaps (decisions 16, 18, 20, 21, 23) covers it: it needs no environment, trusted file, result-file edit or deliberate set-up, only the ordinary mistake.
+Probe (`test_r6_probes.py::test_a_a_test_module_other_tests_import_is_changed_alone`, FAILED): the base holds `tests/test_shared.py` (`helper()`) and `tests/test_user.py` (`from test_shared import helper`); the branch renames `helper` to `helper2` in `tests/test_shared.py` alone; the stub `claude` answers SKIP.
+
+```python
+project, checkout = tav._project(tmp_path, worktree=True)
+# main: tests/test_shared.py (helper) + tests/test_user.py (imports helper); branch: merge main, then
+t._commit(checkout, "tests/test_shared.py", SHARED_V2)   # helper -> helper2, its own test passes
+tav._stop(project, env); result, notes = tav._wait_row(checkout)
+```
+
+Printed at `a5026bd8`: `test-only paths: ['tests/test_shared.py']`, `row: ☑ pass | … tests run by hook (python3 -B -m pytest tests/test_shared.py) — pass`, `record verdict: tests-pass | `pytest tests` on the commit: exit 2`, `gate: ('allow', '')`. The same probe on the `210c059a` hook (`git archive 85a839a3` copy): `row: ☐ blocked | … (SKIP, and git does not show a change of docs-only files)`, `record verdict: blocked`, `gate: ('block', …)`. Control `test_b…` (no importer on the base): `☑ pass`, suite exit 0 (passed).
+A model PASS has the same scope (T403 asks the model to run the same commands), but, as R1-1 said, this is a pass the hook decides by itself and signs with a commit hash, where before T423 a SKIP ended `blocked`.
+Action (the author's or the owner's choice, with the probe as a red test): (a) when a changed `test_*.py` is imported by another test file at `head` (read-only `git grep` for `import <stem>` / `from <stem> import` in `tests/` and `.claude/hooks/tests/`), run the dir of every importer, as for a helper; or (b) on a test-only SKIP run every test dir that the change touches or that imports a changed file, and accept the cost and R1-13's live-board failure in `.claude/hooks/tests`; or (c) the owner accepts T403's command scope for the hook's pass: a written gap, a decision flagged `⚠ decided for you`, and one sentence in `tracks.md` `### Auto verify (Stop hook)` and AC 1.
+
+### P2 — Recommended
+
+None.
+
+### P3 — Optional
+
+**R6-2. `tracks.md` says the move "removes no folder"; since `55879336` the hook removes new empty folders.** `docs/claude-md/tracks.md:657` ("It deletes nothing and removes no folder"), against `stop_auto_verify.py:731-739` (`remove_new_empties`, `os.rmdir`) and `:858-859`. R5-2 and R5-4 name the docstring, AC 1, Edge Case 1 and `tracks.md:639`, not this line. Action: name the removal of new empty folders here, with R5-2's follow-up.
+**R6-3. The Demonstration's WITNESS cites `memory/event-trace/T423.jsonl` for BEFORE; the red run is not in that file.** `tasks/TASK_REVIEW_T423.md` § Demonstration. `T423.jsonl` has no entry between `2026-12-14T12:10:28Z` and `12:17:38Z`; the red run is `memory/event-trace/_untagged.jsonl:13614` (`2026-12-14T12:12:34Z`, `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t423_verify_run.py`), before the commit of `508b4a84` at `:13630` (`12:16:34Z`). The fact holds (re-run above). Action: cite `_untagged.jsonl:13614`.
+
+### Hard rule re-check (item 2 of this review)
+
+A `tests-pass` row for a commit whose own tests fail is reachable, other than through the written gaps (decisions 16, 18, 20, 21, 23), through R6-1 only. Checked and holding: `record_confirms_pass` (`verify_record.py:349-371`) needs a full-hash `base`, both ancestor checks and a test-only `base..commit` with one test path at least, and every reader goes through it; `auto_closeout.record_gaps` (`:189`) adds `tests-pass` and nothing else; the run's interpreter, `bash` lookup, cache plugin, `PYTHONPYCACHEPREFIX`, tree check and moves are unchanged since round 5. `--retry` (`stop_auto_verify.py:360-390`, `:442-458`): one retry per code, never on `fail`, `pass`, a user's row or the unwritten row; unchanged since round 1's probes.
+
+### Security review (by hand on `210c059a..a5026bd8`; Risk High)
+
+- Phase 1 and 2: no code change since round 5; the patterns round 5 checked hold (argv lists, no shell, fixed git arguments, `GIT_NO_REPLACE_OBJECTS=1`, the 5 s limit, any git failure `blocked`; `os.walk` follows no link; `os.rmdir` on empty folders only).
+- Phase 3 (the pass is the asset): the record reader is sound; the content tested is the commit's, with the written exceptions. The scope of what is tested is narrower than the commit's suite: R6-1. It forges no record and needs no write access beyond a normal commit; it is a correctness gap of the pass, not an injection or data exposure.
+- No secret, network call or new privilege in the diff. No HIGH or MEDIUM vulnerability in the skill's sense (code execution, injection, data exposure) found.
+
+### Evidence (commands run by the reviewer, 2026-12-15)
+
+| Check | Result | Output |
+|---|---|---|
+| `git diff --stat 55879336 a5026bd8` | no code or test | `tasks/TASK_REVIEW_T423.md | 126 +++…`, `1 file changed, 108 insertions(+), 18 deletions(-)` |
+| Verification command `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t423_verify_run.py` | pass | `85 passed in 46.67s` |
+| BEFORE: the `85a839a3` test file on the `210c059a` hook (`git archive 85a839a3`) | red | `30 failed, 5 passed in 33.76s` |
+| `python3 -B -m pytest -q -p no:cacheprovider tests` at `a5026bd8` | pass | `2914 passed, 1 skipped, 6 subtests passed in 202.23s (0:03:22)` |
+| `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests` at `a5026bd8` | pass but the known one | `1 failed, 7148 passed, 7 skipped, 844 subtests passed in 749.85s (0:12:29)` — the failure is `test_kanban_section_parsing.py::test_find_kanban_section_on_real_current_board`, the live board, AC 7's exception |
+| Reviewer probes `test_r6_probes.py` (2) | 1 failed, 1 passed | failed: `test_a…` (R6-1); passed: control `test_b…`. On the `210c059a` hook `test_a…` passes (`☐ blocked`) |
+| Worktree after the review | unchanged but this file | `git status --short --untracked-files=all`: ` M tasks/TASK_REVIEW_T423.md` |
+
+Note on this file: the uncommitted hook line `Paused: auto-mode check failed — …` (inside the template comment under `## Auto decisions`) is left uncommitted and in place, as found. The review commit holds only this `## Review round 6` section.
