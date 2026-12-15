@@ -1,9 +1,10 @@
 # Advocate prompt template
 
-The Advocate prompt template for the Debate step in `SKILL.md`. Fill `{question}` only. The Stop hook counts an Advocate by the first line, so do not change it.
+The Advocate prompt template for the Debate step in `SKILL.md`. Fill `{question}` and `{task_id}` only; with `task=none`, drop the `Task ID:` line. The Stop hook counts an Advocate by the first line, so do not change it. The second line files the call under its task in `memory/event-trace/<ID>.jsonl`.
 
 ```
 Using the repo, answer alone: {question}
+Task ID: {task_id}
 Return:
   WHAT: <the problem, cited>
   WHY: <why it matters; root cause>

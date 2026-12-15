@@ -84,13 +84,15 @@ def test_ac3_the_filled_advocate_is_filed_under_its_task_not_untagged(tmp_path):
     assert trace(project, "_untagged") == []
 
 
-def test_ac3_prompt_line_wins_over_a_session_pointer_for_another_task(tmp_path):
+def test_ac3_a_session_pointer_for_another_task_wins_over_the_prompt_line(tmp_path):
+    """Decision (guide Edge Case 3): `resolve_task_id` reads the session pointer (slot 3) before the
+    prompt line (slot 6), so with a pointer at T241 the call is filed under T241, as every call is today."""
     project = kit_project(tmp_path, [], {})
     s = Session(project, tmp_path)
     s.point_at("T241")
     s.call("Agent", _advocate(1, "T951"))
-    assert len(trace(project, "T951")) == 1
-    assert trace(project, "T241") == []
+    assert len(trace(project, "T241")) == 1
+    assert trace(project, "T951") == []
 
 
 # -- AC 4 / AC 5 ---------------------------------------------------------------------------------
