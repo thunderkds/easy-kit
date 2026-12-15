@@ -12,8 +12,10 @@ It reads the three index stages of each of the two files (`:1:` base, `:2:` ours
   one side added, changed, moved or deleted takes that side; a row both sides changed differently
   (text or section) is a real conflict. Other lines merge by the plain three-way rule. The
   `**Last updated**` line takes the later date.
-- `memory/learnings.md` merges by `git merge-file --union`; then a line that the union wrote more
-  often than either side has it (an entry both sides added) is kept once.
+- `memory/learnings.md` merges by a line union that keeps every line each side added (review R1 P0:
+  not `git merge-file --union`, which writes a shared ending of both sides' entries once); then a
+  bullet that the union wrote more often than either side has it (a bullet both sides added) is
+  kept once. Only bullets are de-duplicated.
 
 A file it resolves fully is written and staged (`git add`). A real conflict leaves the file as git
 wrote it, not staged, and exits 1 with the task IDs. Other conflicted files are named, never touched.
@@ -24,7 +26,6 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 from collections import Counter
 
 BOARD = "PROJECT_KANBAN.md"
@@ -166,6 +167,8 @@ def diff3(base, ours, theirs):
 def later_last_updated(*lines):
     """The `**Last updated**` line with the later date (the current side on a tie)."""
     present = [line for line in lines if line is not None]
+    if not present:  # review R1 P3: a board with no `**Last updated**:` line on either side
+        return None
     return max(present, key=lambda line: DATE.findall(line)[:1])
 
 
@@ -185,6 +188,8 @@ def resolve_board(base_text, ours_text, theirs_text):
             line = final[token[1]][1]
         else:
             line = stamp if token[0] == "U" else token[1]
+            if line is None:  # R1 P3: both sides dropped the `**Last updated**:` line
+                continue
         out.append(line)
     # Safety check: every kept row once, in the section the merge chose; nothing else.
     seen, heading = {}, None
@@ -201,24 +206,40 @@ def resolve_board(base_text, ours_text, theirs_text):
     return join_lines(out, ours_text)
 
 
+def union_lines(base, ours, theirs):
+    """Review R1 P0: a line union that keeps every line each side added. `git merge-file --union`
+    writes a run both sides end with only once, so two entries ending in the same `**Files**:` line
+    or fence lost one. Where both sides changed the same place: all of ours, then all of theirs but
+    a bullet ours added there too."""
+    to_ours, to_theirs = matches(base, ours), matches(base, theirs)
+    out, i, io, it = [], 0, 0, 0
+    while True:
+        k = i
+        while k < len(base) and not (k in to_ours and k in to_theirs):
+            k += 1
+        jo, jt = (to_ours[k], to_theirs[k]) if k < len(base) else (len(ours), len(theirs))
+        b, o, th = base[i:k], ours[io:jo], theirs[it:jt]
+        if o == b:
+            out += th
+        elif th == b or o == th:
+            out += o
+        else:
+            out += o + [line for line in th if not (line.startswith("- ") and line in o)]
+        if k == len(base):
+            return out
+        out.append(base[k])
+        i, io, it = k + 1, jo + 1, jt + 1
+
+
 def resolve_learnings(base_text, ours_text, theirs_text):
-    texts = [t.replace("\r\n", "\n") for t in (ours_text, base_text, theirs_text)]
-    with tempfile.TemporaryDirectory() as tmp:
-        paths = []
-        for name, text in zip(("ours", "base", "theirs"), texts):
-            path = os.path.join(tmp, name)
-            with open(path, "wb") as f:
-                f.write(text.encode("utf-8", "surrogateescape"))
-            paths.append(path)
-        result = git(tmp, "merge-file", "-p", "--union", *paths)
-    if result.returncode != 0:
-        raise Conflict("git merge-file --union failed: " + result.stderr.decode(errors="replace").strip())
-    merged = split_lines(result.stdout.decode("utf-8", "surrogateescape"))
-    ours_count, theirs_count = Counter(split_lines(ours_text)), Counter(split_lines(theirs_text))
+    base, ours, theirs = (split_lines(t.replace("\r\n", "\n")) for t in (base_text, ours_text, theirs_text))
+    merged = union_lines(base, ours, theirs)
+    ours_count, theirs_count = Counter(ours), Counter(theirs)
     out, written = [], Counter()
     for line in merged:
-        if line.strip() and written[line] >= max(ours_count[line], theirs_count[line]):
-            continue  # an entry both sides added: keep it once
+        if line.startswith("- ") and written[line] >= max(ours_count[line], theirs_count[line]):
+            continue  # a bullet both sides added: keep it once (AC 5; review R1 P0: only bullets, never a
+            # fence, `---` or `**Files**:` line that is common in the file)
         written[line] += 1
         out.append(line)
     return join_lines(out, ours_text)

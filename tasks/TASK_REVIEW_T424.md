@@ -198,3 +198,11 @@ No defect found. Probes (functions called directly): a row deleted on both sides
 
 `/tmp/claude-1000/s/257802561314/scratchpad/t424r1/test_probe_r1.py` (functions): `3 failed, 5 passed` — the two learnings line-loss probes (`assert 2 == 3`, `assert 2 == 4`) and the missing `**Last updated**` crash fail; the board probes pass.
 `/tmp/claude-1000/s/257802561314/scratchpad/t424r1/test_probe_e2e.py` (end to end, `git read-tree -m` stages): `1 failed` — `AssertionError: fences dropped`, `assert 2 == 4`, after the script exited 0 and staged the file.
+
+## Fix round 1 (Supervisor, owner's yes 2026-12-15)
+
+- R1 P0 fixed: `resolve_learnings` no longer uses `git merge-file --union`, which writes a run both sides' new entries end with (a `**Files**:` line, a fence) only once; `union_lines` (on the script's own `matches`) keeps every line each side added — where both sides changed the same place: all of ours, then all of theirs but a bullet ours added there too. The de-duplication after it now drops only bullets (`- …`), never a fence, `---` or `**Files**:` line (AC 5 says "a de-duplication of added bullets").
+- R1 P1 fixed: `tests/test_t424_keep_both.py` `test_r1_p0_…` ×2 (multi-line entries with lines common in the file) — red on `66733d29`: `3 failed` with the P3 test (`assert (2 == 3)`, `assert (4 == 6)`, `ValueError: max() iterable argument is empty`).
+- R1 P3 (no `**Last updated**:` line) fixed: `later_last_updated` returns `None` and the board writes no stamp line; `test_r1_p3_…`.
+- R1 P3 (renamed section, false but safe conflict) and P3 (a symlinked `memory/` folder, confidence 50): left as follow-ups.
+- After the fix: `tests/test_t424_keep_both.py` `23 passed`; the reviewer's probes `/tmp/claude-1000/s/257802561314/scratchpad/t424r1/` all pass (`32 passed` together).
