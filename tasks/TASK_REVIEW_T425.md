@@ -48,12 +48,12 @@ Not done: merge (yours); <auto verify: running (T182) | auto verify: <result> | 
 
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
-| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `.claude/hooks/tests/test_t425_debate_filing.py` (AC 1-6, 9 tests); pins moved in `tests/test_resolve_question.py` |
-| Verification command run | ☑ pass | `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t425_debate_filing.py` -> `9 passed in 1.37s` (2026-12-15) |
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `.claude/hooks/tests/test_t425_debate_filing.py` (AC 1-6 plus round 1: 13 tests); pins moved in `tests/test_resolve_question.py` |
+| Verification command run | ☑ pass | `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t425_debate_filing.py` -> `13 passed` after round 1 (was `9 passed in 1.37s`) |
 | Negative cases hold | ☑ pass | Red run against prior content is in Demonstration BEFORE (6 failed, 3 passed); AC 5 tests (no line, before first change: not counted) stay green both before and after |
 | verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | 2 templates, `resolve-question/SKILL.md`, `tests/test_resolve_question.py` pins; no hook code touched (`git diff --stat 210c059a`) |
-| Full smoke suite still green (no regression) | ☑ pass | `tests`: `2918 passed, 1 skipped, 6 subtests passed in 228.23s`; hooks suite: `1 failed, 7073 passed, 7 skipped, 844 subtests passed in 826.50s`, the one failure is the known `test_find_kanban_section_on_real_current_board` (live board); an earlier run also failed `test_script_does_not_touch_the_real_repository` once while the sibling worktree ran, it passes alone and on rerun |
+| Full smoke suite still green (no regression) | ☑ pass | `tests`: `2918 passed, 1 skipped, 6 subtests passed in 193.19s`; hooks suite: `1 failed, 7077 passed, 7 skipped, 844 subtests passed in 593.75s`, the one failure is the known `test_find_kanban_section_on_real_current_board` (live board). Round 1 fix run (final commit `e1143e59`). Earlier fix-round runs showed `test_t362_board_view.py::test_ac4_watch_page_says_that_reload_closes_details` once (passes alone, flaky under parallel runs) and `test_trace_per_session.py::test_ac8_...` (real: it pins the `active_task.d/` path in SKILL.md; fixed). |
 | **Companion score (easy-verifier)** | ☑ N/A | neither companion tool was run for this C1 task |
 | **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | no UI: skill reference text and a hook test |
 | **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | no UI |
