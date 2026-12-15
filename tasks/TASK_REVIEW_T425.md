@@ -171,3 +171,38 @@ Also P3, not gated: the pin test names `test_t179_ac2_advocate_template_slots_an
 5. **Verification command**, `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t425_debate_filing.py`: `9 passed in 1.21s`.
 
 Other runs: `.claude/hooks/tests/test_t425_debate_filing.py test_stop_attribution_t287.py test_debate_window.py test_stop_auto_mode_check.py test_pre_agent_validate_guide.py tests/test_auto_mode.py tests/test_t358_scanner_fanout.py tests/test_resolve_question.py` → `494 passed in 49.72s`. Probes → `3 failed, 3 passed` (the 2 P1 probes and the P2 probe red; control and the 2 decision-1 probes green). `python3 -B -m pytest -q -p no:cacheprovider tests` → `2918 passed, 1 skipped, 6 subtests passed in 202.76s (0:03:22)`, matching the Evidence row.
+
+## Review round 2
+
+Reviewer: fresh-context `Reviewer: T425`, 2026-12-15, branch `feat/t425-debate-filing` at `43388248` (whole diff `210c059a..43388248`; fix round `fe2e2c5e..43388248`). No Skill tool in this run: `skills/code-review/SKILL.md` was followed by hand (Phase 0 scope + lane check, 0.5 reachability + stale-reference sweep, Phase 1 personas correctness / testing / maintainability / standards, Phase 2 gate). Probes: `/tmp/claude-1000/s/257802561314/scratchpad/t425r2/test_t425_review_r2_probes.py` (run with `env -C <worktree>`).
+
+**Verdict: PASS** — 0 P0, 0 P1, 0 P2, 4 P3.
+
+Lane check: `lane: C1, 8 files, 411 lines, EXCEEDS (files 8 > 6; lines 411 > 250); unpredicted: docs/claude-md/tracks.md, tasks/TASK_GUIDE_T425.md, tests/test_auto_mode.py, tests/test_resolve_question.py` (warn-only; the growth is the round 1 fix: `tracks.md` was a round 1 P2, the two test files are moved pins). Entry point (`skills/resolve-question/SKILL.md` step 3 and the Debate step) found.
+
+### Round 1 findings
+
+- **P1 fixed.** SKILL.md step 3 (line 57) and the Debate step (line 120) both say to drop the `Task ID:` line "when `task=none` or the task has no guide"; both reference headers say the same. The author's `test_r1_the_filled_scanner_for_a_guideless_task_is_refused_so_skill_says_to_drop_the_line` runs the real `pre_agent_validate_guide.py`: filled line refused, dropped line allowed. Round 1's two P1 probes stay red by design: they fill the line for a guide-less task, which SKILL.md no longer says to do (`missing TASK_GUIDE for: T951`, as before). Round 2 probes `test_case_task_with_a_complete_guide_keeps_the_line_and_is_allowed` and `test_case_task_with_no_guide_drops_the_line_and_is_allowed` (Scanner and Advocate, each built as SKILL.md says) pass.
+- **P2 fixed (both).** `docs/claude-md/tracks.md:426-428` and `:1380-1381` reworded; round 1 probe `test_p2_tracks_md_no_longer_says_advocate_prompts_carry_no_task_id` is green. Sweep: "carry no task ID" remains only in `stop_auto_mode_check.py:68` (recorded follow-up), `test_stop_attribution_t287.py:12` (T287 history) and `docs/brainstorming/BRAINSTORMING_LOG_confusion-resolution.md:74` (history).
+- **P3 step budget: fixed.** "each run has its own" restored (T285 per-run counter). The kept clause "a pointer in `.claude/hooks/.state/active_task.d/<sid>` wins" is true for the spawn's own record and the Supervisor's counter: `task_context.resolve_task_id` reads the state file (line 725) before the `Agent` prompt (line 737). The Scanner's own calls bind by slot 2 (`_task_id_from_spawn_binding`, the spawn prompt's `Task ID:` line, line 713) before the pointer, but their counter is per run, so the clause does not mislead about the budget. The path is pinned by `test_trace_per_session.py::test_ac8_…`.
+- **P3 BEFORE note: fixed** (Demonstration "Round 1 note").
+- **P3 `stop_auto_mode_check.py:67-69`: recorded, not changed** (Demonstration "Follow-up"); file unchanged in the diff.
+
+### Spawn questions
+
+1. See above.
+2. **SKILL.md for a Supervisor.** Complete guide: fill the line; the spawn is allowed and filed under the task (pointer wins if set). No guide: drop the line; allowed, filed in `_untagged.jsonl` as before. `task=none`: drop; allowed. Correct for those three cases. Gaps are P3 only (below): a guide that exists but is incomplete; the duplicate Advocate step-limit sentence; "gets the question only" next to "fill `{task_id}`". SKILL.md is 8174 bytes (`wc -c`), under 8192.
+3. **Moved pins.** `test_ac4_step_budget_attribution_is_stated` dropped the `active_task` path check, but `test_trace_per_session.py::test_ac8_…` still pins that path in SKILL.md, and the new check pins "step budget" + "each run has its own" (the round 1 P3 fix). `test_t186_ac3_…` now pins the exact new sentence. The four round 1 pins are unchanged since round 1 (fix round touches only `test_ac4_step_budget…` in that file). None weakened beyond what the guide and round 1 ask.
+4. **Evidence and Demonstration.** Fix-round red reproduced: the tree at `ff0ad070` (`git archive`, extracted to scratch) runs `3 failed, 10 passed in 3.02s` (the three `test_r1_*` text/tracks tests). Suites at `43388248` (same code as `e1143e59`; `43388248` changes only this file): `tests` → `2918 passed, 1 skipped, 6 subtests passed in 243.62s (0:04:03)`; `.claude/hooks/tests` → `1 failed, 7077 passed, 7 skipped, 844 subtests passed in 725.75s (0:12:05)`, the failure `test_kanban_section_parsing.py::test_find_kanban_section_on_real_current_board`. Both match the Evidence row. Demonstration "Round 1 fix" line is stale (P3 below).
+5. **Verification command**, `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t425_debate_filing.py`: `13 passed in 1.52s`.
+
+### P3
+
+| File | Line | Finding | Confidence | Action |
+|---|---|---|---|---|
+| `skills/resolve-question/SKILL.md` | 57, 120 | A task whose guide exists but is incomplete (T160: `Requirement`, `Acceptance Criteria` or `Verification Command` blank) keeps the line by the text, and the spawn gate refuses it: `[hook:pre_agent] Cannot spawn agent — incomplete TASK_GUIDE for: T951 (missing: Verification Command)`. Before T425 the spawn ran. Rare: a Debate or Scanner runs at Stage 3/4, after the guide is complete. Probe `test_p3_guide_exists_but_incomplete_scanner_is_not_refused` red. | 75 | Optional: "has no complete guide" (18 bytes spare under the cap), or accept as a known gap. |
+| `tasks/TASK_REVIEW_T425.md` | 122 | Demonstration "Round 1 fix" says "no pointer file. SKILL.md is 8186 of 8192 bytes"; at HEAD SKILL.md keeps the pointer path (`e1143e59`) and is 8174 bytes. Probe `test_p3_demonstration_round1_fix_line_matches_head` red. | 100 | Correct the line. |
+| `skills/resolve-question/SKILL.md` | 120-121, 125 | The Advocate step-limit rule is stated twice ("At its step limit an Advocate proposes \"none\"" and "An Advocate at its step limit: proposal \"none\"; use rule 2, log it"). Probe `test_p3_advocate_step_limit_rule_stated_once` red. | 100 | Drop the first; frees ~46 bytes. |
+| `skills/resolve-question/SKILL.md` | 117 | "it gets the question only" two lines before "fill `{task_id}`". Pinned by `tests/test_resolve_question.py:361`. Probe `test_p3_debate_step_does_not_say_question_only_and_fill_task_id` red. | 75 | Optional: "the question and its task ID only", moving the pin. |
+
+Probe run: `4 failed, 2 passed in 0.39s` (the 4 P3 probes red, the 2 case probes green). Round 1 probes: `2 failed, 4 passed` (the 2 P1 probes, red by design as above).
