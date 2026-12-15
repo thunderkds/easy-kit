@@ -1096,3 +1096,80 @@ Outside the written gaps (decisions 16, 18, 20, 21, 23; Q201 file scope; Q205), 
 | `r10/test_r10_scan.py` (read-only) | inside the cap | see "What holds" |
 
 Note on this file: the uncommitted hook line `Paused: auto-mode check failed — …` (inside the template comment under `## Auto decisions`) is left uncommitted and in place, as found. The review commit holds only this `## Review round 10` section.
+
+## Review round 11
+
+Agent: reviewer (fresh context; wrote none of the code under review)
+Task: T423 — verify run: test-only SKIP verdict, moved-out files, `--retry`
+Reviewed: `210c059a..55e1d0fc` on `feat/t423-verify-run` in `../wt-T423`; the fix round since round 10 is `a9ca5bb4..55e1d0fc` (`8b056f84` red tests, `45523b0d` fix, `55e1d0fc` Evidence row)
+Status: ready-for-review
+**Verdict: FAIL — 1 P1 (R11-1), 0 P0.** 1 P2, 2 P3.
+
+Skills: this spawn has no `Skill` tool, so `Skill({ skill: "code-review" })` and `Skill({ skill: "security-review" })` could not be called; the trace shows no such call from this agent. I followed `skills/code-review/SKILL.md` by hand (scope, severity, confidence gate) and the security review phases 1-3 by hand on the fix round, with the whole change as context. Phase 4 (fixes) not done: the spawn's rule is "change no code".
+
+Probes, in `/tmp/claude-1000/s/257802561314/scratchpad/r11/`, run with `T423_WT=<worktree> python3 -B -m pytest -p no:cacheprovider -s -rA <file>`: `test_r11_probes.py` (15: round 10's probes ported to lift `ImporterSearchGap`, `_defines_tests` and `importer_commands` with `ast`; new unit and end-to-end probes with the fixtures of `test_t423_verify_run.py` / `test_auto_verify.py`, stub `claude` answers SKIP, then `pytest tests` on the commit and the merge gate; a FAILED `test_u_*` / `test_e_hard_rule_*` is a finding) and `test_r11_scan.py` (read-only, this repo). Nothing in the worktree was changed but this file.
+
+### Round 10 findings: status
+
+| Finding | Status at `55e1d0fc` | Check |
+|---|---|---|
+| R10-1 (P1) | **fixed for its probe**: a found file with a top-level `test…` function or `Test…` class runs alone (`stop_auto_verify.py:799-811`, `:875-877`). Not fixed for the whole class: R11-1 | `test_r10_1_e_python_files_config_fails` PASSES: `record: fail`, `gate: block`; unit → `['python3 -B -m pytest tests/user_tests.py']`. Unparsable file runs (control PASSES); a plain helper still gets no command (control PASSES) |
+| R10-2 (P2) | **fixed for `.py` links**: `git ls-tree -r -z <head> -- <test dirs>`, a `120000` entry ending `.py` raises `ImporterSearchGap` (`:833-841`). A folder link is not caught: R11-2 | `test_r10_2_e_symlinked_alias_blocked` PASSES: row `☐ blocked … (importers of the changed test modules not searched (a symlinked .py file in the test folders: git grep cannot read it))`, `gate: block`; a link outside the test dirs does not block (control PASSES) |
+| R10-3 (P3) | in the written gap (AC 1, `tracks.md:635`), as decision 28 says | unit probe still `[]` — now the gap |
+| R10-4 (P3) | partly fixed: `Checks:`, "New test(s)", "Review scope" updated. Left stale: R11-4 | read |
+| Red tests | `8b056f84` on the old hook (`git archive` copy): `-k r10_` → `2 failed, 1 passed, 110 deselected in 4.26s` — matches `Checks:` "2 failed, 1 passed (R10)" | run |
+
+### P0 — Must fix
+
+None.
+
+### P1 — Should fix before merge
+
+**R11-1. A found file that pytest collects but that has no top-level `test…` function or `Test…` class — the usual Django shape, `class UserModelTests(unittest.TestCase)` in a `*_tests.py` file — is still taken for a helper and never run; the hook writes `tests-pass` and the gate allows the merge for a commit whose suite fails.** `.claude/hooks/stop_auto_verify.py:810-811` (`_defines_tests` checks only `tree.body` names starting `test` / `Test`). Confidence 100 (probed end to end).
+pytest collects every `unittest.TestCase` subclass whatever its name, and `python_functions` / `python_classes` settings and test functions under an `if`/`try` block are collected too. Probe `test_e_hard_rule_django_testcase_class` (FAILED): base `pytest.ini` `python_files = tests.py test_*.py *_tests.py` (pytest-django's documented setting), `tests/test_base.py` (`helper()` 1, its own test), `tests/user_tests.py` `class UserModelTests(unittest.TestCase)` asserting `helper() == 1`; the branch changes `helper()` to 5 and its own test. Got `('☑ pass', '… tests run by hook (python3 -B -m pytest tests/test_base.py) — pass', 1, 'allow')`; printed `record: tests-pass | pytest tests on the commit: (1, ['FAILED tests/user_tests.py::UserModelTests::test_user - AssertionError: 5 != 1', '1 failed, 1 passed in 0.01s'])`, `gate: allow`. Unit probes, each `importer_commands` → `[]`: `test_u_django_testcase_class_not_named_test`, `test_u_django_tests_py_file` (`tests/app/tests.py`, `class UserCase(unittest.TestCase)`), `test_u_python_functions_config` (`python_functions = check_*`, `def check_user`), `test_u_test_def_inside_if_block`.
+Gap reading: owner Q206 chose "Fix: run it if it has tests"; these files have tests. The written gap (AC 1, `tracks.md:635`) names config-loaded plugins, run-time names, files outside the test folders and Unicode spellings; it does not name these, and the R10-1 sentence states only what runs. So this is outside the gap, the same class as R10-1 (P1).
+Action (owner's choice): (a) widen `_defines_tests` so it fails closed — for example `ast.walk` the whole tree: any function named `test…`, any class named `Test…` or with a base class, any assignment to a `test…` name counts (a helper that over-matches runs alone and, collecting nothing, ends `blocked` by decision 8, which fails closed); or (b) write "a test file whose tests pytest finds by a `TestCase` base, a `python_functions`/`python_classes` setting or a nested definition" into the gap. A red test from the probe above either way.
+
+### P2 — Recommended
+
+**R11-2. A tracked symlink to a package folder under the test dirs (`tests/alias` → `pkg`, mode `120000`, no `.py` suffix) is not caught by the R10-2 check, and an importer through it is never run.** `:840` (`name.endswith(b".py")`). Confidence 100. Probe `test_e_hard_rule_symlinked_package_dir` (FAILED): base `tests/pkg/__init__.py` `from .test_base import helper`, `tests/pkg/test_base.py`, `tests/test_user.py` `from alias import helper`; the branch changes `tests/pkg/test_base.py`. Got `☑ pass … (python3 -B -m pytest tests/pkg/test_base.py; python3 -B -m pytest tests/pkg) — pass`, `record: tests-pass`, `pytest tests` `FAILED tests/test_user.py::test_user - assert 5 == 1`, `gate: allow`. The search queues `pkg` by its folder name and never sees `alias`. Outside the gap's words (R10-2's clause names only "a symlinked `.py`"). As with R10-2 the link must already be on the default branch. Action: raise `ImporterSearchGap` on any `120000` entry under the test dirs (and, by the same reasoning, a `160000` gitlink, not probed), or write folder links into the gap. This repo has no non-regular entry under the test dirs (`git ls-tree -r -l 55e1d0fc -- tests/ .claude/hooks/tests/`: every mode `100644`/`100755`), so the wider check blocks nothing here.
+
+### P3 — Optional
+
+**R11-3. `_defines_tests` reads the same blob again for every grep that finds the file** (`:875`, no cache by path). Measured cost on this repo is small (below), so optional; a `dict` keyed by path would cap it at one read per file.
+**R11-4. Stale text.** Evidence row "Verification command run" still says `110 passed in 87.21s at dbdb2108`; the Demonstration AFTER still says `dbdb2108 → 110 passed`. The fact at `55e1d0fc` is `113 passed` (below). The "Full smoke suite" row's cause text "while another verify run wrote files" is not what the trace shows: the error is `[Errno 17] File exists: '…/test_ac4_start_with_no_usable_1/proj/.claude/hooks/lib'`, on the destination inside the test's own `tmp_path` (see item 4 below).
+
+### Hard rule re-check (item 2 of this review)
+
+Outside the written gaps (decisions 16, 18, 20, 21, 23; Q201 file scope; Q205; Q206), a `tests-pass` row for a commit whose own tests fail is still reachable through R11-1 (a `TestCase` class not named `Test…`; also `python_functions`/`python_classes` settings and nested definitions, unit-probed) and R11-2 (a symlinked package folder), each with an end-to-end probe ending `gate: allow`. Checked and holding: R10-1's probe, R10-2's probe, R9-1 (relative import, `test_ctl_*` in round 10), an unparsable found file runs, `record_confirms_pass` and every reader through it: `git diff --stat a9ca5bb4 55e1d0fc -- .claude/hooks/lib .claude/hooks/pre_bash_block_unsafe_merge.py` is empty, and the merge gate file is not in `210c059a..55e1d0fc`.
+
+### Item 3: the new reads (`git cat-file` + `ast.parse`, `git ls-tree`)
+
+- Can they run anything: no. `git cat-file blob <head>:<path>` has no `--textconv`/`--filters`, so no driver runs; `ast.parse` builds a tree and executes nothing. Both use the same `env` as the grep (`GIT_NO_REPLACE_OBJECTS=1`, `GIT_NO_LAZY_FETCH=1`, `GIT_*_PATHSPECS` dropped), argv lists, no shell.
+- Read outside the commit's tree: no. `head` is the commit hash from `vr.head_commit`; `path` has passed `vr.test_path` (`_safe_path`: `[A-Za-z0-9._/-]`, no `/` start, no `.`/`..`/empty part, ≤200 bytes) before `_defines_tests` is called (`:866-867`), so `<head>:<path>` names a blob in that tree. `ls-tree` is limited to `-- tests/ .claude/hooks/tests/`.
+- Hang: each call has `timeout=vr.GIT_TIMEOUT_S` (5 s); a `TimeoutExpired`, a `RecursionError`/`MemoryError` from `ast.parse`, or a non-zero exit propagates to `run()`'s `except Exception` → `blocked` (fails closed). `SyntaxError`/`ValueError` → counts as tests (runs).
+- Cap on this repo (`test_r11_scan.py` at `55e1d0fc`, each of the 248 `.py` files under the test dirs as the only change): `248 .py files under the test dirs, 242 test_*.py, 0 __init__.py`; `calls by kind: {'ls-tree': 248, 'grep': 1699, 'cat-file': 42}` (one `ls-tree` per run; greps unchanged from round 10); max calls in one run 81 (`.claude/hooks/tests/conftest.py`, `tests/conftest.py`); `max commands: 73 | total commands: 1579` (unchanged: no helper here defines tests); `commands outside the test dirs: []`; `raised: []` (no symlink, none over the cap); `total seconds: 13.1` (10.6 in round 10). Largest `.py` blob under the test dirs: 129681 bytes (`tests/test_auto_verify.py`); `ls-tree` output about 30 KB.
+
+### Item 4: the `test_t372` failure in the Evidence row
+
+A flake, not caused by T423. The saved output of that run gives `shutil.Error: [('…/wt-T423/.claude/hooks/lib', '/tmp/pytest-of-hungnguyenhuu/pytest-221/test_ac4_start_with_no_usable_1/proj/.claude/hooks/lib', "[Errno 17] File exists: …")]` from the fixture `test_auto_verify._project`'s `shutil.copytree(HOOKS, …)` (`tests/test_auto_verify.py:124`): the destination folder already existed inside the test's fresh `tmp_path`, before any hook ran, so no code under review had run in that test yet. With the stub answering PASS the T423 paths in that test are `untracked`/`move_out`/`move_created`, which write only under `<checkout>/.claude/verify-runs/`, never `.claude/hooks/lib`. Reruns alone: `6 passed` five times out of five (1.27-1.30 s); the whole `tests` suite alone: `2914 passed, 1 skipped` (below). The likely cause is a second pytest session sharing `/tmp/pytest-of-<user>` at the same time; not proven.
+
+### Security review (by hand on `a9ca5bb4..55e1d0fc`; Risk High)
+
+- Phase 1 and 2: two new read-only git calls (`cat-file blob`, `ls-tree -r -z`), argv lists, no shell, fixed env, inputs a commit hash and a path checked by `vr.test_path` (item 3). `ImporterSearchGap`'s text in the row is a fixed string, never file content.
+- Phase 3: the asset is the `tests-pass` record; it is not forged (same writer and reader). R11-1/R11-2 make the pass's test scope narrower than the importers: a correctness gap of the pass, not injection or data exposure. No secret, network call or new privilege. No HIGH or MEDIUM vulnerability in the skill's sense.
+
+### Evidence (commands run by the reviewer, 2026-12-15)
+
+| Check | Result | Output |
+|---|---|---|
+| `git diff --stat a9ca5bb4 55e1d0fc` | the fix round | `stop_auto_verify.py` 40, `test_t423_verify_run.py` 39, `tracks.md` 2, the guide 3, this report 9 (`5 files changed, 81 insertions(+), 12 deletions(-)`) |
+| Verification command `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t423_verify_run.py` | pass | `113 passed in 100.83s (0:01:40)` — matches "New test(s)" (`113 passed`) |
+| Red: `-k r10_` on the `8b056f84` copy (old hook) | red | `2 failed, 1 passed, 110 deselected in 4.26s` |
+| `python3 -B -m pytest -q -p no:cacheprovider tests` (alone) | pass | `2914 passed, 1 skipped, 6 subtests passed in 200.38s (0:03:20)` |
+| `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests` (alone, after) | 1 failed | `1 failed, 7176 passed, 7 skipped, 844 subtests passed in 735.71s (0:12:15)`; the one is `test_kanban_section_parsing.py::test_find_kanban_section_on_real_current_board` (live board, AC 7) — matches the Evidence row |
+| `python3 -B -m pytest -q -p no:cacheprovider tests/test_t372_start_stamp_run.py` ×5 | pass | `6 passed` each |
+| `r11/test_r11_probes.py` | 7 failed, 8 passed | failed: `test_u_django_testcase…`, `test_u_django_tests_py_file`, `test_u_python_functions_config`, `test_u_test_def_inside_if_block`, `test_e_hard_rule_django_testcase_class` (R11-1); `test_u_symlinked_package_dir_alias`, `test_e_hard_rule_symlinked_package_dir` (R11-2); passed: the round 10 re-runs and controls |
+| `r11/test_r11_scan.py` (read-only) | inside the cap | see item 3 |
+
+Note on this file: the uncommitted hook line `Paused: auto-mode check failed — …` (inside the template comment under `## Auto decisions`) was taken out for this commit and put back after, uncommitted, as found. The review commit holds only this `## Review round 11` section.
