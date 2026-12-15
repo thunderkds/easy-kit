@@ -1174,3 +1174,81 @@ A flake, not caused by T423. The saved output of that run gives `shutil.Error: [
 | `r11/test_r11_scan.py` (read-only) | inside the cap | see item 3 |
 
 Note on this file: the uncommitted hook line `Paused: auto-mode check failed — …` (inside the template comment under `## Auto decisions`) was taken out for this commit and put back after, uncommitted, as found. The review commit holds only this `## Review round 11` section.
+
+## Review round 12
+
+Agent: reviewer (`qa-expert`, fresh context; wrote none of the code under review)
+Task: T423 — verify run: test-only SKIP verdict, moved-out files, `--retry`
+Reviewed: `210c059a..2c7ee7f3` on `feat/t423-verify-run` in `../wt-T423`; the fix round since round 11 is `1af4262b..2c7ee7f3` (`febaedaf` red tests, `c4befb1d` fix, `2c7ee7f3` Evidence row)
+Status: ready-for-review
+**Verdict: PASS — 0 P0, 0 P1, 0 P2, 3 P3.**
+
+Skills: this spawn has no `Skill` tool, so `Skill({ skill: "code-review" })` and `Skill({ skill: "security-review" })` were not called; the trace has no such call from this agent. I followed `skills/code-review/SKILL.md` by hand (scope, P0-P3 severity, confidence gate ≥75) and the security review phases 1-3 by hand on the fix round, with the whole change as context. No fixes applied (rule: change no code). An earlier round 12 spawn stopped at the step limit with no record; its probe files in `scratchpad/r12/` were read line by line and re-written into `scratchpad/r12b/` before use, and every result below is from my own runs.
+
+Probes, in `/tmp/claude-1000/s/257802561314/scratchpad/r12b/`: `test_r12b_probes.py` (19; unit probes lift `ImporterSearchGap` and `importer_commands` with `ast`; end-to-end probes use the fixtures of `test_t423_verify_run.py` / `test_auto_verify.py`, stub `claude` answers SKIP, then `pytest tests` on the commit and the merge gate; a FAILED `test_h_*` / `test_r1*_e_*` would be a finding), run as `T423_WT=<worktree> python3 -B -m pytest -p no:cacheprovider -s -rA <file>` → `19 passed in 14.48s`; `test_r12b_flake.py` (item 4).
+
+### Round 11 findings: status
+
+| Finding | Status at `2c7ee7f3` | Check |
+|---|---|---|
+| R11-1 (P1) | **fixed** as decision 29 says: `_defines_tests` and `import ast` are gone; any other found file runs alone (`stop_auto_verify.py:861-865`), its command goes into `empty_ok`; `run()` drops from `empty_ok` every command `vr.test_run_commands` gave for the changed files (`:1076-1079`); `_run_tests` excuses only `returncode == 5` for a command in `empty_ok` (`:608`) | `test_r11_1_unit_every_shape_now_runs` ×4 (`TestCase` class, `app/tests.py`, `python_functions` name, test under `if`) each get their command; `test_r11_1_e_django_testcase_class`: row `☑ fail … (… python3 -B -m pytest tests/user_tests.py)`, `pytest tests` exit 1, `gate: block` |
+| R11-2 (P2) | **fixed**: any `120000` or `160000` entry from `git ls-tree -r -z <head> -- tests/ .claude/hooks/tests/` raises `ImporterSearchGap` (`:819-827`) | `test_r11_2_unit_symlinked_package_dir_raises`, `test_r11_2_unit_submodule_raises` (gitlink via `update-index --cacheinfo 160000`), `test_r10_2_unit_symlinked_alias_raises` PASS; `test_r11_2_e_symlinked_package_dir`: row `☐ blocked … (a symlink or submodule in the test folders: git grep cannot read it)`, `gate: block`; control: a link outside the test dirs does not block |
+| R11-3 (P3) | **gone** with the `cat-file` read (`grep -n "ast\.\|cat-file\|_defines_tests"` on the hook: no match) | read |
+| R11-4 (P3) | **fixed** for the three lines named: Evidence "Verification command run" `115 passed`, Demonstration AFTER `115 passed`, "Full smoke" row gives the `[Errno 17]` text. Still stale elsewhere: R12-3 | read |
+| Gap text | AC 1 (`tasks/TASK_GUIDE_T423.md:61`) and `docs/claude-md/tracks.md:635` now say "any other found file (a helper) runs alone … exit 5 … is not a fail" and "any tracked symlink or submodule … `blocked`", matching Q207 | read |
+
+### Hard rule re-check (item 2 of this review)
+
+No route found, outside the written gaps, to a `tests-pass` row or a gate `allow` for a commit whose own tests fail.
+- **Can `empty_ok` cover a file that holds failing tests?** No. pytest exits 5 only when it collects no test and has no error; an explicitly named file is collected whatever its name (`python_files` is skipped for an initial path), so a found file with a failing test exits 1 and a found file that breaks at import exits 2. Probes: `test_h_helper_with_failing_test_any_name_no_config` (default config, helper `checks.py` with a failing `test_user`) → `☑ fail`; `test_h_helper_that_breaks_at_import` → `☑ fail` (`plain_helper.py` exit 2); `test_r11_1_e_django_testcase_class` → `☑ fail`. A test that the project's own config deselects or ignores (`addopts -m/-k`, `collect_ignore`) is not run by the project's suite either, so it is not one of "its own tests".
+- **Can a changed file's own run get the allowance?** No. `changed = list(paths)` is taken from `vr.test_run_commands` before the search and removed from `empty_ok`, and `_run_tests` matches whole command strings. `test_h_changed_test_file_emptied_keeps_exit_5_a_fail`: the changed `test_base.py` loses its tests while a helper imports it → `☑ fail (… python3 -B -m pytest tests/test_base.py)`. A changed helper-named file (`user_tests.py` under `python_files`) has the folder (`pytest tests/`) as its own run, which keeps exit 5 a fail; its explicit run found as an importer is in `empty_ok`, but a failure there is exit 1: `test_h_changed_named_test_file_failing_and_found` (new) → `☑ fail (… pytest tests/; … pytest tests/user_tests.py)`, `gate: block`. `test_c_changed_helper_self_reference`: changed-file run `['python3 -B -m pytest tests/']`, the self-found explicit run in `empty_ok`.
+- **Only helpers get the allowance**: `test_c_empty_ok_never_holds_a_test_file_conftest_or_package` — a `test_*.py`, a `*_test.py`, a `conftest.py` folder and an `__init__.py` package folder are found, `empty_ok == ['python3 -B -m pytest tests/helper_x.py']`.
+- Unchanged by the fix round: `git diff --stat 1af4262b 2c7ee7f3` touches no file under `.claude/hooks/lib/` and not the merge gate; `record_confirms_pass` and its readers are as rounds 1-11 checked.
+
+### Item 3: running every found helper
+
+- **Nothing outside the test dirs runs as a pytest target.** Every command is `python3 -B -m pytest <found>` or its folder, and `found` must pass `vr.test_path` (`[A-Za-z0-9._/-]`, prefix `tests/` or `.claude/hooks/tests/`, no `..`) and end `.py` (`:851-852`), else `ValueError` → `blocked`. A symlink or gitlink in the test dirs now blocks; an untracked or changed file in the checkout blocks (`tree_differs`); so no link can carry a target outside. Argv lists, no shell. What a helper imports when pytest loads it is the same trust as any test the project runs. Probe: every command in the unit probes starts `python3 -B -m pytest tests`.
+- **No loop.** `seen` is keyed by module stem, so a cycle (`loop_b` imports itself and `util`; two `util.py` files share one stem) ends: `test_c_helper_cycle_and_same_stem_terminate` → 4 commands. More than 100 stems raise → `blocked`; each git call has the 5 s timeout and all test commands share one deadline.
+- New effect (not a defect): a helper's module-level code now runs on its own under pytest, also for a file found only by a word in a comment. It runs inside the run's time limit, and anything it creates is moved out (AC 3).
+
+### Item 4: the `test_t203_ac3_off_still_runs_a_marked_task[start]` flake
+
+Not caused by T423, and T423's diff does not lengthen the window that causes it. Mechanism, measured once on this branch (`test_r12b_flake.py`, 30 runs of the `[stop]` case): the test returns as soon as `_wait_row` sees the row, but the detached `--run` process was **still alive at that moment in 30 of 30 runs** and lived on about 22 ms (`linger s: 0.022`-`0.023`); after the test's project folder was removed (as the teardown does), the detached run **re-created `proj/.claude/hooks/lib/__pycache__/task_context.cpython-314.pyc` in 3 of 30 runs** (`put back: ['proj/.claude', 'proj/.claude/hooks', 'proj/.claude/hooks/lib', …]`). The next test, `[start]`, gets the same truncated tmp folder `test_t203_ac3_off_still_runs_a0` (the stopped spawn's trace data shows `[start]` reusing `…a0` after `[stop]`'s teardown), so its first `mkdir(proj/.claude)` (`tests/test_auto_verify.py:123`) meets `[Errno 17]`. From the code: everything after `write_row` in `run()` is `write_slot` and the close-out; T423's only edits there are the `skipped` text and adding `vr.TESTS_PASS` to the pass set (hunk `@@ -613,11 +1114,11 @@`); the PASS answer in this test never reaches T423's test run. The 4/20 vs 1/20 counts are not a significant difference (two-sided Fisher exact p = 0.342). Round 11's `test_t372` `[Errno 17]` instance fits the same race. A fix belongs to the test harness (wait for the detached run to exit, or run the hook with `-B`), outside T423.
+
+### P0 — Must fix
+
+None.
+
+### P1 — Should fix before merge
+
+None.
+
+### P2 — Recommended
+
+None.
+
+### P3 — Optional
+
+| File | Line | Finding | Confidence | Action |
+|---|---|---|---|---|
+| `.claude/hooks/stop_auto_verify.py` | 861-865 | **R12-1.** A found helper holding a test that the project's own suite does not collect (default `python_files`, a `checks.py` with a failing `test_user`) makes the hook write `☑ fail` while `pytest tests` exits 0 (`test_h_helper_with_failing_test_any_name_no_config`: `pytest tests` `1 passed`). Fails closed and follows Q207 ("run every found file"), but a `fail` is never retried, so the user's `/verify` is the way out | 90 | owner's awareness only; no change needed by Q207 |
+| `.claude/hooks/stop_auto_verify.py` | 857-860 | **R12-2.** R9-1's package-folder run has no exit-5 allowance: a found `__init__.py` whose folder holds no test makes `pytest tests/util` exit 5, so a commit whose tests all pass gets `☑ fail` (`test_c_found_package_folder_with_no_tests_is_a_false_fail`: row `☑ fail (… pytest tests/util)`, `pytest tests` `2 passed`; printed `FALSE FAIL`). Fails closed; Q207's allowance names only "any other found file (a helper)". This repo has no `__init__.py` under the test dirs | 95 | follow-up ticket if wanted (add the package-folder command to `empty_ok`) |
+| `tasks/TASK_REVIEW_T423.md` | 79-82, 91 | **R12-3.** Stale lines: `Checks:` still says `113 passed after the round 10 fix`, lists red runs only to R10 (not `febaedaf`'s 3 failed, 2 passed) and "rounds 6-10 FAIL"; the Evidence `verify` row, `Not done:` and `Closed:` lines name the auto verify pass at `8d2c6aba` (the round 5 report commit), not the code now under review | 100 | update the lines; a new auto verify run on the reviewed head is needed before merge (as `Checks:` already says) |
+
+### Security review (by hand on `1af4262b..2c7ee7f3`; Risk High)
+
+- Phase 1 and 2: the fix removes two reads (`git cat-file`, `ast.parse`) and adds no subprocess call; it adds pytest runs of files under the test dirs, as argv lists, no shell, paths checked by `vr.test_path` (item 3). The `ls-tree` refusal widens (any `120000`/`160000`); the row text is a fixed string, never file content.
+- Phase 3: the asset is the `tests-pass` record; the exit-5 allowance cannot hide a failing collected test (hard rule section). No secret, network call, data exposure or new privilege. No HIGH or MEDIUM vulnerability.
+
+### Evidence (commands run by the reviewer, 2026-12-15)
+
+| Check | Result | Output |
+|---|---|---|
+| `git diff 1af4262b 2c7ee7f3 -- .claude/hooks/stop_auto_verify.py .claude/hooks/lib docs` | the fix round | hook only (`_defines_tests`/`import ast` removed, `empty_ok` added, `ls-tree` check widened) and `tracks.md:635`; nothing under `lib/` |
+| Verification command `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t423_verify_run.py` | pass | `115 passed in 93.24s (0:01:33)` — matches the Evidence row (`115 passed`) |
+| `r12b/test_r12b_probes.py` | pass | `19 passed in 14.48s` (hard-rule probes hold; R12-1/R12-2 shown by printed rows) |
+| `r12b/test_r12b_flake.py` (one bounded measurement) | measured | `runs 30 | alive when the row was seen 30 | re-created under proj/ 3 | linger s: [0.022, …]` |
+| Full suites | not re-run | the disk is nearly full and the fix round touches only the hook's importer search; the Evidence row's full-suite results stand as the implementer's |
+| Red run of `febaedaf` on `1af4262b` | not re-run | commit message: `3 failed, 2 passed on 1af4262b` |
+
+Note on this file: the uncommitted hook line `Paused: auto-mode check failed — …` (inside the template comment under `## Auto decisions`) was taken out for this commit and put back after, uncommitted, as found. The review commit holds only this `## Review round 12` section.
