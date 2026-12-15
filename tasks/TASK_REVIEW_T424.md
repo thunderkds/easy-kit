@@ -121,4 +121,12 @@ Real run (Test Plan step 5) not done: in the scratch clone
 `PreToolUse:Bash hook error: [hook:pre_bash] Parked-ticket gate — cannot push/merge:` with one line per
 parked ticket, e.g. `T162 is parked (/home/hungnguyenhuu/workspace/pets/wt-T162/tasks/TASK_REVIEW_T162.md)
 and rx brings in commits of its branch, or that cannot be ruled out; …` (also T237, T381, T382, T388).
+Real run done by the owner instead (owner Q204, "I run it by hand (Recommended)"), 2026-12-15, with the script
+`/tmp/claude-1000/s/257802561314/scratchpad/t424_real_run.sh` in that scratch clone (branch `ry`, resolver at `592ad7b1`):
+`git merge --no-edit rx`, then `python3 scripts/merge_keep_both.py`, then `git commit --no-edit`. Checked by the Supervisor
+in the clone, read-only: head `31260ff5` "Merge branch 'rx' into ry" (parents `f8be8128` ry, `53b9592f` rx);
+`PROJECT_KANBAN.md:80` `- [ ] **T9102** — real run row from ry | P2` and `:81` `- [ ] **T9101** — real run row from rx | P2`
+(both rows kept); `:2` `**Last updated**: 2026-12-15` (the later date of the two); `memory/learnings.md` holds both
+`- 2026-12-15 — real run entry from ry` and `- 2026-12-15 — real run entry from rx`; no `<<<<<<<`/`>>>>>>>` line in either
+file; `git status --short` prints nothing. Nothing in the real repo changed.
 The fresh reviewer and the auto verify run are the witnesses still to come.
