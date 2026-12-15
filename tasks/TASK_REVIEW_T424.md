@@ -30,19 +30,18 @@ numbered decision, `Checks:`, `Memory:`, the `Not done:` auto verify slot with i
 naming the merge — no `<...>` left (`docs/claude-md/tracks.md` `### Auto close-out`).
 With `/verify (yours)`, your pass goes in the `verify` row below: Result `☑ pass`, Notes `/verify by the user, session <id>, commit <sha>`.
 
+-->
+
 ## Auto decisions
 
 Mode: auto
-1. <what was decided> — RULE: <the rule>
-2. <what was decided> — FACT: <path>:<line> "<quoted text>"
-3. <what was decided> — DEBATED: <option> (Advocate 1: <its proposal>; Advocate 2: <its proposal>) ⚠ decided for you — please review
-4. <what was decided> — SAFER OPTION: <why> ⚠ decided for you — please review
-Paused: <only when a stop that stays paused the task: which one, and why>
-Checks: tests `<command>` — <result>; reviews <skill — result>; real run `<command>` — printed `<what it printed>` (auto-checked, not /verify)
-Memory: <each entry the memory pass wrote, as `file — entry` | nothing new>
-Not done: merge (yours); <auto verify: running (T182) | auto verify: <result> | /verify (yours), with [admin] only after the one retry also ended blocked>
-
--->
+1. AC 5 reworded to the code's reading, no code change — RULE: `tasks/TASK_GUIDE_T424.md:176` "Q213 (owner): T424 review round 2 P2, AC 5 reading — "wording fix only""
+2. Stop-check items done by the normal flow (this section, `code-review` and `security-review` Skill calls on `47852d0c`, memory pass) — RULE: owner Q215, 2026-12-15, in this session
+3. Verify row put back to its empty form for new auto verify runs after `blocked` results — RULE: `tasks/TASK_REVIEW_T424.md:314` "On the owner's yes the row is back to its empty form"
+Checks: tests `python3 -B -m pytest -q -p no:cacheprovider tests/test_t424_keep_both.py` — 23 passed; reviews `Reviewer: T424` round 3 — PASS (`02cca0e6`), code-review Skill on `47852d0c` — 0 P0, 0 P1, 0 P2, 3 P3, security-review Skill on `47852d0c` — no vulnerabilities; real run `bash /tmp/claude-1000/s/257802561314/scratchpad/t424_real_run.sh` (owner, Q204) — printed both rows kept (`PROJECT_KANBAN.md:80` T9102, `:81` T9101), `Last updated: 2026-12-15`, both learnings entries, no conflict markers (auto-checked, not /verify)
+Memory: memory/learnings.md — T424: `git merge-file --union` writes a run both sides end with only once; memory/learnings.md — T424: auto verify of a merge tool ends `blocked` when its agent runs a real `git merge`
+Not done: merge (yours); auto verify: ☐ blocked (session d5ffa1f5-f79d-4f76-8dfc-913d301a6ea7, commit 47852d0cb83396a85deb4a2fb459726181aba880, log .claude/verify-runs/T424-47852d0cb833.log)
+Paused: auto-mode check failed — Risk Medium: decision 2 (`RULE`) is a choice — its RULE cites no written rule (`path:line`, `path § <heading>` or `docs/claude-md/tracks.md` `### <section>`) — so it must be `DEBATED` with exactly 2 Advocates named [report 6426e7a7ddde]
 
 ## Evidence
 
@@ -51,7 +50,7 @@ Not done: merge (yours); <auto verify: running (T182) | auto verify: <result> | 
 | **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_t424_keep_both.py` (new, 23 tests after the round 1 fix (20 first): AC 1-8, Success Criteria 1, 2, 3 (= AC 6 no merge), 4, edge cases CRLF/no final newline, linked worktree, Blocked table keys, same row added on both sides). Each test runs a real `git merge` that stops in a scratch repo, then the resolver. At `592ad7b1`, 2026-12-15T07:37:46Z: `20 passed in 1.36s` |
 | Verification command run | ☑ pass | `python3 -B -m pytest -q -p no:cacheprovider tests/test_t424_keep_both.py` after the round 1 fix: `23 passed in 1.27s` (2026-12-15); first: `20 passed in 1.36s` at `592ad7b1` |
 | Negative cases hold | ☑ pass | Red run before the script existed: `20 failed in 2.95s` (Demonstration BEFORE). Exit-1 cases pass at `592ad7b1`: `test_ac3_same_row_changed_differently_on_both_sides`, `test_ac3_same_row_moved_to_different_sections`, `test_ac3_deleted_on_one_side_changed_on_the_other`, `test_sc2_one_row_changed_on_both_sides_stops_the_board_only` (file byte-equal to git's conflicted copy, still unmerged). Without the resolver, plain `git merge` of two moves of T011 to different sections finished clean with T011 twice (first red run, 05:43:19Z) |
-| verify | ☐ blocked | auto-run by hook, session 5e53df80-13dc-49d7-82e8-f8bbc0e02bcb, commit f2d9dea6b69cae1069710fc69467268b3dd5c0fa, log .claude/verify-runs/T424-f2d9dea6b69c.log — blocked (no single verdict line) |
+| verify | ☐ blocked | auto-run by hook, session d5ffa1f5-f79d-4f76-8dfc-913d301a6ea7, commit 47852d0cb83396a85deb4a2fb459726181aba880, log .claude/verify-runs/T424-47852d0cb833.log — blocked (no single verdict line) |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | Implementer's scope only (the reviewer re-checks): new `scripts/merge_keep_both.py` (no importer; run by hand only), new test file, one passage in `docs/claude-md/tracks.md` (update merge paragraph). No hook, gate, settings, `.gitattributes` or git config change. T295 pins: `.claude/hooks/tests/test_admin_repo_allowlist.py` `364 passed in 45.73s` |
 | Full smoke suite still green (no regression) | ☑ pass | after the round 1 fix (staged state equal to the fix commit), 2026-12-15: `tests` `2941 passed, 1 skipped, 6 subtests passed in 189.19s`; `.claude/hooks/tests` `1 failed, 7064 passed, 7 skipped, 844 subtests passed in 582.61s` — the 1 failure is `test_find_kanban_section_on_real_current_board` (the live board; fails on `main` too) |
 | **Companion score (easy-verifier)** | ☑ N/A | Neither companion tool was run by the implementer; the Stage 4 reviewer may run it |
@@ -313,3 +312,4 @@ Rows 1-3 match the re-run (`23 passed`). Row "Full smoke suite": not re-measured
 
 - The Stop hook's auto verify on `4d4faad1` ended `blocked (no single verdict line)` (log `.claude/verify-runs/T424-4d4faad1b33b.log`): its agent's `git merge` in a scratch repo was refused by the merge gate, so it gave no verdict. The row (`☐ blocked`) was swept into `02cca0e6`. `main`'s hook has no `--retry`; on the owner's yes the row is back to its empty form for one new run. No code change.
 - 2026-12-15: the run on `aa03d3ff` also ended `blocked (no single verdict line)` (log `.claude/verify-runs/T424-aa03d3ff8628.log`, same cause: the merge gate refused its scratch-repo `git merge`). On the owner's yes the row is back to its empty form for one more run.
+- 2026-12-15: the run on `f2d9dea6` ended `blocked` too (Parked-ticket gate on its scratch-repo `git merge`). Owner Q215: the Stop-check items are done by the normal flow, then the row is back to its empty form for one more run.
