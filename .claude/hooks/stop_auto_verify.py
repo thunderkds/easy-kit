@@ -791,23 +791,28 @@ def tree_differs(top, head, report_rel, kept):
     return ""
 
 
-def importer_commands(checkout, head, tests):
-    """R6-1 (owner Q200, option 1): for each changed `test_*.py` module, the folders of the test files
-    at `head` that import it (`import m`, `from m import`, `import_module("m")`), as
-    `python3 -B -m pytest <folder>` commands; running the changed file alone would miss a broken
-    importer. Read-only `git grep` on the commit's tree. Raises on any git failure or an importer path
-    that is not a safe test path, so the caller ends `blocked`."""
-    commands = []
-    for path in tests:
-        name = path.rsplit("/", 1)[-1]
-        if not (vr.TEST_FILE.fullmatch(name) and name.endswith(".py")):
+def importer_commands(checkout, head, tests, cap=100):
+    """R6-1 / R7-1 / R7-2 (owner Q200 option 1, then "importer files only"): the commands for the test
+    files at `head` that name a changed test `.py` module. Read-only `git grep -l -z -w -F` for the
+    module name as a whole word, in `*.py` files under the test dirs, on the commit's tree, with no
+    colour and no lazy fetch. Over-matching only adds tests to the run, which fails closed. A found
+    `test_*.py` file runs on its own, a found `conftest.py` runs its folder, and any other found `.py`
+    file (a helper) is searched for in turn. Raises on any git failure, an importer path that is not a
+    safe test path, or more than `cap` modules searched, so the caller ends `blocked`."""
+    queue = [path for path in tests if vr.test_path(path) and path.endswith(".py")]
+    seen, commands = set(), []
+    pathspecs = [f"{root}*.py" for root in vr.TEST_DIRS]
+    env = dict(os.environ, GIT_NO_REPLACE_OBJECTS="1", GIT_NO_LAZY_FETCH="1")
+    while queue:
+        stem = queue.pop(0).rsplit("/", 1)[-1][:-len(".py")]
+        if stem in seen:
             continue
-        stem = re.escape(name[:-len(".py")])
-        pattern = (rf"(^|[^A-Za-z0-9_.])(import|from)[[:space:]]+{stem}([^A-Za-z0-9_]|$)"
-                   rf"|import_module\(['\"]{stem}['\"]")
-        proc = subprocess.run(["git", "-C", checkout, "grep", "-l", "-z", "-E", "-e", pattern, head, "--",
-                               *vr.TEST_DIRS], capture_output=True, timeout=vr.GIT_TIMEOUT_S,
-                              env=dict(os.environ, GIT_NO_REPLACE_OBJECTS="1"))
+        seen.add(stem)
+        if len(seen) > cap:
+            raise RuntimeError("too many modules to search for importers")
+        proc = subprocess.run(["git", "-C", checkout, "--no-pager", "grep", "--no-color", "-l", "-z", "-w", "-F",
+                               "-e", stem, head, "--", *pathspecs], capture_output=True,
+                              timeout=vr.GIT_TIMEOUT_S, env=env)
         if proc.returncode == 1:
             continue
         if proc.returncode != 0:
@@ -818,11 +823,16 @@ def importer_commands(checkout, head, tests):
                 continue
             if found.startswith(head + ":"):
                 found = found[len(head) + 1:]
-            if found == path:
-                continue
-            if not vr.test_path(found):
+            if not (vr.test_path(found) and found.endswith(".py")):
                 raise ValueError("an importer path that is not a safe test path")
-            command = f"python3 -B -m pytest {found.rsplit('/', 1)[0]}"
+            name = found.rsplit("/", 1)[-1]
+            if vr.TEST_FILE.fullmatch(name):
+                command = f"python3 -B -m pytest {found}"
+            elif name == "conftest.py":
+                command = f"python3 -B -m pytest {found.rsplit('/', 1)[0]}"
+            else:
+                queue.append(found)
+                continue
             if command not in commands:
                 commands.append(command)
     return commands

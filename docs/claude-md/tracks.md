@@ -626,9 +626,11 @@ the commands to run from the repository root: `python3 -B -m pytest <file>` for 
 `.claude/hooks/tests/` dir when the file is anything else (a `conftest.py`, a helper, `tests/lib/`, a
 fixture, a deleted file), because it can change every test there. The run answers PASS or FAIL by the
 exit code; SKIP is not an answer. This request replaces the shell-suite one for such a branch.
-If the run still answers a lone SKIP, the hook runs those commands itself (T423), plus
-`python3 -B -m pytest <folder>` for the folder of each test file that imports a changed `test_*.py`
-module, found with a read-only `git grep` on the commit (review R6-1; a git failure is `blocked`): each as an argument
+If the run still answers a lone SKIP, the hook runs those commands itself (T423), plus each
+test file that names a changed test `.py` module (the module name as a whole word, in `*.py` files under the
+test folders), found with a read-only `git grep` on the commit (reviews R6-1 and R7-1). A found `test_*.py`
+file runs on its own; a found `conftest.py` runs its folder; a found helper is searched for in turn. A git
+failure, or more than 100 modules to search, is `blocked`: each as an argument
 list with no shell (`python3` is the hook's own interpreter), from the repository root, with a time limit of
 its own (`CLAUDE_AUTO_VERIFY_TIMEOUT_S` again), with the output in the run log. `bash` is looked up only in
 the absolute folders of PATH. First the hook moves out what the call created, and it writes `blocked`
@@ -656,8 +658,8 @@ and a PASS or FAIL answer is read as for every task.
 excluded) before the call and after the run. It moves each file the run created, and before the call any
 untracked `skills/verify*`, `.claude/skills/verify*` or `.claude/commands/verify*` (it may shadow the
 built-in `/verify`; a `skills/verify-x/` is moved too, and the log names it), to the same path under `.claude/verify-runs/<log name>.created/` in the main checkout,
-and names each one in the run log. It deletes no file; it removes only an empty folder that its own move
-emptied and that did not exist before the call (review R4-2); a destination folder that is a
+and names each one in the run log. It deletes no file; it removes each empty folder that did not exist
+before the call (reviews R4-2 and R7-6); a destination folder that is a
 link moves nothing, and it leaves the other untracked files that were
 there before the run. A file another session creates in the same checkout during the run is moved too; the
 log names it.
