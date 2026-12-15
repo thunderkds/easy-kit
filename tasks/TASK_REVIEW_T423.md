@@ -69,7 +69,8 @@ Mode: auto
 20. R3-5, R3-6 and the empty-folder half of R3-7 closed: `blocked` under `core.fileMode=false`, `core.trustctime=false` or `core.checkStat=minimal` (read-only `git config --get`, the smallest change), and on an untracked folder with no listed file in it (`git ls-files --others --exclude-standard --directory`); the result-file half of R3-7 kept as a written gap, because the hook writes its own row into that file — DEBATED: close the three, keep the result file (Advocate 1: hash every tracked file, list empty folders, keep the result file; Advocate 2: hash every tracked file, list empty folders, a grep guard for the result file; Advocate 3: read the three git settings, keep the folder and the result file); all three close (1) and (2) and keep the result file; closing the folder only adds a refusal — RULE: tasks/TASK_GUIDE_T423.md:33 "No check may be removed or weakened"; the result file stays outside the code by design — FACT: .claude/hooks/lib/verify_record.py:433 "return changed <= {report}" ⚠ decided for you — please review
 21. Review round 4 R4-1 (P1) and R4-2: the hook runs pytest with `-p no:cacheprovider` and trusts a `.pytest_cache/` from before; a folder the hook's move emptied is removed only when it did not exist before the headless call, so a stray `skills/verify/` from before still ends `blocked` — owner decision (past the Debate cap): RULE: tasks/TASK_GUIDE_T423.md:140 "Remove new empties (Recommended)"
 22. R4-3 (the folder rule walks the tree: a folder the index does not hold blocks unless trusted files explain it), R4-4 (`core.fsmonitor` blocks), R4-5 (a trusted name reached through a link blocks), R4-6 (guide AC 1 and this Checks line) and R4-7 (tests for the git failure and the criss-cross base) fixed; each only adds a refusal or a test — RULE: tasks/TASK_GUIDE_T423.md:33 "No check may be removed or weakened"
-Checks: tests `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t423_verify_run.py` — 85 passed after fix round 5; red run at `210c059a`: 30 failed, 5 passed; full suites at `567a6bd6`: `tests` 2914 passed, 1 skipped; `.claude/hooks/tests` 7139 passed, 1 failed (`test_find_kanban_section_on_real_current_board`, the live board, fails on `main` too); reviews code-review and security-review in rounds 1-4 (round 4 FAIL, fixed in round 5)
+23. Review round 5 PASS (Opus, owner's choice after Fable's usage limit) with 5 P3s (R5-1 a nested `tests/.pytest_cache/`, R5-2 every new empty folder removed, R5-3 empty folders under trusted prefixes, R5-4 stale wording, R5-5 stale `Checks:` and ignored `reports/`): none fixed in this branch, because any code change needs a new review; all go to a follow-up ticket — RULE: skills/code-review/SKILL.md:28 "| **P3** | Style, minor improvement, documentation | Optional |"
+Checks: tests `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t423_verify_run.py` — 85 passed at `55879336`; red run at `210c059a`: 30 failed, 5 passed; full suites at `55879336`: `tests` 2914 passed, 1 skipped; `.claude/hooks/tests` 7148 passed, 1 failed (`test_find_kanban_section_on_real_current_board`, the live board, fails on `main` too); reviews code-review and security-review in rounds 1-5 (round 5 PASS)
 Memory: memory/learnings.md — 2026-12-14 T423: a hook that runs a branch's tests uses its own `sys.executable`; a missing pytest is `blocked`; new git calls in the verify hook stay read-only (`ls-files`)
 Not done: merge into `upgrading` (admin: after the auto verify pass); <auto verify: running (T182)>
 
@@ -77,16 +78,16 @@ Not done: merge into `upgrading` (admin: after the auto verify pass); <auto veri
 
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
-| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☐ pass / ☐ fail | [test file path(s) — required before Done] |
-| Verification command run | ☐ pass / ☐ fail | [paste actual output] |
-| Negative cases hold | ☐ pass / ☐ fail | [paste the red run against the prior content, or the mutation diff (`git diff --stat`, non-empty) before each verdict] |
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `.claude/hooks/tests/test_t423_verify_run.py` (85 tests, written for this task; moved pins in `tests/test_t306_admin_retry_blocked.py`, `.claude/hooks/tests/test_t403_test_only_verify.py`, `tests/test_auto_verify.py`, `tests/test_auto_verify_skip_pass.py`): `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t423_verify_run.py` → `85 passed in 45.82s` (2026-12-15T10:31:25+07:00, `55879336`) |
+| Verification command run | ☑ pass | `85 passed in 45.82s` at `55879336`; review round 5 (Opus) ran it too: `85 passed in 44.90s` |
+| Negative cases hold | ☑ pass | red run of the new tests on the base `210c059a`: `30 failed, 5 passed` (commit `85a839a3`); each fix round's new tests red on the hook before it: `fef0857e` 9-10 failed, `9de0271d` 8, `37d9cc5d` 5, `e68d5fdb` 3, `d3d7e2b8` 4, `567a6bd6` 6 (round 5 reviewer: `6 failed, 79 passed` on a `git archive` copy) |
 | verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
-| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☐ pass / ☐ fail | [what was reviewed vs. skipped, and why] |
-| Full smoke suite still green (no regression) | ☐ pass / ☐ fail | |
-| **Companion score (easy-verifier)** | ☐ pass / ☐ fail / ☐ N/A | [`overall` and `change_risk` as the tool returned them, the scope, the ref, and the absolute path of the verifier report after a literal `report:` label — e.g. "overall 86 (>= 80), change_risk pass, scope changes, ref `main...HEAD`, report: `/home/me/.easy-verifier-reports/kit/score_changes_20261028T0530Z.html`". The gate reads the path that follows `report:` and nothing else, so with no label, or a path that is absent, the row is unscored — write ☑ N/A instead. ☑ N/A with a reason when neither companion tool was run: the merge gate blocks on ☑ fail only, never on an absent or N/A row] |
-| **UI: Visual regression (diff or verdict pasted)** | ☐ pass / ☐ fail / ☐ N/A | [screenshot path or LLM verdict — required for UI tasks, Hard-Stop Gate 6] |
-| **UI: Design-system compliance (tokens/colors/typography verified)** | ☐ pass / ☐ fail / ☐ N/A | [method used + output] |
-| **UI: Responsiveness at target viewports** | ☐ pass / ☐ fail / ☐ N/A | [viewports tested, any overflow findings] |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | rounds 1-5 reviewed `210c059a..<tip>`: `stop_auto_verify.py`, `lib/verify_record.py`, `lib/auto_closeout.py`, `docs/claude-md/tracks.md`, the moved pins and their callers (`post_tool_trace.py`, the merge gate's `record_confirms_pass` use); the rest of the repo was not re-read |
+| Full smoke suite still green (no regression) | ☑ pass | at `55879336`: `tests` `2914 passed, 1 skipped`; `.claude/hooks/tests` `1 failed, 7148 passed, 7 skipped` — the one failure is `test_find_kanban_section_on_real_current_board`, which reads the live board and fails on `main` too (AC 7's exception) |
+| **Companion score (easy-verifier)** | ☑ N/A | the optional `score` skill was not run for this task (easy-verifier is an optional tool) |
+| **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | no UI: a hook, its library and docs only |
+| **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | no UI |
+| **UI: Responsiveness at target viewports** | ☑ N/A | no UI |
 
 ---
 
@@ -97,15 +98,16 @@ Not done: merge into `upgrading` (admin: after the auto verify pass); <auto veri
 > **before any implementation commit exists**; if it does not (docs, templates, skill-instruction
 > text), BEFORE is the **verbatim prior content** of what changed — a quoted excerpt, not a command.
 
-**BEFORE**: [pasted timestamped command output showing the thing absent/failing, captured before the
-first implementation commit] OR [verbatim excerpt of the prior content, for non-executable changes]
+**BEFORE**: `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t423_verify_run.py` on the base hook
+(`210c059a`) → `30 failed, 5 passed`, recorded in commit `85a839a3` at 2026-12-14 19:12:39 +0700, before the
+first implementation commit `508b4a84` (19:16:34). The full terminal capture was not saved; this result line
+is the record.
 
-**AFTER**: [same command, post-change] OR [verbatim excerpt of the new content]
+**AFTER**: same command at `55879336`, 2026-12-15T10:31:25+07:00 → `85 passed in 45.82s`.
 
-**DELTA**: [one sentence — what a user can now do that they could not before]
+**DELTA**: a test-only branch whose verify answers SKIP now gets a real verdict from the hook running its tests (`☑ pass … tests run by hook` or `☑ fail`), refused as `blocked` whenever the checkout is not the commit; and one `--retry <ID>` command replaces the hand steps after a `blocked`.
 
-**WITNESS**: [who ran it and when — derived from `memory/event-trace/Txxx.jsonl`, never the
-implementing agent alone]
+**WITNESS**: the Supervisor ran BEFORE and AFTER (`memory/event-trace/T423.jsonl` in the main checkout); five fresh reviewers re-ran the tests independently (rounds 1-4 Fable, round 5 Opus: `85 passed in 44.90s`).
 
 ---
 
