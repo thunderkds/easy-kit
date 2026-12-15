@@ -628,9 +628,10 @@ fixture, a deleted file), because it can change every test there. The run answer
 exit code; SKIP is not an answer. This request replaces the shell-suite one for such a branch.
 If the run still answers a lone SKIP, the hook runs those commands itself (T423), plus each
 test file that names a changed test `.py` module (the module name as a whole word, in `*.py` files under the
-test folders), found with a read-only `git grep` on the commit (reviews R6-1 and R7-1). A found `test_*.py`
-file runs on its own; a found `conftest.py` runs its folder; a found helper is searched for in turn. A git
-failure, or more than 100 modules to search, is `blocked`: each as an argument
+test folders), found with a read-only `git grep` on the commit (reviews R6-1, R7-1 and R8-1). A found test
+file (`test_*.py` or `*_test.py`) runs on its own and is searched for in turn; a found `conftest.py` runs its
+folder; a found helper is searched for in turn, and a found `__init__.py` by its package folder's name. The
+search ignores the `GIT_*_PATHSPECS` settings. A git failure, or more than 100 modules to search, is `blocked`: each as an argument
 list with no shell (`python3` is the hook's own interpreter), from the repository root, with a time limit of
 its own (`CLAUDE_AUTO_VERIFY_TIMEOUT_S` again), with the output in the run log. `bash` is looked up only in
 the absolute folders of PATH. First the hook moves out what the call created, and it writes `blocked`

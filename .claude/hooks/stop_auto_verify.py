@@ -797,14 +797,21 @@ def importer_commands(checkout, head, tests, cap=100):
     module name as a whole word, in `*.py` files under the test dirs, on the commit's tree, with no
     colour and no lazy fetch. Over-matching only adds tests to the run, which fails closed. A found
     `test_*.py` file runs on its own, a found `conftest.py` runs its folder, and any other found `.py`
-    file (a helper) is searched for in turn. Raises on any git failure, an importer path that is not a
+    file (a helper) is searched for in turn. R8-1: a found test file (`test_*.py` or `*_test.py`, both
+    collected by pytest) is searched for in turn too, and a found `__init__.py` is searched for by its
+    package folder's name. R8-2: the grep ignores the user's `GIT_*_PATHSPECS` settings. Raises on any git failure, an importer path that is not a
     safe test path, or more than `cap` modules searched, so the caller ends `blocked`."""
     queue = [path for path in tests if vr.test_path(path) and path.endswith(".py")]
     seen, commands = set(), []
     pathspecs = [f"{root}*.py" for root in vr.TEST_DIRS]
-    env = dict(os.environ, GIT_NO_REPLACE_OBJECTS="1", GIT_NO_LAZY_FETCH="1")
+    env = {key: value for key, value in os.environ.items()
+           if key not in ("GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS")}
+    env.update(GIT_NO_REPLACE_OBJECTS="1", GIT_NO_LAZY_FETCH="1")
     while queue:
-        stem = queue.pop(0).rsplit("/", 1)[-1][:-len(".py")]
+        current = queue.pop(0)
+        stem = current.rsplit("/", 1)[-1][:-len(".py")]
+        if stem == "__init__":  # R8-1 (b): importers name the package folder
+            stem = current.rsplit("/", 2)[-2] if current.count("/") >= 1 else stem
         if stem in seen:
             continue
         seen.add(stem)
@@ -826,8 +833,9 @@ def importer_commands(checkout, head, tests, cap=100):
             if not (vr.test_path(found) and found.endswith(".py")):
                 raise ValueError("an importer path that is not a safe test path")
             name = found.rsplit("/", 1)[-1]
-            if vr.TEST_FILE.fullmatch(name):
+            if vr.TEST_FILE.fullmatch(name) or name.endswith("_test.py"):
                 command = f"python3 -B -m pytest {found}"
+                queue.append(found)  # R8-1 (a): its own importers run too
             elif name == "conftest.py":
                 command = f"python3 -B -m pytest {found.rsplit('/', 1)[0]}"
             else:
@@ -1041,7 +1049,7 @@ def run():
         tests = vr.test_only_change(checkout, head)
         if tests:  # T423: the hook runs the changed tests itself; their exit codes decide
             paths = vr.test_run_commands(tests, lambda path: os.path.isfile(os.path.join(checkout, path)))
-            try:  # R6-1: a test file that imports a changed test module runs too (its folder)
+            try:  # R6-1: a test file that imports a changed test module runs too (R6-1, R7-1, R8-1; owner Q201: the importer file)
                 paths = paths + [command for command in importer_commands(checkout, head, tests)
                                  if command not in paths]
                 grep_failed = ""
