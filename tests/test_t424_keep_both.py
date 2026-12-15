@@ -499,3 +499,41 @@ def test_sc4_real_board_and_learnings_merge_and_parse(tmp_path, monkeypatch):
     learn = read(repo, LEARN).split("\n")
     assert learn.count("- 2026-12-15 — from x") == 1 and learn.count("- 2026-12-15 — from y") == 1
     assert {BOARD, LEARN} <= staged(repo) and not unmerged(repo)
+
+
+# ── review round 1 ───────────────────────────────────────────────────────────────────────────
+def _module():
+    spec = importlib.util.spec_from_file_location("merge_keep_both_r1", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+R1_BASE = ("# learnings\n\n## Gotchas\n\n## Old entry (2026-01-01)\n\nText of the old entry.\n\n"
+           "```\nold code\n```\n\n---\n\n**Files**: .claude/hooks/pre_bash_block_unsafe_merge.py\n")
+
+
+def test_r1_p0_two_new_entries_with_a_shared_files_line_keep_every_line():
+    """R1 P0: a non-bullet line common in the file (a `**Files**:` line) is never dropped."""
+    files = "**Files**: .claude/hooks/pre_bash_block_unsafe_merge.py"
+    ours = R1_BASE + f"\n## Entry from ours (2026-12-15)\n\nOurs text.\n\n{files}\n"
+    theirs = R1_BASE + f"\n## Entry from theirs (2026-12-15)\n\nTheirs text.\n\n{files}\n"
+    out = _module().resolve_learnings(R1_BASE, ours, theirs)
+    assert out.count(files) == 3 and "Ours text." in out and "Theirs text." in out, out
+
+
+def test_r1_p0_two_new_entries_each_with_a_code_block_and_a_rule_keep_all_fences():
+    """R1 P0: code fences and `---` added by both sides are all kept."""
+    ours = R1_BASE + "\n## Ours (2026-12-15)\n\n```\nours code\n```\n\n---\n"
+    theirs = R1_BASE + "\n## Theirs (2026-12-15)\n\n```\ntheirs code\n```\n\n---\n"
+    out = _module().resolve_learnings(R1_BASE, ours, theirs)
+    assert out.count("```") == 6 and out.count("\n---\n") == 3, out
+
+
+def test_r1_p3_a_board_with_no_last_updated_line_does_not_crash():
+    """R1 P3: with no `**Last updated**:` line on any side, the board still resolves."""
+    base = "# Kanban\n\n### Todo\n- [ ] **T001** — one | P1\n"
+    ours = base + "- [ ] **T002** — two | P1\n"
+    theirs = base.replace("### Todo\n", "### Todo\n- [ ] **T003** — three | P1\n")
+    out = _module().resolve_board(base, ours, theirs)
+    assert all(out.count(f"**{t}**") == 1 for t in ("T001", "T002", "T003")), out
