@@ -1027,3 +1027,99 @@ def test_r7_5_the_importer_search_never_fetches(tmp_path):
     tav._wait_row(checkout)
     values = seen.read_text(encoding="utf-8").split() if seen.exists() else []
     assert values and set(values) == {"1"}, values
+
+
+# ── review round 8 ───────────────────────────────────────────────────────────────────────────
+SHARED_V5 = "def helper():\n    return 5\n\n\ndef test_helper():\n    assert helper() == 5\n"
+TESTS_ON_PATH = "import os, sys\nsys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\n"
+
+
+def _row_v5(tmp_path, extra):
+    """R8-1: the branch changes `helper()` from 1 to 5 in `tests/test_shared.py` and its own test."""
+    return _run_row(tmp_path, extra=extra, change=("tests/test_shared.py", SHARED_V5))
+
+
+def test_r8_1_a_importer_reached_through_a_test_module_runs(tmp_path):
+    """R8-1 (a): a found `test_*.py` runs alone and is searched in turn, so its own importers run."""
+    result, notes = _row_v5(tmp_path, {
+        "tests/test_mid.py": TESTS_ON_PATH + "from test_shared import helper\n\n\ndef mid():\n    return helper()\n\n\n"
+                             "def test_mid_exists():\n    assert mid\n",
+        "tests/test_top.py": TESTS_ON_PATH + "from test_mid import mid\n\n\ndef test_top():\n    assert mid() == 1\n"})
+    assert result == "☑ fail" and "pytest tests/test_top.py" in notes, (result, notes)
+
+
+def test_r8_1_a_package_that_re_exports_the_module_is_followed(tmp_path):
+    """R8-1 (b): a found `__init__.py` is searched by its package folder's name."""
+    result, notes = _row_v5(tmp_path, {
+        "tests/pkg/__init__.py": "import os, sys\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n"
+                                 "from test_shared import helper\n",
+        "tests/test_pkguser.py": TESTS_ON_PATH + "from pkg import helper\n\n\ndef test_pkguser():\n    assert helper() == 1\n"})
+    assert result == "☑ fail" and "pytest tests/test_pkguser.py" in notes, (result, notes)
+
+
+def test_r8_1_a_star_test_py_importer_runs(tmp_path):
+    """R8-1 (c): pytest collects `*_test.py` by default, so a found one runs like a `test_*.py` file."""
+    result, notes = _row_v5(tmp_path, {
+        "tests/user_test.py": TESTS_ON_PATH + "from test_shared import helper\n\n\ndef test_user():\n    assert helper() == 1\n"})
+    assert result == "☑ fail" and "pytest tests/user_test.py" in notes, (result, notes)
+
+
+@pytest.mark.parametrize("variable", ["GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS",
+                                      "GIT_ICASE_PATHSPECS"])
+def test_r8_2_pathspec_variables_do_not_turn_the_search_off(tmp_path, variable):
+    project, checkout, env = _shared_task(tmp_path, IMPORTERS["from"])
+    tav._stop(project, dict(env, **{variable: "1"}))
+    result, notes = tav._wait_row(checkout)
+    assert result == "☑ fail" and "pytest tests/test_user.py" in notes, (result, notes)
+
+
+def _lift_importer_commands():
+    import ast
+    import re as _re
+    hook = Path(__file__).resolve().parents[1] / "stop_auto_verify.py"
+    tree = ast.parse(hook.read_text(encoding="utf-8"))
+    fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "importer_commands")
+    ns = {"os": os, "re": _re, "subprocess": subprocess, "vr": vr}
+    exec(compile(ast.Module(body=[fn], type_ignores=[]), str(hook), "exec"), ns)
+    return ns["importer_commands"]
+
+
+def _grep_repo(tmp_path, files):
+    repo = tmp_path / "repo"
+    for rel, text in files.items():
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_text(text, encoding="utf-8")
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(repo), "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "x"],
+                   check=True)
+    head = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True,
+                          check=True).stdout.strip()
+    return str(repo), head
+
+
+def test_r8_3_more_modules_than_the_cap_raises(tmp_path):
+    """R8-3: the search stops with an error past `cap` modules, so the caller ends `blocked`."""
+    importer_commands = _lift_importer_commands()
+    repo, head = _grep_repo(tmp_path, {"tests/test_a.py": "import test_b\n", "tests/test_b.py": "import test_c\n",
+                                       "tests/test_c.py": "x = 1\n"})
+    with pytest.raises(RuntimeError):
+        importer_commands(repo, head, ["tests/test_c.py"], cap=1)
+    assert importer_commands(repo, head, ["tests/test_c.py"]) == \
+        ["python3 -B -m pytest tests/test_b.py", "python3 -B -m pytest tests/test_a.py"]
+
+
+def test_r8_3_the_search_runs_with_no_pager_and_no_colour(tmp_path):
+    import shutil
+    real = shutil.which("git")
+    seen = tmp_path / "argv.txt"
+    wrap = tmp_path / "wrap"
+    wrap.mkdir()
+    (wrap / "git").write_text("#!/bin/sh\nfor a in \"$@\"; do [ \"$a\" = \"grep\" ] && "
+                              f"printf '%s\\n' \"$*\" >> {seen}; done\nexec {real} \"$@\"\n", encoding="utf-8")
+    (wrap / "git").chmod(0o755)
+    project, checkout, env = _shared_task(tmp_path, IMPORTERS["from"])
+    tav._stop(project, dict(env, PATH=f"{wrap}{os.pathsep}{env['PATH']}"))
+    tav._wait_row(checkout)
+    lines = seen.read_text(encoding="utf-8").splitlines() if seen.exists() else []
+    assert lines and all("--no-pager" in line and "--no-color" in line for line in lines), lines
