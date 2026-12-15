@@ -1149,11 +1149,12 @@ def test_r10_1_a_found_file_that_defines_tests_runs_whatever_its_name(tmp_path):
     assert result == "☑ fail" and "pytest tests/user_tests.py" in notes, (result, notes)
 
 
-def test_r10_1_a_found_helper_with_no_tests_is_still_not_run(tmp_path):
-    """R10-1 control: a found helper with no `test…` function is searched in turn, not run."""
+def test_r10_1_a_found_helper_with_no_tests_runs_and_its_empty_run_is_not_a_fail(tmp_path):
+    """R11-1 (owner Q207, moves the R10-1 control): every found file runs alone; a helper with no tests
+    makes pytest exit 5 (no tests collected), which is not a fail for an importer run."""
     result, notes = _row_v5(tmp_path, {
         "tests/plain_helper.py": TESTS_ON_PATH + "from test_shared import helper\n\n\ndef twice():\n    return 2 * helper()\n"})
-    assert "pytest tests/plain_helper.py" not in notes, (result, notes)
+    assert result == "☑ pass" and "pytest tests/plain_helper.py" in notes, (result, notes)
 
 
 def test_r10_2_a_symlinked_py_file_in_the_test_folders_is_blocked(tmp_path):
@@ -1162,6 +1163,28 @@ def test_r10_2_a_symlinked_py_file_in_the_test_folders_is_blocked(tmp_path):
     project, checkout, env = _shared_task(
         tmp_path, extra={"tests/test_alias_user.py": TESTS_ON_PATH + "from alias import helper\n\n\ndef test_alias():\n    assert helper() == 1\n"},
         change=("tests/test_shared.py", SHARED_V5), links={"tests/alias.py": "test_shared.py"})
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert result == "☐ blocked" and "symlink" in notes, (result, notes)
+
+
+# ── review round 11 ──────────────────────────────────────────────────────────────────────────
+def test_r11_1_a_found_testcase_class_with_any_name_runs(tmp_path):
+    """R11-1 (owner Q207): a found file whose tests no name rule sees (a `unittest.TestCase` class
+    named `UserModelChecks` in `user_checks.py`) runs, so its failure is seen."""
+    result, notes = _row_v5(tmp_path, {
+        "tests/user_checks.py": TESTS_ON_PATH + "import unittest\nfrom test_shared import helper\n\n\n"
+                                "class UserModelChecks(unittest.TestCase):\n    def test_user(self):\n        self.assertEqual(helper(), 1)\n"})
+    assert result == "☑ fail" and "pytest tests/user_checks.py" in notes, (result, notes)
+
+
+def test_r11_2_a_symlinked_folder_in_the_test_folders_is_blocked(tmp_path):
+    """R11-2 (owner Q207): any symlink under the test folders (here a package folder) ends the run
+    `blocked`, not only a symlinked `.py` file."""
+    project, checkout, env = _shared_task(
+        tmp_path, extra={"tests/pkg/mod.py": "from test_shared import helper\n",
+                         "tests/test_pkg_user.py": TESTS_ON_PATH + "from alias.mod import helper\n\n\ndef test_user():\n    assert helper() == 1\n"},
+        change=("tests/test_shared.py", SHARED_V5), links={"tests/alias": "pkg"})
     tav._stop(project, env)
     result, notes = tav._wait_row(checkout)
     assert result == "☐ blocked" and "symlink" in notes, (result, notes)
