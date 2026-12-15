@@ -83,12 +83,12 @@ Closed: row moved to Done 2026-12-15 — auto verify pass (session 797c41ba-e0b0
 
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
-| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `.claude/hooks/tests/test_t423_verify_run.py` (85 tests, written for this task; moved pins in `tests/test_t306_admin_retry_blocked.py`, `.claude/hooks/tests/test_t403_test_only_verify.py`, `tests/test_auto_verify.py`, `tests/test_auto_verify_skip_pass.py`): `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t423_verify_run.py` → `85 passed in 45.82s` (2026-12-15T10:31:25+07:00, `55879336`) |
-| Verification command run | ☑ pass | `85 passed in 45.82s` at `55879336`; review round 5 (Opus) ran it too: `85 passed in 44.90s` |
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `.claude/hooks/tests/test_t423_verify_run.py` (110 tests at `dbdb2108`, written for this task; 85 at round 5; moved pins in `tests/test_t306_admin_retry_blocked.py`, `.claude/hooks/tests/test_t403_test_only_verify.py`, `tests/test_auto_verify.py`, `tests/test_auto_verify_skip_pass.py`): `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t423_verify_run.py` → `85 passed in 45.82s` (2026-12-15T10:31:25+07:00, `55879336`) |
+| Verification command run | ☑ pass | `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t423_verify_run.py` — `110 passed in 87.21s` at `dbdb2108` (round 9 fix); earlier: `85 passed` at `55879336` (round 5 PASS) |
 | Negative cases hold | ☑ pass | red run of the new tests on the base `210c059a`: `30 failed, 5 passed` (commit `85a839a3`); each fix round's new tests red on the hook before it: `fef0857e` 9-10 failed, `9de0271d` 8, `37d9cc5d` 5, `e68d5fdb` 3, `d3d7e2b8` 4, `567a6bd6` 6 (round 5 reviewer: `6 failed, 79 passed` on a `git archive` copy) |
 | verify | ☑ pass | auto-run by hook, session 797c41ba-e0b0-468a-9b31-fe06ad76aca9, commit 8d2c6aba34d28c351dc08deb3805431008b43300, log .claude/verify-runs/T423-8d2c6aba34d2.log — pass |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | rounds 1-5 reviewed `210c059a..<tip>`: `stop_auto_verify.py`, `lib/verify_record.py`, `lib/auto_closeout.py`, `docs/claude-md/tracks.md`, the moved pins and their callers (`post_tool_trace.py`, the merge gate's `record_confirms_pass` use); the rest of the repo was not re-read |
-| Full smoke suite still green (no regression) | ☑ pass | at `55879336`: `tests` `2914 passed, 1 skipped`; `.claude/hooks/tests` `1 failed, 7148 passed, 7 skipped` — the one failure is `test_find_kanban_section_on_real_current_board`, which reads the live board and fails on `main` too (AC 7's exception) |
+| Full smoke suite still green (no regression) | ☑ pass | at `dbdb2108`: `tests` `2914 passed, 1 skipped, 6 subtests passed in 199.70s`; `.claude/hooks/tests` `1 failed, 7173 passed, 7 skipped, 844 subtests passed in 854.59s` — the 1 failure is `test_find_kanban_section_on_real_current_board` (live board, AC 7's exception; fails on `main` too) |
 | **Companion score (easy-verifier)** | ☑ N/A | the optional `score` skill was not run for this task (easy-verifier is an optional tool) |
 | **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | no UI: a hook, its library and docs only |
 | **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | no UI |
@@ -108,7 +108,7 @@ Closed: row moved to Done 2026-12-15 — auto verify pass (session 797c41ba-e0b0
 first implementation commit `508b4a84` (19:16:34). The full terminal capture was not saved; this result line
 is the record.
 
-**AFTER**: same command at `55879336`, 2026-12-15T10:31:25+07:00 → `85 passed in 45.82s`.
+**AFTER**: same command at `dbdb2108` (round 9 fix), 2026-12-15 → `110 passed in 87.21s`; earlier at `55879336`, 2026-12-15T10:31:25+07:00 → `85 passed in 45.82s`.
 
 **DELTA**: a test-only branch whose verify answers SKIP now gets a real verdict from the hook running its tests (`☑ pass … tests run by hook` or `☑ fail`), refused as `blocked` whenever the checkout is not the commit; and one `--retry <ID>` command replaces the hand steps after a `blocked`.
 
