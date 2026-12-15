@@ -125,7 +125,7 @@ if sys.argv[1:2] not in (["--start"], ["--retry"]):
 # project from the cwd. The Stop hook gets the variable from the harness.
 # T206: `--start` takes exactly one task ID. A bare or extra-arg `--start` is a usage error: it exits 2
 # here, before any project lookup or `stop_hook()`, so it can never start a run for every due task.
-if sys.argv[1:2] in (["--start"], ["--retry"]) and len(sys.argv) != 3:
+if sys.argv[1:2] in (["--start"], ["--retry"]) and (len(sys.argv) != 3 or not sys.argv[2].strip()):  # V-2: '' is no ID
     print(f"usage: stop_auto_verify.py {sys.argv[1]} <TASK_ID>", file=sys.stderr)
     sys.exit(2)
 ROOT = script_project_root() if sys.argv[1:2] in (["--start"], ["--retry"]) else project_root()
@@ -880,6 +880,24 @@ def _no_link_below(root, path):
     return not os.path.islink(root)
 
 
+def remove_emptied_parents(top, paths):
+    """Verify run V-1 (item 4): after the before-call move of stray `/verify` files, remove each parent
+    folder below `top` that the move left empty (deepest first; a link or a folder with anything left
+    stays), so an empty untracked `skills/verify/` cannot block the test-only run."""
+    for rel in sorted(paths, key=len, reverse=True):
+        parts = rel.split("/")[:-1]
+        while parts:
+            full = os.path.join(top, *parts)
+            try:
+                if os.path.islink(full) or not os.path.isdir(full) or os.listdir(full):
+                    break
+                os.rmdir(full)
+            except OSError as exc:
+                print(f"folder not removed: {shown('/'.join(parts))} ({type(exc).__name__})", flush=True)
+                break
+            parts.pop()
+
+
 def move_out(top, paths, dest_root):
     """T423: move each untracked `paths` entry (relative to `top`) to the same path under `dest_root`;
     never delete one, and remove no folder (R1-9). A path that leaves `top`, or whose folder is a link,
@@ -1053,13 +1071,14 @@ def run():
     # T423: a stray `/verify` skill is moved out before the call; what the run creates, after it
     dest = os.path.join(ROOT, RUNS_REL, os.path.basename(log_rel)[:-len(".log")] + ".created")
     top, before = untracked(checkout)
-    folders_before = _walk_folders(top) if top is not None else None
     if top is None:
         print("untracked files not read (git) — nothing will be moved", flush=True)
     else:
         strays = {path for path in before if stray(path)}
         move_out(top, strays, dest)
+        remove_emptied_parents(top, strays)  # V-1: an emptied `skills/verify/` would block the run
         before -= strays
+    folders_before = _walk_folders(top) if top is not None else None  # after the stray move (V-1)
     out, reason = call_claude(checkout, head)
     if reason:
         verdict, session = "blocked", "none"

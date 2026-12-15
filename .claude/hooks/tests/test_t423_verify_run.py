@@ -800,14 +800,14 @@ def test_r4_2_a_folder_the_move_emptied_is_removed(tmp_path):
 
 
 def test_r4_2_a_folder_from_before_the_call_is_kept(tmp_path):
-    """R4-2: a folder that existed before the call is never removed, even when the move empties it
-    (a stray `skills/verify/SKILL.md`); the run then ends `blocked` on it, failing closed."""
+    """R4-2: a folder that existed before the call is never removed (here the user's own empty
+    `keep/`); the run then ends `blocked` on it, failing closed. Owner Q208 (verify run V-1): the
+    before-call move of a stray `/verify` file is the one exception, and removes what it emptied."""
     project, checkout, env, _ = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST})
-    (checkout / "skills" / "verify").mkdir(parents=True)
-    (checkout / "skills" / "verify" / "SKILL.md").write_text("x\n", encoding="utf-8")
+    (checkout / "keep").mkdir()
     tav._stop(project, env)
     result, notes = tav._wait_row(checkout)
-    assert (checkout / "skills" / "verify").is_dir()
+    assert (checkout / "keep").is_dir()
     assert result == "☐ blocked" and "untracked folders could change the test run" in notes, (result, notes)
 
 

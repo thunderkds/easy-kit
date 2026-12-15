@@ -661,7 +661,8 @@ excluded) before the call and after the run. It moves each file the run created,
 untracked `skills/verify*`, `.claude/skills/verify*` or `.claude/commands/verify*` (it may shadow the
 built-in `/verify`; a `skills/verify-x/` is moved too, and the log names it), to the same path under `.claude/verify-runs/<log name>.created/` in the main checkout,
 and names each one in the run log. It deletes no file; it removes each empty folder that did not exist
-before the call (reviews R4-2 and R7-6); a destination folder that is a
+before the call (reviews R4-2 and R7-6), and after the before-call move of a stray `/verify` file it removes
+the folders that move emptied (verify run V-1, owner Q208); a destination folder that is a
 link moves nothing, and it leaves the other untracked files that were
 there before the run. A file another session creates in the same checkout during the run is moved too; the
 log names it.

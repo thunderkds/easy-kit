@@ -143,3 +143,4 @@ From the analysis (options 1-A, 4-A, 4-E):
 - 2026-12-15 Q205 (owner): T423 R9-1 — "Fix R9-1, write a gap (Recommended)": a found `__init__.py` runs its package folder; the import forms the word search cannot see are a written gap in AC 1 and `tracks.md`.
 - 2026-12-15 Q206 (owner): T423 R10 — R10-1 "Fix: run it if it has tests (Recommended)"; R10-2/R10-3 "R10-2 blocked, R10-3 gap (Recommended)".
 - 2026-12-15 Q207 (owner): T423 R11 — R11-1 "Run every found file (Recommended)"; R11-2 "Block any link (Recommended)".
+- 2026-12-15 Q208 (owner): T423 verify run FAIL at `eb042583` — V-1 against R4-2: "Verify run wins (Recommended)": the before-call move of a stray `/verify` file removes the folders it emptied; R4-2 keeps every other folder from before the call. V-2: an empty task ID is a usage error.
