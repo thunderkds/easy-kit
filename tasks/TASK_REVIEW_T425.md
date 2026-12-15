@@ -48,12 +48,12 @@ Not done: merge (yours); <auto verify: running (T182) | auto verify: <result> | 
 
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
-| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☐ pass / ☐ fail | [test file path(s) — required before Done] |
-| Verification command run | ☐ pass / ☐ fail | [paste actual output] |
-| Negative cases hold | ☐ pass / ☐ fail | [paste the red run against the prior content, or the mutation diff (`git diff --stat`, non-empty) before each verdict] |
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `.claude/hooks/tests/test_t425_debate_filing.py` (AC 1-6, 9 tests); pins moved in `tests/test_resolve_question.py` |
+| Verification command run | ☑ pass | `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t425_debate_filing.py` -> `9 passed in 1.37s` (2026-12-15) |
+| Negative cases hold | ☑ pass | Red run against prior content is in Demonstration BEFORE (6 failed, 3 passed); AC 5 tests (no line, before first change: not counted) stay green both before and after |
 | verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
-| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☐ pass / ☐ fail | [what was reviewed vs. skipped, and why] |
-| Full smoke suite still green (no regression) | ☐ pass / ☐ fail | |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | 2 templates, `resolve-question/SKILL.md`, `tests/test_resolve_question.py` pins; no hook code touched (`git diff --stat 210c059a`) |
+| Full smoke suite still green (no regression) | ☑ pass | `tests`: `2918 passed, 1 skipped, 6 subtests passed in 228.23s`; hooks suite: `1 failed, 7073 passed, 7 skipped, 844 subtests passed in 826.50s`, the one failure is the known `test_find_kanban_section_on_real_current_board` (live board); an earlier run also failed `test_script_does_not_touch_the_real_repository` once while the sibling worktree ran, it passes alone and on rerun |
 | **Companion score (easy-verifier)** | ☐ pass / ☐ fail / ☐ N/A | [`overall` and `change_risk` as the tool returned them, the scope, the ref, and the absolute path of the verifier report after a literal `report:` label — e.g. "overall 86 (>= 80), change_risk pass, scope changes, ref `main...HEAD`, report: `/home/me/.easy-verifier-reports/kit/score_changes_20261028T0530Z.html`". The gate reads the path that follows `report:` and nothing else, so with no label, or a path that is absent, the row is unscored — write ☑ N/A instead. ☑ N/A with a reason when neither companion tool was run: the merge gate blocks on ☑ fail only, never on an absent or N/A row] |
 | **UI: Visual regression (diff or verdict pasted)** | ☐ pass / ☐ fail / ☐ N/A | [screenshot path or LLM verdict — required for UI tasks, Hard-Stop Gate 6] |
 | **UI: Design-system compliance (tokens/colors/typography verified)** | ☐ pass / ☐ fail / ☐ N/A | [method used + output] |
@@ -114,9 +114,8 @@ AC 5 (both tests) and AC 6 pass already, as the guide predicts.
 
 Pin-test pre-flight grep (`Using the repo, answer alone`, `Read-only search. Answer from the repository`, `never the asking task`, `asking task's ID`) over `tests/`, `.claude/hooks/tests/`, `skills/`, `docs/`, `site/`: the hits read only the first line (`test_stop_auto_mode_check.py:744` ties the prefix to the template's first line; `test_stop_attribution_t287.py`, `test_t324_test_run_not_work.py`, `test_auto_mode.py:721,728` use the prefix) or assert the scanner phrase is NOT in SKILL.md (`test_t358_scanner_fanout.py:92`). `tests/test_resolve_question.py:361` pins "the question only" in the Debate step. No pin quotes "never the asking task". Pins to move: none expected; `docs/claude-md/tracks.md:295` and `site/docs.html:3944` describe only the prefix and stay true.
 
-**AFTER**: [same command, post-change] OR [verbatim excerpt of the new content]
+**AFTER**: `advocate.md` and `scanner.md` template blocks now have `Task ID: {task_id}` as line 2 (line 1 unchanged); `SKILL.md` says to fill `{task_id}` with the asking task's ID, drop the line when `task=none`, and that the line counts the spawn toward the step budget. Real run (2026-12-15T05:49:13Z): the filled Advocate prompt for `T951` piped as a PostToolUse `Agent` event into `post_tool_trace.py` in a scratch project `/tmp/claude-1000/s/257802561314/scratchpad/t425/proj`: `ls memory/event-trace` printed `T951.jsonl` only (no `_untagged.jsonl`); its record held `"prompt": "Using the repo, answer alone: which option?\nTask ID: T951\nReturn: ..."`. Green run: `9 passed`. Decision: a session task pointer for another task wins over the prompt line (`task_context.resolve_task_id`, pointer before prompt), so with a pointer at T241 the call is filed under T241 (test `test_ac3_a_session_pointer_for_another_task_wins_over_the_prompt_line`).
 
-**DELTA**: [one sentence — what a user can now do that they could not before]
+**DELTA**: a Debate run in the same session more than 6 h earlier is now found by the Stop check, because its Advocate calls sit in `<ID>.jsonl` instead of `_untagged.jsonl`; a new session still re-runs its Debates (T293 kept).
 
-**WITNESS**: [who ran it and when — derived from `memory/event-trace/Txxx.jsonl`, never the
-implementing agent alone]
+**WITNESS**: Supervisor-spawned common-infrastructure implementer, 2026-12-15, trace in `memory/event-trace/T425.jsonl`.
