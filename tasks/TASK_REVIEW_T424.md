@@ -48,16 +48,16 @@ Not done: merge (yours); <auto verify: running (T182) | auto verify: <result> | 
 
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
-| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☐ pass / ☐ fail | [test file path(s) — required before Done] |
-| Verification command run | ☐ pass / ☐ fail | [paste actual output] |
-| Negative cases hold | ☐ pass / ☐ fail | [paste the red run against the prior content, or the mutation diff (`git diff --stat`, non-empty) before each verdict] |
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_t424_keep_both.py` (new, 20 tests: AC 1-8, Success Criteria 1, 2, 3 (= AC 6 no merge), 4, edge cases CRLF/no final newline, linked worktree, Blocked table keys, same row added on both sides). Each test runs a real `git merge` that stops in a scratch repo, then the resolver. At `592ad7b1`, 2026-12-15T07:37:46Z: `20 passed in 1.36s` |
+| Verification command run | ☑ pass | `python3 -B -m pytest -q -p no:cacheprovider tests/test_t424_keep_both.py` at `592ad7b1`: `20 passed in 1.36s` (2026-12-15T07:37:46Z) |
+| Negative cases hold | ☑ pass | Red run before the script existed: `20 failed in 2.95s` (Demonstration BEFORE). Exit-1 cases pass at `592ad7b1`: `test_ac3_same_row_changed_differently_on_both_sides`, `test_ac3_same_row_moved_to_different_sections`, `test_ac3_deleted_on_one_side_changed_on_the_other`, `test_sc2_one_row_changed_on_both_sides_stops_the_board_only` (file byte-equal to git's conflicted copy, still unmerged). Without the resolver, plain `git merge` of two moves of T011 to different sections finished clean with T011 twice (first red run, 05:43:19Z) |
 | verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
-| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☐ pass / ☐ fail | [what was reviewed vs. skipped, and why] |
-| Full smoke suite still green (no regression) | ☐ pass / ☐ fail | |
-| **Companion score (easy-verifier)** | ☐ pass / ☐ fail / ☐ N/A | [`overall` and `change_risk` as the tool returned them, the scope, the ref, and the absolute path of the verifier report after a literal `report:` label — e.g. "overall 86 (>= 80), change_risk pass, scope changes, ref `main...HEAD`, report: `/home/me/.easy-verifier-reports/kit/score_changes_20261028T0530Z.html`". The gate reads the path that follows `report:` and nothing else, so with no label, or a path that is absent, the row is unscored — write ☑ N/A instead. ☑ N/A with a reason when neither companion tool was run: the merge gate blocks on ☑ fail only, never on an absent or N/A row] |
-| **UI: Visual regression (diff or verdict pasted)** | ☐ pass / ☐ fail / ☐ N/A | [screenshot path or LLM verdict — required for UI tasks, Hard-Stop Gate 6] |
-| **UI: Design-system compliance (tokens/colors/typography verified)** | ☐ pass / ☐ fail / ☐ N/A | [method used + output] |
-| **UI: Responsiveness at target viewports** | ☐ pass / ☐ fail / ☐ N/A | [viewports tested, any overflow findings] |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | Implementer's scope only (the reviewer re-checks): new `scripts/merge_keep_both.py` (no importer; run by hand only), new test file, one passage in `docs/claude-md/tracks.md` (update merge paragraph). No hook, gate, settings, `.gitattributes` or git config change. T295 pins: `.claude/hooks/tests/test_admin_repo_allowlist.py` `364 passed in 45.73s` |
+| Full smoke suite still green (no regression) | ☑ pass | Staged state equal to `592ad7b1`, 2026-12-15: `tests`: `2938 passed, 1 skipped, 6 subtests passed in 232.05s`; `.claude/hooks/tests`: `1 failed, 7064 passed, 7 skipped, 844 subtests passed in 820.32s`. The 1 failure is the known `test_kanban_section_parsing.py::test_find_kanban_section_on_real_current_board` (`assert None == 'In Progress'`, live board), named as known in the spawn prompt. Real run (Test Plan step 5) NOT done: the scratch-clone `git merge --no-edit rx` was refused by the parked-ticket gate (exact text in the Demonstration WITNESS) |
+| **Companion score (easy-verifier)** | ☑ N/A | Neither companion tool was run by the implementer; the Stage 4 reviewer may run it |
+| **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | No UI component: a command-line script, its test and one doc passage |
+| **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | No UI component: a command-line script, its test and one doc passage |
+| **UI: Responsiveness at target viewports** | ☑ N/A | No UI component: a command-line script, its test and one doc passage |
 
 ---
 
@@ -102,9 +102,23 @@ the missing `tracks.md` sentence. A first red run (05:43:19Z) also showed the ha
 two different sections finished with no conflict (`Merge made by the 'ort' strategy.`) and left T011
 twice on the board; the test now forces the stop with a date edit on both sides.
 
-**AFTER**: [same command, post-change] OR [verbatim excerpt of the new content]
+**AFTER**: at `592ad7b1`, 2026-12-15T07:37:46Z:
 
-**DELTA**: [one sentence — what a user can now do that they could not before]
+```
+$ python3 -B -m pytest -q -p no:cacheprovider tests/test_t424_keep_both.py
+....................                                                     [100%]
+20 passed in 1.36s
+```
 
-**WITNESS**: [who ran it and when — derived from `memory/event-trace/Txxx.jsonl`, never the
-implementing agent alone]
+**DELTA**: when a merge stops on `PROJECT_KANBAN.md` or `memory/learnings.md`, one command,
+`python3 scripts/merge_keep_both.py`, resolves and stages them with both sides kept (board by task ID,
+no duplicate row; learnings by entry). A row changed differently on both sides stays a conflict
+(exit 1, file untouched), where plain `git merge` could write a moved row twice with no conflict.
+
+**WITNESS**: implementer run only so far (T424 spawn, 2026-12-15; trace `memory/event-trace/T424.jsonl`).
+Real run (Test Plan step 5) not done: in the scratch clone
+`/tmp/claude-1000/s/257802561314/scratchpad/t424/clone`, `git -C … merge --no-edit rx` was refused:
+`PreToolUse:Bash hook error: [hook:pre_bash] Parked-ticket gate — cannot push/merge:` with one line per
+parked ticket, e.g. `T162 is parked (/home/hungnguyenhuu/workspace/pets/wt-T162/tasks/TASK_REVIEW_T162.md)
+and rx brings in commits of its branch, or that cannot be ruled out; …` (also T237, T381, T382, T388).
+The fresh reviewer and the auto verify run are the witnesses still to come.
