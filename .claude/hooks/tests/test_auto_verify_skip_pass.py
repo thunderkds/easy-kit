@@ -105,7 +105,10 @@ def test_ac1_the_notes_name_every_path_that_was_judged(tmp_path):
 OUTSIDE = ["skills/x/SKILL.md", "site/index.html", ".claude/hooks/foo.py", "AGENTS.md", "CLAUDE.md",
            "docs/claude-md/tracks.md", "agents/backend.md", "templates/x.md", "scripts/x.py",
            "setup.sh", "PROJECT_KANBAN.md", "CLAUDE_LEGACY.md", "src/app.py", ".claude/settings.json",
-           "tasks/TASK_GUIDE_T9.md", "memory/MEMORY.md", "docs/run.sh", "memory/hook.py", "tests/conftest.py"]
+           "tasks/TASK_GUIDE_T9.md", "memory/MEMORY.md", "docs/run.sh", "memory/hook.py"]
+# T423 moved `tests/conftest.py` out of this list: a docs + test-only branch answered SKIP now gets the
+# hook's own test run (the owner's T415 item 1), pinned in `test_t423_verify_run.py`; it is still never
+# a docs-only `skip-pass`.
 
 
 @pytest.mark.parametrize("path", OUTSIDE)

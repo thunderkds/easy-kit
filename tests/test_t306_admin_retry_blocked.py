@@ -3,6 +3,11 @@
 Locked oracle of `tasks/TASK_GUIDE_T306.md`. Text pins on `### Admin tag` of
 `docs/claude-md/tracks.md` (not the whole file), on the pointer lines elsewhere, and on the
 `Not done:` slot of both report templates. Each pin set has a byte-changing mutation control.
+
+T423 (the owner's T415 item 4, 2026-12-12: "a blocked run restarts without a hand reset of the row")
+replaced the 4 hand steps of AC 2 (reset the row, commit it, delete the log, `--start` again) with one
+command, `stop_auto_verify.py --retry <ID>`, and the pointer that allowed the reset. The rest of T306
+stays pinned: once, on `blocked` only, a second `blocked` goes to the user, never a third run.
 """
 import re
 from pathlib import Path
@@ -33,16 +38,14 @@ def admin_tag(text):
 RETRY_NEEDLES = (
     # AC 1 — once, same task, same request, no question; "once" sits in the sentence that opens the steps
     "the Supervisor re-runs the auto verify once, on the same task, in the same `[admin]` request, "
-    "without asking, in these steps:",
-    # AC 2 — the steps that make `--start` accept the retry
-    "`--start` refuses while the result is filled for this code or the run's log exists",
-    "Reset the hook's `blocked` result to the unwritten state",
-    "`| verify | ☐ pass / ☐ fail / ☐ N/A |`",
-    "delete only the hook's `- verify: ☐ blocked` line",
-    "a line you wrote stays",
-    "commit `e5c0e26`",
-    "Delete that run's log, `.claude/verify-runs/<ID>-<commit>.log`",
-    "Run `python3 .claude/hooks/stop_auto_verify.py --start <ID>` again",
+    "without asking, with one command:",
+    # AC 2 — T423: one command, no hand reset; it starts only on the hook's own `blocked` result
+    "`python3 .claude/hooks/stop_auto_verify.py --retry <ID>`, and waits for its verdict",
+    "It resets no row, commits nothing for the retry and deletes no log",
+    "`--retry` starts a run only when the task's result is the hook's own `blocked` row or `verify:` line "
+    "for the same code as the head commit",
+    "a second `--retry` for the same code starts nothing",
+    "It never starts on a `fail`, a `pass`, a result you filled or the unwritten row",
     "The retry costs up to `CLAUDE_AUTO_VERIFY_BUDGET_USD` again",
     # AC 3 — the second `blocked` goes to the user; no third run
     "If the second run is also `blocked`, the Supervisor stops: it merges nothing, says why in one line "
@@ -53,8 +56,7 @@ RETRY_NEEDLES = (
     "It does at most 2 fix rounds",
     # AC 5 — the gate keeps its rule
     "Only a hook-written pass unlocks the merge",
-    "never edits a `pass` row",
-    "never writes the reset row as anything but the unwritten state",
+    "the Supervisor never edits the `verify` row",
     # AC 6 — `[auto]` alone is unchanged
     "With `[auto]` alone there is no retry",
 )
@@ -71,12 +73,11 @@ def test_ac1_to_ac6_admin_tag_states_the_retry_rule():
     check_retry(TRACKS.read_text(encoding="utf-8"))
 
 
-def test_ac1_once_is_said_once_and_the_steps_are_numbered():
+def test_ac1_once_is_said_once_and_the_retry_is_one_command():
     body = admin_tag(TRACKS.read_text(encoding="utf-8"))
     assert body.count("re-runs the auto verify once") == 1
-    steps = body.split("in these steps:", 1)[1]
-    for n in ("1.", "2.", "3.", "4."):
-        assert f" {n} " in f" {steps}", n
+    after = body.split("with one command:", 1)[1]
+    assert after.lstrip().startswith("`python3 .claude/hooks/stop_auto_verify.py --retry <ID>`")
 
 
 @pytest.mark.parametrize("cut", RETRY_NEEDLES)
@@ -163,8 +164,8 @@ POINTERS = (
              "`### Admin tag`)"),
     (TRACKS, "a blocked run falls back to `/verify (yours)` (with `[admin]`, after its one retry: "
              "`### Admin tag`)"),
-    (TRACKS, "the one exception is the reset of a hook-written `blocked` result to the unwritten state, "
-             "before the one `[admin]` retry (`### Admin tag`)"),
+    (TRACKS, "The Supervisor never edits the row, not even for the one `[admin]` retry, which is "
+             "`--retry <ID>` (`### Admin tag`)"),
     (PIPELINE, "and does when the run is blocked (with `[admin]`, after its one retry: "
                "`docs/claude-md/tracks.md` `### Admin tag`) or `CLAUDE_AUTO_VERIFY=off`"),
 )

@@ -28,11 +28,17 @@ from trace_chain import ANCHOR_DIR_ENV, DEFAULT_ANCHOR_BASE, pin_slug, repo_slug
 
 AUTO_ROW_TAG = "auto-run by hook"
 AUTO_CHECKED_TAG = "auto-checked"
-VERDICTS = ("pass", "fail", "blocked", "skip-pass")  # the record's `verdict` values (T289 added skip-pass)
+VERDICTS = ("pass", "fail", "blocked", "skip-pass", "tests-pass")  # the record's `verdict` values
+# (T289 added skip-pass, T423 tests-pass)
 # T289: a run that answers SKIP on a branch whose every changed path is docs-only is recorded as
 # `skip-pass`. The hook decides that from git (`docs_only_change`); the model's text only says SKIP.
 SKIP_PASS = "skip-pass"
-RESULT_CELL = {"pass": "☑ pass", "fail": "☑ fail", "blocked": "☐ blocked", SKIP_PASS: "☑ pass"}
+# T423: a run that answers SKIP on a test-only branch (`test_only_change`) has the changed tests run by
+# the hook itself; every exit code 0 is recorded as `tests-pass`, with the merge-base it was judged
+# against. The gate repeats the test-only path check before it trusts that record.
+TESTS_PASS = "tests-pass"
+RESULT_CELL = {"pass": "☑ pass", "fail": "☑ fail", "blocked": "☐ blocked", SKIP_PASS: "☑ pass",
+               TESTS_PASS: "☑ pass"}
 SHA_PATTERN = re.compile(r"^[0-9a-f]{40}$")
 ROW_COMMIT = re.compile(r"\bcommit ([0-9a-f]{40})\b")
 ROW_SESSION = re.compile(r"\bsession ([A-Za-z0-9-]+)")
@@ -69,7 +75,7 @@ VERIFY_LINE = re.compile(rf"^[ \t]*{BULLET}?[ \t]*verify:[ \t]*(?P<result>[^—\
 #     agents and hooks: STEERING_EXCEPT, GUIDE_NAME);
 # T403: no file under `tests/` or `.claude/hooks/tests/` (TEST_DIRS) is docs-only. A branch that changes
 # only test files and docs-only files is test-only (`test_only_change`): `/verify` is asked to run them
-# and answer PASS or FAIL by exit code, and a SKIP on it is `blocked`.
+# and answer PASS or FAIL by exit code; a SKIP on it is never a `skip-pass` (T423: the hook runs the tests).
 # Everything else has a runtime surface (`skills/`, `agents/`, `templates/`, `AGENTS.md`, `CLAUDE.md`,
 # the hook scripts, `scripts/`, `lib/`, `site/`, code). The exceptions and the steering names are
 # compared in lower case, so a case-folding file system cannot reach them through another spelling;
@@ -330,22 +336,27 @@ def test_only_change(checkout, tip):
         bases = _git(checkout, "merge-base", "--all", _base(), tip).split()
         if len(bases) != 1 or not SHA_PATTERN.match(bases[0]):
             return []
-        paths = _raw_diff(checkout, bases[0], tip,
-                          accept=lambda path: docs_only_path(path) or test_path(path)) or []
+        paths = _raw_diff(checkout, bases[0], tip, accept=_test_or_docs) or []
         return [path for path in paths if test_path(path)]
     except Exception:
         return []
 
 
+def _test_or_docs(path):
+    return docs_only_path(path) or test_path(path)
+
+
 def record_confirms_pass(checkout, record):
-    """True when a run record counts as a pass: `pass`, or a `skip-pass` that git still backs. The
-    second needs a full-hash `base` that is an ancestor of the record's commit and of `main`, and
-    a docs-only change between the two. The model's SKIP is never read here. Any doubt is False."""
+    """True when a run record counts as a pass: `pass`, or a `skip-pass` or `tests-pass` (T423) that
+    git still backs. Those two need a full-hash `base` that is an ancestor of the record's commit and
+    of `main`, and between the two a docs-only change (`skip-pass`) or a test-only change, one test
+    path at least (`tests-pass`, the `test_only_change` rule). The model's SKIP is never read here.
+    Any doubt is False."""
     try:
         verdict = record.get("verdict")
         if verdict == "pass":
             return True
-        if verdict != SKIP_PASS:
+        if verdict not in (SKIP_PASS, TESTS_PASS):
             return False
         base, sha = record.get("base"), record.get("commit")
         if not (isinstance(base, str) and isinstance(sha, str)
@@ -353,7 +364,9 @@ def record_confirms_pass(checkout, record):
             return False
         _git(checkout, "merge-base", "--is-ancestor", base, sha)
         _git(checkout, "merge-base", "--is-ancestor", base, _base())
-        return bool(_raw_diff(checkout, base, sha))
+        if verdict == SKIP_PASS:
+            return bool(_raw_diff(checkout, base, sha))
+        return any(test_path(path) for path in _raw_diff(checkout, base, sha, accept=_test_or_docs) or [])
     except Exception:
         return False
 
@@ -434,12 +447,22 @@ def skip_note(paths):
     return f"skip (no runtime surface: {shown}{more})"
 
 
+def tests_note(commands):
+    """T423: `tests run by hook (<commands>)`, naming the first NOTE_PATHS commands. Each is built by
+    `test_run_commands` from safe paths, so it cannot add a cell, a line or a `commit <sha>`."""
+    shown = "; ".join(commands[:NOTE_PATHS])
+    more = f"; +{len(commands) - NOTE_PATHS} more" if len(commands) > NOTE_PATHS else ""
+    return f"tests run by hook ({shown}{more})"
+
+
 def row_cells(sha, verdict, session, log, reason="", paths=()):
     """The D4 `verify` row's Result and Notes cells. Notes for a run that did not pass never
     contain "pass" (the merge gate looks for that word in Notes). A `skip-pass` (T289) says
-    `skip (no runtime surface: <paths>)` and ends `— pass`."""
-    if verdict == SKIP_PASS:
-        notes = f"{AUTO_ROW_TAG}, session {session}, commit {sha}, log {log}, {skip_note(paths)} — pass"
+    `skip (no runtime surface: <paths>)` and ends `— pass`; a `tests-pass` (T423) says
+    `tests run by hook (<commands>)` (`paths` holds the commands) and ends `— pass`."""
+    if verdict in (SKIP_PASS, TESTS_PASS):
+        note = skip_note(paths) if verdict == SKIP_PASS else tests_note(list(paths))
+        notes = f"{AUTO_ROW_TAG}, session {session}, commit {sha}, log {log}, {note} — pass"
         return RESULT_CELL[verdict], re.sub(r"[|\n\r]", " ", notes)
     notes = f"{AUTO_ROW_TAG}, session {session}, commit {sha}, log {log} — {verdict}"
     if reason:
@@ -479,6 +502,8 @@ def record_line(sha, verdict, session, log, reason="", paths=()):
     tail = f"{AUTO_ROW_TAG}, session {session}, commit {sha}, log {log}"
     if verdict == SKIP_PASS:
         tail += f", {skip_note(paths)}"
+    elif verdict == TESTS_PASS:
+        tail += f", {tests_note(list(paths))}"
     elif reason:
         tail += f" ({reason})"
     tail = re.sub(r"[\n\r]", " ", tail)

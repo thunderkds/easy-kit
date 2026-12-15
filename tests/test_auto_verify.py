@@ -1648,7 +1648,9 @@ def test_t189_ac6_the_run_issues_no_git_command_that_writes(tmp_path):
     assert not subcommands & WRITING_GIT, subcommands
     # read-only only: `config` is `trace_chain.repo_slug`'s `config --get remote.origin.url`
     # T368: `merge-base` (read-only) finds the base for the changed-shell-suite check.
-    assert subcommands <= {"rev-parse", "diff", "worktree", "config", "merge-base"}, subcommands
+    # T423 added `ls-files`, `diff-index` and `hash-object` (no `-w`): read-only, none refreshes the index
+    assert subcommands <= {"rev-parse", "diff", "worktree", "config", "merge-base", "ls-files", "diff-index",
+                           "hash-object"}, subcommands
     assert all(a[a.index("worktree") + 1] == "list" for a in issued if "worktree" in a)
     assert all(a[a.index("config") + 1] == "--get" for a in issued if "config" in a)
 

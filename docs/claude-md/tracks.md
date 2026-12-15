@@ -613,13 +613,13 @@ this list, the hook writes `☑ pass` with the Notes
 - a `*.md` file in the repository root, except `AGENTS.md`, `CLAUDE.md`, `CLAUDE_LEGACY.md`,
   `PROJECT_KANBAN.md`, `PROJECT_SPEC.md`, `PROJECT_KANBAN_SITE.md` and `PROJECT_SPEC_SITE.md`.
 
-A `tests/**/test_*.sh` suite is never in the list, so a SKIP on it is `blocked`. When the branch
+A `tests/**/test_*.sh` suite is never in the list, so a SKIP on it is never a `skip-pass`. When the branch
 changes one (added or modified, a regular file with a safe name, not under `tests/lib/`), the hook
 names each such suite in the `/verify` request and asks for PASS or FAIL by its exit code (T368,
 `verify_record.shell_suites_changed`); a branch with no changed suite gets `/verify <ID>` alone.
 
 **A task that changes only test files (T403).** No file under `tests/` or `.claude/hooks/tests/` is in the
-list, so a SKIP on it is `blocked`. When every file the branch changed is such a test file or in the list,
+list, so a SKIP on it is never a `skip-pass`. When every file the branch changed is such a test file or in the list,
 and one at least is a test file (`verify_record.test_only_change`: the same git checks, so a symlink or one
 runtime file leaves the branch out), the hook names every changed test file in the `/verify` request with
 the commands to run from the repository root: `python3 -B -m pytest <file>` for a `test_*.py` file,
@@ -627,6 +627,46 @@ the commands to run from the repository root: `python3 -B -m pytest <file>` for 
 `.claude/hooks/tests/` dir when the file is anything else (a `conftest.py`, a helper, `tests/lib/`, a
 fixture, a deleted file), because it can change every test there. The run answers PASS or FAIL by the
 exit code; SKIP is not an answer. This request replaces the shell-suite one for such a branch.
+If the run still answers a lone SKIP, the hook runs those commands itself (T423), plus each
+test file that names a changed test `.py` module (the module name as a whole word, in `*.py` files under the
+test folders), found with a read-only `git grep` on the commit (reviews R6-1, R7-1 and R8-1). A found test
+file (`test_*.py` or `*_test.py`) runs on its own and is searched for in turn; a found `conftest.py` runs its
+folder; a found helper is searched for in turn, and a found `__init__.py` runs its package folder and is
+searched for by that folder's name (review R9-1). The search ignores the `GIT_*_PATHSPECS` settings.
+Known gap (owner Q205, ⚠ decided for you): the search reads import words in `*.py` files under the test folders only. A module that pytest loads from its configuration (`-p`, `pytest_plugins`), a module imported by a name built at run time, an import through a file outside the test folders, and an import spelled with other Unicode letters that Python folds to the same name (review R10-3) are not found, so those importers do not run; a package named like a common word can reach the 100-module limit, and the run then ends `blocked`. Any other found file (a helper) runs alone too, whatever tests it holds; for such a run, pytest's exit 5 (no tests collected) is not a fail (reviews R10-1 and R11-1, owner Q207). Any tracked symlink or submodule under the test folders ends the run `blocked`, because git grep cannot read its target (reviews R10-2 and R11-2, owner Q207). A git failure, or more than 100 modules to search, is `blocked`: each as an argument
+list with no shell (`python3` is the hook's own interpreter), from the repository root, with a time limit of
+its own (`CLAUDE_AUTO_VERIFY_TIMEOUT_S` again), with the output in the run log. `bash` is looked up only in
+the absolute folders of PATH. First the hook moves out what the call created, and it writes `blocked`
+without running anything when the checkout is not the commit: a tracked file whose content or file mode differs
+from it, staged or not (the task's result file excepted; read with `git diff-index` and `git
+hash-object`, which never rewrite the index), a tracked file marked `--assume-unchanged` or
+`--skip-worktree`, any untracked file (the tests could import, source or read it, docs included), any
+ignored file outside `__pycache__` folders and `.claude/hooks/.state/` (a direct-child
+`memory/event-trace/*.jsonl`, the headless run's trace, and a direct-child `.claude/verify-runs/*.log`,
+the run's own log, and pytest's `.pytest_cache/`, excepted; never their subfolders, and never through a
+link), a folder the index does not hold (empty ones included) that no trusted file explains, a git
+setting under which git can miss a change (`core.fileMode=false`, `core.trustctime=false`,
+`core.checkStat=minimal`, any `core.fsmonitor`),
+or a file the run created that
+could not be moved out. A test-only task run from a checkout that holds other untracked files is so
+`blocked`, as it was before T423. When every exit code is 0 it writes `☑ pass` with the Notes
+`auto-run by hook, session <id>, commit <sha>, log <file>, tests run by hook (<commands>) — pass` (minimal
+track: the same words in the `verify:` line), and a run record that says `tests-pass` and names the `base`
+commit. The merge gate and the close-out trust that record only while git still shows a test-only change
+between `base` and the commit (`verify_record.record_confirms_pass`). Any other exit code writes `☑ fail`;
+a command that cannot start, no pytest for that interpreter, or the time limit, writes `blocked`. The model's SKIP is never read as a pass,
+and a PASS or FAIL answer is read as for every task.
+
+**Files the run leaves (T423).** The hook lists the untracked files of the task's checkout (ignored files
+excluded) before the call and after the run. It moves each file the run created, and before the call any
+untracked `skills/verify*`, `.claude/skills/verify*` or `.claude/commands/verify*` (it may shadow the
+built-in `/verify`; a `skills/verify-x/` is moved too, and the log names it), to the same path under `.claude/verify-runs/<log name>.created/` in the main checkout,
+and names each one in the run log. It deletes no file; it removes each empty folder that did not exist
+before the call (reviews R4-2 and R7-6), and after the before-call move of a stray `/verify` file it removes
+the folders that move emptied (verify run V-1, owner Q208); a destination folder that is a
+link moves nothing, and it leaves the other untracked files that were
+there before the run. A file another session creates in the same checkout during the run is moved too; the
+log names it.
 
 Everything else has a runtime surface, for example `skills/`, `agents/`, `templates/`,
 `docs/claude-md/`, `AGENTS.md`, `CLAUDE.md`, `.claude/`, `lib/`, `scripts/`, `site/`, code, and a `.py`,
@@ -934,40 +974,32 @@ command, from this session's transcript. It allows a `git merge` or `git push` o
    record counts only because the gate repeats the docs-only path check from git.
 
 With `[admin]`, the Supervisor starts the run itself: as soon as the task is at Ready for Review, it runs
-`--start <ID>` (the full command is in step 4 below) and waits for the verdict. It never runs `/verify` in
+`python3 .claude/hooks/stop_auto_verify.py --start <ID>` and waits for the verdict. It never runs `/verify` in
 its own session. Only on a pass does it go on to merge and push, without asking. On `blocked` or
 `fail` it merges nothing. A `fail` starts a **fix round** (T368): the Supervisor fixes the cause on the
 task branch, gets a fresh `Reviewer: <ID>` pass on the new commit (the merge gate checks the reviewer
 ran on the code it merges), and starts the run again on that commit. It does at most 2 fix rounds;
 after the second failed one it merges nothing, says why in one line and stops (in the session loop: parks the ticket). A task that
 changes only files with no runtime surface (docs, task files, memory; never a test file since T403: `### Auto verify (Stop hook)`)
-gets a pass when the run answers `skip`, so it needs no typed `/verify`. A `skip` for any other task is
-`blocked`: its `/verify` then falls back to you after the one retry below.
+gets a pass when the run answers `skip`, so it needs no typed `/verify`. A `skip` for a task that changes
+only test files gets the hook's own test run (T423, `### Auto verify (Stop hook)`). A `skip` for any other
+task is `blocked`: its `/verify` then falls back to you after the one retry below.
 
-**One retry after `blocked` (T306).** `--start` refuses while the result is filled for this code or the
-run's log exists, so the retry resets both first. On the first `blocked` result, the Supervisor re-runs
-the auto verify once, on the same task, in the same `[admin]` request, without asking, in these steps:
-
-1. Reset the hook's `blocked` result to the unwritten state. Extended track: replace the `verify` row of
-   `tasks/TASK_REVIEW_<ID>.md` with the unwritten row of `templates/TASK_REVIEW_template.md`, copied
-   exactly, Notes included: `| verify | ☐ pass / ☐ fail / ☐ N/A |` and the template's bracketed Notes.
-   Minimal track: delete only the hook's `- verify: ☐ blocked` line under `Checked:`; a line you wrote
-   stays (T250).
-2. If the `blocked` result is in a commit, commit the reset on the task branch, that one file alone
-   (precedent: commit `e5c0e26`, T295). A commit that changes only the file holding the result counts as
-   the same code. If the result was never committed, the reset leaves the file as committed: there is
-   nothing to commit.
-3. Delete that run's log, `.claude/verify-runs/<ID>-<commit>.log`, in the main checkout (`<commit>` is the
-   first 12 characters of the commit the blocked run named). Without a new commit, `--start` names the
-   same log and refuses while it exists. After a commit in step 2 the new run gets a new log name, and
-   the delete does no harm.
-4. Run `python3 .claude/hooks/stop_auto_verify.py --start <ID>` again and wait for its verdict.
+**One retry after `blocked` (T306, T423).** On the first `blocked` result, the Supervisor re-runs
+the auto verify once, on the same task, in the same `[admin]` request, without asking, with one command:
+`python3 .claude/hooks/stop_auto_verify.py --retry <ID>`, and waits for its verdict. It resets no row,
+commits nothing for the retry and deletes no log. `--retry` starts a run only when the task's result is the
+hook's own `blocked` row or `verify:` line for the same code as the head commit (a commit that changes only
+the file holding the result counts as the same code). Its lock is the log
+`.claude/verify-runs/<ID>-<commit>.retry.log`, named by the commit the blocked run named: a second
+`--retry` for the same code starts nothing. It never starts on a `fail`, a `pass`, a result you filled or
+the unwritten row.
 
 The retry costs up to `CLAUDE_AUTO_VERIFY_BUDGET_USD` again (default 2). If the second run is also
 `blocked`, the Supervisor stops: it merges nothing, says why in one line and asks you to run
 `/verify <ID>`. It never starts a third run. The final report counts the retry. Only a hook-written pass
-unlocks the merge, as item 4 says: the Supervisor never edits a `pass` row, never writes the reset row as
-anything but the unwritten state, and never runs the skill itself. With `[auto]` alone there is no retry:
+unlocks the merge, as item 4 says: the Supervisor never edits the `verify` row and never runs the skill
+itself. With `[auto]` alone there is no retry:
 a `blocked` run leaves `/verify (yours)` in the `Not done:` line.
 
 The gate's other checks then still run, as for every merge. With `[auto]` alone, the same gate blocks every merge, push and pull while that request is the latest
@@ -1341,9 +1373,8 @@ after a resume.
   the headless run with `--start <ID>`; it never runs the skill in its own session. The merge gate cannot
   tell who wrote the row, so this rule is doctrine: the Supervisor's own check goes under `Checks:`, never
   in the `verify` row. The one exception the gate can check is an `auto-run by hook` row: it needs the
-  hook's run record (`### Auto verify (Stop hook)`). For the Supervisor's own edits of the row, the one
-  exception is the reset of a hook-written `blocked` result to the unwritten state, before the one
-  `[admin]` retry (`### Admin tag`);
+  hook's run record (`### Auto verify (Stop hook)`). The Supervisor never edits the row, not even for
+  the one `[admin]` retry, which is `--retry <ID>` (`### Admin tag`);
 - moves a task to Done (only the hook does, `### Auto close-out`);
 - moves a task down a track.
 
