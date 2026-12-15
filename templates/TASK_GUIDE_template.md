@@ -3,6 +3,7 @@
 **Complexity Level**: C0 / C1 / C2 / C3
 **Risk Level**: Low / Medium / High
 **Priority**: P0 / P1 / P2
+**Model**: `[model id]` (the session model of this ticket: `python3 scripts/ticket_model.py pick --complexity Cx --risk <Risk>`; the owner may override it)
 **Assigned agent**: [agent name]
 **Agent guide**: `agents/[agent-file].md`
 
