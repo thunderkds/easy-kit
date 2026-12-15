@@ -68,8 +68,39 @@ Not done: merge (yours); <auto verify: running (T182) | auto verify: <result> | 
 > **before any implementation commit exists**; if it does not (docs, templates, skill-instruction
 > text), BEFORE is the **verbatim prior content** of what changed — a quoted excerpt, not a command.
 
-**BEFORE**: [pasted timestamped command output showing the thing absent/failing, captured before the
-first implementation commit] OR [verbatim excerpt of the prior content, for non-executable changes]
+**BEFORE**: captured 2026-12-15T05:43:35Z on `feat/t424-keep-both` before `scripts/merge_keep_both.py`
+existed (red tests only):
+
+```
+$ python3 -B -m pytest -q -p no:cacheprovider tests/test_t424_keep_both.py
+FAILED tests/test_t424_keep_both.py::test_ac1_both_add_a_row_at_the_same_place
+FAILED tests/test_t424_keep_both.py::test_ac1_same_new_row_on_both_sides_is_kept_once
+FAILED tests/test_t424_keep_both.py::test_ac1_blocked_table_rows_are_keyed_apart_from_board_rows
+FAILED tests/test_t424_keep_both.py::test_ac2_a_moved_row_stands_only_in_its_new_section
+FAILED tests/test_t424_keep_both.py::test_ac3_same_row_changed_differently_on_both_sides
+FAILED tests/test_t424_keep_both.py::test_ac3_same_row_moved_to_different_sections
+FAILED tests/test_t424_keep_both.py::test_ac3_deleted_on_one_side_changed_on_the_other
+FAILED tests/test_t424_keep_both.py::test_ac4_last_updated_takes_the_later_date[2026-12-14-2026-12-12]
+FAILED tests/test_t424_keep_both.py::test_ac4_last_updated_takes_the_later_date[2026-12-12-2026-12-14]
+FAILED tests/test_t424_keep_both.py::test_ac5_learnings_bullets_from_both_sides_are_kept_once
+FAILED tests/test_t424_keep_both.py::test_ac6_no_merge_in_progress - Assertio...
+FAILED tests/test_t424_keep_both.py::test_ac6_other_file_in_conflict_is_left_alone_and_named
+FAILED tests/test_t424_keep_both.py::test_ac6_board_resolved_other_file_named
+FAILED tests/test_t424_keep_both.py::test_ac7_no_attribute_and_no_merge_config
+FAILED tests/test_t424_keep_both.py::test_ac8_tracks_names_the_command_for_a_stopped_update_merge
+FAILED tests/test_t424_keep_both.py::test_crlf_and_missing_final_newline_are_kept_from_the_current_side
+FAILED tests/test_t424_keep_both.py::test_merge_stopped_in_a_linked_worktree
+FAILED tests/test_t424_keep_both.py::test_sc1_full_scenario_resolves_and_commits
+FAILED tests/test_t424_keep_both.py::test_sc2_one_row_changed_on_both_sides_stops_the_board_only
+FAILED tests/test_t424_keep_both.py::test_sc4_real_board_and_learnings_merge_and_parse
+20 failed in 2.95s
+```
+
+Every failure is the missing script (`can't open file '.../scripts/merge_keep_both.py'`), or for AC 8
+the missing `tracks.md` sentence. A first red run (05:43:19Z) also showed the hazard itself: in
+`test_ac3_same_row_moved_to_different_sections`, plain `git merge` of two branches that move T011 to
+two different sections finished with no conflict (`Merge made by the 'ort' strategy.`) and left T011
+twice on the board; the test now forces the stop with a date edit on both sides.
 
 **AFTER**: [same command, post-change] OR [verbatim excerpt of the new content]
 
