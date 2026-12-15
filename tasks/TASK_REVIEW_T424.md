@@ -130,3 +130,71 @@ in the clone, read-only: head `31260ff5` "Merge branch 'rx' into ry" (parents `f
 `- 2026-12-15 — real run entry from ry` and `- 2026-12-15 — real run entry from rx`; no `<<<<<<<`/`>>>>>>>` line in either
 file; `git status --short` prints nothing. Nothing in the real repo changed.
 The fresh reviewer and the auto verify run are the witnesses still to come.
+
+---
+
+## Review round 1
+
+**Reviewer**: fresh-context Stage 4 reviewer (`Reviewer: T424`), 2026-12-15, branch `feat/t424-keep-both` at `a8a3f069`, diff `210c059a..a8a3f069`. No Skill tool in this spawn: `skills/code-review/SKILL.md` (Phases 0-3) and the security review phases were followed by hand. No code, test or doc changed by the reviewer.
+
+**Verdict: FAIL** — one P0 (silent line loss in `memory/learnings.md`, exit 0, staged).
+
+### Phase 0 — scope
+
+- Changed: `scripts/merge_keep_both.py` (new, no importer, entry point found in `docs/claude-md/tracks.md:1229`), `tests/test_t424_keep_both.py`, `docs/claude-md/tracks.md`, the guide and this file.
+- `python3 scripts/lane_check.py tasks/TASK_GUIDE_T424.md 210c059a...a8a3f069`: `lane: C2, 4 files, 968 lines, EXCEEDS (lines 968 > 500); unpredicted: tasks/TASK_GUIDE_T424.md` (warn-only; the guide is the only unpredicted file; the line count is mostly the test file).
+- `tests/test_t356_middle_track.py:108` already holds `T424` on `upgrading` (no change needed). No `.gitattributes`, no `merge.*` key in the diff.
+- Stale-reference sweep (`docs/claude-md`, `site`, `README.md`, `skills`): no text says a board conflict is resolved by hand.
+
+### Verification command (re-run)
+
+`python3 -B -m pytest -q -p no:cacheprovider tests/test_t424_keep_both.py` at `a8a3f069`, 2026-12-15T12:34:57Z: `20 passed in 1.23s`.
+AC 7 pins: `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_admin_repo_allowlist.py`: `364 passed in 36.42s`.
+Full suites not re-run (disk; the Evidence row's counts are the implementer's).
+
+### Findings
+
+**P0 — Must fix**
+
+| File | Line | Finding | Confidence | Action |
+|---|---|---|---|---|
+| `scripts/merge_keep_both.py` | 217-223 | The learnings de-duplication drops any non-blank line once the union holds it more often than `max(ours_count, theirs_count)`. Two new entries that each hold a line already common in the file (a `**Files**: ...` line, a code fence ```` ``` ````, `---`) lose that line in the second entry. Exit 0, file staged, no message. The real `memory/learnings.md` repeats ```` ``` ```` 7 times, `---` 6 times, `**Files**: .claude/hooks/pre_bash_block_unsafe_merge.py` 4 times, so a normal two-branch learnings merge hits it. Probe (end to end, stages from `git read-tree -m base ours theirs`, then the script): ours and theirs each append one entry with a fenced block and the same `**Files**:` line; result exit 0, `git ls-files -u` empty, staged file has `assert 2 == 4` fences (theirs' block lost both fences, so its code runs into the next heading) and 2 of 3 `**Files**:` lines. | 100 | De-duplicate by entry (a bullet line or a `## ` block) that both sides added, not by global line count; or drop a line only when it lies in a union hunk where ours and theirs both added it. Add a test with multi-line entries that share a line with the base file. |
+
+**P1 — Should fix**
+
+| File | Line | Finding | Confidence | Action |
+|---|---|---|---|---|
+| `tests/test_t424_keep_both.py` | 311-327 | Test gap on the critical path: AC 5 is tested with one-line bullets only, all unique in the file. No test has a multi-line entry or a line repeated elsewhere in the file, so the P0 above passes all 20 tests. | 100 | Add the probe below as a regression test. |
+
+**P2 — Recommended**
+
+None.
+
+**P3 — Optional**
+
+| File | Line | Finding | Confidence | Action |
+|---|---|---|---|---|
+| `scripts/merge_keep_both.py` | 166-178 | A board where neither side has a `**Last updated**:` line crashes: `ValueError: max() iterable argument is empty` (traceback, exit 1). The file is untouched, but `memory/learnings.md` is then not handled and other conflicted files are not named. The kit template has the line, so low reach. | 100 | Compute the stamp only when a `U` token is present. |
+| `scripts/merge_keep_both.py` | 81-83 | One side renames a section heading, the other adds a row under it: exit 1 `T030 would not stand once in its section` (a false conflict, safe: file untouched). | 100 | Note only; conservative by design. |
+| `scripts/merge_keep_both.py` | 245 | `os.path.islink(target)` checks only the last path part; a local symlinked `memory/` directory would be written through. Git itself does not track a path behind a symlink, so this needs a hand-made working tree. | 50 | Optional: `os.path.realpath(target)` must stay under `root`. |
+
+### Board resolver (the hard questions)
+
+No defect found. Probes (functions called directly): a row deleted on both sides is gone; both sides move the same row to the same section plus each adds a row: each row once; both rows of AC 1, the move of AC 2 and every AC 3 conflict hold in the task's own tests. The safety check at `merge_keep_both.py:189-200` refuses (exit 1, file untouched) any result where a kept row is missing, doubled or in another section, so the board cannot silently drop or double a row. All task-ID lines of the real board match `BOARD_ROW` or `TABLE_ROW`, so no row falls back to plain line merge.
+
+### Security phases (by hand)
+
+- Writes: only `os.path.join(root, path)` for the two constant paths; `root` from `git rev-parse --show-toplevel`; a symlinked file is refused (P3 above for a symlinked directory). The temp files for `git merge-file` are in a `TemporaryDirectory`.
+- No shell: every `subprocess.run` is an argv list; no path or content from the index reaches an argument except the constant paths.
+- Trust: stage content is data only; it is split into lines and never run. Conflict-marker text committed on one side is carried into the result as plain text (probe: `<<<<<<< HEAD` kept), the same as git; the merge gate's leftover-marker check (`tracks.md:1232`) still sees it.
+- Malformed board: a task ID twice on one side, or rows that cannot be placed, raise `Conflict` (exit 1, file untouched); the missing `**Last updated**` case crashes (P3).
+
+### Evidence and Demonstration check
+
+- Evidence rows 1-3: re-run matches (`20 passed`). Row "Full smoke suite": not re-measured by the reviewer.
+- Real-run record checked read-only in `/tmp/claude-1000/s/257802561314/scratchpad/t424/clone`: head `31260ff5` with parents `f8be8128 53b9592f`, "Merge branch 'rx' into ry"; `PROJECT_KANBAN.md:2` `**Last updated**: 2026-12-15`, `:80` T9102, `:81` T9101; `memory/learnings.md:11-12` both real-run entries; 0 marker lines in both files; `git status --short` empty. The record is true. The real run used one-line entries, so it does not reach the P0.
+
+### Probes
+
+`/tmp/claude-1000/s/257802561314/scratchpad/t424r1/test_probe_r1.py` (functions): `3 failed, 5 passed` — the two learnings line-loss probes (`assert 2 == 3`, `assert 2 == 4`) and the missing `**Last updated**` crash fail; the board probes pass.
+`/tmp/claude-1000/s/257802561314/scratchpad/t424r1/test_probe_e2e.py` (end to end, `git read-tree -m` stages): `1 failed` — `AssertionError: fences dropped`, `assert 2 == 4`, after the script exited 0 and staged the file.
