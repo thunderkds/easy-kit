@@ -872,3 +872,68 @@ def test_r4_7_no_single_merge_base_is_blocked(tmp_path):
     tav._stop(project, env)
     result, notes = tav._wait_row(checkout)
     assert result != "☑ pass", (result, notes)
+
+
+# ── review round 6 ───────────────────────────────────────────────────────────────────────────
+SHARED_V1 = "def helper():\n    return 1\n\n\ndef test_helper():\n    assert helper() == 1\n"
+SHARED_V2 = "def helper2():\n    return 1\n\n\ndef test_helper():\n    assert helper2() == 1\n"
+IMPORTERS = {
+    "from": ("tests/test_user.py", "import os, sys\nsys.path.insert(0, os.path.dirname(__file__))\n"
+             "from test_shared import helper\n\n\ndef test_user():\n    assert helper() == 1\n"),
+    "alias": ("tests/test_user.py", "import os, sys\nsys.path.insert(0, os.path.dirname(__file__))\n"
+              "import test_shared as s\n\n\ndef test_user():\n    assert s.helper() == 1\n"),
+    "other dir": (".claude/hooks/tests/test_cross.py",
+                  "import os, sys\nsys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', '..', 'tests'))\n"
+                  "from test_shared import helper\n\n\ndef test_cross():\n    assert helper() == 1\n"),
+}
+
+
+def _shared_task(tmp_path, importer=None, output=SKIP):
+    """R6-1: the base holds `tests/test_shared.py` (and maybe a test file that imports it); the
+    branch's only change renames the helper in `test_shared.py`, so its own test still passes."""
+    project, checkout = tav._project(tmp_path, worktree=True)
+    files = {"tests/test_shared.py": SHARED_V1}
+    if importer:
+        files[importer[0]] = importer[1]
+    for rel, text in files.items():
+        (project / rel).parent.mkdir(parents=True, exist_ok=True)
+        (project / rel).write_text(text, encoding="utf-8")
+    tav._git(project, "add", "-A")
+    tav._git(project, "commit", "-qm", "base tests")
+    tav._git(checkout, "merge", "-q", "--no-edit", "main")
+    _commit(checkout, "tests/test_shared.py", SHARED_V2)
+    stub_dir, _ = _stub(tmp_path, output)
+    return project, checkout, tav._env(tmp_path, project, stub_dir)
+
+
+@pytest.mark.parametrize("kind", sorted(IMPORTERS))
+def test_r6_1_a_test_file_that_imports_a_changed_test_module_runs_too(tmp_path, kind):
+    """R6-1 (P1, owner Q200 option 1): the importer's folder runs, so the broken import fails the row."""
+    project, checkout, env = _shared_task(tmp_path, IMPORTERS[kind])
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    folder = IMPORTERS[kind][0].rsplit("/", 1)[0]
+    assert result == "☑ fail" and f"pytest {folder}" in notes, (result, notes)
+
+
+def test_r6_1_with_no_importer_only_the_changed_file_runs(tmp_path):
+    project, checkout, env = _shared_task(tmp_path)
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert result == "☑ pass" and "pytest tests/test_shared.py" in notes, (result, notes)
+    assert "pytest tests;" not in notes and "pytest tests)" not in notes, notes
+
+
+def test_r6_1_git_grep_that_fails_is_blocked(tmp_path):
+    """R6-1: when git cannot search for importers, the run is `blocked`, never a pass."""
+    import shutil
+    real = shutil.which("git")
+    wrap = tmp_path / "wrap"
+    wrap.mkdir()
+    (wrap / "git").write_text("#!/bin/sh\nfor a in \"$@\"; do [ \"$a\" = \"grep\" ] && exit 128; done\n"
+                              f"exec {real} \"$@\"\n", encoding="utf-8")
+    (wrap / "git").chmod(0o755)
+    project, checkout, env = _shared_task(tmp_path, IMPORTERS["from"])
+    tav._stop(project, dict(env, PATH=f"{wrap}{os.pathsep}{env['PATH']}"))
+    result, notes = tav._wait_row(checkout)
+    assert result == "☐ blocked" and "importers" in notes, (result, notes)
