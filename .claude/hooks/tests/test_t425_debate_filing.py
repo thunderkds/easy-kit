@@ -150,3 +150,51 @@ def test_ac5_filed_records_dated_before_the_first_change_are_not_counted(tmp_pat
     s = _debate_run(tmp_path, True, work_age=5 * HOUR, record_age=7 * HOUR)
     reason, _ = s.stop()
     assert reason and T242_PAUSE in reason, reason
+
+
+# -- round 1: a task with an ID but no guide (every minimal-track task) --------------------------
+def _gate(project, tmp_path, tool_input):
+    """The real spawn gate `pre_agent_validate_guide.py`: its block reason, or None when it allows."""
+    import subprocess
+    from test_stop_attribution_t287 import hook_env
+    event = {"session_id": "s1", "hook_event_name": "PreToolUse", "tool_name": "Agent",
+             "tool_input": tool_input, "cwd": str(project)}
+    done = subprocess.run([sys.executable, str(project / ".claude" / "hooks" /
+                                               "pre_agent_validate_guide.py")],
+                          input=json.dumps(event), capture_output=True, text=True, cwd=project,
+                          env=hook_env(project, tmp_path), timeout=60)
+    out = json.loads(done.stdout) if done.stdout.strip() else {}
+    return out.get("reason") if out.get("decision") == "block" else None
+
+
+def _guideless(tmp_path):
+    return kit_project(tmp_path, [], {"tasks/MINIMAL_LOG.md": "# Minimal log\n\n## T951 — x\nMode: auto\n"})
+
+
+def test_r1_the_filled_scanner_for_a_guideless_task_is_refused_so_skill_says_to_drop_the_line(tmp_path):
+    """The gate refuses `Task ID: <ID>` with no guide; SKILL.md and both templates must say to drop the
+    line then, and the prompt with the line dropped must be allowed."""
+    project = _guideless(tmp_path)
+    scanner = "\n".join(_block("scanner.md")).replace("{question}", "q").replace("{area}", "a")
+    refused = _gate(project, tmp_path, {"subagent_type": "Explore",
+                                        "prompt": scanner.replace("{task_id}", "T951")})
+    assert refused and "missing TASK_GUIDE" in refused
+    dropped = "\n".join(x for x in scanner.splitlines() if "{task_id}" not in x)
+    assert _gate(project, tmp_path, {"subagent_type": "Explore", "prompt": dropped}) is None
+    for text in (SKILL.read_text(encoding="utf-8"), (REFS / "advocate.md").read_text(encoding="utf-8"),
+                 (REFS / "scanner.md").read_text(encoding="utf-8")):
+        assert "has no guide" in text
+
+
+def test_r1_skill_drops_the_line_for_a_guideless_task_in_both_steps():
+    body = SKILL.read_text(encoding="utf-8")
+    assert body.count("has no guide") >= 2  # step 3 and the Debate step
+
+
+def test_r1_skill_stays_under_the_codex_cap():
+    assert SKILL.stat().st_size <= 8192
+
+
+def test_r1_tracks_md_no_longer_says_advocate_prompts_carry_no_task_id():
+    text = " ".join((ROOT / "docs" / "claude-md" / "tracks.md").read_text(encoding="utf-8").split())
+    assert "prompts carry no task ID" not in text
