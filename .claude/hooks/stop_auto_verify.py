@@ -799,7 +799,7 @@ def importer_commands(checkout, head, tests, cap=100):
     `test_*.py` file runs on its own, a found `conftest.py` runs its folder, and any other found `.py`
     file (a helper) is searched for in turn. R8-1: a found test file (`test_*.py` or `*_test.py`, both
     collected by pytest) is searched for in turn too, and a found `__init__.py` is searched for by its
-    package folder's name. R8-2: the grep ignores the user's `GIT_*_PATHSPECS` settings. Raises on any git failure, an importer path that is not a
+    package folder's name, and R9-1 runs that package folder (`from . import x` names neither). R8-2: the grep ignores the user's `GIT_*_PATHSPECS` settings. Raises on any git failure, an importer path that is not a
     safe test path, or more than `cap` modules searched, so the caller ends `blocked`."""
     queue = [path for path in tests if vr.test_path(path) and path.endswith(".py")]
     seen, commands = set(), []
@@ -836,8 +836,10 @@ def importer_commands(checkout, head, tests, cap=100):
             if vr.TEST_FILE.fullmatch(name) or name.endswith("_test.py"):
                 command = f"python3 -B -m pytest {found}"
                 queue.append(found)  # R8-1 (a): its own importers run too
-            elif name == "conftest.py":
+            elif name in ("conftest.py", "__init__.py"):  # R9-1: a package's own files may import it relatively
                 command = f"python3 -B -m pytest {found.rsplit('/', 1)[0]}"
+                if name == "__init__.py":
+                    queue.append(found)
             else:
                 queue.append(found)
                 continue

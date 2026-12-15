@@ -630,8 +630,9 @@ If the run still answers a lone SKIP, the hook runs those commands itself (T423)
 test file that names a changed test `.py` module (the module name as a whole word, in `*.py` files under the
 test folders), found with a read-only `git grep` on the commit (reviews R6-1, R7-1 and R8-1). A found test
 file (`test_*.py` or `*_test.py`) runs on its own and is searched for in turn; a found `conftest.py` runs its
-folder; a found helper is searched for in turn, and a found `__init__.py` by its package folder's name. The
-search ignores the `GIT_*_PATHSPECS` settings. A git failure, or more than 100 modules to search, is `blocked`: each as an argument
+folder; a found helper is searched for in turn, and a found `__init__.py` runs its package folder and is
+searched for by that folder's name (review R9-1). The search ignores the `GIT_*_PATHSPECS` settings.
+Known gap (owner Q205, ⚠ decided for you): the search reads import words in `*.py` files under the test folders only. A module that pytest loads from its configuration (`-p`, `pytest_plugins`), a module imported by a name built at run time, and an import through a file outside the test folders are not found, so those importers do not run; a package named like a common word can reach the 100-module limit, and the run then ends `blocked`. A git failure, or more than 100 modules to search, is `blocked`: each as an argument
 list with no shell (`python3` is the hook's own interpreter), from the repository root, with a time limit of
 its own (`CLAUDE_AUTO_VERIFY_TIMEOUT_S` again), with the output in the run log. `bash` is looked up only in
 the absolute folders of PATH. First the hook moves out what the call created, and it writes `blocked`
