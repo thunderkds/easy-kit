@@ -934,3 +934,88 @@ A `tests-pass` row for a commit whose own tests fail is reachable, other than th
 | Worktree after the review | unchanged but this file | `git status --short`: ` M tasks/TASK_REVIEW_T423.md` |
 
 Note on this file: the uncommitted hook line `Paused: auto-mode check failed — …` (inside the template comment under `## Auto decisions`) is left uncommitted and in place, as found. The review commit holds only this `## Review round 8` section.
+
+---
+
+## Review round 9
+
+Agent: reviewer (fresh context; wrote none of the code under review)
+Task: T423 — verify run: test-only SKIP verdict, moved-out files, `--retry`
+Reviewed: `210c059a..dc9cc19a` on `feat/t423-verify-run` in `../wt-T423` (the whole change); the fix round since round 8 is `a614bcf5..dc9cc19a` (`0968d66c` red tests, `dc9cc19a` fix)
+Status: ready-for-review
+**Verdict: FAIL — 1 P1 (R9-1), 0 P0.** 0 P2, 2 P3.
+
+Skills: this spawn has no `Skill` tool, so `Skill({ skill: "code-review" })` and `Skill({ skill: "security-review" })` could not be called, and the trace shows no such call from this agent. I followed `skills/code-review/SKILL.md` by hand (scope, reachability, personas, the severity scale) and the security review phases by hand on `210c059a..dc9cc19a`. `code-review` Phase 4 (apply safe fixes) was not done: the spawn's rule is "change no code". Role file: `agents/reviewer.md` (there is no `agents/qa.md`).
+
+Probes, in `/tmp/claude-1000/s/257802561314/scratchpad/r9/`, run with `T423_WT=<worktree> python3 -B -m pytest -p no:cacheprovider -s <file>`: `test_r9_probes.py` (6: unit probes lift `importer_commands` with `ast`; end-to-end probes use the fixtures of `test_t423_verify_run.py` / `test_auto_verify.py` with a stub `claude` that answers SKIP; a FAILED probe is a finding, `test_ctl_*` are controls), `test_r9_false_fail_scan.py` (read-only scan of this repo), `time_many.py` (wall time of the largest command list). Result of the probes: 3 failed, 3 passed. Nothing in the worktree was changed.
+
+### Round 8 findings: status
+
+| Finding | Status at `dc9cc19a` | Check |
+|---|---|---|
+| R8-1 (P1) | **fixed for the three probed shapes**: a found `test_*.py` or `*_test.py` runs alone and is queued (`stop_auto_verify.py:836-838`); a queued `__init__.py` is searched by its package folder's name (`:813-814`). Inside Q201: each found test file still runs alone; a `conftest.py` still runs its folder (`:839-840`). Gap left: R9-1 | round 8 probes `test_r8_probes.py`: `13 passed` (were 8 failed); round 8 scan at `dc9cc19a`: `transitive importers (ast) the hook does not run: 0` (was 81), `raised: []` |
+| R8-2 (P3) | fixed: `GIT_LITERAL_PATHSPECS`, `GIT_GLOB_PATHSPECS`, `GIT_NOGLOB_PATHSPECS`, `GIT_ICASE_PATHSPECS` are dropped from the grep's env (`:807-809`) | round 8 probes `test_p…` ×2 pass; new test `test_r8_2_…` ×4 |
+| R8-3 (P3) | fixed: `test_r8_3_more_modules_than_the_cap_raises` (cap mechanism, with `cap=1`; the default 100 is not pinned, which is fine) and `test_r8_3_the_search_runs_with_no_pager_and_no_colour` | read; red on the `0968d66c` hook (below) |
+| R8-4 (P3) | fixed: the comment at `:1052` names the file (Q201); the `Checks:` line names 109 tests and each red run. The Evidence table rows still give 85 tests and `55879336`: R9-3 | read |
+| Decision 26 | cites `tasks/TASK_GUIDE_T423.md:33`; the quote matches. The measure it gives (248 files, none over 100, at most 73 commands) matches mine | round 8 scan: `max commands: 73`, `test_merge_gate_evidence.py 75 greps 73 commands` |
+
+Red claim checked: the `0968d66c` tests on the `0968d66c` hook (a `git archive` copy), `-k r8_`: `6 failed, 3 passed` (`test_r8_1_…` ×3, `test_r8_2_…[GIT_LITERAL_PATHSPECS]`, `[GIT_NOGLOB_PATHSPECS]`, `test_r8_3_more_modules_than_the_cap_raises`), as the author reported.
+
+### What holds (checked)
+
+- `seen` keyed by stem is right: the grep is by stem only, so two files with one stem (or an `__init__.py` whose folder has the name of a module) have the same importers; a cycle of test files ends (round 8 control, and `test_r8_3_…`: `test_a` ↔ `test_b` chain).
+- The `__init__.py` stem: every queued path passed `vr.test_path`, so it holds a `/`; `rsplit("/", 2)[-2]` is the package folder (`tests/pkg/__init__.py` → `pkg`, `.claude/hooks/tests/__init__.py` → `tests`). The `if current.count("/") >= 1 else stem` branch can never take its `else` (dead code, harmless).
+- Pathspec variables: with the four dropped, `tests/*.py` is git's default glob again (`*` crosses `/`). The other env the grep inherits (`GIT_DIR`, `GIT_CONFIG_*`) can only make the grep fail or find more: `-F`, `-w`, `-l`, `-z`, `--no-color` are on the command line and override config.
+- Cost in this repo: 248 test `.py` files, no raise, at most 75 greps (cap 100) and 73 commands, 8.1 s for all 248 searches. The always-failing tests under the hook's env (R7-2: the live-board test, the 2 `test_plugin_names.py` tests) are reached from 9 of 248 changed files at `dc9cc19a` and at `a736613b` alike: the R8-1 follow adds no false `☑ fail` here (`test_r9_false_fail_scan.py`).
+- Run time: the 73 commands of the largest list (a branch that changes `test_merge_gate_evidence.py`), run the way `_run_tests` runs them, took `TOTAL 728.7s` (with the `tests` suite running beside it), under the 1800 s default of `run_tests`' own deadline. A time-out is `blocked` (fails closed). Two of the 73 exited non-zero: the live-board test (R7-2, known) and `test_t423_verify_run.py` (`1 failed, 108 passed in 91.35s` under that load); the same file under the same env alone: `109 passed in 88.84s`, so I record it as a load flake, not a finding.
+- Hard rule, the rest of the change: `git diff a736613b dc9cc19a -- .claude/hooks/lib .claude/hooks/pre_bash_block_unsafe_merge.py` is empty; `record_confirms_pass`, `auto_closeout.record_gaps`, `--retry`, `move_out`, the tree check and `run_tests` are unchanged since round 5; the merge gate file is not in `210c059a..dc9cc19a`. The fix round removes no refusal; the cap can now refuse more often (R9-2), which fails closed.
+
+### P0 — Must fix
+
+None.
+
+### P1 — Should fix before merge
+
+**R9-1. A test file that takes the changed module through its own package with a relative import (`from . import helper`, `from .. import helper`) is not run, so a `tests-pass` is written, and the merge gate allows the merge, for a commit whose own suite fails.** `.claude/hooks/stop_auto_verify.py:813-814` (a found `__init__.py` is searched only by its package folder's name). Confidence 95 (probed end to end).
+The importer imports the changed module through another file (the package's `__init__.py`), so it is inside Q200/Q201 and the hard rule (`tasks/TASK_GUIDE_T423.md:33`); none of the written gaps (decisions 16, 18, 20, 21, 23) covers it. It is R8-1 (b) with the relative form of the same import: inside a package, `from . import helper` names neither the module nor the package.
+Probe `test_e_hard_rule_relative_import_of_a_re_exporting_package` (FAILED): base `tests/pkg/__init__.py` `from .test_base import helper`, `tests/pkg/test_base.py` (`helper()` returns 1, its own test), `tests/pkg/test_user.py` `from . import helper` with `assert helper() == 1`; the branch changes `helper()` to 5 and its own test in `test_base.py` alone; the stub `claude` answers SKIP. Got: `('☑ pass', '… tests run by hook (python3 -B -m pytest tests/pkg/test_base.py) — pass', 1, 'allow')`; printed `record: tests-pass | `pytest tests` on the commit: (1, ['1 failed, 1 passed in 0.01s'])`, `gate: allow`. Unit form `test_u_relative_import_of_the_package_that_re_exports` (FAILED): `importer_commands` returns `[]`.
+Controls (passed): the absolute form `from pkg import helper` (R8-1 b) is found (`['python3 -B -m pytest tests/test_user.py']`) and ends `☑ fail`, gate `block`.
+Reach: this repo has no `__init__.py` under the test dirs, so not here today; the hook ships to every installed project (`MANIFEST:46` `.claude/hooks`), where a test package with shared code in `__init__.py` is an ordinary layout.
+Action (the probes as red tests): a found or changed `__init__.py` also runs the test files of its own package folder (the only files a relative import of the package can come from), for example as a `conftest.py` runs its folder; or search those files for a relative import (`from .`). Note for the owner: R6-1, R7-1, R8-1 and R9-1 are one class — a word search does not see every way Python reaches a module — and each round found one more form. If the owner wants the chain to end, the remaining forms (dynamic names, `sys.modules` tricks) could be written down as a gap in AC 1 and `tracks.md`, as decisions 16 and 20 did; that is the owner's choice, not mine.
+
+### P2 — Recommended
+
+None.
+
+### P3 — Optional
+
+**R9-2. A package with a common-word name (a top-level `tests/__init__.py` is searched as `tests`) now ends `blocked` past 100 word hits, because each hit is a test file that is queued (R8-1 a).** `:813-814` with `:836-838` and `:818-819`. Probe `test_u_a_test_root_init_searched_as_tests_hits_the_cap` (FAILED): `tests/__init__.py` re-exports from `tests/test_base.py`, one real importer `tests/test_user.py` (`from tests import helper`), and 101 test files whose docstring holds the word `tests`: `raised RuntimeError('too many modules to search for importers')`, so the caller writes `blocked`. Control with 90 such files: 91 commands, no raise. Fails closed; the hard rule holds. Not this repo's layout (no `__init__.py`); here the largest search is 75 of 100 greps (`test_merge_gate_evidence.py`), so the cap has 25 modules of room as the suite grows. Action: none needed for the rule; if the owner wants fewer false `blocked`, R9-1's folder action makes the name search of a test-root `__init__.py` unneeded.
+**R9-3. The Evidence table is stale.** `tasks/TASK_REVIEW_T423.md` Evidence rows "New test(s)…" and "Verification command run" give `85 passed` at `55879336`, "Full smoke suite" gives the suites at `55879336`, and "Review scope" names rounds 1-5; the tip is `dc9cc19a` with 109 tests. The R5-5 class, a follow-up by decision 23. Separately, `## Auto decisions` holds `Closed: row moved to Done 2026-12-15 — auto verify pass (… commit 8d2c6aba…)` from before rounds 6-9; whether the board row should still read Done while fix rounds go on is the Supervisor's call (Hard-Stop Gate 3), not checked here.
+
+### Hard rule re-check (item 3 of this review)
+
+A `tests-pass` row for a commit whose own tests fail is reachable, other than through the written gaps (decisions 16, 18, 20, 21, 23) and Q201's file-only scope, through R9-1 only (a relative import of a package that re-exports the changed module). Checked and holding: R8-1's three shapes (round 8 probes, 13 passed; scan: 0 transitive misses in this repo); R8-2's pathspec variables; `record_confirms_pass` and every reader through it; `auto_closeout.record_gaps`; the interpreter, `bash` lookup, cache plugin, `PYTHONPYCACHEPREFIX`, tree check and moves; `--retry`. Not claimed (no probe, outside the Python-import wording of Q201): a changed test module loaded as a plugin by a tracked pytest config (`addopts = -p …`) whose fixtures another test file uses by name.
+
+### Security review (by hand on `210c059a..dc9cc19a`; Risk High)
+
+- Phase 1 and 2: the changed process call is `git -C <checkout> --no-pager grep --no-color -l -z -w -F -e <stem> <head> -- tests/*.py .claude/hooks/tests/*.py`: an argv list, no shell, `GIT_NO_REPLACE_OBJECTS=1`, `GIT_NO_LAZY_FETCH=1`, the four `GIT_*_PATHSPECS` dropped, the 5 s limit, any failure `blocked`. The stem comes from a path that passed `vr.test_path` (or its package folder name, a part of such a path), after `-e`, as a fixed string. Found paths must pass `vr.test_path` and end `.py` before they become a command or a queue entry; the row note names no unchecked text. The loop is bounded (`seen`, `cap`).
+- Phase 3 (the pass is the asset): the record reader is unchanged and sound. The scope of what the hook tests is still narrower than the importers of the changed modules: R9-1. It forges no record and needs no write access beyond a normal commit; it is a correctness gap of the pass, not an injection or data exposure.
+- No secret, network call or new privilege in the diff. No HIGH or MEDIUM vulnerability in the skill's sense (code execution, injection, data exposure) found.
+
+### Evidence (commands run by the reviewer, 2026-12-15)
+
+| Check | Result | Output |
+|---|---|---|
+| `git diff --stat a614bcf5 dc9cc19a` | the fix round | `stop_auto_verify.py` 18, `test_t423_verify_run.py` 96, `tracks.md` 7, the guide 2, this report 3 (`5 files changed, 116 insertions(+), 10 deletions(-)`) |
+| Verification command `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t423_verify_run.py` | pass | `109 passed in 86.87s (0:01:26)` |
+| Red: the `0968d66c` tests on the `0968d66c` hook (`git archive` copy), `-k r8_` | red | `6 failed, 3 passed, 100 deselected in 12.66s` |
+| `python3 -B -m pytest -q -p no:cacheprovider tests` at `dc9cc19a` | pass | `2914 passed, 1 skipped, 6 subtests passed in 204.06s (0:03:24)` |
+| `.claude/hooks/tests` at `dc9cc19a`, run in three parts (122 `test_*.py` files: 1-45, 46-90, 91-122) | pass but the known one | `1 failed, 4588 passed, 7 skipped, 25 subtests passed in 171.77s`; `1516 passed, 244 subtests passed in 164.45s`; `1068 passed, 575 subtests passed in 399.56s` — together 7172 passed, 1 failed, 7 skipped (the author's count); the failure is `test_kanban_section_parsing.py::test_find_kanban_section_on_real_current_board`, the live board, AC 7's exception |
+| Round 8 probes `test_r8_probes.py` (13) at `dc9cc19a` | 13 passed | `13 passed in 9.52s` |
+| Round 8 scan `test_r8_scan.py` at `dc9cc19a` | 0 misses | `max commands: 73 total seconds: 8.1`, `raised: []`, `transitive importers (ast) the hook does not run: 0` |
+| Reviewer probes `test_r9_probes.py` (6) | 3 failed, 3 passed | failed: `test_u_relative_import…`, `test_e_hard_rule_relative_import…` (R9-1), `test_u_a_test_root_init…` (R9-2); passed: `test_ctl_*` ×3 |
+| `test_r9_false_fail_scan.py` (read-only) | no new false fails | `a736613b: 9 of 248 …`, `HEAD: 9 of 248 …`, `new at HEAD: 0` |
+| `time_many.py` (73 commands, the hook's env) | inside the limit | `TOTAL 728.7s for 73 commands; limit 1800s; non-zero: 2` (live board; a load flake, see above) |
+| Worktree after the review | unchanged but this file | `git status --short --untracked-files=all`: ` M tasks/TASK_REVIEW_T423.md` |
+
+Note on this file: the uncommitted hook line `Paused: auto-mode check failed — …` (inside the template comment under `## Auto decisions`) is left uncommitted and in place, as found. The review commit holds only this `## Review round 9` section.
