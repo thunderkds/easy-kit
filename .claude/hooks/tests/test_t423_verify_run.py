@@ -885,35 +885,45 @@ IMPORTERS = {
     "other dir": (".claude/hooks/tests/test_cross.py",
                   "import os, sys\nsys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', '..', 'tests'))\n"
                   "from test_shared import helper\n\n\ndef test_cross():\n    assert helper() == 1\n"),
+    # R7-1 (a): import forms round 6's pattern missed
+    "package": ("tests/test_user.py", "import os, sys\n"
+                "sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n"
+                "from tests.test_shared import helper\n\n\ndef test_user():\n    assert helper() == 1\n"),
+    "comma": ("tests/test_user.py", "import os, sys\nsys.path.insert(0, os.path.dirname(__file__))\n"
+              "import json, test_shared\n\n\ndef test_user():\n    assert test_shared.helper() == 1\n"),
+    "dunder": ("tests/test_user.py", "import os, sys\nsys.path.insert(0, os.path.dirname(__file__))\n"
+               "s = __import__('test_shared')\n\n\ndef test_user():\n    assert s.helper() == 1\n"),
 }
 
 
-def _shared_task(tmp_path, importer=None, output=SKIP):
-    """R6-1: the base holds `tests/test_shared.py` (and maybe a test file that imports it); the
-    branch's only change renames the helper in `test_shared.py`, so its own test still passes."""
+def _shared_task(tmp_path, importer=None, output=SKIP, extra=None, change=("tests/test_shared.py", SHARED_V2)):
+    """R6-1: the base holds `tests/test_shared.py` (and maybe a test file that imports it, and the
+    `extra` files); the branch's only change is `change` (by default it renames the helper in
+    `test_shared.py`, so that file's own test still passes)."""
     project, checkout = tav._project(tmp_path, worktree=True)
     files = {"tests/test_shared.py": SHARED_V1}
     if importer:
         files[importer[0]] = importer[1]
+    files.update(extra or {})
     for rel, text in files.items():
         (project / rel).parent.mkdir(parents=True, exist_ok=True)
         (project / rel).write_text(text, encoding="utf-8")
     tav._git(project, "add", "-A")
     tav._git(project, "commit", "-qm", "base tests")
     tav._git(checkout, "merge", "-q", "--no-edit", "main")
-    _commit(checkout, "tests/test_shared.py", SHARED_V2)
+    _commit(checkout, *change)
     stub_dir, _ = _stub(tmp_path, output)
     return project, checkout, tav._env(tmp_path, project, stub_dir)
 
 
 @pytest.mark.parametrize("kind", sorted(IMPORTERS))
 def test_r6_1_a_test_file_that_imports_a_changed_test_module_runs_too(tmp_path, kind):
-    """R6-1 (P1, owner Q200 option 1): the importer's folder runs, so the broken import fails the row."""
+    """R6-1 (P1, owner Q200 option 1; R7-2 owner: importer files only): the importer file runs, so the
+    broken import fails the row."""
     project, checkout, env = _shared_task(tmp_path, IMPORTERS[kind])
     tav._stop(project, env)
     result, notes = tav._wait_row(checkout)
-    folder = IMPORTERS[kind][0].rsplit("/", 1)[0]
-    assert result == "☑ fail" and f"pytest {folder}" in notes, (result, notes)
+    assert result == "☑ fail" and f"pytest {IMPORTERS[kind][0]}" in notes, (result, notes)
 
 
 def test_r6_1_with_no_importer_only_the_changed_file_runs(tmp_path):
@@ -937,3 +947,83 @@ def test_r6_1_git_grep_that_fails_is_blocked(tmp_path):
     tav._stop(project, dict(env, PATH=f"{wrap}{os.pathsep}{env['PATH']}"))
     result, notes = tav._wait_row(checkout)
     assert result == "☐ blocked" and "importers" in notes, (result, notes)
+
+
+# ── review round 7 ───────────────────────────────────────────────────────────────────────────
+HOOKS_TESTS = ".claude/hooks/tests"
+PATH_TO_TESTS = ("import os, sys\nsys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', '..', 'tests'))\n"
+                 "sys.path.insert(0, os.path.dirname(__file__))\n")
+
+
+def _run_row(tmp_path, **kwargs):
+    project, checkout, env = _shared_task(tmp_path, **kwargs)
+    tav._stop(project, env)
+    return tav._wait_row(checkout)
+
+
+def test_r7_1_a_changed_helper_imported_from_the_other_test_dir_runs_its_importer(tmp_path):
+    """R7-1 (b): a changed helper that is not named `test_*.py` is searched too."""
+    result, notes = _run_row(tmp_path, extra={
+        "tests/helper_mod.py": "def helper():\n    return 1\n",
+        f"{HOOKS_TESTS}/test_cross.py": PATH_TO_TESTS + "from helper_mod import helper\n\n\n"
+                                        "def test_cross():\n    assert helper() == 1\n"},
+        change=("tests/helper_mod.py", "def helper2():\n    return 1\n"))
+    assert result == "☑ fail" and f"pytest {HOOKS_TESTS}/test_cross.py" in notes, (result, notes)
+
+
+def test_r7_1_an_importer_reached_through_a_helper_runs(tmp_path):
+    """R7-1: a helper that imports the changed module is searched in turn; its test importer runs."""
+    result, notes = _run_row(tmp_path, extra={
+        f"{HOOKS_TESTS}/bridge.py": PATH_TO_TESTS + "from test_shared import helper\n\n\n"
+                                    "def bridged():\n    return helper()\n",
+        f"{HOOKS_TESTS}/test_via.py": PATH_TO_TESTS + "from bridge import bridged\n\n\n"
+                                      "def test_via():\n    assert bridged() == 1\n"})
+    assert result == "☑ fail" and f"pytest {HOOKS_TESTS}/test_via.py" in notes, (result, notes)
+
+
+def test_r7_1_a_conftest_importer_runs_its_folder(tmp_path):
+    result, notes = _run_row(tmp_path, extra={
+        f"{HOOKS_TESTS}/conftest.py": PATH_TO_TESTS + "from test_shared import helper\n",
+        f"{HOOKS_TESTS}/test_plain.py": "def test_plain():\n    pass\n"})
+    assert result == "☑ fail" and f"pytest {HOOKS_TESTS}" in notes, (result, notes)
+
+
+def test_r7_2_only_the_importer_file_runs_not_its_folder(tmp_path):
+    """R7-2 (owner: importer files only): a failing unrelated test beside the importer does not run."""
+    result, notes = _run_row(tmp_path, extra={
+        f"{HOOKS_TESTS}/test_cross.py": PATH_TO_TESTS + "import test_shared\n\n\n"
+                                        "def test_cross():\n    assert test_shared.test_helper\n",
+        f"{HOOKS_TESTS}/test_broken.py": "def test_broken():\n    assert False\n"})
+    assert result == "☑ pass" and f"pytest {HOOKS_TESTS}/test_cross.py" in notes, (result, notes)
+    assert f"pytest {HOOKS_TESTS};" not in notes and f"pytest {HOOKS_TESTS})" not in notes, notes
+
+
+def test_r7_3_a_non_python_file_that_names_the_module_adds_nothing(tmp_path):
+    result, notes = _run_row(tmp_path, extra={"tests/fixtures/data.txt": "import test_shared\n"})
+    assert result == "☑ pass" and "fixtures" not in notes, (result, notes)
+
+
+def test_r7_4_coloured_git_output_still_finds_the_importer(tmp_path):
+    project, checkout, env = _shared_task(tmp_path, IMPORTERS["from"])
+    tav._git(project, "config", "color.ui", "always")
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert result == "☑ fail" and "pytest tests/test_user.py" in notes, (result, notes)
+
+
+def test_r7_5_the_importer_search_never_fetches(tmp_path):
+    """R7-5: `git grep` runs with GIT_NO_LAZY_FETCH=1, so a partial clone cannot fetch blobs."""
+    import shutil
+    real = shutil.which("git")
+    seen = tmp_path / "lazy.txt"
+    wrap = tmp_path / "wrap"
+    wrap.mkdir()
+    (wrap / "git").write_text("#!/bin/sh\nfor a in \"$@\"; do [ \"$a\" = \"grep\" ] && "
+                              f"printf '%s\\n' \"$GIT_NO_LAZY_FETCH\" >> {seen}; done\n"
+                              f"exec {real} \"$@\"\n", encoding="utf-8")
+    (wrap / "git").chmod(0o755)
+    project, checkout, env = _shared_task(tmp_path, IMPORTERS["from"])
+    tav._stop(project, dict(env, PATH=f"{wrap}{os.pathsep}{env['PATH']}"))
+    tav._wait_row(checkout)
+    values = seen.read_text(encoding="utf-8").split() if seen.exists() else []
+    assert values and set(values) == {"1"}, values
