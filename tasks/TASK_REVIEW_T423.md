@@ -1253,3 +1253,88 @@ None.
 | Red run of `febaedaf` on `1af4262b` | not re-run | commit message: `3 failed, 2 passed on 1af4262b` |
 
 Note on this file: the uncommitted hook line `Paused: auto-mode check failed — …` (inside the template comment under `## Auto decisions`) was taken out for this commit and put back after, uncommitted, as found. The review commit holds only this `## Review round 12` section.
+
+## Review round 13
+
+Agent: reviewer (`qa-expert`, fresh context; wrote none of the code under review)
+Task: T423 — verify run: test-only SKIP verdict, moved-out files, `--retry`
+Reviewed: `210c059a..5ab673cf` on `feat/t423-verify-run` in `../wt-T423`; the fix round after the auto verify FAIL at `eb042583` (decision 30) is `eb042583..5ab673cf` (`e38467c9` red tests, `3873858f` fix, `5ab673cf` Evidence rows)
+Status: ready-for-review
+**Verdict: PASS — 0 P0, 0 P1, 0 P2, 4 P3.**
+
+Skills: this spawn has no `Skill` tool, so `Skill({ skill: "code-review" })` and `Skill({ skill: "security-review" })` were not called; the trace has no such call from this agent. I followed `skills/code-review/SKILL.md` by hand (scope, P0-P3 severity, confidence gate ≥75) and the security review phases 1-3 by hand on the fix round, with the whole change as context. Judged against owner Q208 ("Verify run wins": the before-call move of a stray `/verify` file removes the folders it emptied; R4-2 keeps every other folder from before the call). No code changed.
+
+Probes, in `/tmp/claude-1000/s/257802561314/scratchpad/r13/`: `test_r13_probes.py` (21: 3 unit probes on `remove_emptied_parents` lifted with `ast`; end-to-end probes with the fixtures of `test_t423_verify_run.py` / `test_auto_verify.py`, stub `claude` answers SKIP, then the row, `git status`, the moved files and the merge gate), run as `T423_WT=<worktree> python3 -B -m pytest -p no:cacheprovider -s -rA <file>`. First run `2 failed, 19 passed`: both failures were my probe's own assertion (`git status` must be empty, but the hook's own row write shows ` M tasks/TASK_REVIEW_T951.md`); with the assertion narrowed to no `??` line, the re-run of the scenario and link probes gave `8 passed`; all 21 probes hold.
+
+### Item 1: V-1 and V-2
+
+| Item | Status at `5ab673cf` | Check |
+|---|---|---|
+| V-1 | **fixed**. `run()` calls `remove_emptied_parents(top, strays)` right after `move_out` (`stop_auto_verify.py:1078-1079`); `folders_before` is now taken after that move (`:1081`), so a folder the stray move removed is not in it | `test_s_stray_file_passes_and_leaves_no_folder[skills/verify/SKILL.md]` and `[.claude/commands/verify.md]`: row `☑ pass … tests run by hook (python3 -B -m pytest tests/test_ok.py) — pass`, `gate: allow`, no `??` line, the parent folder gone, the file under `.created/`, `.claude/hooks/` kept |
+| V-2 | **fixed**: `len(sys.argv) != 3 or not sys.argv[2].strip()` (`:128`) | `test_v2_blank_ids` ×6 (`--start`/`--retry` with `''`, `' '`, `'\t'`): exit 2, `usage:` on stderr, the stub `claude` never called |
+
+**What `remove_emptied_parents` (`:883-898`) can remove.** Only an empty folder: it breaks on a link, a non-folder or a non-empty folder, and `os.rmdir` itself refuses a non-empty one. It walks only the parent chain of each stray path git listed (`STRAY` prefixes, `:616`), deepest first, and stops at the first folder that is not empty.
+- A tracked folder is never empty while it holds a tracked file; `.claude/` holds `.claude/hooks/`. Probe `test_k_tracked_folder_kept`: tracked `.claude/commands/other.md` kept after the stray `verify.md` moved.
+- A user's folder below or beside the stray is kept, and the run fails closed: `test_k_user_folder_under_stray_kept_blocked` (user `skills/verify/keep/` and `keep2/`): both kept, `SKILL.md` moved, row `☐ blocked`, `gate: block`.
+- Links: `test_k_stray_that_is_a_link_moves_the_link_only` (`skills/verify` is a link to a folder outside): the link moves, the outside `SKILL.md` is untouched, row `☑ pass`. `test_k_skills_dir_is_a_link_outside_untouched` (`skills` is a link): git lists `skills` alone, nothing is moved, row `☐ blocked (untracked files could change the test run: skills)`, outside `verify/SKILL.md` untouched. Unit `test_u_never_removes_nonempty_or_link`: a leaf link and a non-empty folder stay.
+- Outside the checkout: not from `run()`; see R13-1 for the race-only case.
+
+**The post-call snapshot.** Taken after the stray move and before the call, so R4-2 and R7-6 still hold for the after-call move. `test_k_after_call_move_r4_2_r7_6` (a stray before the call; the call creates `skills/verify/SKILL.md` and `made/x.txt`): row `☑ pass`, both `SKILL.md` copies moved (`SKILL.md`, `SKILL.md.1`), `made/` and `skills/` removed. `test_k_after_call_keeps_user_folder` (user's empty `keep/` before the call; the call creates `keep/x.txt`): `keep/x.txt` moved, `keep/` kept, row `☐ blocked (untracked folders could change the test run: keep/)`.
+
+### Item 2: the verify run's own scenarios, end to end
+
+| Verify-run step | Row now | Matches Q208 |
+|---|---|---|
+| 4: stray `skills/verify/SKILL.md` before the call | `☑ pass`, `gate: allow`, `skills/verify/` and `skills/` gone, file in `.created/` | yes |
+| 5: stray `.claude/commands/verify.md` before the call | `☑ pass`, `gate: allow`, `.claude/commands/` gone, file in `.created/` | yes |
+| 6: an empty `skills/verify/` alone (no file) | `☐ blocked (untracked folders could change the test run: skills/, skills/verify/)`, `gate: block`, folder kept | yes: the move emptied nothing, so R4-2 keeps it (R13-3) |
+| 9: `--retry ''` | exit 2, `usage: stop_auto_verify.py --retry <TASK_ID>` | yes |
+
+### Item 3: hard rule re-check
+
+No route found, outside the written gaps, to a `tests-pass` row or a gate `allow` for a commit whose own tests fail. The fix round removes only empty folders and narrows the argv check. An empty folder holds no `conftest.py`, test or config, and its removal cannot hide a tracked change or an untracked file (`tree_differs` still reads both). `lib/` and the merge gate are unchanged (`git diff --stat eb042583..5ab673cf`: the hook, its test file, `tracks.md`, the guide, this file).
+- `test_h_failing_commit_with_stray_is_fail[skills/verify/SKILL.md]` and `[.claude/commands/verify.md]`: `tests/test_bad.py` plus a stray → `☑ fail (the tests run by hook did not all exit 0: python3 -B -m pytest tests/test_bad.py)`, `gate: block`.
+- `test_h_stray_conftest_under_stray_folder_cannot_skip`: a skip-all `conftest.py` in the stray folder and another in `tests/` → both stray files moved, the untracked `tests/conftest.py` blocks: `☐ blocked (untracked files could change the test run: tests/conftest.py)`, `gate: block`.
+
+### Item 4: the `test_r4_2` re-pin
+
+Not a weakening beyond Q208. The old test pinned exactly the case Q208 reverses (a folder the stray move emptied is kept). The new test pins a user folder from before the call, kept, and the run `blocked`, which is what Q208 keeps. One coverage gap: R13-2.
+
+### P0 — Must fix
+
+None.
+
+### P1 — Should fix before merge
+
+None.
+
+### P2 — Recommended
+
+None.
+
+### P3 — Optional
+
+| File | Line | Finding | Confidence | Action |
+|---|---|---|---|---|
+| `.claude/hooks/stop_auto_verify.py` | 883-898, 1078-1079 | **R13-1.** `remove_emptied_parents` walks the parents of every stray git listed, not only those `move_out` moved, and checks only the leaf folder for a link. From `run()` git never lists a `..` path or a path through a link, and `move_out` refuses a link folder, so the file stays and the folder is not empty. Only a race reaches it: another process deletes the stray, or swaps a parent for a link, between `untracked()` (`:1073`) and the move. Then an empty folder the move did not empty is removed, possibly through the link. Unit `test_u_unreachable_inputs_documented` printed `` `..` input: outside folder kept = False | intermediate link: outside/verify kept = False``. Impact: one empty folder | 80 | follow-up if wanted: let `move_out` return the moved paths, and check `_no_link_below(top, full)` before `os.rmdir` |
+| `.claude/hooks/tests/test_t423_verify_run.py` | 802-811 | **R13-2.** After the re-pin, no test pins "a folder from before the call that the after-call move empties is kept" (`grep -n "def test_r4_2\|keep"`: only `test_r4_2_a_folder_from_before_the_call_is_kept`, whose `keep/` no move touches). A mutant that runs `remove_emptied_parents` after the call too would pass the suite. The behavior holds today: `test_k_after_call_keeps_user_folder` | 85 | add that probe as a test |
+| `.claude/hooks/stop_auto_verify.py` | 1073-1081 | **R13-3.** An empty `skills/verify/` from before the call (left by a hook at `eb042583` or earlier, or made by the user) still ends `blocked`, as Q208 and R4-2 say. The row names the folder, but `git status` does not show an empty folder | 90 | owner awareness; the next auto verify run should expect `blocked` for its step 6 |
+| `tests/test_t372_start_stamp_run.py` | — | **R13-4.** The `[Errno 17]` flake (round 12 item 4: a detached run re-creates `proj/.claude/hooks/lib/__pycache__` after teardown) fails more often with T423. Same `git archive` export (tests, `.claude/hooks`, settings, board, `tracks.md`, `.gitignore`), 20 runs of this file each: base `210c059a` 2 runs with a failure; `eb042583` 9; `5ab673cf` 7 (and 4 of 6 earlier). The fix round did not change the rate. In the worktree: 3 of 5. So round 12's "T423's diff does not lengthen the window" does not hold for `test_t372`. The fix belongs to the test harness (wait for the detached run to exit) | 85 | follow-up ticket for the harness; take the Evidence row's `2914 passed` as one lucky run |
+
+### Security review (by hand on `eb042583..5ab673cf`; Risk High)
+
+- Phase 1 and 2: the new code is one `os.rmdir` loop and a stricter argv check. It adds no subprocess call, no shell, no network and no read of file content. The removal is limited to empty folders on the parent chain of git-listed stray paths; links stay (item 1). The log line uses `shown()` on a path, never file content.
+- Phase 3: the asset is the `tests-pass` record and the user's files. No file is deleted; only empty folders are removed (R13-1 is a race-only case for one empty folder). The hard rule holds (item 3). No HIGH or MEDIUM vulnerability.
+
+### Evidence (commands run by the reviewer, 2026-12-15)
+
+| Check | Result | Output |
+|---|---|---|
+| `git diff eb042583..3873858f -- <hook> <tests> tracks.md <guide>` | the fix round | `remove_emptied_parents` added, called after `move_out`; `folders_before` moved after it; argv check; `test_r4_2` re-pin; 2 new parametrized tests; `tracks.md:663-665`; Q208 in the guide |
+| Verification command `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t423_verify_run.py` | pass | `119 passed in 95.97s (0:01:35)`, matches the Evidence rows (`119 passed`) |
+| `r13/test_r13_probes.py` | pass | 21 probes; see the note above on the first run |
+| `python3 -B -m pytest -q -p no:cacheprovider tests` | 1 flake | `1 failed, 2913 passed, 1 skipped, 6 subtests passed in 189.40s`; the failure is `tests/test_t372_start_stamp_run.py::test_ac4_start_with_no_usable_session_id_writes_no_stamp[a/../b]`, `shutil.Error … [Errno 17] File exists: '…/proj/.claude/hooks/lib'` (R13-4); the Evidence row says `2914 passed, 1 skipped` |
+| `.claude/hooks/tests` full suite | not re-run before this commit | 12 minutes, and the disk is nearly full; the Evidence row (`1 failed, 7182 passed, 7 skipped`, the live-board test) stands as the implementer's |
+| Red run of `e38467c9` on `eb042583` | not re-run | commit message: `4 failed on eb042583` |
+
+Note on this file: the uncommitted hook line `Paused: auto-mode check failed — …` (inside the template comment under `## Auto decisions`) was taken out for this commit and put back after, uncommitted, as found. The review commit holds only this `## Review round 13` section.
