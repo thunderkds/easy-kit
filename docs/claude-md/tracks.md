@@ -1258,7 +1258,10 @@ merge, push or pull (in any form it reads), a spawn and a test run do not, so a 
 does not allow the same command a second time. The default branch's name must name only that branch: a
 tag or another ref with the same name, or a symbolic `refs/heads/<name>`, refuses. The merge commit is new code on the ticket's branch, so its later merge is
 refused until a fresh reviewer and a fresh auto verify pass cover the new tip. If the update stops on
-a conflict, resolve it and conclude with `git commit`. A merge refuses a task branch whose own lines
+a conflict, resolve it and conclude with `git commit`. For a conflict in `PROJECT_KANBAN.md` or
+`memory/learnings.md`, run `python3 scripts/merge_keep_both.py` (T424): it keeps both sides (the board
+by task ID, the learnings by entry) and stages each file it resolves; a row that both sides changed
+differently stays yours (exit 1, file left as git wrote it). A merge refuses a task branch whose own lines
 (`git diff -U0 --text HEAD...<branch>`) still hold a leftover conflict marker: an opening `<<<<<<<` or a
 closing `>>>>>>>` line among the lines the branch adds (a lone `=======` or `|||||||` line, such as a
 Markdown heading, is text). A git error in that check refuses too. Known limits: a UTF-16 file and a
