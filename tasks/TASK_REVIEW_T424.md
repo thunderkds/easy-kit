@@ -51,7 +51,7 @@ Not done: merge (yours); <auto verify: running (T182) | auto verify: <result> | 
 | **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_t424_keep_both.py` (new, 23 tests after the round 1 fix (20 first): AC 1-8, Success Criteria 1, 2, 3 (= AC 6 no merge), 4, edge cases CRLF/no final newline, linked worktree, Blocked table keys, same row added on both sides). Each test runs a real `git merge` that stops in a scratch repo, then the resolver. At `592ad7b1`, 2026-12-15T07:37:46Z: `20 passed in 1.36s` |
 | Verification command run | ☑ pass | `python3 -B -m pytest -q -p no:cacheprovider tests/test_t424_keep_both.py` after the round 1 fix: `23 passed in 1.27s` (2026-12-15); first: `20 passed in 1.36s` at `592ad7b1` |
 | Negative cases hold | ☑ pass | Red run before the script existed: `20 failed in 2.95s` (Demonstration BEFORE). Exit-1 cases pass at `592ad7b1`: `test_ac3_same_row_changed_differently_on_both_sides`, `test_ac3_same_row_moved_to_different_sections`, `test_ac3_deleted_on_one_side_changed_on_the_other`, `test_sc2_one_row_changed_on_both_sides_stops_the_board_only` (file byte-equal to git's conflicted copy, still unmerged). Without the resolver, plain `git merge` of two moves of T011 to different sections finished clean with T011 twice (first red run, 05:43:19Z) |
-| verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
+| verify | ☐ blocked | auto-run by hook, session 873fe030-68ef-4787-89e4-27c493f194b0, commit 4d4faad1b33be589c4e53f1428e7ccb2b41292f0, log .claude/verify-runs/T424-4d4faad1b33b.log — blocked (no single verdict line) |
 | Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | Implementer's scope only (the reviewer re-checks): new `scripts/merge_keep_both.py` (no importer; run by hand only), new test file, one passage in `docs/claude-md/tracks.md` (update merge paragraph). No hook, gate, settings, `.gitattributes` or git config change. T295 pins: `.claude/hooks/tests/test_admin_repo_allowlist.py` `364 passed in 45.73s` |
 | Full smoke suite still green (no regression) | ☑ pass | after the round 1 fix (staged state equal to the fix commit), 2026-12-15: `tests` `2941 passed, 1 skipped, 6 subtests passed in 189.19s`; `.claude/hooks/tests` `1 failed, 7064 passed, 7 skipped, 844 subtests passed in 582.61s` — the 1 failure is `test_find_kanban_section_on_real_current_board` (the live board; fails on `main` too) |
 | **Companion score (easy-verifier)** | ☑ N/A | Neither companion tool was run by the implementer; the Stage 4 reviewer may run it |
@@ -267,3 +267,44 @@ Rows 1-3 match the re-run (`23 passed`). Row "Full smoke suite": not re-measured
 ## Guide fix (Supervisor, owner Q213, 2026-12-15)
 
 - AC 5 reworded, no code change: the identical bullet kept once is one both branches added; a bullet one branch adds that was already in the file is not de-duplicated (the round 2 P2 reading the code already has). The `verify` row is back to its empty form for a new auto verify run after a fresh review (the pass at `26c09ae6` predates this change).
+
+## Review round 3
+
+**Reviewer**: fresh-context Stage 4 reviewer (`Reviewer: T424`), 2026-12-15, branch `feat/t424-keep-both` at `4d4faad1`, whole diff `210c059a..4d4faad1` (change since round 2: `26c09ae6..4d4faad1`). No Skill tool in this spawn: `skills/code-review/SKILL.md` phases and the security review phases followed by hand. No code, test or doc changed by the reviewer.
+
+**Verdict: PASS** — no P0 or P1. The code meets AC 1-8 as reworded; the round 2 P2 is closed by the owner's Q213 wording fix. One P3 (test gap for AC 5's new third clause).
+
+### Scope of the change since round 2
+
+- `git diff e75f047d 4d4faad1 -- scripts tests .claude`: empty (no output). No code, test or hook changed since round 2's reviewed code.
+- `git diff --stat 26c09ae6 4d4faad1`: `tasks/TASK_GUIDE_T424.md | 3 ++-`, `tasks/TASK_REVIEW_T424.md | 5 +++++` — the AC 5 row, the Q213 Questions Log line, and the `## Guide fix` note. The hook's verify row from `c08bfee0` is reset by `4d4faad1`; the `verify` row is back to its empty form (net diff on that row is nil).
+- Whole branch `210c059a..4d4faad1`: 5 files (the script, its test, `docs/claude-md/tracks.md`, the guide, this file). No `.gitattributes`, no `merge=` line, no `merge.*` key (AC 7).
+
+### Verification command (re-run)
+
+`python3 -B -m pytest -q -p no:cacheprovider tests/test_t424_keep_both.py` at `4d4faad1`: `23 passed in 1.20s`.
+
+### AC 5 as reworded
+
+- Round 2's P2 probe, `t424r2/test_probe_r2.py -k "already_in_base or both_added or only_one_side_added"`: `1 failed, 2 passed` — the one failure is `test_bullet_one_side_added_that_is_already_in_base` (`assert 2 == 1`, `- old` kept 2 times). That probe asserted the old reading; under the new AC 5 ("a bullet one branch adds that was already in the file before is not de-duplicated") 2 is the required result. The two others (both sides add the same bullet; a bullet only one side added is never removed) pass.
+- New end-to-end probes `/tmp/claude-1000/s/257802561314/scratchpad/t424r3/test_probe_r3.py` (real `git merge` that stops, then the script, the task test file's own helpers): `3 passed in 0.21s` — clause 1 (two bullets under the same heading, each once, in the section); clause 2 (an identical bullet both branches added at different places: kept once); clause 3 (a base bullet one branch re-adds: 2 copies, exit 0, staged, no marker).
+- The task's own `test_ac5_learnings_bullets_from_both_sides_are_kept_once` covers clauses 1-2 (`pattern B` added by both branches, kept once).
+
+### Findings
+
+**P0 — Must fix**: none. **P1 — Should fix**: none. **P2 — Recommended**: none (round 2's P2 closed by Q213).
+
+**P3 — Optional**
+
+| File | Line | Finding | Confidence | Action |
+|---|---|---|---|---|
+| `tests/test_t424_keep_both.py` | 311-329 | AC 5's new third clause ("not de-duplicated") has no test in the task's file; only the reviewer's probes pin it. A later change to de-duplicate against base would pass all 23 tests. | 90 | Optional: add `t424r3/test_probe_r3.py::test_clause3_…` as a task test. |
+| `scripts/merge_keep_both.py` | 222-227, 266 | Round 2's P3 notes (duplicate multi-line `## ` entry, empty base, adjacent delete/change, symlinked `memory/` folder) stand unchanged; the code did not change. | — | Follow-ups, as in round 2. |
+
+### Security phases (by hand)
+
+No code change since round 2, so the surface is the one round 2 checked: `subprocess.run` argv lists only (`show`, `ls-files`, `add`, `rev-parse`), no shell; writes only `os.path.join(root, path)` for the two constant paths, symlinked file refused (directory case: P3); stage content is data, never run. Nothing new.
+
+### Evidence rows
+
+Rows 1-3 match the re-run (`23 passed`). Row "Full smoke suite": not re-measured by the reviewer (no code change since the implementer's run). The `verify` row is empty, as it should be before the new auto verify run.
