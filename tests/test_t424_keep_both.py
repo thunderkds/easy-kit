@@ -5,9 +5,7 @@ Every test builds a scratch repository, makes two branches, runs a real `git mer
 then runs the resolver from the checkout whose merge stopped.
 """
 import importlib.util
-import os
 import re
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -131,7 +129,10 @@ def unmerged(repo):
 
 
 def staged(repo):
-    return set(git(repo, "diff", "--cached", "--name-only").stdout.split())
+    """Paths resolved and added: in the index at stage 0 with the working-tree content."""
+    tracked = set(git(repo, "ls-files").stdout.split())
+    dirty = set(git(repo, "diff", "--name-only").stdout.split())
+    return tracked - dirty - unmerged(repo)
 
 
 def sections(text):
@@ -349,7 +350,8 @@ def test_ac6_other_file_in_conflict_is_left_alone_and_named(tmp_path):
     assert "nothing to resolve" in result.stdout.lower()
     assert "notes.txt" in result.stdout
     assert read(repo, "notes.txt") == notes and "notes.txt" in unmerged(repo)
-    assert read(repo, BOARD) == BASE_BOARD and not staged(repo) - {"notes.txt"}
+    assert read(repo, BOARD) == BASE_BOARD
+    assert git(repo, "status", "--porcelain").stdout == "UU notes.txt\n"
 
 
 def test_ac6_board_resolved_other_file_named(tmp_path):
