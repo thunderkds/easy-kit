@@ -131,7 +131,7 @@ def test_ac4_docs_area_covers_root_markdown_and_site():
 
 def test_ac4_step_budget_attribution_is_stated():
     body = _step("Scan")
-    assert ".claude/hooks/.state/active_task" in body
+    assert "step budget" in body and "each run has its own" in body  # T425: the counter is per run (T285)
 
 
 # AC 5 -------------------------------------------------------------------------------------

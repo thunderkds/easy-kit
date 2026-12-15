@@ -53,9 +53,10 @@ first and may follow a lead anywhere. Identical prompts err together, so the sta
 - (d) tests, High only — `tests/`, `.claude/hooks/tests/`
 - (e) memory records, High only — `memory/decisions.md` first, then `memory/`
 
-The prompt carries the question and the asking task's ID, no guide path: fill `{task_id}`, or drop the
-`Task ID:` line when `task=none`. The line counts the spawn toward the task's step budget
-(`pre_agent_step_limit.py`, session file `.claude/hooks/.state/active_task.d/<sid>`); a Scanner at that limit answers "not found".
+The prompt carries the question and the asking task's ID, no guide path: fill `{task_id}`. Drop the
+`Task ID:` line when `task=none` or the task has no guide (`pre_agent_validate_guide.py` refuses it).
+The line counts the spawn toward the task's step budget; each run has its own. A Scanner at that
+limit answers "not found".
 
 Scanner prompt template (fill `{question}`, `{area}` and `{task_id}` only): `references/scanner.md`
 
@@ -116,8 +117,8 @@ A question is never debated twice. If every option deletes or overwrites data, o
 smallest safe thing"). Each Advocate works alone: it gets the question only, never another Advocate's
 output or a Supervisor-chosen option. Spawn all in one message (parallel):
 `Agent({ subagent_type: "Explore", description: "Advocate <n>: <short question>", prompt: <template> })`,
-fill `{task_id}` (drop the line when `task=none`); no guide path. The line counts it toward the step budget;
-an Advocate at its limit proposes "none". Fewer than 2 Advocate calls ran: not a Debate; do not log it as one.
+fill `{task_id}` (drop the line when `task=none` or the task has no guide). The line
+counts it toward the step budget; at its limit an Advocate proposes "none". Fewer than 2 Advocate calls ran: not a Debate; do not log it as one.
 
 Advocate prompt template: `references/advocate.md`
 

@@ -1,6 +1,6 @@
 # Scanner prompt template
 
-The Scanner prompt template for step 3 of `SKILL.md`. Fill `{question}`, `{area}` and `{task_id}` only; with `task=none`, drop the `Task ID:` line.
+The Scanner prompt template for step 3 of `SKILL.md`. Fill `{question}`, `{area}` and `{task_id}` only; drop the `Task ID:` line when `task=none` or the task has no guide.
 
 ```
 Read-only search. Answer from the repository: {question}
