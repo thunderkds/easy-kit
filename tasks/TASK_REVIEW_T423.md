@@ -844,3 +844,92 @@ A `tests-pass` row for a commit whose own tests fail is reachable, other than th
 | Worktree after the review | unchanged but this file | `git status --short --untracked-files=all`: ` M tasks/TASK_REVIEW_T423.md` |
 
 Note on this file: the uncommitted hook line `Paused: auto-mode check failed — …` (inside the template comment under `## Auto decisions`) is left uncommitted and in place, as found. The review commit holds only this `## Review round 7` section.
+
+---
+
+## Review round 8
+
+Agent: reviewer (fresh context; wrote none of the code under review)
+Task: T423 — verify run: test-only SKIP verdict, moved-out files, `--retry`
+Reviewed: `210c059a..a736613b` on `feat/t423-verify-run` in `../wt-T423` (the whole change); the fix round since round 7 is `7079b724..a736613b` (`0d26cb1b` red tests, `a736613b` fix)
+Status: ready-for-review
+**Verdict: FAIL — 1 P1 (R8-1), 0 P0.** 0 P2, 3 P3.
+
+Skills: this spawn has no `Skill` tool, so `Skill({ skill: "code-review" })` and `Skill({ skill: "security-review" })` could not be called, and the trace shows no such call from this agent. I followed `skills/code-review/SKILL.md` by hand (scope, reachability, personas, the severity scale) and the security review phases by hand on `210c059a..a736613b`. `code-review` Phase 4 (apply safe fixes) was not done: the spawn's rule is "change no code". Role file: `agents/reviewer.md` (there is no `agents/qa.md`).
+
+Probes, in `/tmp/claude-1000/s/257802561314/scratchpad/r8/`, run with `T423_WT=<worktree> python3 -B -m pytest -p no:cacheprovider -s <file>`: `test_r8_probes.py` (13: unit probes lift `importer_commands` with `ast`; end-to-end probes use the fixtures of `test_t423_verify_run.py`; a FAILED probe is a finding, `test_ctl_*` are controls), `test_r8_scan.py` (read-only scan of this repo at `a736613b`), `test_r8_fix_cost.py` (read-only; the cost of the action below). Result: 8 failed, 5 passed. Nothing in the worktree was changed.
+
+### Round 7 findings: status
+
+| Finding | Status at `a736613b` | Check |
+|---|---|---|
+| R7-1 (P1) | **fixed for the probed shapes**: `importer_commands` (`stop_auto_verify.py:794-838`) searches every changed test `.py` stem as a whole word (`git grep -l -z -w -F`) in `tests/*.py` and `.claude/hooks/tests/*.py` on the commit's tree, and searches a found non-test helper in turn. A found `test_*.py` is not searched in turn: R8-1 | round 7 probes `test_h…` ×2 and `test_i…` now pass (`☑ fail`, gate `block`); round 7's 5 `test_a…` forms (`import os, test_shared`, `__import__`, `from tests.test_shared`, `import tests.test_shared`, `from ..test_shared`) are now found — they fail only on the folder they expect |
+| R7-2 (P2) | **fixed as the owner chose** (Q201, guide line 142): a found `test_*.py` runs alone, a found `conftest.py` runs its folder | round 7 probe `test_f…` passes (no false `☑ fail`); `test_r7_2_only_the_importer_file_runs_not_its_folder` and `test_r7_1_a_conftest_importer_runs_its_folder` hold |
+| R7-3 | fixed: pathspecs `*.py` only | round 7 probe `test_b…` passes |
+| R7-4 | fixed: `--no-color` (and `--no-pager`) | round 7 probe `test_g…` end to end passes; `test_d…` now returns the file (fails only on the folder it expects) |
+| R7-5 | fixed: `GIT_NO_LAZY_FETCH=1` | round 7 probe `test_e…` passes (`count-objects` unchanged) |
+| R7-6 | fixed: `tracks.md` "it removes each empty folder that did not exist before the call", which is what `remove_new_empties` does | read |
+| Decision 25 | cites `tasks/TASK_GUIDE_T423.md:142` "Importer files only (Recommended)"; the line matches | read |
+
+Round 7's probe file at `a736613b`: 13 failed, 10 passed. I checked the claim: all 13 failures are at the asserts that expect `python3 -B -m pytest tests/sub` (lines 72 ×5, 89 ×5, 111, 127) or `.claude/hooks/tests` (147), and each got the importer file (`['python3 -B -m pytest tests/sub/test_u.py']`). So they fail only on Q201's file-versus-folder choice.
+
+### What holds (checked)
+
+- Word match: git's `-w` retries on the same line (`import test_sharedx, test_shared` is found; control passed); `-F` takes the stem literally (`.` and `-` in a `TEST_FILE` name need no escape); `-e` before the stem, so a stem cannot be read as an option.
+- Pathspecs: `tests/*.py` crosses `/` (control: `tests/a/b/c/test_u.py` found); `tests/` does not match `.claude/hooks/tests/`. A file name with glob characters or a space is not `SAFE_PATH`; if it names the stem, `ValueError`, so `blocked` (fails closed; the row note names only the exception type, no path).
+- The follow loop: a helper cycle ends (control); `seen` is keyed by stem, which is right, because the grep is by stem whatever the folder, so two helpers with the same name in different folders have the same importers; more than `cap=100` stems raises, so `blocked` (control with a 101-helper chain). In this repo the largest search is 3 greps and 30 commands (`tests/conftest.py`, `.claude/hooks/tests/conftest.py`: 23 commands), 1.4 s for all 248 test `.py` files; no file raises.
+- Row note: commands are built only from paths that pass `vr.test_path` and end `.py`; `tests_note` names 12 and `+N more`; `|` and line breaks cannot occur.
+- Hard rule, the rest of the change: `record_confirms_pass`, `auto_closeout.record_gaps`, `--retry`, `move_out`, the tree check and `run_tests` are unchanged by the fix round (`git diff 7079b724 a736613b -- .claude/hooks/lib`: empty); the merge gate file is not in `210c059a..a736613b`. The fix round removes no refusal; it adds one (the cap).
+
+### P0 — Must fix
+
+None.
+
+### P1 — Should fix before merge
+
+**R8-1. The importer search still misses test files that import a changed test module, so a `tests-pass` is written, and the merge gate allows the merge, for a commit whose own suite fails: (a) through a found `test_*.py` (it runs alone but is never searched in turn), (b) through a package `__init__.py` that re-exports (searched as `__init__`, but importers name the package), (c) a `*_test.py` importer (pytest's default `python_files` collects it; the hook takes it for a helper and never runs it).** `.claude/hooks/stop_auto_verify.py:829-835`. Confidence 95.
+This is R6-1's scenario (change a shared test module, forget an importer); none of the written gaps (decisions 16, 18, 20, 21, 23) covers it, and each importer imports the changed module, so it is inside what Q200/Q201 run.
+(a) is real in this repo. `test_r8_scan.py` (an `ast` import graph against the hook's output for each test `.py` file): **81 test files** import a changed module only through another test module and are not run. Example: `.claude/hooks/tests/test_t314_fix_round.py:28` `from test_pre_tool_sensitive_path import write_broad_list`, and `test_t314_backslash_key.py:31` `from test_t314_fix_round import FixRoundTest` (14 more files subclass it); a branch that changes `test_pre_tool_sensitive_path.py` runs `test_t314_fix_round.py`, never the 15 subclasses. The same for `test_stop_auto_mode_check.py` (17 files), `test_admin_tag.py`, `test_merge_gate_t210.py`, `test_agent_ws_t379.py`, `test_invokes_test_runner_flags.py`.
+Probes (end to end, all FAILED; the branch changes `helper()` from 1 to 5 in the bottom module and its own test):
+- `test_e_hard_rule_transitive_importer_through_a_test_module`: `tests/test_mid.py` imports `helper` and passes; `tests/test_top.py` uses `test_mid.doubled()`. Printed: `row: ☑ pass | … tests run by hook (python3 -B -m pytest tests/test_shared.py; python3 -B -m pytest tests/test_mid.py) — pass`, `record: tests-pass | `pytest tests` on the commit: (1, ['1 failed, 2 passed …'])`, `gate: allow`.
+- `test_e_hard_rule_a_package_init_that_re_exports`: `tests/pkg/__init__.py` `from .test_base import helper`, `tests/test_user.py` `from pkg import helper`. Printed: `row: ☑ pass | … (python3 -B -m pytest tests/pkg/test_base.py) — pass`, `record: tests-pass`, suite exit 1, `gate: allow`.
+- `test_e_hard_rule_a_star_test_py_importer`: `tests/user_test.py` `from test_shared import helper`. Printed: `row: ☑ pass | … (python3 -B -m pytest tests/test_shared.py) — pass`, `record: tests-pass`, suite exit 1, `gate: allow`.
+- Unit forms of the same (`test_u_…` ×3): `importer_commands` returns `[]`, `['python3 -B -m pytest tests/test_mid.py']`, `[]`.
+- Control `test_ctl_e_direct_importer_is_run`: the same change with a direct importer ends `☑ fail`, gate `block` (passed).
+Action (each with the probes as red tests): (a) also append a found `test_*.py` to `queue` (it still runs alone; Q201 holds). Cost here (`test_r8_fix_cost.py`, the hook's function with that one line added): at most 73 commands for one changed file (`test_merge_gate_evidence.py`), 0 of 248 files over 100 commands; I did not count its greps against `cap=100`. (b) for a found `__init__.py`, search the package folder's name too. (c) treat a found `*_test.py` like `test_*.py` (run it alone and search it), or, if the owner prefers, write it down as a gap in AC 1 and `tracks.md`.
+
+### P2 — Recommended
+
+None.
+
+### P3 — Optional
+
+**R8-2. `GIT_LITERAL_PATHSPECS=1` or `GIT_GLOB_PATHSPECS=1` in the user's environment turns the importer search off with no error.** `stop_auto_verify.py:804-805` (env is `os.environ` plus two variables). Probes `test_p_…` ×2 (FAILED): with `GIT_LITERAL_PATHSPECS=1`, `tests/*.py` is a literal name and the result is `[]`; with `GIT_GLOB_PATHSPECS=1`, `*` stops at `/`, and `tests/sub/test_u.py` is missed (`[]`). A user setting, the class of decision 16 (which names pytest settings only). Action: drop `GIT_LITERAL_PATHSPECS`, `GIT_GLOB_PATHSPECS`, `GIT_NOGLOB_PATHSPECS` and `GIT_ICASE_PATHSPECS` from the grep's env, or record it under decision 16.
+**R8-3. No test pins `cap=100` or `--no-pager`.** `test_t423_verify_run.py`. Removing the cap check or `--no-pager` keeps all 100 tests green (by reading; not run as a mutant). My control `test_ctl_more_than_cap_modules_raises` (a 101-helper chain) could be the test.
+**R8-4. Stale wording.** `stop_auto_verify.py:1044` "R6-1: a test file that imports a changed test module runs too (its folder)": since Q201 it runs the file. The `Checks:` line under `## Auto decisions` still gives `85 passed at 55879336` and the suites at `55879336` (R5-5 class).
+
+### Hard rule re-check (item 3 of this review)
+
+A `tests-pass` row for a commit whose own tests fail is reachable, other than through the written gaps (decisions 16, 18, 20, 21, 23) and Q201's file-only scope (an unrelated failing test beside an importer), through R8-1 (a importer reached through a test module — 81 such files in this repo today; b a package re-export; c a `*_test.py` importer) and R8-2 (a user git pathspec variable). Checked and holding: `record_confirms_pass` and every reader through it; `auto_closeout.record_gaps`; the interpreter, `bash` lookup, cache plugin, `PYTHONPYCACHEPREFIX`, tree check and moves; `--retry`.
+
+### Security review (by hand on `210c059a..a736613b`; Risk High)
+
+- Phase 1 and 2: the changed process call is `git -C <checkout> --no-pager grep --no-color -l -z -w -F -e <stem> <head> -- tests/*.py .claude/hooks/tests/*.py`: an argv list, no shell, `GIT_NO_REPLACE_OBJECTS=1`, `GIT_NO_LAZY_FETCH=1`, the 5 s limit, any failure `blocked`. The stem comes from a path that passed `vr.test_path`, after `-e`, as a fixed string. Found paths must pass `vr.test_path` and end `.py` before they become a command or a queue entry; the row note names no unchecked text. The loop is bounded (`seen`, `cap`).
+- Phase 3 (the pass is the asset): the record reader is unchanged and sound. The scope of what the hook tests is still narrower than the importers of the changed modules: R8-1. It forges no record and needs no write access beyond a normal commit; it is a correctness gap of the pass, not an injection or data exposure. R8-2 needs the user's own environment.
+- No secret, network call or new privilege in the diff. No HIGH or MEDIUM vulnerability in the skill's sense (code execution, injection, data exposure) found.
+
+### Evidence (commands run by the reviewer, 2026-12-15)
+
+| Check | Result | Output |
+|---|---|---|
+| `git diff --stat 7079b724 a736613b` | the fix round | `stop_auto_verify.py` 50, `test_t423_verify_run.py` 104, `tracks.md` 12, the guide 3, this report 1 (`5 files changed, 137 insertions(+), 33 deletions(-)`) |
+| Verification command `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t423_verify_run.py` | pass | `100 passed in 76.69s (0:01:16)` |
+| `python3 -B -m pytest -q -p no:cacheprovider tests` at `a736613b` | pass | `2914 passed, 1 skipped, 6 subtests passed in 224.59s (0:03:44)` |
+| `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests` at `a736613b` | pass but the known one | `1 failed, 7163 passed, 7 skipped, 844 subtests passed in 871.97s (0:14:31)` — the failure is `test_kanban_section_parsing.py::test_find_kanban_section_on_real_current_board`, the live board, AC 7's exception |
+| Round 7 probes `test_r7_probes.py` (23) at `a736613b` | 13 failed, 10 passed | the 13 fail only on the folder they expect (Q201); `test_h…` ×2, `test_i…`, `test_f…`, `test_b…`, `test_g…`, `test_e…` now pass |
+| Reviewer probes `test_r8_probes.py` (13) | 8 failed, 5 passed | failed: `test_e…` ×3, `test_u…` ×3 (R8-1), `test_p…` ×2 (R8-2); passed: `test_ctl_*` ×5 (same-line word match, nested folders, helper cycle, cap, direct importer) |
+| Scan `test_r8_scan.py` (read-only, this repo) | 81 misses | `transitive importers (ast) the hook does not run: 81`; max 30 commands, 3 greps, 1.4 s in all, nothing raised |
+| Cost `test_r8_fix_cost.py` (read-only) | fits | following found test files too: max 73 commands, `files with > 100 commands: 0 of 248` |
+| Worktree after the review | unchanged but this file | `git status --short`: ` M tasks/TASK_REVIEW_T423.md` |
+
+Note on this file: the uncommitted hook line `Paused: auto-mode check failed — …` (inside the template comment under `## Auto decisions`) is left uncommitted and in place, as found. The review commit holds only this `## Review round 8` section.
