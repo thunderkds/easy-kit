@@ -206,3 +206,59 @@ No defect found. Probes (functions called directly): a row deleted on both sides
 - R1 P3 (no `**Last updated**:` line) fixed: `later_last_updated` returns `None` and the board writes no stamp line; `test_r1_p3_…`.
 - R1 P3 (renamed section, false but safe conflict) and P3 (a symlinked `memory/` folder, confidence 50): left as follow-ups.
 - After the fix: `tests/test_t424_keep_both.py` `23 passed`; the reviewer's probes `/tmp/claude-1000/s/257802561314/scratchpad/t424r1/` all pass (`32 passed` together).
+
+## Review round 2
+
+**Reviewer**: fresh-context Stage 4 reviewer (`Reviewer: T424`), 2026-12-15, branch `feat/t424-keep-both` at `e75f047d`, whole diff `210c059a..e75f047d` (fix round `66733d29..e75f047d`). No Skill tool in this spawn: `skills/code-review/SKILL.md` phases and the security review phases followed by hand. No code, test or doc changed by the reviewer.
+
+**Verdict: PASS** — the R1 P0 is fixed; no P0 or P1 found. One P2 (an AC 5 reading the Supervisor should rule on) and P3 notes.
+
+### Verification command (re-run)
+
+`python3 -B -m pytest -q -p no:cacheprovider tests/test_t424_keep_both.py` at `e75f047d`: `23 passed in 1.26s`.
+Round 1 probes re-run (`t424r1/test_probe_r1.py`, `t424r1/test_probe_e2e.py`, the e2e one through `git read-tree -m` stages and the script): `9 passed in 0.06s`. The P0 is fixed: all fences, `---` and `**Files**:` lines of both new entries are kept.
+Full suites not re-run by the reviewer (disk); the Evidence row's counts are the implementer's.
+
+### Findings
+
+**P0 — Must fix**: none. **P1 — Should fix**: none.
+
+**P2 — Recommended**
+
+| File | Line | Finding | Confidence | Action |
+|---|---|---|---|---|
+| `scripts/merge_keep_both.py` | 240 | AC 5's second clause, "an added bullet identical to one already present is kept once", is met only for "present on the other side". A bullet one side adds that already stands in the file (base) is kept twice: base `- old` under `## A`; ours adds `- old` under `## B`; theirs adds `- t` → result has `- old` 2 times, exit 0. Probe `t424r2/test_probe_r2.py::test_bullet_one_side_added_that_is_already_in_base` (`assert 2 == 1`). The round 1 code (max of the two side counts) behaved the same, and the guide's Approach says "de-duplication of added bullets", so this looks like the intended reading; the task's own AC 5 test covers only "both sides add the same bullet". | 70 | Supervisor: rule which reading AC 5 means. If "already in the file", de-duplicate against base too; if "added by the other side", reword AC 5. No code change needed for the second. |
+
+**P3 — Optional**
+
+| File | Line | Finding | Confidence | Action |
+|---|---|---|---|---|
+| `scripts/merge_keep_both.py` | 222-227 | The same multi-line `## ` entry added by both sides is kept twice when the two sides' hunks are not identical (e.g. each side then adds a different entry, or adds it at a different place). Only bullets are de-duplicated, but `memory/learnings.md` holds 198 `## ` headings vs 180 `- ` bullets, and T415 AC 6 says "learnings by entry". Exit 0, nothing lost, a duplicate entry. Probes `test_same_multiline_entry_added_on_both_sides_then_different_entries`, `..._at_different_places`. Needs both branches to write the identical entry (a cherry-pick): rare. | 90 | Note; or de-duplicate whole `## ` blocks both sides added. |
+| `scripts/merge_keep_both.py` | 220-227 | Empty base (file added on both sides, no stage 1): the whole of both files is written, shared header lines twice (`# learnings`, `## Patterns` 2 times each). Probe `test_empty_base_add_add_doubles_shared_header` (passes, documents it). `memory/learnings.md` ships with the kit, so add/add is rare. | 90 | Note only. |
+| `scripts/merge_keep_both.py` | 222-227 | Ours deletes base line `- x`; theirs changes the next line `- w` → `- w2`. No sync point between them, so the union writes `- w`, `- x`, `- w2`: the deleted line comes back and the old text stands beside the new. Same as `git merge-file --union`. Probe `test_adjacent_delete_and_change_resurrects_and_doubles` (passes, documents it). Learnings is append-mostly. | 90 | Note only. |
+| `scripts/merge_keep_both.py` | 227 | In a hunk where both sides changed the same place, a bullet theirs has N times and ours once comes out once (fuzz seed 367: empty base, theirs `- shared bullet` ×2, ours ×1 → 1). Within AC 5 ("kept once"). | 60 | Note only. |
+| `scripts/merge_keep_both.py` | 266 | Carried from R1, not fixed (fix round left it as follow-up): `os.path.islink` checks only the last path part. | 50 | Follow-up. |
+
+### `union_lines` adversarial check (spawn questions 1-2)
+
+- Probe file `/tmp/claude-1000/s/257802561314/scratchpad/t424r2/test_probe_r2.py` (functions called directly). Together with the board fuzz and both R1 probe files: `7 failed, 733 passed in 4.47s`. The 7 failures: the P2 probe, the two P3 entry probes, and 4 of 400 small insert-only fuzz seeds (35, 191, 346, 367).
+- The fuzz seeds 35, 191, 346 are NOT defects: both sides inserted the identical line (`''`, `'Text.'`, ```` ``` ````) at the same place, and the union writes it once (`o == th`, line 224) — the normal three-way rule for an identical change, also git's. The fuzz invariant ("every inserted line counted") was stricter than the design. Seed 367 is the P3 above.
+- Real file: 20 seeds that insert 1-3 multi-line entries (heading, text, fence, `**Files**:` line, `---`) on each side at random `## ` boundaries of the real `memory/learnings.md` (3346 lines): all pass — every line of each side kept, each side's non-bullet lines in their order, bullets never fewer than either side has.
+- Bullet loss: the de-duplication (line 240) keeps the first copy, so a bullet text present on either side never disappears; it never touches a non-bullet line. A bullet only one side added is not removed (probe `test_bullet_only_one_side_added_never_removed_when_other_side_deleted_base_copy`: theirs deletes the base `- y`, ours adds a `- y` under `## B` → one `- y`, under `## B`). A bullet both sides added is kept once, at the same place and at different places (`test_bullet_both_added_kept_once_same_and_other_place`).
+- Deleted on one side, changed on the other (`a,x,b` / `a,b` / `a,x2,b`) → `a,x2,b`. Edits at file start and end on both sides → `o0,t0,a,b,o9,t9`. CRLF (both sides, and CRLF ours / LF theirs) → ours' line end. No final newline on ours → none written. All pass.
+
+### Board resolver
+
+Unchanged except the R1 P3 fix (`later_last_updated` → `None`, no stamp line written; test `test_r1_p3_…`). Fuzz `/tmp/claude-1000/s/257802561314/scratchpad/t424r2/test_probe_board_r2.py`: 300 seeds, 12 rows in 4 sections, each side adds, moves, deletes or changes 1-4 rows (disjoint rows per side): `300 passed in 0.19s` — every row once, in the section and text the three-way rule gives, later date kept, no false conflict.
+
+### AC 1-8
+
+AC 1-8 hold: the 23 task tests pass; AC 7 — no `.gitattributes`, no `merge=` line, no `merge.*` key in `210c059a..e75f047d` (5 files: the script, its test, `docs/claude-md/tracks.md`, the guide, this file); AC 8 — `docs/claude-md/tracks.md` names `python3 scripts/merge_keep_both.py` in the stopped update-merge paragraph.
+
+### Security phases (by hand)
+
+Smaller surface than round 1: the fix removed `tempfile` and the `git merge-file` subprocess. Remaining subprocess calls are argv lists (`show`, `ls-files`, `add`, `rev-parse`), no shell. Writes only `os.path.join(root, path)` for the two constant paths, a symlinked file refused (directory case: P3 above). Stage content is data, never run.
+
+### Evidence rows
+
+Rows 1-3 match the re-run (`23 passed`). Row "Full smoke suite": not re-measured by the reviewer. The `verify` row is empty, as it should be before the auto verify run.
