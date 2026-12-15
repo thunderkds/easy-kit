@@ -1123,3 +1123,14 @@ def test_r8_3_the_search_runs_with_no_pager_and_no_colour(tmp_path):
     tav._wait_row(checkout)
     lines = seen.read_text(encoding="utf-8").splitlines() if seen.exists() else []
     assert lines and all("--no-pager" in line and "--no-color" in line for line in lines), lines
+
+
+# ── review round 9 ───────────────────────────────────────────────────────────────────────────
+def test_r9_1_a_relative_import_through_a_re_exporting_package_runs(tmp_path):
+    """R9-1 (owner Q205): a found `__init__.py` runs its package folder, so `from . import helper` in a
+    test file of that package runs even though it names neither the module nor the package."""
+    result, notes = _row_v5(tmp_path, {
+        "tests/pkg/__init__.py": "import os, sys\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n"
+                                 "from test_shared import helper\n",
+        "tests/pkg/test_rel.py": "from . import helper\n\n\ndef test_rel():\n    assert helper() == 1\n"})
+    assert result == "☑ fail" and "pytest tests/pkg" in notes, (result, notes)
