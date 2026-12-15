@@ -423,8 +423,9 @@ Decision record's request carries `[auto]`, or when the task's files changed whi
 `[auto]` was this session's latest user request (T229: up to the next request without the tag; tool
 results, task notifications and `!` commands are not requests). Since T250, a task whose files changed in that window counts as this session's auto work only when this session (or one of its sub-agents) worked on it, by `.claude/hooks/lib/session_work.py`. Since T252 the same rule also applies to an extended-track task whose report is already marked auto mode (`Mode: auto`): if this session did not work on it, the check skips it and writes one stderr note. A minimal-track task whose Decision record is marked is still checked, because work in the main checkout cannot be told apart from the transcript. A transcript that cannot be read, or an ownership answer that cannot be told, keeps the check (fail closed). A task this session ran in `[auto]`, and the user then `/resume`d into a new session id, is not checked in the new session, because that session did not work on it; the session that ran it was already checked at its own stop (T252, accepted gap). Risk comes from the guide's `**Risk Level**`, else the review file, else the board
 row, else Low; a Decision record is Risk Low unless it says otherwise. The trace is `memory/event-trace/<ID>.jsonl` plus the last 6 hours of
-`memory/event-trace/_untagged.jsonl` (`CLAUDE_AUTO_CHECK_WINDOW_S`): Advocate prompts carry no task ID, so
-their calls land in `_untagged.jsonl` unless the active-task state file is set.
+`memory/event-trace/_untagged.jsonl` (`CLAUDE_AUTO_CHECK_WINDOW_S`): an Advocate prompt carries a `Task ID:` line
+since T425, so its call is filed under that task unless the active-task state file names another task;
+a prompt with the line dropped (`task=none`, or a task with no guide) lands in `_untagged.jsonl`.
 Since T287, two more signals find the work. First, the trace hook files a `Bash` call that runs in a task's
 worktree under that task, before the session's active-task file. It does so only for the exact form
 `cd <dir> && cmd [&& cmd]...`, where `<dir>` is an existing, searchable directory inside a worktree whose
@@ -1376,8 +1377,8 @@ Read these before you rely on `[auto]`. T180 left them open, on purpose. T186 re
   harness's teardown, and then it leaves one.
 - **The hook cannot tell an unsettled Debate (T310).** The Advocates' disagreement is not in the trace. A Supervisor can still decide an unsettled choice and log `DEBATED`. The stop is a rule, not a gate.
 - **Two auto tasks in one session can share evidence.** The auto-mode check counts the Advocate and
-  Skill calls in `memory/event-trace/_untagged.jsonl` from the last 6 hours for every task. Advocate
-  prompts carry no task ID. A second task can be credited with the first task's Advocates or reviews.
+  Skill calls in `memory/event-trace/_untagged.jsonl` from the last 6 hours for every task. An Advocate
+  prompt with its `Task ID:` line dropped carries no task ID (T425). A second task can be credited with the first task's Advocates or reviews.
 - **The Stop check finds misfiled work by two signals only (T287).** A `Bash` call of the exact form
   `cd <dir> && cmd [&& cmd]...` whose `<dir>` is a task's worktree is filed under the task. Any other form is
   not (see `### Auto-mode check (Stop hook)`). An Advocate call counts for the task that the Debate's
