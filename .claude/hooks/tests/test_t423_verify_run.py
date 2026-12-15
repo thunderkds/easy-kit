@@ -1188,3 +1188,25 @@ def test_r11_2_a_symlinked_folder_in_the_test_folders_is_blocked(tmp_path):
     tav._stop(project, env)
     result, notes = tav._wait_row(checkout)
     assert result == "☐ blocked" and "symlink" in notes, (result, notes)
+
+
+# ── verify run at eb042583 (FAIL) ──────────────────────────────────────────────────────────────
+@pytest.mark.parametrize("stray", ["skills/verify/SKILL.md", ".claude/commands/verify.md"])
+def test_v1_a_stray_verify_skill_moved_before_the_call_leaves_no_empty_folder_and_passes(tmp_path, stray):
+    """Verify run V-1 (item 4): the before-call move of a stray `/verify` skill removes the untracked
+    folders it emptied, so they do not block the test-only run; the row is `☑ pass`."""
+    project, checkout, env, calls = _task(tmp_path, {"tests/test_ok.py": GOOD_TEST})
+    (checkout / stray).parent.mkdir(parents=True, exist_ok=True)
+    (checkout / stray).write_text("stale\n", encoding="utf-8")
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert result == "☑ pass", (result, notes)
+    assert not (checkout / stray).parent.exists()
+
+
+@pytest.mark.parametrize("command", ["--start", "--retry"])
+def test_v2_an_empty_task_id_is_a_usage_error(tmp_path, command):
+    """Verify run V-2 (AC 4): an empty ID is not exactly one ID: usage, exit 2."""
+    project, checkout, env, calls = _task(tmp_path, {"src/app.py": "print(2)\n"})
+    result = _hook(project, env, command, "")
+    assert result.returncode == 2 and f"usage: stop_auto_verify.py {command} <TASK_ID>" in result.stderr, result
