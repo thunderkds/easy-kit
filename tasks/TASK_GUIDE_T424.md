@@ -174,3 +174,4 @@ python3 -B -m pytest -q -p no:cacheprovider tests/test_t424_keep_both.py
 - 2026-12-14 Q1 (T415 plan, item 6 mechanism) → owner: "Resolver script (Recommended)" (`tasks/TASK_GUIDE_T415.md` Questions Log)
 - 2026-12-15 T426 (A) → owner: T424 and T425 run in parallel, each with its own tests, reviewer and auto verify
 - 2026-12-15 Q213 (owner): T424 review round 2 P2, AC 5 reading — "wording fix only": the identical bullet is one the other branch added, as the code reads it; no code change.
+- 2026-12-15 Q215 (owner): T424 Stop-check items — "do what the Stop check asks, by the normal flow": add the `## Auto decisions` section with `Mode: auto`, run code-review and security-review as Skill calls on the current T424 commit, do the memory pass and write the `Memory:` line, then let the auto verify run.
