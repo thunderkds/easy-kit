@@ -119,3 +119,48 @@ Pin-test pre-flight grep (`Using the repo, answer alone`, `Read-only search. Ans
 **DELTA**: a Debate run in the same session more than 6 h earlier is now found by the Stop check, because its Advocate calls sit in `<ID>.jsonl` instead of `_untagged.jsonl`; a new session still re-runs its Debates (T293 kept).
 
 **WITNESS**: Supervisor-spawned common-infrastructure implementer, 2026-12-15, trace in `memory/event-trace/T425.jsonl`.
+
+---
+
+## Review round 1
+
+Reviewer: fresh-context `Reviewer: T425`, 2026-12-15, branch `feat/t425-debate-filing` at `3a797803` (diff `210c059a..3a797803`). No Skill tool in this run: `skills/code-review/SKILL.md` was followed by hand (Phase 0 scope + lane check, 0.5 reachability + stale-reference sweep, Phase 1 personas correctness / testing / maintainability / standards, Phase 2 gate). Probes: `/tmp/claude-1000/s/257802561314/scratchpad/t425r1/test_t425_review_probes.py` (run from the worktree root).
+
+**Verdict: FAIL** — 1 P1, 2 P2, 3 P3.
+
+Lane check: `lane: C1, 6 files, 349 lines, EXCEEDS (lines 349 > 250); unpredicted: tasks/TASK_GUIDE_T425.md, tests/test_resolve_question.py` (warn-only; the lines are mostly the guide, the review file and the test; the pin file was named "as the pin-test grep finds"). Entry point: `skills/resolve-question/SKILL.md` step 3 and the Debate step, found. `T425` was already in `OWNER_ALLOWED_HOOK_TASKS` at base (`tests/test_t356_middle_track.py:108`).
+
+### P1
+
+| File | Line | Finding | Confidence | Action |
+|---|---|---|---|---|
+| `skills/resolve-question/SKILL.md` | 56-57, 119 | A task with an ID but no guide (every minimal-track task: `docs/claude-md/tracks.md:311` "A minimal-track task has no guide"; SKILL.md:112 itself names "`task=none` or no guide" as two cases) gets `Task ID: <ID>` in its Scanner and Advocate prompts, because SKILL.md drops the line only for `task=none`. `pre_agent_validate_guide.py:497-512` then refuses the spawn: `[hook:pre_agent] Cannot spawn agent — missing TASK_GUIDE for: T951. Run Stage 2 planning first to generate the guide(s) in tasks/.` Before T425 these spawns had no task ID and ran. So a minimal-track Scanner fan-out, and the Advocates a minimal-track Medium/High auto Debate requires (`tracks.md:307-309`), now cannot start. Guide Edge Case 1 asked SKILL.md to "say what happens when the task has no guide"; the new text no longer names `pre_agent_validate_guide.py` at all. | 75 (hook refusal verified: 100) | Drop the line when `task=none` **or the task has no guide**, in SKILL.md steps 3 and Debate and both reference headers; add a test that runs `pre_agent_validate_guide.py` on the filled template for a guide-less task. Mind the Codex cap: SKILL.md is 8174 of 8192 bytes. |
+
+Probe (red on `3a797803`): `test_p1_scanner_for_a_guideless_task_is_not_refused`, `test_p1_advocate_for_a_guideless_task_is_not_refused` — both `AssertionError: [hook:pre_agent] Cannot spawn agent — missing TASK_GUIDE for: T951. …`; control `test_control_the_line_dropped_is_allowed` passes.
+
+### P2
+
+| File | Line | Finding | Confidence | Action |
+|---|---|---|---|---|
+| `docs/claude-md/tracks.md` | 426-427 | Stale: "Advocate prompts carry no task ID, so their calls land in `_untagged.jsonl` unless the active-task state file is set." The template now carries one. | 100 | Reword (now filed under the prompt's `Task ID:` line unless a session pointer names a task). Probe `test_p2_tracks_md_no_longer_says_advocate_prompts_carry_no_task_id` is red. |
+| `docs/claude-md/tracks.md` | 1378-1380 | Stale, same fact: "Advocate prompts carry no task ID. A second task can be credited with the first task's Advocates or reviews." | 100 | Same fix; the shared-`_untagged` limit still holds for a prompt with the line dropped. Same probe. |
+
+### P3
+
+| File | Line | Finding | Confidence | Action |
+|---|---|---|---|---|
+| `.claude/hooks/stop_auto_mode_check.py` | 67-69 | Stale docstring, same sentence ("Advocate and Scanner prompts carry no task ID"). The file is on the guide's Files Must NOT Touch list, so this needs a follow-up or a guide amendment, not a fix here. | 100 | Record as a follow-up. |
+| `skills/resolve-question/SKILL.md` | 58 | "(`pre_agent_step_limit.py`, session file `.claude/hooks/.state/active_task.d/<sid>`)" names the session pointer as if it were the step budget; the counter is `.state/step_count_<session>[_<agent>]_<task>.txt`, one per sub-agent run (T285). The dropped "each run has its own step budget" was the more exact fact. | 75 | Drop or correct the parenthesis (it also frees bytes for the P1 fix). |
+| `tasks/TASK_REVIEW_T425.md` | 105-111 | The BEFORE red run lists `test_ac3_prompt_line_wins_over_a_session_pointer_for_another_task`, which was inverted after green into `test_ac3_a_session_pointer_for_another_task_wins_over_the_prompt_line` (the test was changed, not the code — allowed by the guide: "The test decides; record it"). The final test file on base content gives `5 failed, 4 passed`, not `6 failed, 3 passed`. | 100 | One line in AFTER saying the red pointer test was inverted. |
+
+Also P3, not gated: the pin test names `test_t179_ac2_advocate_template_slots_and_no_task_identity` and `test_t221_ac1_template_only_slot_is_question_and_no_task_identity` no longer say what they check.
+
+### Spawn questions
+
+1. **AC 1-6, Success Criteria 1-3.** Met by `.claude/hooks/tests/test_t425_debate_filing.py`: AC 1 (two tests, exact line 1 and line 2), AC 2 (string checks; they pass, but AC 2's `task=none`-only rule is what the P1 finding is about), AC 3 (real `post_tool_trace.py`, no pointer → `T951.jsonl`, no `_untagged`), AC 4 / SC 2 (3 records 7 h old, window 9 h old, real Stop check passes; no `resolve-question` Skill call in the run, so the T287 transcript count is 0 and the pass comes from the trace file alone), AC 5 / SC 3 (no line → `_untagged`, 7 h > 6 h → pause; window 5 h, records 7 h → pause), AC 6 (`is_advocate_call` on the filled template).
+2. **Decision 1 (pointer wins).** Confirmed in code: `task_context.resolve_task_id` checks the state file (slot 3, line 725) before the `Agent` prompt (slot 5, line 737). E5 case (a) still holds in practice: with the pointer at T241, the trace files all 3 Advocates in `T241.jsonl`, but the Stop check's T287 transcript count (`_debate_calls`, no 6 h limit, T293 window only) credits them to T242 when the `resolve-question` call says `task=T242` — probe `test_decision1_pointer_elsewhere_still_counted_by_the_transcript` passes; without `task=` it pauses (`test_decision1_pointer_elsewhere_without_task_arg_is_not_counted`). Wrong-task counting: `trace_records(T241)` reads all of `T241.jsonl`, so T242's Advocates filed there can count toward T241's DEBATED line. That path existed before T425 (a pointer always filed the ID-less Advocate there) and T425 does not widen it; with no pointer T425 narrows it (records leave the shared `_untagged.jsonl`, which every task counts). No new wrong-task path found.
+3. **Moved pins** (`tests/test_resolve_question.py` 105-107, 252-254, 323-326, 344-347). Slot set is now exact equality `{question, task_id}` (not a superset); `\{task(?!_id\})` still rejects `{task}`, `{task_guide}`, `{taskid}` and `{task_id_x}`; `\bT\d{3}\b`, `TASK_GUIDE` and `tasks/` checks are unchanged; the Scanner pin adds `{task_id}` as required. Not weakened beyond what the guide asks. SKILL.md is 8174 bytes (`wc -c`), under 8192; `test_t179_ac6_skill_stays_under_the_codex_skill_body_cap` passes. New text about the two hooks: see P1 (`pre_agent_validate_guide.py` gone from the text, guide-less case refused) and P3 (step-limit parenthesis).
+4. **Evidence and Demonstration.** Verification row: reproduced (below). Red run claim matches the red commit `ae564ef7`'s test file (its pointer test fails on base, the other five as listed); see P3. Suite rows: `tests` reproduced (below); the `.claude/hooks/tests` full run (826 s claimed) was not re-run here: only the 5 hook test files near the change. WITNESS names a "Supervisor-spawned common-infrastructure implementer" while the guide says the Supervisor implements (Gate 1); not checked further.
+5. **Verification command**, `python3 -B -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t425_debate_filing.py`: `9 passed in 1.21s`.
+
+Other runs: `.claude/hooks/tests/test_t425_debate_filing.py test_stop_attribution_t287.py test_debate_window.py test_stop_auto_mode_check.py test_pre_agent_validate_guide.py tests/test_auto_mode.py tests/test_t358_scanner_fanout.py tests/test_resolve_question.py` → `494 passed in 49.72s`. Probes → `3 failed, 3 passed` (the 2 P1 probes and the P2 probe red; control and the 2 decision-1 probes green). `python3 -B -m pytest -q -p no:cacheprovider tests` → `2918 passed, 1 skipped, 6 subtests passed in 202.76s (0:03:22)`, matching the Evidence row.
