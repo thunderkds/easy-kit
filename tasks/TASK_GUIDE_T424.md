@@ -62,7 +62,7 @@ Owner's answer to plan question Q1 (`tasks/TASK_GUIDE_T415.md` Questions Log, 20
 | 2 | One side moves row X to another section (e.g. In Progress to Done); the other side adds row Y next to X: after the resolver, X stands only in its new section and Y is present once | AC 6 "no duplicate row"; T415 Edge Case "cannot duplicate a row moved between sections on both sides" |
 | 3 | Both sides change the same row (same task ID) differently, or both move it to different sections: exit 1, a message names the task ID, `PROJECT_KANBAN.md` is left as git wrote it (markers kept) and is not staged | Requirement: "A real conflict … is left for a person" |
 | 4 | Both sides change the `**Last updated**` line: the later date is kept | plan item 6: "`**Last updated**` takes the later date" |
-| 5 | Two branches each add a bullet under the same heading of `memory/learnings.md`: after the resolver both bullets are present once each, in the heading's section, no marker; an added bullet identical to one already present is kept once | AC 6 "learnings by entry" |
+| 5 | Two branches each add a bullet under the same heading of `memory/learnings.md`: after the resolver both bullets are present once each, in the heading's section, no marker; a bullet both branches added (identical text) is kept once; a bullet one branch adds that was already in the file before is not de-duplicated (owner Q213) | AC 6 "learnings by entry" |
 | 6 | Run with no merge in progress, or when neither file is in conflict: exit 0 with a message that says nothing was resolved, and no file changes. A conflict in any other file is left alone and named | Requirement: "resolves those two files" |
 | 7 | The change adds no `.gitattributes`, no `merge=` line and no `merge.*` config key; the T295 tests (`test_admin_repo_allowlist.py`) pass unchanged | owner Q1 "no `merge=` attribute" |
 | 8 | `docs/claude-md/tracks.md` names the command where it describes a stopped update merge (`### Session tags` or the update-merge text of T422) | plan item 6 "Files: … tracks" |
@@ -173,3 +173,4 @@ python3 -B -m pytest -q -p no:cacheprovider tests/test_t424_keep_both.py
 
 - 2026-12-14 Q1 (T415 plan, item 6 mechanism) → owner: "Resolver script (Recommended)" (`tasks/TASK_GUIDE_T415.md` Questions Log)
 - 2026-12-15 T426 (A) → owner: T424 and T425 run in parallel, each with its own tests, reviewer and auto verify
+- 2026-12-15 Q213 (owner): T424 review round 2 P2, AC 5 reading — "wording fix only": the identical bullet is one the other branch added, as the code reads it; no code change.
