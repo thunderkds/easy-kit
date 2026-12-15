@@ -896,7 +896,7 @@ IMPORTERS = {
 }
 
 
-def _shared_task(tmp_path, importer=None, output=SKIP, extra=None, change=("tests/test_shared.py", SHARED_V2)):
+def _shared_task(tmp_path, importer=None, output=SKIP, extra=None, change=("tests/test_shared.py", SHARED_V2), links=None):
     """R6-1: the base holds `tests/test_shared.py` (and maybe a test file that imports it, and the
     `extra` files); the branch's only change is `change` (by default it renames the helper in
     `test_shared.py`, so that file's own test still passes)."""
@@ -908,6 +908,8 @@ def _shared_task(tmp_path, importer=None, output=SKIP, extra=None, change=("test
     for rel, text in files.items():
         (project / rel).parent.mkdir(parents=True, exist_ok=True)
         (project / rel).write_text(text, encoding="utf-8")
+    for rel, target in (links or {}).items():  # R10-2: tracked symlinks in the base
+        os.symlink(target, project / rel)
     tav._git(project, "add", "-A")
     tav._git(project, "commit", "-qm", "base tests")
     tav._git(checkout, "merge", "-q", "--no-edit", "main")
@@ -1134,3 +1136,31 @@ def test_r9_1_a_relative_import_through_a_re_exporting_package_runs(tmp_path):
                                  "from test_shared import helper\n",
         "tests/pkg/test_rel.py": "from . import helper\n\n\ndef test_rel():\n    assert helper() == 1\n"})
     assert result == "☑ fail" and "pytest tests/pkg" in notes, (result, notes)
+
+
+# ── review round 10 ──────────────────────────────────────────────────────────────────────────
+def test_r10_1_a_found_file_that_defines_tests_runs_whatever_its_name(tmp_path):
+    """R10-1 (owner Q206): a found file not named `test_*.py`/`*_test.py` (e.g. a `python_files`
+    name like `*_tests.py`) that defines a `test…` function runs alone, so its failure is seen."""
+    result, notes = _row_v5(tmp_path, {
+        "pytest.ini": "[pytest]\npython_files = test_*.py *_tests.py\n",
+        "tests/user_tests.py": TESTS_ON_PATH + "from test_shared import helper\n\n\ndef test_user():\n    assert helper() == 1\n"})
+    assert result == "☑ fail" and "pytest tests/user_tests.py" in notes, (result, notes)
+
+
+def test_r10_1_a_found_helper_with_no_tests_is_still_not_run(tmp_path):
+    """R10-1 control: a found helper with no `test…` function is searched in turn, not run."""
+    result, notes = _row_v5(tmp_path, {
+        "tests/plain_helper.py": TESTS_ON_PATH + "from test_shared import helper\n\n\ndef twice():\n    return 2 * helper()\n"})
+    assert "pytest tests/plain_helper.py" not in notes, (result, notes)
+
+
+def test_r10_2_a_symlinked_py_file_in_the_test_folders_is_blocked(tmp_path):
+    """R10-2 (owner Q206): git grep cannot read a symlink's target, so a tracked symlinked `.py`
+    file in the test folders ends the run `blocked`, never a pass."""
+    project, checkout, env = _shared_task(
+        tmp_path, extra={"tests/test_alias_user.py": TESTS_ON_PATH + "from alias import helper\n\n\ndef test_alias():\n    assert helper() == 1\n"},
+        change=("tests/test_shared.py", SHARED_V5), links={"tests/alias.py": "test_shared.py"})
+    tav._stop(project, env)
+    result, notes = tav._wait_row(checkout)
+    assert result == "☐ blocked" and "symlink" in notes, (result, notes)
