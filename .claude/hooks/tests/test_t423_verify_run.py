@@ -1080,9 +1080,10 @@ def _lift_importer_commands():
     import re as _re
     hook = Path(__file__).resolve().parents[1] / "stop_auto_verify.py"
     tree = ast.parse(hook.read_text(encoding="utf-8"))
-    fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "importer_commands")
-    ns = {"os": os, "re": _re, "subprocess": subprocess, "vr": vr}
-    exec(compile(ast.Module(body=[fn], type_ignores=[]), str(hook), "exec"), ns)
+    names = ("ImporterSearchGap", "_defines_tests", "importer_commands")  # R10: its two helpers come too
+    fns = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef)) and n.name in names]
+    ns = {"ast": ast, "os": os, "re": _re, "subprocess": subprocess, "vr": vr}
+    exec(compile(ast.Module(body=fns, type_ignores=[]), str(hook), "exec"), ns)
     return ns["importer_commands"]
 
 
