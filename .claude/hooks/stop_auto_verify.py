@@ -95,7 +95,6 @@ A `fail` or `blocked` verdict leaves the row untouched. The run never merges, pu
 it issues no git command that writes (with `[admin]`, the Supervisor may merge and push afterwards,
 T284). Fails open: any error is one stderr line, never a block.
 """
-import ast
 import json
 import os
 import re
@@ -549,7 +548,7 @@ def call_claude(checkout, head=None):
     return out, ""
 
 
-def run_tests(checkout, commands):
+def run_tests(checkout, commands, empty_ok=()):
     """T423: run the changed tests of a test-only branch (`vr.test_run_commands`) after a SKIP answer.
     Each command is an argv list (no shell; `python3` is this interpreter, `bash` is found only in the
     absolute folders of PATH), cwd = the checkout, all inside one `timeout_s()` limit of their own,
@@ -557,12 +556,13 @@ def run_tests(checkout, commands):
     `tests-pass` when every exit code is 0, `fail` on any other exit code, `blocked` when pytest is
     missing, a command cannot start or the time runs out. Python reads and writes bytecode only in
     a new empty folder (`PYTHONPYCACHEPREFIX`, review R3-4): a `.pyc` in the checkout's trusted
-    `__pycache__` folders is never loaded."""
+    `__pycache__` folders is never loaded. R11-1: for a command in `empty_ok` (a found importer file
+    that is not a test file by name), pytest's exit 5 (no tests collected) is not a fail."""
     with tempfile.TemporaryDirectory(prefix="auto-verify-pycache-") as cache:
-        return _run_tests(checkout, commands, cache)
+        return _run_tests(checkout, commands, cache, empty_ok)
 
 
-def _run_tests(checkout, commands, cache):
+def _run_tests(checkout, commands, cache, empty_ok=()):
     env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_PROJECT_DIR", BOARD_ENV)}
     env["PYTHONPYCACHEPREFIX"] = cache
     deadline = time.monotonic() + timeout_s()
@@ -605,7 +605,7 @@ def _run_tests(checkout, commands, cache):
             print(out or "", flush=True)
             return "blocked", f"the tests timed out after {timeout_s()}s"
         print(out or "", f"exit {proc.returncode}", sep="\n", flush=True)
-        if proc.returncode != 0:
+        if proc.returncode != 0 and not (proc.returncode == 5 and command in empty_ok):  # R11-1
             failed.append(command)
     if failed:
         return "fail", "the tests run by hook did not all exit 0: " + "; ".join(failed)
@@ -796,22 +796,7 @@ class ImporterSearchGap(RuntimeError):
     """R10-2: a fixed reason the importer search cannot be trusted; its text goes into the row."""
 
 
-def _defines_tests(checkout, head, path, env):
-    """R10-1: True when the file at `head` has a top-level `test…` function or `Test…` class, so
-    pytest may collect it under a `python_files` name. A file that does not parse counts as True."""
-    proc = subprocess.run(["git", "-C", checkout, "--no-pager", "cat-file", "blob", f"{head}:{path}"],
-                          capture_output=True, timeout=vr.GIT_TIMEOUT_S, env=env)
-    if proc.returncode != 0:
-        raise RuntimeError("git cat-file for an importer")
-    try:
-        tree = ast.parse(proc.stdout)
-    except (SyntaxError, ValueError):
-        return True
-    return any((isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test"))
-               or (isinstance(node, ast.ClassDef) and node.name.startswith("Test")) for node in tree.body)
-
-
-def importer_commands(checkout, head, tests, cap=100):
+def importer_commands(checkout, head, tests, cap=100, empty_ok=None):
     """R6-1 / R7-1 / R7-2 (owner Q200 option 1, then "importer files only"): the commands for the test
     files at `head` that name a changed test `.py` module. Read-only `git grep -l -z -w -F` for the
     module name as a whole word, in `*.py` files under the test dirs, on the commit's tree, with no
@@ -819,10 +804,11 @@ def importer_commands(checkout, head, tests, cap=100):
     `test_*.py` file runs on its own, a found `conftest.py` runs its folder, and any other found `.py`
     file (a helper) is searched for in turn. R8-1: a found test file (`test_*.py` or `*_test.py`, both
     collected by pytest) is searched for in turn too, and a found `__init__.py` is searched for by its
-    package folder's name, and R9-1 runs that package folder (`from . import x` names neither). R10-1: any other
-    found file that defines a `test…` function or `Test…` class runs alone too (a `python_files` name).
-    R10-2: a tracked symlinked `.py` file under the test dirs raises `ImporterSearchGap` (git grep cannot
-    read its target). R8-2: the grep ignores the user's `GIT_*_PATHSPECS` settings. Raises on any git failure, an importer path that is not a
+    package folder's name, and R9-1 runs that package folder (`from . import x` names neither). R10-1 / R11-1
+    (owner Q207): any other found file (a helper) runs alone too, whatever tests it holds, and is searched
+    in turn; its command goes into `empty_ok`, so pytest's "no tests collected" is not a fail.
+    R10-2 / R11-2: any tracked symlink or submodule under the test dirs raises `ImporterSearchGap` (git
+    grep cannot read its target). R8-2: the grep ignores the user's `GIT_*_PATHSPECS` settings. Raises on any git failure, an importer path that is not a
     safe test path, or more than `cap` modules searched, so the caller ends `blocked`."""
     queue = [path for path in tests if vr.test_path(path) and path.endswith(".py")]
     seen, commands = set(), []
@@ -830,15 +816,15 @@ def importer_commands(checkout, head, tests, cap=100):
     env = {key: value for key, value in os.environ.items()
            if key not in ("GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS")}
     env.update(GIT_NO_REPLACE_OBJECTS="1", GIT_NO_LAZY_FETCH="1")
-    if queue:  # R10-2: git grep reads no symlink target, so such a module's importers would be missed
+    if queue:  # R10-2 / R11-2: git grep reads no symlink or submodule target, so importers would be missed
         proc = subprocess.run(["git", "-C", checkout, "--no-pager", "ls-tree", "-r", "-z", head, "--", *vr.TEST_DIRS],
                               capture_output=True, timeout=vr.GIT_TIMEOUT_S, env=env)
         if proc.returncode != 0:
             raise RuntimeError("git ls-tree for the test dirs")
         for entry in proc.stdout.split(b"\0"):
             meta, _, name = entry.partition(b"\t")
-            if meta.startswith(b"120000 ") and name.endswith(b".py"):
-                raise ImporterSearchGap("a symlinked .py file in the test folders: git grep cannot read it")
+            if meta.startswith((b"120000 ", b"160000 ")):
+                raise ImporterSearchGap("a symlink or submodule in the test folders: git grep cannot read it")
     while queue:
         current = queue.pop(0)
         stem = current.rsplit("/", 1)[-1][:-len(".py")]
@@ -872,12 +858,11 @@ def importer_commands(checkout, head, tests, cap=100):
                 command = f"python3 -B -m pytest {found.rsplit('/', 1)[0]}"
                 if name == "__init__.py":
                     queue.append(found)
-            elif _defines_tests(checkout, head, found, env):  # R10-1: e.g. a `*_tests.py` python_files name
+            else:  # R11-1: a helper runs alone too (a `python_files` name, a TestCase class, ...)
                 command = f"python3 -B -m pytest {found}"
                 queue.append(found)
-            else:
-                queue.append(found)
-                continue
+                if empty_ok is not None and command not in empty_ok:
+                    empty_ok.append(command)
             if command not in commands:
                 commands.append(command)
     return commands
@@ -1086,9 +1071,12 @@ def run():
         tests = vr.test_only_change(checkout, head)
         if tests:  # T423: the hook runs the changed tests itself; their exit codes decide
             paths = vr.test_run_commands(tests, lambda path: os.path.isfile(os.path.join(checkout, path)))
+            empty_ok = []  # R11-1: found helper runs where "no tests collected" is not a fail
             try:  # R6-1: a test file that imports a changed test module runs too (R6-1, R7-1, R8-1; owner Q201: the importer file)
-                paths = paths + [command for command in importer_commands(checkout, head, tests)
+                changed = list(paths)
+                paths = paths + [command for command in importer_commands(checkout, head, tests, empty_ok=empty_ok)
                                  if command not in paths]
+                empty_ok = [command for command in empty_ok if command not in changed]  # a changed file's own run keeps exit 5 a fail
                 grep_failed = ""
             except Exception as exc:
                 grep_failed = (f"importers of the changed test modules not searched ({exc})" if isinstance(exc, ImporterSearchGap)
@@ -1106,7 +1094,7 @@ def run():
             if differs:
                 verdict, reason = "blocked", differs
             else:
-                verdict, reason = run_tests(checkout, paths)
+                verdict, reason = run_tests(checkout, paths, empty_ok)
             if verdict == vr.TESTS_PASS:
                 base = one_base(checkout, head)
                 if base is None:
