@@ -95,6 +95,23 @@
   .ev-n-a     { color: var(--muted); }
   .ev-notes pre { color: #9090b8; }
 
+  /* ── REQUIREMENTS AND RUN (T427) ── */
+  .req-summary, .run-summary { padding: .9rem 1.5rem; font-size: .95rem; font-weight: 600; border-bottom: 1px solid var(--border); }
+  .req-summary { color: #fff; background: var(--cyan-dim); }
+  .run-summary { color: #b0b0d0; }
+  th { text-align: left; padding: .5rem 1.25rem; font-size: .7rem; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+  .req-n { color: var(--muted); width: 2.5rem; }
+  .req-tests code { font-size: .72rem; }
+  .req-result { font-weight: 700; white-space: nowrap; }
+  .req-pass .req-result { color: var(--green); }
+  .req-fail .req-result { color: #ff3b6b; }
+  .req-not-run .req-result, .req-none .req-result { color: var(--amber); }
+  .run-rc { font-weight: 700; }
+  .run-ok { color: var(--green); }
+  .run-bad { color: #ff3b6b; }
+  .run-last pre { color: #9090b8; }
+  .run-secs { color: var(--muted); white-space: nowrap; }
+
   .footer {
     font-size: .72rem; color: var(--muted); text-align: center;
     padding: 1rem 0 2rem; border-top: 1px solid var(--border); margin-top: .5rem;
@@ -110,6 +127,32 @@
 </div>
 
 {{NO_DEMO_WARNING}}
+
+<div class="section">
+  <div class="section-head"><h2>Requirements</h2></div>
+  <div class="req-summary">{{REQUIREMENTS_SUMMARY}}</div>
+  <div class="matrix-wrap">
+    <table>
+      <thead><tr><th>AC</th><th>Criterion</th><th>Tests</th><th>Result</th></tr></thead>
+      <tbody>
+        {{REQUIREMENTS_ROWS}}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-head"><h2>Run</h2></div>
+  <div class="run-summary">{{RUN_SUMMARY}}</div>
+  <div class="matrix-wrap">
+    <table>
+      <thead><tr><th>Command</th><th>Exit</th><th>Last line</th><th>Time</th></tr></thead>
+      <tbody>
+        {{RUN_ROWS}}
+      </tbody>
+    </table>
+  </div>
+</div>
 
 <div class="section">
   <div class="section-head"><h2>Before / After</h2></div>

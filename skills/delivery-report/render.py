@@ -13,16 +13,29 @@ WITNESS (AC7) is never read as free text from the guide. It is always
 resolved from ``memory/event-trace/<task>.jsonl`` — see `resolve_witness`.
 If no trace file/record exists, it renders as explicitly underived.
 
+Requirements (T427): the page leads with the technical condition. Each acceptance criterion of the
+guide's `## Acceptance Criteria` table is listed with the tests mapped to it and their result in a run
+this script makes itself: every line of the guide's `### Verification Command` block, run with `bash`
+from the project root (pytest lines give per-test results through a junit file), else the `test`
+command `scripts/project_readiness.py` finds. A gap (no test mapped, no command, a failed or timed-out
+line) shows as a gap, never as a pass.
+
 Usage:
-    python3 skills/delivery-report/render.py <TASK_ID> <guide_path> <branch> [out_dir]
+    python3 skills/delivery-report/render.py <TASK_ID> <guide_path> <branch> [out_dir] [--no-run] [--timeout <s>]
 
 Prints the rendered HTML to stdout and the save path to stderr, matching the
 thinking-report / html-report convention of a Supervisor-driven save step.
 """
+import html
 import json
 import os
 import re
+import signal
+import subprocess
 import sys
+import tempfile
+import time
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
 # Two roots (T234). CODE_ROOT is the kit this file belongs to (the template, the hooks' lib):
@@ -36,7 +49,7 @@ TEMPLATE_PATH = os.path.join(CODE_ROOT, "templates", "delivery_report_template.h
 # (T064) — one resolver, shared with the two hooks, so this file does not
 # become a third independent copy of the same fallback.
 sys.path.insert(0, os.path.join(CODE_ROOT, ".claude", "hooks", "lib"))
-from guide_sections import read_review_text, resolve_section  # noqa: E402
+from guide_sections import read_review_text, resolve_section, slice_section  # noqa: E402
 from project_root import NO_PROJECT, script_project_root  # noqa: E402
 
 ROOT = script_project_root()
@@ -142,6 +155,231 @@ def classify_evidence_row(result, notes):
     return "blank"
 
 
+# ── Requirements: criteria, the run, the test-to-criterion map (T427) ─────────────────────────────
+
+AC_ROW_RE = re.compile(r"^\|\s*(\d+)\s*\|\s*([^|\n]*?)\s*\|", re.M)
+FENCE_RE = re.compile(r"```[^\n]*\n(.*?)```", re.S)
+ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+EVIDENCE_TEST_RE = re.compile(r"`([A-Za-z_][\w:\[\]./-]*)`[^`(]*\(([^)]*)\)")
+AC_NUMBER_RE = re.compile(r"AC\s*(\d+)(?:\s*[-\u2013]\s*(\d+))?", re.I)
+DEFAULT_TIMEOUT = 1800
+
+
+def parse_acceptance_criteria(guide_text):
+    """[(number, text)] from the guide's `## Acceptance Criteria` table; [] when there is none."""
+    section = slice_section(guide_text, "Acceptance Criteria")
+    if section is None:
+        return []
+    return [(int(n), text.strip()) for n, text in AC_ROW_RE.findall(section)]
+
+
+def verification_lines(guide_text):
+    """The command lines of the first fenced block under `### Verification Command`.
+    Comments, blank lines and an unfilled `[...]` placeholder are left out; a trailing `\\`
+    joins the next line."""
+    section = slice_section(guide_text, "Verification Command")
+    match = FENCE_RE.search(section or "")
+    if not match:
+        return []
+    lines, held = [], ""
+    for raw in match.group(1).splitlines():
+        line = (held + " " + raw.strip()).strip() if held else raw.strip()
+        held = ""
+        if line.endswith("\\"):
+            held = line[:-1].rstrip()
+            continue
+        if line and not line.startswith("#") and not PLACEHOLDER_RE.match(line):
+            lines.append(line)
+    if held:
+        lines.append(held)
+    return lines
+
+
+def readiness_test_command(root):
+    """The `test` command `scripts/project_readiness.py` finds for the project, or None."""
+    script = os.path.join(CODE_ROOT, "scripts", "project_readiness.py")
+    if not os.path.isfile(script):
+        return None
+    try:
+        out = subprocess.run([sys.executable, script, root, "--json"], capture_output=True,
+                             text=True, timeout=60).stdout
+        needs = json.loads(out).get("needs", [])
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    for need in needs:
+        if need.get("need") == "test" and need.get("status") == "found" and need.get("command"):
+            return need["command"]
+    return None
+
+
+def parse_junit(path):
+    """{test id: 'pass' | 'fail' | 'skipped'} from a junit file; {} when it is missing or broken."""
+    try:
+        tree = ET.parse(path)
+    except (OSError, ET.ParseError):
+        return {}
+    results = {}
+    for case in tree.iter("testcase"):
+        outcome = "pass"
+        for child in case:
+            if child.tag in ("failure", "error"):
+                outcome = "fail"
+                break
+            if child.tag == "skipped":
+                outcome = "skipped"
+        name, cls = case.get("name", ""), case.get("classname", "")
+        results[f"{cls}::{name}" if cls else name] = outcome
+    return results
+
+
+def run_lines(lines, root, timeout=DEFAULT_TIMEOUT):
+    """Run each line with `bash -c` from `root`; one result dict per line. Never raises for a
+    failing, missing or slow program: that is a result, shown on the page."""
+    results = []
+    with tempfile.TemporaryDirectory(prefix="delivery-report-") as tmp:
+        for index, command in enumerate(lines):
+            junit = os.path.join(tmp, f"{index}.xml")
+            env = dict(os.environ)
+            env["PYTEST_ADDOPTS"] = (env.get("PYTEST_ADDOPTS", "") + f" --junitxml={junit}").strip()
+            start, note = time.monotonic(), ""
+            proc = subprocess.Popen(["bash", "-c", command], cwd=root, env=env,
+                                    stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT, text=True, start_new_session=True)
+            try:
+                output, _ = proc.communicate(timeout=timeout)
+                code = proc.returncode
+            except subprocess.TimeoutExpired:
+                os.killpg(proc.pid, signal.SIGKILL)
+                output, _ = proc.communicate()
+                code, note = None, f"timed out after {timeout} s"
+            text = ANSI_RE.sub("", output or "")
+            last = next((ln.strip() for ln in reversed(text.splitlines()) if ln.strip()), "")
+            results.append({"command": command, "code": code, "last": note or last,
+                            "seconds": time.monotonic() - start, "tests": parse_junit(junit)})
+    return results
+
+
+def evidence_test_map(evidence_rows):
+    """{AC number: {test name}} from the `New test(s)` Evidence row: `` `test_x` (AC1, AC2) ``."""
+    mapped = {}
+    for row in evidence_rows:
+        if "new test" not in row["check"].lower():
+            continue
+        for name, inside in EVIDENCE_TEST_RE.findall(row["notes"]):
+            for first, last in AC_NUMBER_RE.findall(inside):
+                for number in range(int(first), int(last or first) + 1):
+                    mapped.setdefault(number, set()).add(name.split("::")[-1])
+    return mapped
+
+
+TEST_FILE_RE = re.compile(r"(?<![\w./-])((?:[\w.-]+/)*test_[\w-]*\.py|(?:[\w.-]+/)*[\w-]+_test\.py)")
+TEST_DEF_RE = re.compile(r"^\s*(?:async\s+)?def\s+(test_\w+)", re.M)
+
+
+def named_test_files(lines, evidence_rows):
+    """Test files this task names: in its Verification Command lines and its `New test(s)` row."""
+    text = " ".join(lines) + " " + " ".join(
+        row["notes"] for row in evidence_rows if "new test" in row["check"].lower())
+    return sorted(set(TEST_FILE_RE.findall(text)))
+
+
+def static_test_names(root, files):
+    """Test function names defined in `files` (relative to `root`): the tests the task names, known
+    without a run, so a criterion they cover reads `not run`, not `no test mapped`."""
+    names = set()
+    for rel in files:
+        try:
+            with open(os.path.join(root, rel), encoding="utf-8") as f:
+                names.update(TEST_DEF_RE.findall(f.read()))
+        except (OSError, UnicodeDecodeError):
+            continue
+    return names
+
+
+def _base_name(test_id):
+    return test_id.split("::")[-1].split("[")[0]
+
+
+def requirement_status(number, evidence_names, outcomes, known_names=()):
+    """(status, test names) for one criterion: 'pass', 'fail', 'not-run' or 'none'.
+    `known_names` are the tests found in the task's own test files without a run."""
+    word = re.compile(rf"(?:^|[^a-z0-9])ac{number}(?![0-9])", re.I)
+    by_name = {test_id for test_id in outcomes if word.search(test_id.split("::")[-1])}
+    by_evidence = {test_id for test_id in outcomes if _base_name(test_id) in evidence_names}
+    ran = by_name | by_evidence
+    named_unrun = {n for n in known_names if word.search(n)} - {_base_name(t) for t in ran}
+    evidence_names = set(evidence_names) | named_unrun
+    names = sorted({_base_name(t) for t in ran} | evidence_names)
+    if not names:
+        return "none", names
+    found = [outcomes[t] for t in ran]
+    if "fail" in found:
+        return "fail", names
+    missing = set(evidence_names) - {_base_name(t) for t in ran}
+    if found and not missing and all(o == "pass" for o in found):
+        return "pass", names
+    return "not-run", names
+
+
+REQ_LABEL = {"pass": "pass", "fail": "fail", "not-run": "not run", "none": "no test mapped"}
+
+
+def requirements_html(criteria, evidence_rows, runs, known_names=()):
+    """(summary, rows) for the Requirements section."""
+    if not criteria:
+        return ("No Acceptance Criteria table found in this guide.",
+                '<tr><td colspan="4"><pre>No `## Acceptance Criteria` table to check.</pre></td></tr>')
+    outcomes = {}
+    for run in runs or []:
+        outcomes.update(run["tests"])
+    mapped = evidence_test_map(evidence_rows)
+    counts, rows = {k: 0 for k in REQ_LABEL}, []
+    for number, text in criteria:
+        status, names = requirement_status(number, mapped.get(number, set()), outcomes, known_names)
+        counts[status] += 1
+        tests = "<br>".join(f"<code>{html.escape(n)}</code>" for n in names) or "—"
+        rows.append(f'<tr class="req req-{status}"><td class="req-n">{number}</td>'
+                    f'<td class="req-text">{html.escape(text)}</td><td class="req-tests">{tests}</td>'
+                    f'<td class="req-result">{REQ_LABEL[status]}</td></tr>')
+    summary = (f"{counts['pass']} of {len(criteria)} criteria pass · {counts['fail']} fail · "
+               f"{counts['not-run']} not run · {counts['none']} no test mapped")
+    return summary, "\n".join(rows)
+
+
+def run_html(lines, runs, source, head, skipped):
+    """(summary, rows) for the Run section."""
+    where = f"at commit <code>{html.escape(head)}</code>" if head else "(commit unknown)"
+    if not lines:
+        return (f"no test command found {where}: the guide has no Verification Command and "
+                "<code>scripts/project_readiness.py</code> found no test command",
+                '<tr><td colspan="4"><pre>no test command found</pre></td></tr>')
+    if skipped:
+        rows = "\n".join(f'<tr class="run"><td class="run-cmd"><code>{html.escape(c)}</code></td>'
+                         f'<td class="run-rc">—</td><td class="run-last"><pre>not run (--no-run)</pre></td>'
+                         f'<td class="run-secs">—</td></tr>' for c in lines)
+        return f"not run (--no-run) {where}; command source: {source}", rows
+    rows = []
+    for run in runs:
+        ok = run["code"] == 0
+        code = "—" if run["code"] is None else str(run["code"])
+        rows.append(f'<tr class="run"><td class="run-cmd"><code>{html.escape(run["command"])}</code></td>'
+                    f'<td class="run-rc run-{"ok" if ok else "bad"}">{code}</td>'
+                    f'<td class="run-last"><pre>{html.escape(run["last"])}</pre></td>'
+                    f'<td class="run-secs">{run["seconds"]:.1f} s</td></tr>')
+    failed = sum(1 for run in runs if run["code"] != 0)
+    return (f"{len(runs) - failed} of {len(runs)} command lines exit 0, run {where}; "
+            f"command source: {source}", "\n".join(rows))
+
+
+def git_head(root):
+    try:
+        out = subprocess.run(["git", "-C", root, "rev-parse", "--short=8", "HEAD"],
+                             capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return out.stdout.strip() if out.returncode == 0 else ""
+
+
 def resolve_witness(task_id, root=ROOT):
     """AC7: WITNESS is derived from memory/event-trace/<task>.jsonl, never
     accepted as free text. Returns a description string, never a fabricated
@@ -187,8 +425,11 @@ def render(template_text, slots):
     return out
 
 
-def build_slots(task_id, branch, guide_text, root=ROOT, tasks_dir=None):
+def build_slots(task_id, branch, guide_text, root=ROOT, tasks_dir=None, run=None):
+    """`run` (T427) is what `main()` ran: {"lines", "runs", "source", "head", "skipped"}. None, as in
+    the unit tests, means nothing ran: every mapped criterion reads `not run`."""
     review_text = read_review_text(task_id, tasks_dir or TASKS_DIR)
+    run = run or {"lines": [], "runs": [], "source": "none", "head": "", "skipped": False}
     try:
         demo = parse_demonstration(guide_text, review_text)
         no_demo = False
@@ -217,7 +458,16 @@ def build_slots(task_id, branch, guide_text, root=ROOT, tasks_dir=None):
         for r in evidence_rows
     ) if evidence_rows else '<tr><td colspan="3"><pre>No Evidence table found in this guide.</pre></td></tr>'
 
+    known = static_test_names(root or os.curdir, named_test_files(run["lines"], evidence_rows))
+    req_summary, req_rows = requirements_html(
+        parse_acceptance_criteria(guide_text), evidence_rows, run["runs"], known)
+    run_summary, run_rows = run_html(run["lines"], run["runs"], run["source"], run["head"], run["skipped"])
+
     return {
+        "REQUIREMENTS_SUMMARY": req_summary,
+        "REQUIREMENTS_ROWS": req_rows,
+        "RUN_SUMMARY": run_summary,
+        "RUN_ROWS": run_rows,
         "TASK_ID": task_id,
         "BRANCH": branch,
         "DATE": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
@@ -239,11 +489,22 @@ def main():
     if ROOT is None:  # T234 D7: run from a plugin, in no project
         print(NO_PROJECT, file=sys.stderr)
         sys.exit(2)
-    if len(sys.argv) < 4:
-        print("usage: render.py <TASK_ID> <guide_path> <branch> [out_dir]", file=sys.stderr)
+    args, skipped, timeout = [], False, DEFAULT_TIMEOUT
+    argv = sys.argv[1:]
+    while argv:
+        word = argv.pop(0)
+        if word == "--no-run":
+            skipped = True
+        elif word == "--timeout" and argv and argv[0].isdigit():
+            timeout = int(argv.pop(0))
+        else:
+            args.append(word)
+    if len(args) < 3:
+        print("usage: render.py <TASK_ID> <guide_path> <branch> [out_dir] [--no-run] [--timeout <s>]",
+              file=sys.stderr)
         sys.exit(2)
-    task_id, guide_path, branch = sys.argv[1], sys.argv[2], sys.argv[3]
-    out_dir = sys.argv[4] if len(sys.argv) > 4 else os.path.join(ROOT, "reports")
+    task_id, guide_path, branch = args[0], args[1], args[2]
+    out_dir = args[3] if len(args) > 3 else os.path.join(ROOT, "reports")
 
     with open(guide_path) as f:
         guide_text = f.read()
@@ -252,14 +513,21 @@ def main():
 
     # The review sibling lives next to the guide, wherever the caller pointed
     # us — not necessarily this checkout's tasks/.
+    lines, source = verification_lines(guide_text), "the guide's Verification Command"
+    if not lines:
+        found = readiness_test_command(ROOT)
+        lines, source = ([found], "scripts/project_readiness.py") if found else ([], "none")
+    runs = [] if skipped else run_lines(lines, ROOT, timeout)
     slots = build_slots(
         task_id, branch, guide_text,
         tasks_dir=os.path.dirname(os.path.abspath(guide_path)) or TASKS_DIR,
+        run={"lines": lines, "runs": runs, "source": source, "head": git_head(ROOT), "skipped": skipped},
     )
     html = render(template_text, slots)
 
     ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
-    out_path = os.path.join(out_dir, f"delivery-report_{branch}_{ts}.html")
+    safe_branch = re.sub(r"[^A-Za-z0-9._-]+", "-", branch).strip("-") or "branch"  # T427: `feat/x`
+    out_path = os.path.join(out_dir, f"delivery-report_{safe_branch}_{ts}.html")
     os.makedirs(out_dir, exist_ok=True)
     with open(out_path, "w") as f:
         f.write(html)

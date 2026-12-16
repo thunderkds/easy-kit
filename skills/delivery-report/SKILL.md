@@ -1,6 +1,6 @@
 ---
 name: delivery-report
-description: "Render a completed task's Demonstration block (BEFORE/AFTER/DELTA/WITNESS) plus its Evidence-table completion count as a self-contained, browsable HTML page. Invoke at Stage 5, after `verify` passes and before merge. Args: task=<TASK_ID> guide=<path/to/TASK_GUIDE_Txxx.md> branch=<branch-name>"
+description: "Render a completed task's technical condition as a self-contained HTML page for a reviewer: each acceptance criterion with its tests and their result in a run the script makes itself with the project's own commands, then the Demonstration block (BEFORE/AFTER/DELTA/WITNESS) and the Evidence table. Invoke at Stage 5, after `verify` passes and before merge. Args: task=<TASK_ID> guide=<path/to/TASK_GUIDE_Txxx.md> branch=<branch-name>"
 ---
 
 ## Role: Delivery Report Renderer
@@ -10,6 +10,10 @@ read. This is the companion to `thinking-report` (Stage 0–2 reasoning) and `ht
 review scores) — this one covers Stage 5 delivery, and it carries **no scored dimension, risk
 percentage, or findings table**. A Delivery Report demonstrates what shipped; it does not assess it
 (DDR-0003 decision 3).
+
+Its reader is a reviewer, and its question is technical: does the task pass its requirements
+(T427)? What a user sees change (screens, breaking changes, flows) is `visual-review-changes`'s job,
+not this page's.
 
 ### Activation
 
@@ -32,6 +36,15 @@ the two block shapes have drifted apart, and it's a Supervisor decision, not a w
 ```bash
 python3 "${CLAUDE_SKILL_DIR}/render.py" <TASK_ID> <guide-path> <branch>
 ```
+
+The script **runs the project's tests itself** (T427): each line of the guide's
+`### Verification Command` block, with `bash`, from the project root; with no such block, the `test`
+command that `scripts/project_readiness.py` finds. Pytest lines give a result per test. It then lists
+each acceptance criterion with the tests mapped to it (a test named `..._ac<N>_...`, or named with
+`(AC N)` in the `New test(s)` Evidence row) and `pass`, `fail`, `not run` or `no test mapped`.
+A failed or slow line is a result on the page, never a crash. Flags: `--no-run` (render from the
+records only, run nothing), `--timeout <s>` (per line, default 1800). A branch name with `/` is
+written as `-` in the file name.
 
 This prints the complete rendered HTML to stdout and the save path (`reports/delivery-report_<branch>_<timestamp>.html`)
 to stderr. The script already writes the file — you do not need to re-save it.
@@ -67,6 +80,8 @@ After the script completes, notify:
 
 ### Rules
 
+- Never type a criterion's result into the page by hand: it comes from the script's own run. A
+  `no test mapped` or `not run` row is a gap to report, never to hide.
 - Never accept a typed WITNESS value from the conversation — it must come from the trace file via the
   script.
 - Never add a scored dimension, risk percentage, or findings table to this report — that is
