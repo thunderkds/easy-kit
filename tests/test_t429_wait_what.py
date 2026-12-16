@@ -56,7 +56,8 @@ def test_ac4_notice_and_source_pointer():
     assert "Permission is hereby granted, free of charge" in text
     assert 'THE SOFTWARE IS PROVIDED "AS IS"' in text
     for name in ("wait-what", "handoff", "grill-with-docs", "tdd", "diagnose",
-                 "to-issues", "git-guardrails-claude-code"):
+                 "to-issues", "git-guardrails-claude-code",
+                 "write-better-skill"):  # memory/decisions.md: ported from writing-great-skills
         assert f"`{name}`" in text, name
     _, body = frontmatter(read(SKILL))
     assert "mattpocock/skills" in body

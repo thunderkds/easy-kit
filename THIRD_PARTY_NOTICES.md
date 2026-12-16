@@ -15,6 +15,7 @@ Kit skills adapted from it:
 - `diagnose`
 - `to-issues`
 - `git-guardrails-claude-code`
+- `write-better-skill` (from `writing-great-skills`)
 
 ```
 MIT License
