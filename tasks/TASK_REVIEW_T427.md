@@ -48,16 +48,16 @@ Not done: merge (yours); <auto verify: running (T182) | auto verify: <result> | 
 
 | Check | Result | Notes / output snippet |
 |-------|--------|------------------------|
-| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☐ pass / ☐ fail | [test file path(s) — required before Done] |
-| Verification command run | ☐ pass / ☐ fail | [paste actual output] |
-| Negative cases hold | ☐ pass / ☐ fail | [paste the red run against the prior content, or the mutation diff (`git diff --stat`, non-empty) before each verdict] |
+| **New test(s) cover Acceptance Criteria (file paths pasted)** | ☑ pass | `tests/test_t427_delivery_report_run.py`: `test_ac1_ac2_requirements_rows_name_tests_and_results` (AC1, AC2), `test_ac3_*` (AC3), `test_ac4_no_command_and_no_readiness_command_says_so` (AC4), `test_ac5_*` (AC5), `test_ac6_*` (AC6), `test_ac7_command_output_and_criteria_are_escaped` (AC7), plus round 2-3 `test_p1_*`, `test_p2_*`, `test_p3_*`, `test_r3_*`. At 5121b190: `21 passed` in that file |
+| Verification command run | ☑ pass | `python3 -m pytest -q -p no:cacheprovider tests/test_t427_delivery_report_run.py .claude/hooks/tests/test_delivery_report_render.py tests/test_plugin_names.py tests/test_t356_middle_track.py` → `67 passed in 20.30s` (5121b190) |
+| Negative cases hold | ☑ pass | red runs before each fix: `10 failed` (d51943fc, renderer unchanged), `8 failed, 12 passed` (89b73661, round-2 tests on 820b870c), `1 failed, 20 deselected` (round-3 pin-row test on 29a0f057); round-3 reviewer confirmed the pin-row test fails against the 29a0f057 renderer |
 | verify | ☐ pass / ☐ fail / ☐ N/A | [leave it: the auto verify hook writes this row, with its run record. If you ran /verify yourself, tick pass and make the whole Notes cell "/verify by the user, session <id>, commit <sha>" (the full 40-character commit). The merge gate counts no other row, even with the word "pass" in it] |
-| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☐ pass / ☐ fail | [what was reviewed vs. skipped, and why] |
-| Full smoke suite still green (no regression) | ☐ pass / ☐ fail | |
-| **Companion score (easy-verifier)** | ☐ pass / ☐ fail / ☐ N/A | [`overall` and `change_risk` as the tool returned them, the scope, the ref, and the absolute path of the verifier report after a literal `report:` label — e.g. "overall 86 (>= 80), change_risk pass, scope changes, ref `main...HEAD`, report: `/home/me/.easy-verifier-reports/kit/score_changes_20261028T0530Z.html`". The gate reads the path that follows `report:` and nothing else, so with no label, or a path that is absent, the row is unscored — write ☑ N/A instead. ☑ N/A with a reason when neither companion tool was run: the merge gate blocks on ☑ fail only, never on an absent or N/A row] |
-| **UI: Visual regression (diff or verdict pasted)** | ☐ pass / ☐ fail / ☐ N/A | [screenshot path or LLM verdict — required for UI tasks, Hard-Stop Gate 6] |
-| **UI: Design-system compliance (tokens/colors/typography verified)** | ☐ pass / ☐ fail / ☐ N/A | [method used + output] |
-| **UI: Responsiveness at target viewports** | ☐ pass / ☐ fail / ☐ N/A | [viewports tested, any overflow findings] |
+| Review scope bounded to the change's blast radius (affected set, not whole repo) | ☑ pass | three fresh reviewers on `upgrading...<head>`: round 1 FAIL (3 P1), round 2 FAIL (1 P1), round 3 PASS at 2b572d46 (0 P0-P2). After round 3 only the test file moved (5121b190, same content) |
+| Full smoke suite still green (no regression) | ☑ pass | `tests/` + `.claude/hooks/tests/` at 2b572d46: `5 failed, 10243 passed, 8 skipped`. Rerun of the 5 on `upgrading` (d1dd834a) and on T427: `test_subagent_sandbox_profile::test_sc5` and `test_kanban_section_parsing::...real_current_board` fail on both (pre-existing: machine settings, live board); `test_auto_verify::test_t203_ac3...[start]` and `test_t372...::test_ac4...` pass on rerun (flaky); `test_t356_middle_track::test_ac6` was T427's (test file under `.claude/hooks/`), fixed by moving it to `tests/` (5121b190) → passes |
+| **Companion score (easy-verifier)** | ☑ N/A | optional `score` skill not run for this task |
+| **UI: Visual regression (diff or verdict pasted)** | ☑ N/A | no UI component: a static HTML report from a script; template keeps the shared report tokens (pinned by existing tests) |
+| **UI: Design-system compliance (tokens/colors/typography verified)** | ☑ N/A | no UI component: a static HTML report from a script; template keeps the shared report tokens (pinned by existing tests) |
+| **UI: Responsiveness at target viewports** | ☑ N/A | no UI component: a static HTML report from a script; template keeps the shared report tokens (pinned by existing tests) |
 
 ---
 
