@@ -119,6 +119,8 @@ Guide the user through this checklist step by step. Auto mode: the Supervisor do
    Re-run via `/map-codebase` after any major refactor.
    Write its path on the `## Readiness` `Codebase map` line, or `none — blank scaffold` when there is no code yet.
    Write the languages, frameworks, storage and hosting on the `Tech stack` line.
+   Then run `python3 scripts/project_readiness.py --write`: it sorts the project kind and writes `docs/READINESS.md`, how a session builds, runs, tests (the UI too, with no person at the screen), checks quality and packages it. Open one ticket in that repo for each line under `## Tickets to open`. Auto mode: open none; list them under `Not done:`.
+   A kit update in a repo that already has the kit runs as a normal ticket (review and auto verify), so the repo keeps no old kit copy; re-run the readiness script in it. What one repo learns about readiness goes back to the kit as a ticket on the kit's board.
 
 8. **Core Domain Models**
    Scan the codebase for domain model and interface files (`Glob` for `models/`, `entities/`, `types/`, `schemas/`, `interfaces/`). Present the findings: "These look like core domain models: [list]. Are they correct? Any missing or excluded?" Record the confirmed models in `memory/glossary.md` under the `## Domain Models` section. Auto mode: record the models the scan found, with their paths (flagged).
