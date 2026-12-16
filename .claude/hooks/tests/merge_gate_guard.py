@@ -204,11 +204,17 @@ GATE_REL = ".claude/hooks/pre_bash_block_unsafe_merge.py"
 #          refused (`conflict_marker_blockers`) (`tasks/TASK_GUIDE_T422.md`). The owner, 2026-12-12:
 #          T415 items 3 and 5; 2026-12-14: "Sub-tickets T422-T425", "Default branch only", and the
 #          hook leave extended to T422-T425.
+#   T421 — rule A for an unread command (`_unread_write_blockers`): when a task waits with a pass and
+#          `_git_actions` cannot read the command (a non-git segment such as `&& echo done`), a
+#          `git pull` and a `git push` whose words write the default branch are refused, naming the
+#          remedy (run the git command on its own); a tag push, a branch delete and a push of another
+#          branch are judged as before. Only adds refusals. The owner, 2026-12-16: "yes" to leave for
+#          this hook file.
 AUTHORISED_TASKS = ("T182", "T188", "T190", "T197", "T196", "T210", "T211", "T232", "T250", "T284",
                     "T289", "T291", "T296", "T295", "T308", "T309", "T317", "T323", "T326", "T341",
                     "T320", "T354", "T321", "T372", "T370", "T365", "T346", "T348", "T380", "T379",
                     "T205", "T325", "T401", "T404", "T400", "T410", "T408", "T389", "T414",
-                    "T422")
+                    "T422", "T421")
 
 
 def _git(root, *args):

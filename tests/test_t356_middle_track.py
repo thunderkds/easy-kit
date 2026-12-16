@@ -111,6 +111,11 @@ OWNER_ALLOWED_HOOK_TASKS = ("T413", "T414", "T415", "T422", "T423", "T424", "T42
 # ones T389 changed for it (review round 8 of T389, R8-1: a folder prefix would let T389 change the
 # other hooks' tests). A T389 commit to any other hook or settings file still fails.
 OWNER_ALLOWED_HOOK_PATHS = {
+    # T421: the owner, 2026-12-16, "yes" to leave for this one hook file (rule A for an unread
+    # push or pull), plus its own new test file.
+    "T421": (".claude/hooks/pre_bash_block_unsafe_merge.py",
+             ".claude/hooks/tests/test_t421_unread_push_pull.py",
+             ".claude/hooks/tests/merge_gate_guard.py"),
     "T389": (".claude/hooks/pre_bash_block_unsafe_merge.py",
              ".claude/hooks/tests/merge_gate_guard.py",
              ".claude/hooks/tests/test_merge_gate_guard.py",

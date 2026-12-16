@@ -4043,6 +4043,36 @@ def _merged_ref_line(tid, shown, sha):
             "the code to merge (T389)")
 
 
+def _unread_write_blockers(command, cwd, passes, main):
+    """T421: the block lines for a command `_git_actions` does not read (a non-git segment such as
+    `&& echo done`) that still holds a `git pull` (it writes `HEAD`) or a `git push` whose words
+    write the default branch (`_default_push_sources`, whatever the flags). A push of tags, a
+    branch delete or a push of another branch adds no line. Only adds refusals."""
+    segments = _command_segments(command) if isinstance(command, str) else None
+    where = cwd if isinstance(cwd, str) and os.path.isabs(cwd) else None
+    found = []
+    for tokens, _, _ in segments or []:
+        if not tokens or tokens[0] != "git":
+            continue
+        args = tokens[1:]
+        while args and args[0].startswith("-"):  # global options: `-C <dir>`, `-c <k=v>`, ...
+            args = args[2:] if args[0] in ("-C", "-c") else args[1:]
+        if not args or args[0] not in ("pull", "push"):
+            continue
+        rest = args[1:]
+        if args[0] == "push" and {"--tags", "--delete", "-d"} & set(rest):
+            # Tags or a delete: no branch is pushed unless a refspec word names the default one.
+            rest = [word for word in rest if word.startswith("-") or ":" in word or word == main]
+            rest = rest if any(not word.startswith("-") for word in rest) else []
+        writes = args[0] == "pull" or (bool(rest) and bool(_default_push_sources(rest, where, main)))
+        if writes:
+            found.append(f"`{' '.join(tokens)}` is part of a command the merged-ref check cannot "
+                         f"read, and it can write the default branch or HEAD while "
+                         f"{', '.join(sorted(passes))} waits with a verify pass — run the git "
+                         "command on its own (T421)")
+    return found
+
+
 def merged_ref_blockers(command, cwd, passes):
     """T389: the block lines for a command that brings in a waiting task's commits in a ref that is
     not verified code. `passes` is `{task ID: (verified commit, report file, closed_out)}` for the
@@ -4051,6 +4081,8 @@ def merged_ref_blockers(command, cwd, passes):
     try:
         OFFLINE = True
         actions = _git_actions(command, cwd) if passes else None
+        if actions is None and passes:
+            return _unread_write_blockers(command, cwd, passes, _main_branch())
         if not actions:
             return []
         main = _main_branch()
