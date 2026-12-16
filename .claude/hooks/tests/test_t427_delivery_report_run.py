@@ -260,3 +260,17 @@ def test_p3_a_bad_timeout_value_is_refused(tmp_path):
     result = subprocess.run([sys.executable, str(RENDER), "T901", str(project / "tasks" / "TASK_GUIDE_T901.md"),
                              "b", "--timeout", "soon"], cwd=project, env=env, capture_output=True, text=True)
     assert result.returncode == 2 and "--timeout" in result.stderr
+
+
+# ── Round 3: the pin-tests row names older tasks' files; they are not this task's own ──────────
+
+def test_r3_a_pin_row_file_is_not_an_own_test_file(tmp_path):
+    project = _project(tmp_path, command="python3 -m pytest -q -p no:cacheprovider tests/test_demo.py tests/test_other.py")
+    (project / "tests" / "test_other.py").write_text("def test_ac3_old():\n    assert True\n")
+    guide = (project / "tasks" / "TASK_GUIDE_T901.md").read_text()
+    (project / "tasks" / "TASK_GUIDE_T901.md").write_text(
+        guide + "\n## Files to Change (Predicted)\n\n| File | Change |\n|---|---|\n"
+        "| `src/calc.py` | add |\n| Pre-existing pin tests | `tests/test_other.py` (keep) |\n")
+    _, page = _render(project)
+    status, row = _req_row(page, 3)
+    assert status == "none" and "test_ac3_old" not in row
