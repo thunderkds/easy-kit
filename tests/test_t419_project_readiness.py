@@ -105,3 +105,30 @@ def test_4_stage1_checklist_and_kit_update_rule_name_it():
     stages = (REPO / "docs" / "claude-md" / "pipeline-stages.md").read_text()
     assert "scripts/project_readiness.py --write" in stages
     assert "kit update" in stages.lower() and "normal ticket" in stages
+
+
+# ── review round 1 ───────────────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize("cargo", [
+    '[package]\nname = "a"\n[dependencies]\neframe.workspace = true\n',
+    '[package]\nname = "a"\n[dependencies.eframe]\nversion = "0.29"\n',
+    '[package]\nname = "a"\n[dependencies]\negui = { version = "0.29" }\n'])
+def test_r1_p1_egui_in_any_cargo_spelling_is_rust_egui(tmp_path, cargo):
+    report = readiness(make(tmp_path, {"Cargo.toml": cargo, "src/main.rs": ""}))
+    assert report["kind"] == "rust-egui"
+    assert any("ui-test" in t for t in report["tickets"])
+
+
+def test_r1_p2_rust_only_tauri_workspace(tmp_path):
+    files = {"Cargo.toml": '[workspace]\nmembers = ["src-tauri"]\n',
+             "src-tauri/Cargo.toml": '[package]\nname = "t"\n[dependencies]\ntauri = "2"\n'}
+    assert readiness(make(tmp_path, files))["kind"] == "tauri"
+
+
+def test_r1_p2_pytest_section_counts_as_tests(tmp_path):
+    files = {"pyproject.toml": '[project]\nname = "p"\n[tool.pytest.ini_options]\n'}
+    rows = {r["need"]: r for r in readiness(make(tmp_path, files))["needs"]}
+    assert rows["test"]["command"] == "python3 -m pytest"
+
+
+def test_r1_p3_a_package_json_list_does_not_crash(tmp_path):
+    assert readiness(make(tmp_path, {"package.json": "[]"}))["kind"] == "node"

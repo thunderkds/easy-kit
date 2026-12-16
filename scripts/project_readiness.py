@@ -27,7 +27,10 @@ def read(root, rel):
 
 
 def has(text, *names):
-    return any(re.search(rf"^\s*\"?{re.escape(n)}\"?\s*[=:]", text, re.M) for n in names)
+    """A dependency named in any Cargo or JSON spelling: `n = ..`, `n.workspace = ..`,
+    `[dependencies.n]`, `"n": ..`."""
+    return any(re.search(rf'^\s*"?{re.escape(n)}"?\s*[=:.]|^\[[\w.-]*dependencies\.{re.escape(n)}\]',
+                         text, re.M) for n in names)
 
 
 def rust(root, cargo):
@@ -68,7 +71,7 @@ def node(root, pkg):
 
 
 def python(root, pyproject):
-    tests = os.path.isdir(os.path.join(root, "tests")) or has(pyproject, "[tool.pytest.ini_options]")
+    tests = os.path.isdir(os.path.join(root, "tests")) or "[tool.pytest.ini_options]" in pyproject
     quality = ("ruff check . && ruff format --check ." if "[tool.ruff" in pyproject else None)
     return "python", {"build": "python3 -m build" if "[build-system]" in pyproject else None,
                       "run": None, "test": "python3 -m pytest" if tests else None,
@@ -79,10 +82,12 @@ def python(root, pyproject):
 def sort(root):
     cargo = read(root, "Cargo.toml")
     pkg_text = read(root, "package.json")
-    if pkg_text:
+    if pkg_text or os.path.isdir(os.path.join(root, "src-tauri")):
         try:
-            pkg = json.loads(pkg_text)
+            pkg = json.loads(pkg_text) if pkg_text else {}
         except ValueError:
+            pkg = {}
+        if not isinstance(pkg, dict):
             pkg = {}
         if "@tauri-apps/cli" in {**pkg.get("dependencies", {}), **pkg.get("devDependencies", {})} \
                 or os.path.isdir(os.path.join(root, "src-tauri")) or not cargo:
