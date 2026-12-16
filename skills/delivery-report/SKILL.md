@@ -47,15 +47,18 @@ records only, run nothing), `--timeout <s>` (per line, default 1800). A branch n
 written as `-` in the file name.
 
 - A name match (`test_ac<N>_...`, or `ac<N>` in a test class name) counts only for tests in the task's
-  own test files: the files its `New test(s)` Evidence row or its `Files to Change` table names. An
-  older task's `test_ac3_...` that the same command runs never maps onto this task.
+  own test files: the files its `New test(s)` Evidence row or the File column of its `Files to Change`
+  table names (the `Pre-existing pin tests` row left out). An older task's `test_ac3_...` that the
+  same command runs never maps onto this task. A task file named only in the Verification Command
+  is not own: its criteria read `no test mapped`, a visible gap. Run one pytest per line: two in one
+  line share one result file.
 - Each line runs on its own `bash -c`: a `cd`, a variable or a multi-line `if`/`for` does not carry
   to the next line (`scripts/ci_verify_done_tasks.py` runs the block as one script). Write each line
   so it runs alone.
 - The commands run with your full environment. Render only guides you trust; for a guide from a
   branch you have not read, use `--no-run`.
 
-This prints the complete rendered HTML to stdout and the save path (`reports/delivery-report_<branch>_<timestamp>.html`)
+This prints the complete rendered HTML to stdout and the save path (`reports/delivery-report_<branch>_<timestamp>.html`, a `/` in the branch written as `-`)
 to stderr. The script already writes the file — you do not need to re-save it.
 
 #### 2. What the renderer does (for context, not to reimplement)

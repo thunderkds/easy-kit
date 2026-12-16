@@ -72,6 +72,8 @@ Not done: merge (yours); <auto verify: running (T182) | auto verify: <result> | 
 
 **AFTER**: commit `820b870c`: the same command → `10 passed`; with the existing renderer and plugin tests `48 passed in 21.13s`. Real run against the main checkout for T412 (`render.py T412 tasks/TASK_GUIDE_T412.md feat/t412-publish-mirror-empty <dir>`): exit 0, file `delivery-report_feat-t412-publish-mirror-empty_<ts>.html`; Requirements `3 of 4 criteria pass · 0 fail · 0 not run · 1 no test mapped`; Run `2 of 2 command lines exit 0` (`45 passed in 1.79s`, `23 passed, 0 failed`).
 
+**Scope note (owner to see)**: AC2 maps a test by `ac<N>` in its name only when the test is in the task's own test files (the `New test(s)` Evidence row, or the File column of `## Files to Change`, `Pre-existing pin tests` row left out). Without that limit an older task's `test_ac3_...` run by the same command gave a false pass (round-1 and round-2 reviewer P1). A task file named only in the Verification Command reads `no test mapped`: a visible gap, never a false pass. Left as P3: `TestHTTPAc5` (acronym before `Ac`) does not map; a test named in the Evidence row maps by base name from any file.
+
 **DELTA**: a reviewer sees, per acceptance criterion, which tests cover it and whether they passed in a run the report made itself, and every gap (no test mapped, not run, failed) is shown, not hidden.
 
 **WITNESS**: [who ran it and when — derived from `memory/event-trace/Txxx.jsonl`, never the

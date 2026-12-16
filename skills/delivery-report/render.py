@@ -276,8 +276,15 @@ def run_lines(lines, root, timeout=DEFAULT_TIMEOUT):
                 output, _ = proc.communicate(timeout=timeout)
                 code = proc.returncode
             except subprocess.TimeoutExpired:
-                os.killpg(proc.pid, signal.SIGKILL)
-                output, _ = proc.communicate()
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass  # it ended in that moment
+                try:
+                    output, _ = proc.communicate(timeout=10)
+                except subprocess.TimeoutExpired:  # a grandchild left the group and holds the pipe
+                    proc.kill()
+                    output = ""
                 code, note = None, f"timed out after {timeout} s"
             text = ANSI_RE.sub("", output or "")
             last = next((ln.strip() for ln in reversed(text.splitlines()) if ln.strip()), "")
@@ -304,10 +311,14 @@ TEST_FILE_RE = re.compile(r"(?<![\w./-])((?:[\w.-]+/)*test_[\w-]*\.py|(?:[\w.-]+
 
 def own_test_files(guide_text, evidence_rows):
     """The task's own test files: named in its `New test(s)` Evidence row or in the guide's
-    `## Files to Change (Predicted)` table. A name match (`test_ac<N>_...`) counts only inside these
+    `## Files to Change (Predicted)` table, File column, `Pre-existing pin tests` row left out. A name match (`test_ac<N>_...`) counts only inside these
     files, so an older task's `test_ac3_...` that the same command runs never maps here (T427)."""
     text = " ".join(row["notes"] for row in evidence_rows if "new test" in row["check"].lower())
-    text += " " + (slice_section(guide_text, "Files to Change") or "")
+    for line in (slice_section(guide_text, "Files to Change") or "").splitlines():
+        cells = _cells(line.strip()) if line.strip().startswith("|") else []
+        # The `Pre-existing pin tests` row names older tasks' tests by design: never this task's own.
+        if len(cells) > 1 and "pre-existing" not in cells[1].lower():
+            text += " " + cells[1]
     return sorted(set(TEST_FILE_RE.findall(text)))
 
 
