@@ -291,7 +291,7 @@
   <dt>Roster</dt>
   <dd><ul class="strip">
     <li><a href="#agent-roles"><span class="num">2</span><span class="label">spawnable roles</span></a></li>
-    <li><a href="#skills"><span class="num">39</span><span class="label">skills</span></a></li>
+    <li><a href="#skills"><span class="num">41</span><span class="label">skills</span></a></li>
     <li><a href="#hooks"><span class="num">6</span><span class="label">blocking hooks (of 16)</span></a></li>
     <li><a href="#packs"><span class="num">7</span><span class="label">optional domain packs</span></a></li>
   </ul></dd>
@@ -1519,6 +1519,31 @@ Decided by: auto-approve (overwrite all)
    "stage": "2"
   },
   {
+   "name": "handoff",
+   "description": "Started only by the user, with /handoff, to hand this session to another session or window. Writes one handoff document outside the repo (what is in flight, what was decided and by whom, what waits on the owner, where each fact lives) and prints its path. The next session re-checks live state; it does not trust the document.",
+   "role": "Handoff Writer",
+   "kind": "steps",
+   "steps": [
+    {
+     "title": "Collect",
+     "note": "Read from this conversation and from live state: git status, git log --oneline -5 and the branch of each worktree in flight, and the PROJECT_KANBAN.md rows of the tasks in flight. Note for each fact where it lives: board row, tasks/TASK_GUIDE_Txxx.md,…"
+    },
+    {
+     "title": "Pick the path",
+     "note": "Never write it inside the repo. Use the first folder that exists:"
+    },
+    {
+     "title": "Write the document",
+     "note": "Use these sections, in this order. Leave a section with \"none\" when it has nothing."
+    },
+    {
+     "title": "Print the path",
+     "note": "Print the full absolute path of the file in one piece, and stop."
+    }
+   ],
+   "stage": "any"
+  },
+  {
    "name": "html-report",
    "description": "Generate a self-contained HTML report from the immediately preceding Stage 4 skill output (code-review, security-review, blast-radius). Produces scored dimensions (Risk %, Code Quality %, Adaptation Effort %) with progress bars, a findings table, and summary prose. Invoke immediately after any Stage 4 skill completes. Args: skill=<name> task=<TASK_ID> branch=<branch-name>",
    "role": "HTML Report Renderer",
@@ -2194,6 +2219,27 @@ Decided by: auto-approve (overwrite all)
     }
    ],
    "stage": "3"
+  },
+  {
+   "name": "wait-what",
+   "description": "Started only by the user, with /wait-what, when the last reply did not land. The Supervisor says the same thing again, shorter and plainer, in the project's own terms, and ends with the one thing the user must decide or do.",
+   "role": "Re-pitcher",
+   "kind": "steps",
+   "steps": [
+    {
+     "title": "Find the point",
+     "note": "Take your last reply. Find its one point: the answer, and the one decision or action it asks of the user. If it asked a question, that question is the point."
+    },
+    {
+     "title": "Re-pitch it",
+     "note": "Write the reply again by these rules:"
+    },
+    {
+     "title": "Stop",
+     "note": "Send the re-pitch and wait for the user. Make no tool call before or after it."
+    }
+   ],
+   "stage": "any"
   },
   {
    "name": "wake",
@@ -3360,7 +3406,7 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
 </section>
 
 <section id="skills">
-<h2>Skills (39)</h2>
+<h2>Skills (41)</h2>
 <p class="lead">
   One inline instruction set loaded per invocation, grouped by which pipeline stage it belongs to.
 </p>
@@ -3395,9 +3441,9 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
 <div class="skill-band">
   <h3>Any stage</h3>
   <p class="chips">
-    <span class="chip">compact-advisor</span><span class="chip">compact-memory</span><span class="chip">compound</span><span class="chip">compound-refresh</span><span class="chip">dotfiles</span>
+    <span class="chip">compact-advisor</span><span class="chip">compact-memory</span><span class="chip">compound</span><span class="chip">compound-refresh</span><span class="chip">dotfiles</span><span class="chip">handoff</span>
     <span class="chip">learn</span><span class="chip">optimize</span><span class="chip">resolve-pr-feedback</span><span class="chip">resolve-question</span><span class="chip">self-review</span><span class="chip">slim-skills</span>
-    <span class="chip">strategy</span><span class="chip">teach</span><span class="chip">thinking-report</span><span class="chip">ui-test</span><span class="chip">wake</span>
+    <span class="chip">strategy</span><span class="chip">teach</span><span class="chip">thinking-report</span><span class="chip">ui-test</span><span class="chip">wait-what</span><span class="chip">wake</span>
     <span class="chip">write-better-skill</span>
   </p>
 </div>
