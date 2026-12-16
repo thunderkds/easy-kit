@@ -43,8 +43,11 @@ is not a blocker — run `/map-codebase` if needed.
 - **Pillar 1 — Requirement fidelity (before any code):** confirm the TASK_GUIDE's Requirement
   Fidelity Gate is checked. If restated intent, glossary terms, or an acceptance criterion don't
   trace to the requirement, **STOP and ask** — do not guess.
-- **Pillar 2 — Implementation:** build the slice test-first (`tdd`), touching **only** the predicted
-  files. The TASK_GUIDE's acceptance criteria — not this file — define "done."
+- **Pillar 2 — Implementation:** build the slice test-first (`tdd`), starting from the predicted
+  files. The list is a starting guess: when the real cause sits in another file, change it and write
+  `Outside the list: <file> — <reason>` in the commit message and your report; never add it to
+  `## Files to Change (Predicted)` (that list exempts sensitive paths). Never change an acceptance
+  criterion: a fix that needs one is a stop — **STOP and ask**. The acceptance criteria define "done."
 - **Pillar 3 — Evaluation:** run the TASK_GUIDE's verification command and paste real output into
   the Evidence table; for a UI, judge it on real screenshots with `ux-evaluate`. No fabricated metrics, ever.
 
