@@ -178,3 +178,85 @@ def test_ac7_command_output_and_criteria_are_escaped(tmp_path):
     assert "&lt;b&gt;x&lt;/b&gt; &amp; y" in page
     assert "Adding &lt;i&gt;works&lt;/i&gt; &amp; more" in page
     assert "<b>x</b>" not in page
+
+
+# ── Round 2: the reviewer's findings (P1 1-3, P2 1 and 3, P3 1-3) ───────────────────────────────
+
+import importlib.util
+
+_spec = importlib.util.spec_from_file_location("t427_render", RENDER)
+render_mod = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(render_mod)
+
+
+def test_p1_braces_in_command_output_are_shown_not_substituted(tmp_path):
+    result, page = _render(_project(tmp_path, command="echo '{{NOPE}} {{TASK_ID}}'"))
+    assert result.returncode == 0, result.stderr
+    assert "{{NOPE}} {{TASK_ID}}" in page
+
+
+def test_p1_render_is_one_pass_and_still_refuses_a_missing_slot():
+    assert render_mod.render("{{A}}|{{B}}", {"A": "{{B}}", "B": "x"}) == "{{B}}|x"
+    try:
+        render_mod.render("{{A}}|{{C}}", {"A": "1"})
+    except ValueError as err:
+        assert "{{C}}" in str(err)
+    else:
+        raise AssertionError("a template slot with no value must be refused")
+
+
+def test_p1_an_older_tasks_ac_test_does_not_map_onto_this_task(tmp_path):
+    project = _project(tmp_path, command="python3 -m pytest -q -p no:cacheprovider tests/test_demo.py tests/test_old.py")
+    (project / "tests" / "test_old.py").write_text("def test_ac3_from_an_older_task():\n    assert True\n")
+    _, page = _render(project)
+    status, row = _req_row(page, 3)
+    assert status == "none" and "test_ac3_from_an_older_task" not in row
+
+
+def test_p1_the_guides_files_to_change_names_own_test_files_too(tmp_path):
+    project = _project(tmp_path, command="python3 -m pytest -q -p no:cacheprovider tests/test_more.py")
+    (project / "tests" / "test_more.py").write_text("def test_ac3_divide():\n    assert True\n")
+    guide = (project / "tasks" / "TASK_GUIDE_T901.md").read_text()
+    (project / "tasks" / "TASK_GUIDE_T901.md").write_text(
+        guide + "\n## Files to Change (Predicted)\n\n| File | Change |\n|---|---|\n| `tests/test_more.py` | new tests |\n")
+    _, page = _render(project)
+    assert _req_row(page, 3)[0] == "pass"
+
+
+def test_p1_ac_in_a_class_name_maps():
+    own = {"test_demo"}
+    assert render_mod.requirement_status(2, set(), {"tests.test_demo.TestAc2::test_x": "pass"}, (), own)[0] == "pass"
+    assert render_mod.requirement_status(2, set(), {"tests.test_demo.Test_ac2::test_x": "pass"}, (), own)[0] == "pass"
+    assert render_mod.requirement_status(1, set(), {"tests.test_demo.TestAc12::test_x": "pass"}, (), own)[0] == "none"
+
+
+def test_p2_a_test_def_inside_a_string_is_not_a_test(tmp_path):
+    (tmp_path / "test_s.py").write_text('SRC = """\ndef test_ac1_fake():\n    pass\n"""\n\ndef test_real():\n    pass\n')
+    assert render_mod.static_test_names(str(tmp_path), ["test_s.py"]) == {"test_real"}
+
+
+def test_p2_the_readiness_fallback_supplies_the_command(tmp_path):
+    project = _project(tmp_path, command="# nothing here")
+    (project / "package.json").write_text('{"name": "x", "scripts": {"test": "echo node tests"}}')
+    result, page = _render(project, "feat-t901", "--no-run")
+    assert result.returncode == 0, result.stderr
+    assert "npm test" in page and "scripts/project_readiness.py" in page
+
+
+def test_p3_a_pipe_inside_code_or_escaped_stays_in_the_criterion():
+    text = ("## Acceptance Criteria\n\n| # | Criterion | Traces |\n|---|---|---|\n"
+            "| 1 | Accepts `a | b` pipes | r |\n| 2 | Escaped \\| bar works | r |\n")
+    assert render_mod.parse_acceptance_criteria(text) == [(1, "Accepts `a | b` pipes"), (2, "Escaped | bar works")]
+
+
+def test_p3_a_hash_hash_comment_inside_the_block_keeps_the_block():
+    text = "### Verification Command\n\n```bash\n## first the unit tests\npytest -q tests/a.py\n```\n"
+    assert render_mod.verification_lines(text) == ["pytest -q tests/a.py"]
+
+
+def test_p3_a_bad_timeout_value_is_refused(tmp_path):
+    project = _project(tmp_path)
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(project))
+    result = subprocess.run([sys.executable, str(RENDER), "T901", str(project / "tasks" / "TASK_GUIDE_T901.md"),
+                             "b", "--timeout", "soon"], cwd=project, env=env, capture_output=True, text=True)
+    assert result.returncode == 2 and "--timeout" in result.stderr
