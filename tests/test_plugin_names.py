@@ -448,6 +448,7 @@ SAFE_ARGS = {
     "dotfiles.py": ["--help"],                       # the real run writes the user's home folders
     "tap_probe.py": ["--help"],                      # T248: the real run needs a page and an out dir
     "self_review.py": ["pre"],                       # T256: read-only; exit 0 on any git repo with a commit
+    "ticket_model.py": ["pick", "--complexity", "C1", "--risk", "Low"],  # T420: read-only, prints a model id
 }
 CRASH_MARKERS = ("Traceback", "No such file", "ModuleNotFoundError", "can't open file")
 
