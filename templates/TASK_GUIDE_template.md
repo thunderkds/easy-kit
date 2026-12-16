@@ -175,7 +175,7 @@ If docs/legacy/ exists (legacy mode): also read `docs/legacy/risk-hotspots.md` a
 
 | File | Change |
 |------|--------|
-| [path/to/file] | [what and why] |
+| [path/to/file] | [what and why]. The list is a starting guess: a file outside it may change with an `Outside the list: <file> — <reason>` line in the commit and report; an acceptance criterion may not |
 | Pre-existing pin tests | List each test that pins the text, size, line count, location or a baseline ref of a file this task edits, and its handling: repoint, narrow or escalate. Find them: grep `.claude/hooks/tests/` and `tests/` for the changed strings and paths; always check `test_agent_guide_dedup.py`, `test_vital_slice.py` and the memory budget tests. |
 
 ## Files Must NOT Touch

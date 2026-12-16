@@ -77,6 +77,7 @@ any cut reaching an Acceptance Criterion, a pipeline stage or a Hard-Stop Gate.
 - Trace every acceptance criterion to a concrete, runnable check (and confirm coverage of the
   TASK_GUIDE's Requirement Refs)
 - Exercise negative and boundary cases, not just the happy path
+- Check each `Outside the list:` line in the commits: the reason must hold; a changed acceptance criterion is a P1 finding
 - Confirm no regression: the full smoke suite stays green after the change
 - Risk-based focus: weight testing toward the change's blast radius and `PROJECT_SPEC` Known Risk Areas
 - Record evidence: exact command + real output pasted into the TASK_GUIDE Evidence table
