@@ -91,3 +91,18 @@ first implementation commit] OR [verbatim excerpt of the prior content, for non-
 
 **WITNESS**: [who ran it and when — derived from `memory/event-trace/Txxx.jsonl`, never the
 implementing agent alone]
+
+## AC 8 and AC 9 — one-session run, 2026-12-16 [admin]
+
+**AC 8 (differential, run by hand on `upgrading` 90533bd5):** the five gate test files that T422-T425 changed (`merge_gate_guard.py`, `test_admin_tag.py`, `test_auto_verify_skip_pass.py`, `test_merge_gate_guard.py`, `test_t403_test_only_verify.py`) were taken at `ad29b8cb` and run against the new hooks: `7 failed, 545 passed`. All 7 are owner-approved changes; none newly lets unreviewed, unverified or untested code reach the default branch:
+- `test_admin_tag.py::test_sc7_admin_pull_and_octopus_merge_stay_blocked`: `git merge main` in the ticket's own worktree is now allowed (item 5, T422); pull and octopus merge still refused.
+- `test_auto_verify_skip_pass.py::test_ac3_...[tests/conftest.py]` and `test_t403_test_only_verify.py::test_ac3_...` (4 cases): a test-only branch now gets a real verdict from running the tests instead of SKIP-as-blocked (item 1, T423); a failing run writes `fail`, which still refuses.
+- `test_t403_test_only_verify.py::test_ac5_the_doctrine_names_the_test_only_class`: doctrine text reworded by T423.
+Not kept as an automated test: it needs the old files beside the new hooks; re-run by hand with the loop above if the gate changes.
+
+**AC 9:** `.claude/hooks/tests/test_t415_person_still_asked.py`, 6 passed — force push of the own branch refused under `[admin]` (4 spellings, plain push as control); a `.env` write asks with no tag; `release-plan` never deploys.
+
+**AC 9 gaps — owner's decision (not changed):**
+1. `git reset --hard`, `git branch -D`, `git clean -f`: no hook in this repo's settings asks. `skills/git-guardrails-claude-code/scripts/block-dangerous-git.sh` is not wired, and as written it blocks every `git push` too.
+2. A secret under `[admin]`: the sensitive-path hook logs the write and does not ask (T371; kept by the owner in T399). AC 9 says a person is asked.
+3. An incident close: no doctrine names it.
