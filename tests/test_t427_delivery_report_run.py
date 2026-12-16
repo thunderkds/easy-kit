@@ -10,7 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[1]
 RENDER = ROOT / "skills" / "delivery-report" / "render.py"
 
 GUIDE = """# TASK_GUIDE — T901: demo

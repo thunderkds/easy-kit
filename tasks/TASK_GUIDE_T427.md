@@ -78,7 +78,7 @@ Owner, 2026-12-16: "I want to update 2 skill, for delivery-report, we focus on t
 ### Verification Command (exact, runnable)
 
 ```bash
-python3 -m pytest -q -p no:cacheprovider .claude/hooks/tests/test_t427_delivery_report_run.py .claude/hooks/tests/test_delivery_report_render.py tests/test_plugin_names.py
+python3 -m pytest -q -p no:cacheprovider tests/test_t427_delivery_report_run.py .claude/hooks/tests/test_delivery_report_render.py tests/test_plugin_names.py
 ```
 
 ### Evidence (filled by reviewer at Stage 4/5)
@@ -125,7 +125,7 @@ The renderer is the only place that changes behaviour; the template gains `{{REQ
 | `skills/delivery-report/render.py` | AC parse, test map, run, new slots, `/` fix, `--no-run`, `--timeout`. The list is a starting guess: a file outside it may change with an `Outside the list: <file> — <reason>` line in the commit and report; an acceptance criterion may not change |
 | `templates/delivery_report_template.html` | Requirements and Run sections |
 | `skills/delivery-report/SKILL.md` | purpose line (technical condition, runs the project's commands), new flags |
-| `.claude/hooks/tests/test_t427_delivery_report_run.py` | new tests, AC 1–7 |
+| `tests/test_t427_delivery_report_run.py` | new tests, AC 1–7 |
 | `site/docs.html` | regenerated (`scripts/gen_kit_explorer.py`) if the skill description changes |
 | Pre-existing pin tests | `.claude/hooks/tests/test_delivery_report_render.py` (`test_no_unfilled_slots_survive_full_render`: new slots must be filled — keep), `tests/test_plugin_names.py:202-215` (`feat-x` file name — keep), `.claude/hooks/tests/test_skill_spec_conformance.py` (SKILL.md shape — keep), `tests/test_site_content.py` (description text — regenerate) |
 
@@ -140,7 +140,7 @@ The renderer is the only place that changes behaviour; the template gains `{{REQ
 
 ## Test Plan
 
-New `.claude/hooks/tests/test_t427_delivery_report_run.py` with a tmp project (a guide, a review file, a tiny pytest file), running `render.py` as a subprocess, red first. Then the existing delivery-report and plugin-name tests.
+New `tests/test_t427_delivery_report_run.py` with a tmp project (a guide, a review file, a tiny pytest file), running `render.py` as a subprocess, red first. Then the existing delivery-report and plugin-name tests.
 
 ---
 
