@@ -9,7 +9,10 @@ The run, all in a constructed repo, with every git merge or push first put to th
   4. `scripts/merge_keep_both.py` resolves it, keeping both bullets (T424); commit;
   5. re-check: a fresh reviewer record and a hook pass for the new tip;
   6. `[admin] merge T900` from the main checkout: the gate allows it; the merge lands.
-Zero owner prompts = the gate returns no block reason for any of the git commands of the run.
+Zero owner prompts = the gate returns no block reason for any git merge or push the session runs.
+Not covered here (review round 1): step 5 writes the pass and reviewer records the way the hook and
+the reviewer do (`auto_verified`), it does not run the verify hook (T423's own tests do); `publish`
+pushes `main` to the fixture's bare `origin` to stand for the remote, not a session command.
 
 Refused at step 6: no reviewer record, a failed verify (a failing test run writes `fail`, T423),
 no verify, and code committed after the pass (the resolution needs its own pass).
@@ -130,7 +133,8 @@ def test_ac7_refused_after_a_failed_verify(gate, tmp_path):
                  commit=True)
     publish(fx)
     ready(fx)
-    assert merge_a(fx, tmp_path) is not None
+    text = merge_a(fx, tmp_path) or ""
+    assert NO_PASS in text, text  # the gate's own refusal, not a crash
 
 
 def test_ac7_refused_with_no_verify(gate, tmp_path):
@@ -145,11 +149,16 @@ def test_ac7_refused_when_the_resolution_lands_after_the_pass(gate, tmp_path):
     fx = gate(kanban(in_progress=(A,)))
     commit(fx.main, "main: learnings", {LEARN: BASE_LEARN})
     git(fx.wt, "merge", "-q", "--no-edit", "main")
-    commit(fx.wt, "T900: work", {"code.py": "x = 1\n"})
+    commit(fx.wt, "T900: work", {"code.py": "x = 1\n", LEARN: BASE_LEARN + "- T900 learned a\n"})
     auto_verified(fx)
-    commit(fx.main, "main: moved", {"m.txt": "main moved\n"})
-    git(fx.wt, "merge", "-q", "--no-edit", "main")
     ready(fx)
+    assert merge_a(fx, tmp_path) is None  # control: the pass covers this tip
+    commit(fx.main, "main: T901 learning", {LEARN: BASE_LEARN + "- T901 learned b\n"})
+    stopped = run(MERGE + " --no-edit main", fx.wt, session(tmp_path, fx, f"go on with {A}"), [])
+    assert stopped.returncode != 0
+    resolved = subprocess.run([sys.executable, RESOLVER], cwd=fx.wt, capture_output=True, text=True)
+    assert resolved.returncode == 0, resolved.stdout + resolved.stderr
+    git(fx.wt, "commit", "-q", "--no-edit")
     assert NO_PASS in (merge_a(fx, tmp_path) or "")
 
 
