@@ -44,7 +44,9 @@ RAW = (ROOT / "AGENTS.md").read_bytes()
 # (owner decision 2026-11-30, TASK_GUIDE_T133); the ratchet moves down.
 # T429: raised 14716 -> 14785 (+69 bytes): the Stage index names the new cross-cutting skill `wait-what`
 # (TASK_GUIDE_T429 AC 5 requires the entry). Measured on branch feat/t429-wait-what.
-AGENTS_MD_BYTE_CAP = 14785  # T414 set 14716 (the cut file's exact size); T429 raised it
+# T430: raised 14785 -> 14846 (+61 bytes): the Stage index names the new cross-cutting skill `handoff`
+# (TASK_GUIDE_T430 AC 5 requires the entry). Measured on branch feat/t430-handoff.
+AGENTS_MD_BYTE_CAP = 14846  # T414 set 14716 (the cut file's exact size); T429 and T430 raised it
 
 
 def _norm(t: str) -> str:
