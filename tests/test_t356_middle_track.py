@@ -115,7 +115,8 @@ OWNER_ALLOWED_HOOK_PATHS = {
     # push or pull), plus its own new test file.
     "T421": (".claude/hooks/pre_bash_block_unsafe_merge.py",
              ".claude/hooks/tests/test_t421_unread_push_pull.py",
-             ".claude/hooks/tests/merge_gate_guard.py"),
+             ".claude/hooks/tests/merge_gate_guard.py",
+             ".claude/hooks/tests/test_merge_gate_guard.py"),
     "T389": (".claude/hooks/pre_bash_block_unsafe_merge.py",
              ".claude/hooks/tests/merge_gate_guard.py",
              ".claude/hooks/tests/test_merge_gate_guard.py",
