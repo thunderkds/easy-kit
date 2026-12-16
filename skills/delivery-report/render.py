@@ -26,6 +26,7 @@ Usage:
 Prints the rendered HTML to stdout and the save path to stderr, matching the
 thinking-report / html-report convention of a Supervisor-driven save step.
 """
+import ast
 import html
 import json
 import os
@@ -157,7 +158,6 @@ def classify_evidence_row(result, notes):
 
 # ── Requirements: criteria, the run, the test-to-criterion map (T427) ─────────────────────────────
 
-AC_ROW_RE = re.compile(r"^\|\s*(\d+)\s*\|\s*([^|\n]*?)\s*\|", re.M)
 FENCE_RE = re.compile(r"```[^\n]*\n(.*?)```", re.S)
 ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 EVIDENCE_TEST_RE = re.compile(r"`([A-Za-z_][\w:\[\]./-]*)`[^`(]*\(([^)]*)\)")
@@ -165,20 +165,47 @@ AC_NUMBER_RE = re.compile(r"AC\s*(\d+)(?:\s*[-\u2013]\s*(\d+))?", re.I)
 DEFAULT_TIMEOUT = 1800
 
 
+def _cells(line):
+    """The cells of one Markdown table row; a `|` inside a code span or written `\\|` stays text."""
+    cells, cell, in_code, i = [], "", False, 0
+    while i < len(line):
+        ch = line[i]
+        if ch == "\\" and line[i + 1:i + 2] == "|":
+            cell, i = cell + "|", i + 2
+            continue
+        if ch == "`":
+            in_code = not in_code
+        if ch == "|" and not in_code:
+            cells.append(cell.strip())
+            cell = ""
+        else:
+            cell += ch
+        i += 1
+    cells.append(cell.strip())
+    return cells
+
+
 def parse_acceptance_criteria(guide_text):
     """[(number, text)] from the guide's `## Acceptance Criteria` table; [] when there is none."""
     section = slice_section(guide_text, "Acceptance Criteria")
     if section is None:
         return []
-    return [(int(n), text.strip()) for n, text in AC_ROW_RE.findall(section)]
+    rows = []
+    for line in section.splitlines():
+        cells = _cells(line.strip()) if line.strip().startswith("|") else []
+        if len(cells) > 2 and cells[1].isdigit():
+            rows.append((int(cells[1]), cells[2]))
+    return rows
 
 
 def verification_lines(guide_text):
     """The command lines of the first fenced block under `### Verification Command`.
     Comments, blank lines and an unfilled `[...]` placeholder are left out; a trailing `\\`
     joins the next line."""
-    section = slice_section(guide_text, "Verification Command")
-    match = FENCE_RE.search(section or "")
+    head = re.search(r"^#{2,3}\s*Verification Command\b[^\n]*$", guide_text or "", re.M)
+    section = slice_section(guide_text, "Verification Command") or ""
+    start = section.find("```")
+    match = FENCE_RE.search(guide_text, head.end() + start) if head and start >= 0 else None
     if not match:
         return []
     lines, held = [], ""
@@ -273,26 +300,32 @@ def evidence_test_map(evidence_rows):
 
 
 TEST_FILE_RE = re.compile(r"(?<![\w./-])((?:[\w.-]+/)*test_[\w-]*\.py|(?:[\w.-]+/)*[\w-]+_test\.py)")
-TEST_DEF_RE = re.compile(r"^\s*(?:async\s+)?def\s+(test_\w+)", re.M)
 
 
-def named_test_files(lines, evidence_rows):
-    """Test files this task names: in its Verification Command lines and its `New test(s)` row."""
-    text = " ".join(lines) + " " + " ".join(
-        row["notes"] for row in evidence_rows if "new test" in row["check"].lower())
+def own_test_files(guide_text, evidence_rows):
+    """The task's own test files: named in its `New test(s)` Evidence row or in the guide's
+    `## Files to Change (Predicted)` table. A name match (`test_ac<N>_...`) counts only inside these
+    files, so an older task's `test_ac3_...` that the same command runs never maps here (T427)."""
+    text = " ".join(row["notes"] for row in evidence_rows if "new test" in row["check"].lower())
+    text += " " + (slice_section(guide_text, "Files to Change") or "")
     return sorted(set(TEST_FILE_RE.findall(text)))
 
 
 def static_test_names(root, files):
-    """Test function names defined in `files` (relative to `root`): the tests the task names, known
-    without a run, so a criterion they cover reads `not run`, not `no test mapped`."""
+    """Test function names defined in `files` (relative to `root`), read with `ast` so a `def` inside
+    a string is not a test: the task's tests known without a run."""
     names = set()
     for rel in files:
         try:
             with open(os.path.join(root, rel), encoding="utf-8") as f:
-                names.update(TEST_DEF_RE.findall(f.read()))
-        except (OSError, UnicodeDecodeError):
+                tree = ast.parse(f.read())
+        except (OSError, UnicodeDecodeError, SyntaxError, ValueError):
             continue
+        for node in tree.body:
+            bodies = node.body if isinstance(node, ast.ClassDef) else [node]
+            for item in bodies:
+                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name.startswith("test_"):
+                    names.add(item.name)
     return names
 
 
@@ -300,14 +333,29 @@ def _base_name(test_id):
     return test_id.split("::")[-1].split("[")[0]
 
 
-def requirement_status(number, evidence_names, outcomes, known_names=()):
+def _is_own(test_id, own_stems):
+    return any(part in own_stems for part in test_id.split("::")[0].split("."))
+
+
+def _searchable(test_id):
+    """Class part (as `snake_case`) and function name of a test id: `pkg.test_x.TestAc2::test_y`
+    gives `test_ac2 test_y`, so `ac2` in a class name maps."""
+    cls, _, name = test_id.rpartition("::")
+    last = cls.split(".")[-1] if cls else ""
+    klass = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", last) if last[:1].isupper() else ""
+    return f"{klass} {name}".lower()
+
+
+def requirement_status(number, evidence_names, outcomes, known_names=(), own_stems=()):
     """(status, test names) for one criterion: 'pass', 'fail', 'not-run' or 'none'.
-    `known_names` are the tests found in the task's own test files without a run."""
-    word = re.compile(rf"(?:^|[^a-z0-9])ac{number}(?![0-9])", re.I)
-    by_name = {test_id for test_id in outcomes if word.search(test_id.split("::")[-1])}
+    A name match counts only for tests in the task's own files (`own_stems`); a test the Evidence
+    row names counts wherever it is. `known_names` are the own tests found without a run."""
+    word = re.compile(rf"(?:^|[^a-z0-9])ac{number}(?![0-9])")
+    by_name = {test_id for test_id in outcomes
+               if _is_own(test_id, own_stems) and word.search(_searchable(test_id))}
     by_evidence = {test_id for test_id in outcomes if _base_name(test_id) in evidence_names}
     ran = by_name | by_evidence
-    named_unrun = {n for n in known_names if word.search(n)} - {_base_name(t) for t in ran}
+    named_unrun = {n for n in known_names if word.search(n.lower())} - {_base_name(t) for t in ran}
     evidence_names = set(evidence_names) | named_unrun
     names = sorted({_base_name(t) for t in ran} | evidence_names)
     if not names:
@@ -324,7 +372,7 @@ def requirement_status(number, evidence_names, outcomes, known_names=()):
 REQ_LABEL = {"pass": "pass", "fail": "fail", "not-run": "not run", "none": "no test mapped"}
 
 
-def requirements_html(criteria, evidence_rows, runs, known_names=()):
+def requirements_html(criteria, evidence_rows, runs, known_names=(), own_stems=()):
     """(summary, rows) for the Requirements section."""
     if not criteria:
         return ("No Acceptance Criteria table found in this guide.",
@@ -335,7 +383,7 @@ def requirements_html(criteria, evidence_rows, runs, known_names=()):
     mapped = evidence_test_map(evidence_rows)
     counts, rows = {k: 0 for k in REQ_LABEL}, []
     for number, text in criteria:
-        status, names = requirement_status(number, mapped.get(number, set()), outcomes, known_names)
+        status, names = requirement_status(number, mapped.get(number, set()), outcomes, known_names, own_stems)
         counts[status] += 1
         tests = "<br>".join(f"<code>{html.escape(n)}</code>" for n in names) or "—"
         rows.append(f'<tr class="req req-{status}"><td class="req-n">{number}</td>'
@@ -416,12 +464,20 @@ def escape_none(value):
 
 
 def render(template_text, slots):
-    out = template_text
-    for key, value in slots.items():
-        out = out.replace("{{" + key + "}}", escape_none(value))
-    remaining = re.findall(r"\{\{[A-Z_]+\}\}", out)
-    if remaining:
-        raise ValueError(f"unfilled template slots remain: {remaining}")
+    """Fill every `{{SLOT}}` of the template in one pass (T427): a value is never scanned again, so
+    command output or guide text that holds `{{...}}` is shown as written. A template slot with no
+    value is refused."""
+    missing = []
+
+    def fill(match):
+        if match.group(1) not in slots:
+            missing.append(match.group(0))
+            return match.group(0)
+        return escape_none(slots[match.group(1)])
+
+    out = re.sub(r"\{\{([A-Z_]+)\}\}", fill, template_text)
+    if missing:
+        raise ValueError(f"unfilled template slots remain: {missing}")
     return out
 
 
@@ -458,9 +514,11 @@ def build_slots(task_id, branch, guide_text, root=ROOT, tasks_dir=None, run=None
         for r in evidence_rows
     ) if evidence_rows else '<tr><td colspan="3"><pre>No Evidence table found in this guide.</pre></td></tr>'
 
-    known = static_test_names(root or os.curdir, named_test_files(run["lines"], evidence_rows))
+    own = own_test_files(guide_text, evidence_rows)
+    known = static_test_names(root or os.curdir, own)
+    stems = {os.path.splitext(os.path.basename(f))[0] for f in own}
     req_summary, req_rows = requirements_html(
-        parse_acceptance_criteria(guide_text), evidence_rows, run["runs"], known)
+        parse_acceptance_criteria(guide_text), evidence_rows, run["runs"], known, stems)
     run_summary, run_rows = run_html(run["lines"], run["runs"], run["source"], run["head"], run["skipped"])
 
     return {
@@ -495,8 +553,11 @@ def main():
         word = argv.pop(0)
         if word == "--no-run":
             skipped = True
-        elif word == "--timeout" and argv and argv[0].isdigit():
-            timeout = int(argv.pop(0))
+        elif word == "--timeout":
+            if not argv or not argv[0].isdigit():
+                print("render.py: --timeout needs a number of seconds", file=sys.stderr)
+                sys.exit(2)
+            timeout = max(1, int(argv.pop(0)))
         else:
             args.append(word)
     if len(args) < 3:
@@ -523,16 +584,16 @@ def main():
         tasks_dir=os.path.dirname(os.path.abspath(guide_path)) or TASKS_DIR,
         run={"lines": lines, "runs": runs, "source": source, "head": git_head(ROOT), "skipped": skipped},
     )
-    html = render(template_text, slots)
+    page = render(template_text, slots)
 
     ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
     safe_branch = re.sub(r"[^A-Za-z0-9._-]+", "-", branch).strip("-") or "branch"  # T427: `feat/x`
     out_path = os.path.join(out_dir, f"delivery-report_{safe_branch}_{ts}.html")
     os.makedirs(out_dir, exist_ok=True)
     with open(out_path, "w") as f:
-        f.write(html)
+        f.write(page)
 
-    print(html)
+    print(page)
     print(f"SAVE → {out_path}", file=sys.stderr)
 
 

@@ -46,6 +46,15 @@ A failed or slow line is a result on the page, never a crash. Flags: `--no-run` 
 records only, run nothing), `--timeout <s>` (per line, default 1800). A branch name with `/` is
 written as `-` in the file name.
 
+- A name match (`test_ac<N>_...`, or `ac<N>` in a test class name) counts only for tests in the task's
+  own test files: the files its `New test(s)` Evidence row or its `Files to Change` table names. An
+  older task's `test_ac3_...` that the same command runs never maps onto this task.
+- Each line runs on its own `bash -c`: a `cd`, a variable or a multi-line `if`/`for` does not carry
+  to the next line (`scripts/ci_verify_done_tasks.py` runs the block as one script). Write each line
+  so it runs alone.
+- The commands run with your full environment. Render only guides you trust; for a guide from a
+  branch you have not read, use `--no-run`.
+
 This prints the complete rendered HTML to stdout and the save path (`reports/delivery-report_<branch>_<timestamp>.html`)
 to stderr. The script already writes the file — you do not need to re-save it.
 
