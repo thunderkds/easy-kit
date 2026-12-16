@@ -291,7 +291,7 @@
   <dt>Roster</dt>
   <dd><ul class="strip">
     <li><a href="#agent-roles"><span class="num">2</span><span class="label">spawnable roles</span></a></li>
-    <li><a href="#skills"><span class="num">39</span><span class="label">skills</span></a></li>
+    <li><a href="#skills"><span class="num">40</span><span class="label">skills</span></a></li>
     <li><a href="#hooks"><span class="num">6</span><span class="label">blocking hooks (of 16)</span></a></li>
     <li><a href="#packs"><span class="num">7</span><span class="label">optional domain packs</span></a></li>
   </ul></dd>
@@ -2196,6 +2196,27 @@ Decided by: auto-approve (overwrite all)
    "stage": "3"
   },
   {
+   "name": "wait-what",
+   "description": "Started only by the user, with /wait-what, when the last reply did not land. The Supervisor says the same thing again, shorter and plainer, in the project's own terms, and ends with the one thing the user must decide or do.",
+   "role": "Re-pitcher",
+   "kind": "steps",
+   "steps": [
+    {
+     "title": "Find the point",
+     "note": "Take your last reply. Find its one point: the answer, and the one decision or action it asks of the user. If it asked a question, that question is the point."
+    },
+    {
+     "title": "Re-pitch it",
+     "note": "Write the reply again by these rules:"
+    },
+    {
+     "title": "Stop",
+     "note": "Send the re-pitch and wait for the user. Make no tool call before or after it."
+    }
+   ],
+   "stage": "any"
+  },
+  {
    "name": "wake",
    "description": "Mandatory cold-start orientation skill. Reads five live authoritative sources (git log, PROJECT_KANBAN.md, memory/MEMORY.md, uncommitted work in In Progress worktrees, active Learning Records) and emits a single compact ≤50-line structured briefing inline in the conversation. Invoke as the mandatory first step of every new Supervisor session, or manually via /wake. Replaces manually re-reading 500–1000+ lines of raw project files.",
    "role": "Cold-Start Orientation Specialist",
@@ -3360,7 +3381,7 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
 </section>
 
 <section id="skills">
-<h2>Skills (39)</h2>
+<h2>Skills (40)</h2>
 <p class="lead">
   One inline instruction set loaded per invocation, grouped by which pipeline stage it belongs to.
 </p>
@@ -3397,7 +3418,7 @@ curl -fsSL https://raw.githubusercontent.com/$GITHUB_USERNAME/easy-kit/main/setu
   <p class="chips">
     <span class="chip">compact-advisor</span><span class="chip">compact-memory</span><span class="chip">compound</span><span class="chip">compound-refresh</span><span class="chip">dotfiles</span>
     <span class="chip">learn</span><span class="chip">optimize</span><span class="chip">resolve-pr-feedback</span><span class="chip">resolve-question</span><span class="chip">self-review</span><span class="chip">slim-skills</span>
-    <span class="chip">strategy</span><span class="chip">teach</span><span class="chip">thinking-report</span><span class="chip">ui-test</span><span class="chip">wake</span>
+    <span class="chip">strategy</span><span class="chip">teach</span><span class="chip">thinking-report</span><span class="chip">ui-test</span><span class="chip">wait-what</span><span class="chip">wake</span>
     <span class="chip">write-better-skill</span>
   </p>
 </div>

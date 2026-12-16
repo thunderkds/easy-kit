@@ -42,7 +42,9 @@ RAW = (ROOT / "AGENTS.md").read_bytes()
 # does not own. Measured on branch feat/t356-middle-track.
 # T133 round 4: lowered 22745 -> 22742 (-3 bytes): the ninth Response Standard line is reworded in place
 # (owner decision 2026-11-30, TASK_GUIDE_T133); the ratchet moves down.
-AGENTS_MD_BYTE_CAP = 14716  # T414 (owner, upgrade 1): 22742 -> 14716, the cut file's exact size
+# T429: raised 14716 -> 14785 (+69 bytes): the Stage index names the new cross-cutting skill `wait-what`
+# (TASK_GUIDE_T429 AC 5 requires the entry). Measured on branch feat/t429-wait-what.
+AGENTS_MD_BYTE_CAP = 14785  # T414 set 14716 (the cut file's exact size); T429 raised it
 
 
 def _norm(t: str) -> str:
