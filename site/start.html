@@ -85,7 +85,7 @@
 <section id="merge-gate">
 <h2>Merge gate</h2>
 <p>The merge gate is a script that checks a <code>git push</code> or <code>git merge</code> the assistant tries to run. It blocks the command while a task that it checks is still <code>In Progress</code>, or waits at <code>Ready for Review</code> with no passing <code>verify</code> result.</p>
-<p>On the extended track, it also blocks the merge until a separate reviewer has checked that code.</p>
+<p>On the extended track, it also blocks the merge until a separate reviewer has checked that code. While a task waits, it also blocks a command it cannot read in full if that command could still change the default branch. Run the git command on its own.</p>
 <p>Without <code>[admin]</code>, a task merges only when you ask. The gate runs on Claude Code only, not on Codex or Cursor.</p>
 </section>
 
