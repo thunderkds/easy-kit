@@ -104,3 +104,45 @@ def test_3_unknown_ticket_is_an_error(tmp_path):
 def test_template_and_to_issues_name_the_field():
     assert "**Model**:" in (REPO / "templates" / "TASK_GUIDE_template.md").read_text()
     assert "Model:" in (REPO / "skills" / "to-issues" / "SKILL.md").read_text()
+
+
+# ── review round 1 ───────────────────────────────────────────────────────────────────────────
+def board_and_guide(tmp_path, guide_model):
+    (tmp_path / "PROJECT_KANBAN.md").write_text(
+        "- [ ] **T960** — row | agent | C3 | Risk: High | P1\n", encoding="utf-8")
+    (tmp_path / "tasks").mkdir()
+    (tmp_path / "tasks" / "TASK_GUIDE_T960.md").write_text(
+        GUIDE.format(c="C3", r="High", model=guide_model), encoding="utf-8")
+
+
+def test_r1_p1_a_ticket_id_reads_the_guide_field_first(tmp_path):
+    board_and_guide(tmp_path, f"**Model**: `{SONNET}`\n")
+    done = run("start", "T960", cwd=tmp_path)
+    assert done.stdout.strip() == f'claude --model {SONNET} "Work ticket T960"'
+
+
+def test_r1_p1_a_guide_without_the_field_keeps_the_labels(tmp_path):
+    board_and_guide(tmp_path, "")
+    assert run("of", "T960", cwd=tmp_path).stdout.strip() == FABLE
+
+
+def test_r1_p2_the_ticket_id_comes_from_the_file_name(tmp_path):
+    path = tmp_path / "TASK_GUIDE_T970.md"
+    path.write_text("# guide for T123\n**Complexity Level**: C1\n**Risk Level**: Low\n", encoding="utf-8")
+    assert run("start", str(path)).stdout.strip() == f'claude --model {SONNET} "Work ticket T970"'
+
+
+def test_r1_p2_no_ticket_id_is_exit_2(tmp_path):
+    path = tmp_path / "guide.md"
+    path.write_text("**Complexity Level**: C1\n**Risk Level**: Low\n", encoding="utf-8")
+    assert run("start", str(path)).returncode == 2
+
+
+def test_r1_p3_context_suffix_is_the_same_model(tmp_path):
+    assert run("check", guide(tmp_path), "--running", SONNET + "[1m]").returncode == 0
+
+
+def test_r1_p3_lowercase_ticket_id(tmp_path):
+    board_and_guide(tmp_path, "")
+    assert run("of", "t960", cwd=tmp_path).stdout.strip() == FABLE
+    assert run("of", "t999", cwd=tmp_path).returncode == 2

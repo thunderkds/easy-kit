@@ -19,7 +19,7 @@ import sys
 
 FABLE, OPUS, SONNET, HAIKU = "claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"
 KNOWN = {FABLE, OPUS, SONNET, HAIKU}
-TICKET = re.compile(r"^T\d+$")
+TICKET = re.compile(r"^T\d+$", re.I)
 FIELD = re.compile(r"(?:\*\*Model\*\*:|\bModel:|Analysis model:)[^|\n]*?`(claude-[\w.-]+)`")
 
 
@@ -43,17 +43,24 @@ def known(model):
     return model
 
 
-def from_guide(path):
+def guide_field(path):
+    """(ticket ID from the file name, the guide's Model field or None, its label default or None)."""
     text = open(path, encoding="utf-8").read()
-    tid = re.search(r"\bT\d+\b", os.path.basename(path)) or re.search(r"\bT\d+\b", text)
+    tid = re.search(r"T\d+", os.path.basename(path))
+    if not tid:
+        fail(f"{path}: no ticket ID (Txxx) in the file name")
     field = FIELD.search(text)
-    if field:
-        return tid.group(0), known(field.group(1))
     c = re.search(r"\*\*Complexity Level\*\*:\s*(C\d)", text)
     r = re.search(r"\*\*Risk Level\*\*:\s*(\w+)", text)
-    if not (c and r):
-        fail(f"{path}: no Complexity Level or Risk Level line")
-    return tid.group(0), default(c.group(1), r.group(1))
+    return (tid.group(0), known(field.group(1)) if field else None,
+            default(c.group(1), r.group(1)) if c and r else None)
+
+
+def from_guide(path):
+    tid, field, labels = guide_field(path)
+    if not (field or labels):
+        fail(f"{path}: no Model field and no Complexity Level or Risk Level line")
+    return tid, field or labels
 
 
 def from_board(tid, board="PROJECT_KANBAN.md"):
@@ -74,7 +81,18 @@ def from_board(tid, board="PROJECT_KANBAN.md"):
 
 
 def resolve(ref):
-    return from_board(ref) if TICKET.match(ref) else from_guide(ref)
+    """A guide path; or a ticket ID: the guide's Model field, then the row's, then labels."""
+    if not TICKET.match(ref):
+        return from_guide(ref)
+    tid = ref.upper()
+    path = os.path.join("tasks", f"TASK_GUIDE_{tid}.md")
+    if os.path.exists(path):
+        _, field, labels = guide_field(path)
+        if field:
+            return tid, field
+        if not os.path.exists("PROJECT_KANBAN.md") and labels:
+            return tid, labels
+    return from_board(tid)
 
 
 def main(argv=None):
@@ -99,7 +117,7 @@ def main(argv=None):
         print(model)
     elif a.cmd == "start":
         print(f'claude --model {model} "Work ticket {tid}"')
-    elif a.running != model:
+    elif re.sub(r"\[.*\]$", "", a.running) != model:
         print(f"{tid} names {model}, but this session runs on {a.running}: "
               f"restart with `claude --model {model}`, or go on and note it")
         return 1
