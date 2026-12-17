@@ -423,8 +423,9 @@ Decision record's request carries `[auto]`, or when the task's files changed whi
 `[auto]` was this session's latest user request (T229: up to the next request without the tag; tool
 results, task notifications and `!` commands are not requests). Since T250, a task whose files changed in that window counts as this session's auto work only when this session (or one of its sub-agents) worked on it, by `.claude/hooks/lib/session_work.py`. Since T252 the same rule also applies to an extended-track task whose report is already marked auto mode (`Mode: auto`): if this session did not work on it, the check skips it and writes one stderr note. A minimal-track task whose Decision record is marked is still checked, because work in the main checkout cannot be told apart from the transcript. A transcript that cannot be read, or an ownership answer that cannot be told, keeps the check (fail closed). A task this session ran in `[auto]`, and the user then `/resume`d into a new session id, is not checked in the new session, because that session did not work on it; the session that ran it was already checked at its own stop (T252, accepted gap). Risk comes from the guide's `**Risk Level**`, else the review file, else the board
 row, else Low; a Decision record is Risk Low unless it says otherwise. The trace is `memory/event-trace/<ID>.jsonl` plus the last 6 hours of
-`memory/event-trace/_untagged.jsonl` (`CLAUDE_AUTO_CHECK_WINDOW_S`): Advocate prompts carry no task ID, so
-their calls land in `_untagged.jsonl` unless the active-task state file is set.
+`memory/event-trace/_untagged.jsonl` (`CLAUDE_AUTO_CHECK_WINDOW_S`): an Advocate prompt carries a `Task ID:` line
+since T425, so its call is filed under that task unless the active-task state file names another task;
+a prompt with the line dropped (`task=none`, or a task with no guide) lands in `_untagged.jsonl`.
 Since T287, two more signals find the work. First, the trace hook files a `Bash` call that runs in a task's
 worktree under that task, before the session's active-task file. It does so only for the exact form
 `cd <dir> && cmd [&& cmd]...`, where `<dir>` is an existing, searchable directory inside a worktree whose
@@ -573,7 +574,30 @@ tree only when the verified commit is the code of the task's own branches: the b
 the local branches that name the task. The row's branch must be that code. Another of them may also be an older
 commit that the verified one contains. A row that names no branch requires every such branch to be that code.
 When the row's branch is gone, or no branch is known, only the main checkout's row counts. The refusal names the
-branch and the verified commit. The gate does not compare the merged ref with that commit.
+branch and the verified commit.
+
+**What a merge brings in is the verified code (T389).** For each Ready for Review task with a pass, the gate
+compares that verified commit with every ref that `git merge` or `git pull . <ref>` brings in. For a push that
+writes the default branch, it also compares the pushed ref and every side that a merge commit on its first-parent
+line merged. A ref that carries the task's commits passes only when it is the verified code of a waiting task:
+that commit, or later commits that change only the task's report (and, for the hook's own pass, the board row
+that the close-out moved). A commit that is already in `HEAD` or on the
+local default branch is not the task's own work. A branch below a stacked waiting task is an older part of that
+task: merge the waiting task's verified code first. An older part that a merge commit brought in is not judged
+once the pushed ref holds the verified commit itself. Another ref pushed as the default branch (`sneaky:main`, a
+hash) is judged against the default branch's first-parent line only. The refusal names the task, the ref and the
+verified commit. A git read that fails is a refusal.
+
+One legitimate push is refused: the default branch was fast-forwarded to a branch that had merged it, after the
+task forked from it. Merge the task's verified code first; that clears it. Known limits, judged as before: a
+command the gate cannot read (with any word that is not git, a brace or `@{` word, a `:/text` ref, a glob
+refspec), a ref that an earlier git write in the same command makes or moves, the default branch moved by
+`git branch -f`, `git update-ref` or `git reset` and then pushed, commits on top of the verified commit once the
+default branch holds it, a fast-forward or `git rebase` made outside the gate, a cherry-pick or squash, a task
+already in Done, a second pass row of the same task (only the first one read counts), a checked-out branch that
+git cannot name (a plain `HEAD` word or a push with no refspec word then judges no default branch), what a
+`git pull` from a remote or a path, or a `gh` merge, brings in, and a merge commit the
+verified commit itself holds.
 
 **A task with no runtime surface (T289).** A lone SKIP verdict is a pass in one case. The hook, never the
 model, asks git: it lists the files the task's branch changed since it left `main`
@@ -589,13 +613,13 @@ this list, the hook writes `☑ pass` with the Notes
 - a `*.md` file in the repository root, except `AGENTS.md`, `CLAUDE.md`, `CLAUDE_LEGACY.md`,
   `PROJECT_KANBAN.md`, `PROJECT_SPEC.md`, `PROJECT_KANBAN_SITE.md` and `PROJECT_SPEC_SITE.md`.
 
-A `tests/**/test_*.sh` suite is never in the list, so a SKIP on it is `blocked`. When the branch
+A `tests/**/test_*.sh` suite is never in the list, so a SKIP on it is never a `skip-pass`. When the branch
 changes one (added or modified, a regular file with a safe name, not under `tests/lib/`), the hook
 names each such suite in the `/verify` request and asks for PASS or FAIL by its exit code (T368,
 `verify_record.shell_suites_changed`); a branch with no changed suite gets `/verify <ID>` alone.
 
 **A task that changes only test files (T403).** No file under `tests/` or `.claude/hooks/tests/` is in the
-list, so a SKIP on it is `blocked`. When every file the branch changed is such a test file or in the list,
+list, so a SKIP on it is never a `skip-pass`. When every file the branch changed is such a test file or in the list,
 and one at least is a test file (`verify_record.test_only_change`: the same git checks, so a symlink or one
 runtime file leaves the branch out), the hook names every changed test file in the `/verify` request with
 the commands to run from the repository root: `python3 -B -m pytest <file>` for a `test_*.py` file,
@@ -603,6 +627,46 @@ the commands to run from the repository root: `python3 -B -m pytest <file>` for 
 `.claude/hooks/tests/` dir when the file is anything else (a `conftest.py`, a helper, `tests/lib/`, a
 fixture, a deleted file), because it can change every test there. The run answers PASS or FAIL by the
 exit code; SKIP is not an answer. This request replaces the shell-suite one for such a branch.
+If the run still answers a lone SKIP, the hook runs those commands itself (T423), plus each
+test file that names a changed test `.py` module (the module name as a whole word, in `*.py` files under the
+test folders), found with a read-only `git grep` on the commit (reviews R6-1, R7-1 and R8-1). A found test
+file (`test_*.py` or `*_test.py`) runs on its own and is searched for in turn; a found `conftest.py` runs its
+folder; a found helper is searched for in turn, and a found `__init__.py` runs its package folder and is
+searched for by that folder's name (review R9-1). The search ignores the `GIT_*_PATHSPECS` settings.
+Known gap (owner Q205, ⚠ decided for you): the search reads import words in `*.py` files under the test folders only. A module that pytest loads from its configuration (`-p`, `pytest_plugins`), a module imported by a name built at run time, an import through a file outside the test folders, and an import spelled with other Unicode letters that Python folds to the same name (review R10-3) are not found, so those importers do not run; a package named like a common word can reach the 100-module limit, and the run then ends `blocked`. Any other found file (a helper) runs alone too, whatever tests it holds; for such a run, pytest's exit 5 (no tests collected) is not a fail (reviews R10-1 and R11-1, owner Q207). Any tracked symlink or submodule under the test folders ends the run `blocked`, because git grep cannot read its target (reviews R10-2 and R11-2, owner Q207). A git failure, or more than 100 modules to search, is `blocked`: each as an argument
+list with no shell (`python3` is the hook's own interpreter), from the repository root, with a time limit of
+its own (`CLAUDE_AUTO_VERIFY_TIMEOUT_S` again), with the output in the run log. `bash` is looked up only in
+the absolute folders of PATH. First the hook moves out what the call created, and it writes `blocked`
+without running anything when the checkout is not the commit: a tracked file whose content or file mode differs
+from it, staged or not (the task's result file excepted; read with `git diff-index` and `git
+hash-object`, which never rewrite the index), a tracked file marked `--assume-unchanged` or
+`--skip-worktree`, any untracked file (the tests could import, source or read it, docs included), any
+ignored file outside `__pycache__` folders and `.claude/hooks/.state/` (a direct-child
+`memory/event-trace/*.jsonl`, the headless run's trace, and a direct-child `.claude/verify-runs/*.log`,
+the run's own log, and pytest's `.pytest_cache/`, excepted; never their subfolders, and never through a
+link), a folder the index does not hold (empty ones included) that no trusted file explains, a git
+setting under which git can miss a change (`core.fileMode=false`, `core.trustctime=false`,
+`core.checkStat=minimal`, any `core.fsmonitor`),
+or a file the run created that
+could not be moved out. A test-only task run from a checkout that holds other untracked files is so
+`blocked`, as it was before T423. When every exit code is 0 it writes `☑ pass` with the Notes
+`auto-run by hook, session <id>, commit <sha>, log <file>, tests run by hook (<commands>) — pass` (minimal
+track: the same words in the `verify:` line), and a run record that says `tests-pass` and names the `base`
+commit. The merge gate and the close-out trust that record only while git still shows a test-only change
+between `base` and the commit (`verify_record.record_confirms_pass`). Any other exit code writes `☑ fail`;
+a command that cannot start, no pytest for that interpreter, or the time limit, writes `blocked`. The model's SKIP is never read as a pass,
+and a PASS or FAIL answer is read as for every task.
+
+**Files the run leaves (T423).** The hook lists the untracked files of the task's checkout (ignored files
+excluded) before the call and after the run. It moves each file the run created, and before the call any
+untracked `skills/verify*`, `.claude/skills/verify*` or `.claude/commands/verify*` (it may shadow the
+built-in `/verify`; a `skills/verify-x/` is moved too, and the log names it), to the same path under `.claude/verify-runs/<log name>.created/` in the main checkout,
+and names each one in the run log. It deletes no file; it removes each empty folder that did not exist
+before the call (reviews R4-2 and R7-6), and after the before-call move of a stray `/verify` file it removes
+the folders that move emptied (verify run V-1, owner Q208); a destination folder that is a
+link moves nothing, and it leaves the other untracked files that were
+there before the run. A file another session creates in the same checkout during the run is moved too; the
+log names it.
 
 Everything else has a runtime surface, for example `skills/`, `agents/`, `templates/`,
 `docs/claude-md/`, `AGENTS.md`, `CLAUDE.md`, `.claude/`, `lib/`, `scripts/`, `site/`, code, and a `.py`,
@@ -813,7 +877,8 @@ controls (the approval file and the list, when the list marks them) still asks, 
 does a call whose log line cannot be written. With a `.claude/state/**` line, `.claude/state/pending/**`
 still asks too, and the rest of `.claude/state/**` follows the rule above (T376), but a write passes only for a named file in it. A write on a folder,
 after a `cd` into `.claude`, or through a link asks. A state path with a part the shell builds
-(`$P`, `$(…)`, a glob) or a `pending` folder in any case asks too. Outside `[admin]` and
+(`$P`, `$(…)`, a glob) or a `pending` folder in any case asks too. A call the hook cannot judge asks as well, with no
+log line: a pattern too wide to search (`ls /usr/**/x.h`, `mkdir /tmp/b/$A/$B`, T378). Outside `[admin]` and
 `[ticket]` every sensitive call asks.
 
 **The remote (T321).** `origin` unless `EASY_KIT_ADMIN_REMOTE` in `.claude/settings.json` `"env"` names
@@ -909,40 +974,32 @@ command, from this session's transcript. It allows a `git merge` or `git push` o
    record counts only because the gate repeats the docs-only path check from git.
 
 With `[admin]`, the Supervisor starts the run itself: as soon as the task is at Ready for Review, it runs
-`--start <ID>` (the full command is in step 4 below) and waits for the verdict. It never runs `/verify` in
+`python3 .claude/hooks/stop_auto_verify.py --start <ID>` and waits for the verdict. It never runs `/verify` in
 its own session. Only on a pass does it go on to merge and push, without asking. On `blocked` or
 `fail` it merges nothing. A `fail` starts a **fix round** (T368): the Supervisor fixes the cause on the
 task branch, gets a fresh `Reviewer: <ID>` pass on the new commit (the merge gate checks the reviewer
 ran on the code it merges), and starts the run again on that commit. It does at most 2 fix rounds;
 after the second failed one it merges nothing, says why in one line and stops (in the session loop: parks the ticket). A task that
 changes only files with no runtime surface (docs, task files, memory; never a test file since T403: `### Auto verify (Stop hook)`)
-gets a pass when the run answers `skip`, so it needs no typed `/verify`. A `skip` for any other task is
-`blocked`: its `/verify` then falls back to you after the one retry below.
+gets a pass when the run answers `skip`, so it needs no typed `/verify`. A `skip` for a task that changes
+only test files gets the hook's own test run (T423, `### Auto verify (Stop hook)`). A `skip` for any other
+task is `blocked`: its `/verify` then falls back to you after the one retry below.
 
-**One retry after `blocked` (T306).** `--start` refuses while the result is filled for this code or the
-run's log exists, so the retry resets both first. On the first `blocked` result, the Supervisor re-runs
-the auto verify once, on the same task, in the same `[admin]` request, without asking, in these steps:
-
-1. Reset the hook's `blocked` result to the unwritten state. Extended track: replace the `verify` row of
-   `tasks/TASK_REVIEW_<ID>.md` with the unwritten row of `templates/TASK_REVIEW_template.md`, copied
-   exactly, Notes included: `| verify | ☐ pass / ☐ fail / ☐ N/A |` and the template's bracketed Notes.
-   Minimal track: delete only the hook's `- verify: ☐ blocked` line under `Checked:`; a line you wrote
-   stays (T250).
-2. If the `blocked` result is in a commit, commit the reset on the task branch, that one file alone
-   (precedent: commit `e5c0e26`, T295). A commit that changes only the file holding the result counts as
-   the same code. If the result was never committed, the reset leaves the file as committed: there is
-   nothing to commit.
-3. Delete that run's log, `.claude/verify-runs/<ID>-<commit>.log`, in the main checkout (`<commit>` is the
-   first 12 characters of the commit the blocked run named). Without a new commit, `--start` names the
-   same log and refuses while it exists. After a commit in step 2 the new run gets a new log name, and
-   the delete does no harm.
-4. Run `python3 .claude/hooks/stop_auto_verify.py --start <ID>` again and wait for its verdict.
+**One retry after `blocked` (T306, T423).** On the first `blocked` result, the Supervisor re-runs
+the auto verify once, on the same task, in the same `[admin]` request, without asking, with one command:
+`python3 .claude/hooks/stop_auto_verify.py --retry <ID>`, and waits for its verdict. It resets no row,
+commits nothing for the retry and deletes no log. `--retry` starts a run only when the task's result is the
+hook's own `blocked` row or `verify:` line for the same code as the head commit (a commit that changes only
+the file holding the result counts as the same code). Its lock is the log
+`.claude/verify-runs/<ID>-<commit>.retry.log`, named by the commit the blocked run named: a second
+`--retry` for the same code starts nothing. It never starts on a `fail`, a `pass`, a result you filled or
+the unwritten row.
 
 The retry costs up to `CLAUDE_AUTO_VERIFY_BUDGET_USD` again (default 2). If the second run is also
 `blocked`, the Supervisor stops: it merges nothing, says why in one line and asks you to run
 `/verify <ID>`. It never starts a third run. The final report counts the retry. Only a hook-written pass
-unlocks the merge, as item 4 says: the Supervisor never edits a `pass` row, never writes the reset row as
-anything but the unwritten state, and never runs the skill itself. With `[auto]` alone there is no retry:
+unlocks the merge, as item 4 says: the Supervisor never edits the `verify` row and never runs the skill
+itself. With `[auto]` alone there is no retry:
 a `blocked` run leaves `/verify (yours)` in the `Not done:` line.
 
 The gate's other checks then still run, as for every merge. With `[auto]` alone, the same gate blocks every merge, push and pull while that request is the latest
@@ -1184,7 +1241,33 @@ incoming ref changes), the merge gate refuses every merge and every push to the 
 brings in its work, with a tag or without, whatever section its row is in. It judges `git pull . <ref>`
 and `git rebase <ref>` the same way. A commit that is already on the local default branch is never a
 parked ticket's work for a merge or `git pull .` (T401), so `git merge main` into a task branch is not
-refused only because the branch is behind `main`. While a working-tree copy parks anything, it also refuses a `gh` merge, a
+refused only because the branch is behind `main`.
+
+**The update merge (T422).** A ticket's session may merge the default branch into the ticket's own
+branch with no question, without a tag or under `[admin]` (under `[auto]` every merge stays yours): exactly `git merge [--no-edit|--no-ff|--ff-only]
+<default branch>` (the setting `EASY_KIT_DEFAULT_BRANCH`, default `main`), one git command, run where a
+branch that names exactly one task is checked out, by a session that worked on that task (under
+`[admin]`, also when the request names it). It needs no pass, and no row blocks it: it brings in only
+commits that are already on the default branch, and it publishes nothing. Under `[admin]` the
+repository checks still apply (hooks, config, attributes). `[ticket]` allows no merge. Any other
+branch (another ticket's branch, `upgrading`), more than one branch, a strategy option, `--squash`,
+`git pull`, `git -c`, `--abort` or `--continue`, a chained command, or a ticket this session did not
+work on: judged as before. Only a call that may write counts as work on the ticket here (an edit, or
+a Bash command in its worktree that is not on the read-only list); a call the gate would judge as a
+merge, push or pull (in any form it reads), a spawn and a test run do not, so a refused update merge
+does not allow the same command a second time. The default branch's name must name only that branch: a
+tag or another ref with the same name, or a symbolic `refs/heads/<name>`, refuses. The merge commit is new code on the ticket's branch, so its later merge is
+refused until a fresh reviewer and a fresh auto verify pass cover the new tip. If the update stops on
+a conflict, resolve it and conclude with `git commit`. For a conflict in `PROJECT_KANBAN.md` or
+`memory/learnings.md`, run `python3 scripts/merge_keep_both.py` (T424): it keeps both sides (the board
+by task ID, the learnings by entry) and stages each file it resolves; a row that both sides changed
+differently stays yours (exit 1, file left as git wrote it). A merge refuses a task branch whose own lines
+(`git diff -U0 --text HEAD...<branch>`) still hold a leftover conflict marker: an opening `<<<<<<<` or a
+closing `>>>>>>>` line among the lines the branch adds (a lone `=======` or `|||||||` line, such as a
+Markdown heading, is text). A git error in that check refuses too. Known limits: a UTF-16 file and a
+marker size other than 7 are not seen, and the check reads only a merged ref that names a ticket
+(a `~0`, `^0` or commit-id spelling of it is not read). Another ticket's row is judged by every merge
+base of the two branches, not one (a criss-cross history). While a working-tree copy parks anything, it also refuses a `gh` merge, a
 merge or push whose refs it cannot read, and a merge or push that follows another git write in one
 command. The check fetches nothing: in a partial clone, a report it cannot read locally refuses the
 command. Known limits:
@@ -1261,8 +1344,14 @@ No hook writes or reads this file. Each ticket keeps its own final report.
   tag or a resume do (T372). The other three bindings read the latest tag request.
   When the loop binds the merge, the task branch push or the `main` push, the other tasks this
   session holds do not block it, unless the command brings in their commits (for the `main` push:
-  past the remote's real `main`); on any doubt they block. Every other task on the board keeps every
-  check.
+  past the remote's real `main`); on any doubt they block (T348). For a merge, under any of the four
+  bindings, this holds for every other ticket's row, not only the ones this session holds: an In
+  Progress row, or a Ready for Review row with no pass or a fail row, blocks only when the merge may
+  bring in that ticket's commits; on any doubt (no known branch, a missing ref, a git error) it
+  blocks (T422). The bound task's own row keeps every check: In Progress, its pass, rule A, its
+  reviewer record and its test run. Pushes keep the T348 rule; the loop judges a task branch push
+  against the local default branch (from its own worktree HEAD is the pushed branch, so a HEAD check
+  could never refuse). Without a tag, T250's rule stays: a ticket this session worked on blocks.
 - `[ticket]`: only a plain push of the task branch to `origin`, to the same name, after a passed auto
   verify, for the loop's task only; under `[ticket]` the session holds no other task In Progress or
   Ready for Review. The gate blocks a merge, a `main` push, a pull, a force push, a
@@ -1287,9 +1376,8 @@ after a resume.
   the headless run with `--start <ID>`; it never runs the skill in its own session. The merge gate cannot
   tell who wrote the row, so this rule is doctrine: the Supervisor's own check goes under `Checks:`, never
   in the `verify` row. The one exception the gate can check is an `auto-run by hook` row: it needs the
-  hook's run record (`### Auto verify (Stop hook)`). For the Supervisor's own edits of the row, the one
-  exception is the reset of a hook-written `blocked` result to the unwritten state, before the one
-  `[admin]` retry (`### Admin tag`);
+  hook's run record (`### Auto verify (Stop hook)`). The Supervisor never edits the row, not even for
+  the one `[admin]` retry, which is `--retry <ID>` (`### Admin tag`);
 - moves a task to Done (only the hook does, `### Auto close-out`);
 - moves a task down a track.
 
@@ -1323,8 +1411,8 @@ Read these before you rely on `[auto]`. T180 left them open, on purpose. T186 re
   harness's teardown, and then it leaves one.
 - **The hook cannot tell an unsettled Debate (T310).** The Advocates' disagreement is not in the trace. A Supervisor can still decide an unsettled choice and log `DEBATED`. The stop is a rule, not a gate.
 - **Two auto tasks in one session can share evidence.** The auto-mode check counts the Advocate and
-  Skill calls in `memory/event-trace/_untagged.jsonl` from the last 6 hours for every task. Advocate
-  prompts carry no task ID. A second task can be credited with the first task's Advocates or reviews.
+  Skill calls in `memory/event-trace/_untagged.jsonl` from the last 6 hours for every task. An Advocate
+  prompt with its `Task ID:` line dropped carries no task ID (T425). A second task can be credited with the first task's Advocates or reviews.
 - **The Stop check finds misfiled work by two signals only (T287).** A `Bash` call of the exact form
   `cd <dir> && cmd [&& cmd]...` whose `<dir>` is a task's worktree is filed under the task. Any other form is
   not (see `### Auto-mode check (Stop hook)`). An Advocate call counts for the task that the Debate's

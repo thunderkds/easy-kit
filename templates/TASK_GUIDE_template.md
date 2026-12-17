@@ -2,7 +2,7 @@
 **Date**: [YYYY-MM-DD]
 **Complexity Level**: C0 / C1 / C2 / C3
 **Risk Level**: Low / Medium / High
-**Priority**: P0 / P1 / P2
+**Priority**: P0 / P1 / P2 · **Model**: `[model id]` (session model: `python3 scripts/ticket_model.py pick`; the owner may override it)
 **Assigned agent**: [agent name]
 **Agent guide**: `agents/[agent-file].md`
 
@@ -79,7 +79,7 @@ If docs/legacy/ exists (legacy mode): also read `docs/legacy/risk-hotspots.md` a
 
 > Fill **Success Criteria** and **Verification Command** at Stage 2 (before spawning the agent). The reviewer fills **Evidence** at Stage 4/5 in `tasks/TASK_REVIEW_T[NNN].md`,
 > copied from `templates/TASK_REVIEW_template.md`. A task is **not done** until every row has evidence. Rule: the implementing agent must NOT be the sole author of its own
-> acceptance test — the Supervisor writes or signs off on the oracle first, so code and test can't be wrong together. Optional — use only when the Supervisor or `qa-expert` wrote the oracle test first: add a line of its own that starts with **Locked oracle**: followed by exact file paths, backticked or bare, comma-separated (no glob, directory or `:line`; any other spelling locks nothing). Once the hook is wired in `.claude/settings.json`, it denies every sub-agent except `qa-expert` an Edit or Write to those files while this task's board row is In Progress; the lock ends when the row leaves In Progress. It stops accidents, not an adversary.
+> acceptance test — the Supervisor writes or signs off on the oracle first, so code and test can't be wrong together. Optional — use only when the Supervisor or `reviewer` wrote the oracle test first: add a line of its own that starts with **Locked oracle**: followed by exact file paths, backticked or bare, comma-separated (no glob, directory or `:line`; any other spelling locks nothing). Once the hook is wired in `.claude/settings.json`, it denies every sub-agent except `reviewer` an Edit or Write to those files while this task's board row is In Progress; the lock ends when the row leaves In Progress. It stops accidents, not an adversary.
 
 ### Success Criteria (observable, pass/fail)
 
@@ -175,7 +175,7 @@ If docs/legacy/ exists (legacy mode): also read `docs/legacy/risk-hotspots.md` a
 
 | File | Change |
 |------|--------|
-| [path/to/file] | [what and why] |
+| [path/to/file] | [what and why]. The list is a starting guess: a file outside it may change with an `Outside the list: <file> — <reason>` line in the commit and report; an acceptance criterion may not |
 | Pre-existing pin tests | List each test that pins the text, size, line count, location or a baseline ref of a file this task edits, and its handling: repoint, narrow or escalate. Find them: grep `.claude/hooks/tests/` and `tests/` for the changed strings and paths; always check `test_agent_guide_dedup.py`, `test_vital_slice.py` and the memory budget tests. |
 
 ## Files Must NOT Touch

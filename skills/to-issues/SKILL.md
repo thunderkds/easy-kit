@@ -42,7 +42,7 @@ End-to-end behavior of this vertical slice (not layer-by-layer). Avoid file path
 - [ ] Criterion 2
 
 ## Labels
-Complexity: Cx | Risk: Low/Med/High | Priority: Px
+Complexity: Cx | Risk: Low/Med/High | Priority: Px | Model: `<id>` (from `python3 "${CLAUDE_SKILL_DIR}/../../scripts/ticket_model.py" pick`; start the session with `python3 "${CLAUDE_SKILL_DIR}/../../scripts/ticket_model.py" start Txxx`)
 
 ## Blocked by
 - Task reference, or "None — can start immediately"

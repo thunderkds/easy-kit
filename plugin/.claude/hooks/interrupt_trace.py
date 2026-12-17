@@ -1,0 +1,1 @@
+../../../.claude/hooks/interrupt_trace.py

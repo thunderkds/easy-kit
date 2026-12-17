@@ -353,7 +353,10 @@ def test_sc7_admin_pull_and_octopus_merge_stay_blocked(gate, tmp_path):
     path = session(tmp_path, fx, "do it [admin]")
     assert reason(PULL, fx.main, path) is not None
     assert reason(MERGE + " feat/t900-x feat/t901-y", fx.main, path) is not None
-    assert reason(MERGE + " main", fx.wt, path) is not None  # a branch that names no task
+    # T422: `git merge main` in T900's worktree is the update merge when this session worked on
+    # T900 (`test_t422_gate_scope.py`); a session that did not is still refused.
+    idle = session(tmp_path, fx, "do it [admin]", worked=False)
+    assert reason(MERGE + " main", fx.wt, idle) is not None  # a branch that names no task
 
 
 def test_ac7_admin_does_not_cover_a_task_this_request_did_not_touch(gate, tmp_path):

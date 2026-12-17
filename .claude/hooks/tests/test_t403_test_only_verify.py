@@ -5,11 +5,13 @@ A branch that changed only test files (and docs-only files such as its review) u
 from the headless run. The hook took that SKIP as a pass only for docs-only paths, and that list
 held `test_*.py` but never `conftest.py`, a `.sh` file, `tests/lib/` or a helper. Rule A (the user,
 2026-11-30): a test-only diff is its own class. The `/verify` request names every changed test file
-and asks for PASS or FAIL by exit code; a SKIP on it is `blocked`, never a pass.
+and asks for PASS or FAIL by exit code; a SKIP on it was `blocked` (since T423 the hook runs the tests).
 
   AC 1  any file under `tests/` or `.claude/hooks/tests/` (`conftest.py` too) is a test path
   AC 2  the request names each changed test file and asks for PASS or FAIL by exit code
-  AC 3  a SKIP on a test-only branch stays `blocked`; no test path is docs-only any more
+  AC 3  a SKIP on a test-only branch is never a docs-only `skip-pass`; no test path is docs-only any more
+        (T423, the owner's T415 item 1 of 2026-12-12, replaced "stays `blocked`": the hook now runs the
+        changed tests itself, `test_t423_verify_run.py`; the SKIP itself is still never a pass)
   AC 4  one changed file that is neither a test path nor docs-only -> not test-only
   AC 5  `docs/claude-md/tracks.md` names the class
 
@@ -139,9 +141,13 @@ def test_ac2_a_pass_answer_on_a_test_only_branch_is_a_pass(tmp_path):
 # ── AC 3 ───────────────────────────────────────────────────────────────────────────────────────
 @pytest.mark.parametrize("changes", [["tests/conftest.py"], ["tests/test_x.py"], ["tests/fixtures/x.json"],
                                      [".claude/hooks/tests/test_y.py", "docs/note.md"]])
-def test_ac3_a_skip_on_a_test_only_branch_stays_blocked(tmp_path, changes):
+def test_ac3_a_skip_on_a_test_only_branch_is_never_a_skip_pass(tmp_path, changes):
+    """T423 moved this pin: a SKIP here was `blocked`; now the hook runs the changed tests, so the
+    row says what they did (a bare `x` file is no valid test, and a dir with no test exits 5, so
+    these runs end `fail`), and never the docs-only `skip (no runtime surface: …)` pass."""
     _, (result, notes) = _run(tmp_path, changes)
-    assert result == "☐ blocked" and "pass" not in notes.lower(), (result, notes)
+    assert result == "☑ fail" and "pass" not in notes.lower(), (result, notes)
+    assert "no runtime surface" not in notes and "tests run by hook did not all exit 0" in notes, notes
 
 
 @pytest.mark.parametrize("path", TEST_PATHS)
@@ -183,4 +189,4 @@ def test_ac5_the_doctrine_names_the_test_only_class():
     text = " ".join(TRACKS.read_text(encoding="utf-8").split())
     assert "**A task that changes only test files (T403).**" in text
     assert "`verify_record.test_only_change`" in text
-    assert "a SKIP on it is `blocked`" in text
+    assert "a SKIP on it is never a `skip-pass`" in text  # T423: was "is `blocked`"

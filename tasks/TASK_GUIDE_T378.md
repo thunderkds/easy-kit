@@ -27,7 +27,7 @@
 **Restated intent**:
 1. The hook must answer quickly for an ordinary command. A word with two adjacent variables (`curl "http://${HOST}${PORT}/health"`) makes it walk the whole filesystem (T375 introduced this).
 2. A command that names a sensitive path or deletes a sensitive folder in one of the reported spellings must ask.
-3. The change only adds asks or removes a filesystem walk. No call that asks today goes silent.
+3. The change only adds asks or removes a filesystem walk. No call that asks today goes silent. One exception, which AC 1 requires: a match found only through a `**` made by two variables with no typed `*` beside them (`cert$x/$a$b`) is no longer searched, nor is a local folder that only a `scheme://` URL pattern would name.
 
 **Out of scope**: see the cut list under Approach.
 
@@ -54,14 +54,15 @@ Project: root `.env`, `config/.env`, `my dir/.env`, `.claude/sensitive-paths.txt
 
 | # | Criterion (testable) | Traces to |
 |---|----------------------|-----------|
-| 1 | The hook requests no recursive (`**`) glob that a variable created, for `curl "http://${HOST}${PORT}/health"`, `ls /$a$b/x`, `ls "$a$b/x"`. An absolute pattern with two or more wildcard folders that variables created (`ls /$a/$b/x`) is not walked: the hook asks. | 1 |
+| 1 | The hook requests no recursive (`**`) glob that a variable created, for `curl "http://${HOST}${PORT}/health"`, `ls /$a$b/x`, `ls "$a$b/x"`. An absolute pattern with two wildcard folders in a row that variables created (`ls /$a/$b/x`) is not walked: the hook asks. Wildcard folders with a fixed name between them stay silent (`.` and `..` are not names). An absolute pattern, in a word with a variable, that holds a `**` (`cat $ROOT/**/package.json`, `ls /var/log/*$D*`) is not walked either: the hook asks. | 1 |
 | 2 | These ask: `printf 'x\n';echo "A B">.e"n"v`, `echo "line one\nline two">.e"n"v`, `grep 'S\w' f; cat "my dir"/.e"n"v`, `echo "say \"hi\" now">.e"n"v`, `cat "a \" b" "my dir"/.e"n"v`, `cat "my dir"/.e"n"v`. | 2 |
 | 3 | `echo "$(date +%F)" 'a b';cat<.env$x;f='1'` asks. | 2 |
 | 4 | `echo x > $'.env'` and `echo x >> $".env"` ask. | 2 |
-| 5 | `echo "${ cat .e''nv; }"` and `echo "${\| cat .e''nv; }"` ask. | 2 |
+| 5 | `echo "${ cat .e''nv; }"`, `echo "${\| cat .e''nv; }"`, `echo "${ cat .env; }"` and `echo "${\| cat .env; }"` ask. | 2 |
 | 6 | With no `.env` file present, `echo K > .e"$x"nv`, `echo K > .e$x''nv` and `echo K > ."$E"env` ask. | 2 |
 | 7 | `find config -de\⏎lete`, `r\⏎m -rf config` and `rm -rf \⏎ config` ask. `echo a\\⏎rm -rf config` (an even number of backslashes: two commands) still asks. | 2, 3 |
-| 8 | Stay silent: `echo "see $x.env file"`, `grep -n ".env" .gitignore`, `echo "see .env file"`, `cat "$F"`, `ls $D/$E`, `curl "http://${HOST}${PORT}/health"`, `cat log.txt`. Every existing sensitive-path test passes unchanged. | 1, 3 |
+| 8 | Stay silent: `echo "see $x.env file"`, `grep -n ".env" .gitignore`, `echo "see .env file"`, `cat "$F"`, `ls $D/$E`, `curl "http://${HOST}${PORT}/health"`, `cat log.txt`, `curl "http://${HOST}/users/${ID}"`, `git clone "https://github.com/$ORG/$REPO.git"`, `sed "s/$OLD/ .* /" log.txt`, `echo '${ cat .env; }'`. Every existing sensitive-path test passes unchanged. | 1, 3 |
+| 9 | With `certs/a/b/server.pem` and `deploy/x/prod.yml` present, these ask: `cat ${D}rts/**`, `cat cert${x}/**`, `tar czf o.tgz ${D}erts/**/*`, `cat dep${x}/**`, `rm -rf certs/*$x`, `rm -rf certs/$x*`, `rm -rf certs/*$x*`, `grep -r KEY deploy/*${env}`, `echo K > ".claude/sensitive-paths${\|:;}.txt"`, `cat ".e${\|:;}nv"`. | 3 |
 
 ---
 
@@ -72,7 +73,7 @@ Project: root `.env`, `config/.env`, `my dir/.env`, `.claude/sensitive-paths.txt
 | # | Given | Expect | How it's checked |
 |---|-------|--------|------------------|
 | 1 | AC 1 commands | no variable-made `**` walk; the wide absolute pattern asks; each run ends under 10 s | automated (`.claude/hooks/tests/test_t378_guard_gaps.py`) |
-| 2 | AC 2-7 commands | ask | automated (same file) |
+| 2 | AC 2-7 and 9 commands | ask | automated (same file) |
 | 3 | AC 8 commands | silent; older suites pass | automated |
 
 ### Verification Command (exact, runnable)
@@ -103,6 +104,7 @@ No UI. ☐ N/A: a PreToolUse hook.
 - `$` allowed before a quoted redirect target;
 - backslash-newline (odd count only) joined before segments are split;
 - runs of `*` made by variables collapsed to one; a too-wide absolute pattern raises.
+- fix round 2 (2026-12-10, the owner's answer to Q92 after Reviewer round 4 FAIL): every disk search goes through one function, `search_disk`. A `**` search that starts outside the current folder, or from the filesystem root, raises (the hook asks, unwalked), whatever the command and whoever typed the `**`. This also ends the cut-list item "a `**` the user typed" for a search outside the current folder: `ls /usr/**/x.h` now asks.
 
 **Cut list** (not built; each stays open):
 - a `**` the user typed (walked before T375 too)
@@ -131,6 +133,7 @@ Design reason: three Advocates (2026-11-26) agreed that patching one shape at a 
 |------|--------|
 | `.claude/hooks/pre_tool_sensitive_path.py` | the vital slice and the header |
 | `.claude/hooks/tests/test_t378_guard_gaps.py` (new) | AC 1-8 |
+| `docs/claude-md/tracks.md` | one sentence: a too-wide pattern asks under `[admin]` and `[ticket]` too (R3-P2-2) |
 | Pre-existing pin tests | the sensitive-path suites: expected unchanged; a failure is escalated, not repointed |
 
 ## Files Must NOT Touch
@@ -162,3 +165,8 @@ Test first: the new file fails on `main`. Then the change, the Verification Comm
 ---
 
 ## Questions Log
+
+- 2026-11-27 DEBATE how to fix the two shapes that still walk from `/` → ask without walking, `ls "$D"/**` included (Advocate 1: ask without walking, leave `ls "$D"/**` out and narrow AC 1; Advocate 2: ask without walking, include it; Advocate 3: ask without walking, leave it out) ⚠ decided for you — please review (reports/question_T378_20261127T122638.html)
+- 2026-12-10 Q92, the owner: "Fix it with one check at every disk search, then review again" (after Reviewer round 4 FAIL at `30bd5af6`).
+- 2026-12-10 Reviewer round 5 PASS at `bae825c7` with R5-P2-1 (a `..` after a wildcard part leaves the current folder unseen). Fixed in the same ticket: it contradicts the rule the owner chose in Q92 (one check at every disk search). R5-P3-1 (a link met after a wildcard is followed) and R5-P3-2 stay open.
+- 2026-12-10 Q106, the owner ran `git merge main --no-edit` in this worktree by hand; the 5 conflict blocks in the hook were resolved keeping both sides. T409's `join_continuations` replaces this ticket's `join_continued_lines` and `command_segments` (the same reading: lines as written and as joined).

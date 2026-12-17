@@ -185,10 +185,36 @@ GATE_REL = ".claude/hooks/pre_bash_block_unsafe_merge.py"
 #          checkout's; the committed row that the close-out moved keeps the pass (`same_code`)
 #          (`tasks/TASK_GUIDE_T410.md`, AC 4-8, answers T1-T3). The owner, 2026-12-03: "yes all" to the
 #          three trust questions. The sign-off on the final commit is not part of it.
+#   T408 — a missing `PROJECT_KANBAN.md` blocks a push or merge in every board mode but `local`:
+#          an unreadable `.claude/board.json` (mode `unusable`) blocks too, with a reason that
+#          names it (`tasks/TASK_GUIDE_T408.md`, D1 = A, AC 1-6). Owner sign-off, 2026-12-10 (Q75).
+#   T389 — rule A: for a Ready for Review task whose pass counted, a ref that `git merge` or
+#          `git pull .` brings in, a source of a default-branch push, and a side merged on its
+#          first-parent line, is refused when it carries the task's commits and is no waiting
+#          task's verified code (`merged_ref_blockers`; `tasks/TASK_GUIDE_T389.md`, AC 1-7). It only
+#          adds refusals. The owner, 2026-11-30: "T389: rule A, resume it"; 2026-12-10: "The owner
+#          allows the edit of .claude/hooks/pre_bash_block_unsafe_merge.py for rule A (cf712e78)."
+#   T414 — message text only: the reviewer-spawn hint names `subagent_type: "reviewer"` (was `qa-expert`),
+#          because T414 (owner, upgrade 1) replaced the four role guides with implementer and reviewer.
+#          No check changes.
+#   T422 — gate scope (T415 slice 1): under every `[admin]` binding another ticket's row blocks only
+#          when the command may bring in its commits (`branch_carries_task_work`); the update merge
+#          (`update_merge_task`: `git merge <default branch>` into the session's own ticket branch)
+#          needs no pass and no row blocks it; a merged task branch with a leftover conflict marker is
+#          refused (`conflict_marker_blockers`) (`tasks/TASK_GUIDE_T422.md`). The owner, 2026-12-12:
+#          T415 items 3 and 5; 2026-12-14: "Sub-tickets T422-T425", "Default branch only", and the
+#          hook leave extended to T422-T425.
+#   T421 — rule A for an unread command (`_unread_write_blockers`): when a task waits with a pass and
+#          `_git_actions` cannot read the command (a non-git segment such as `&& echo done`), a
+#          `git pull` and a `git push` whose words write the default branch are refused, naming the
+#          remedy (run the git command on its own); a tag push, a branch delete and a push of another
+#          branch are judged as before. Only adds refusals. The owner, 2026-12-16: "yes" to leave for
+#          this hook file.
 AUTHORISED_TASKS = ("T182", "T188", "T190", "T197", "T196", "T210", "T211", "T232", "T250", "T284",
                     "T289", "T291", "T296", "T295", "T308", "T309", "T317", "T323", "T326", "T341",
                     "T320", "T354", "T321", "T372", "T370", "T365", "T346", "T348", "T380", "T379",
-                    "T205", "T325", "T401", "T404", "T400", "T410")
+                    "T205", "T325", "T401", "T404", "T400", "T410", "T408", "T389", "T414",
+                    "T422", "T421")
 
 
 def _git(root, *args):

@@ -12,7 +12,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 SKILL = ROOT / "skills" / "resolve-question" / "SKILL.md"
 THINKING = ROOT / "skills" / "thinking-report" / "SKILL.md"
-ROLE_GUIDES = ["backend", "frontend", "common-infrastructure", "qa"]
+ROLE_GUIDES = ["implementer", "reviewer"]  # T414: four role guides became two
 QUESTION_LINE = "Question (if blocked): [fact|choice] <question>"
 
 
@@ -102,9 +102,9 @@ def test_ac4_explore_scanners_by_risk_with_distinct_areas():
 
 def test_ac4_scanner_template_carries_the_question_never_the_guide_path():
     tpl = _scanner_template()
-    assert "{question}" in tpl and "{area}" in tpl
+    assert "{question}" in tpl and "{area}" in tpl and "{task_id}" in tpl  # T425: Task ID line
     assert "TASK_GUIDE" not in tpl and "tasks/" not in tpl
-    assert not re.search(r"\bT\d{3}\b|\{task", tpl), "template must not carry a task ID slot"
+    assert not re.search(r"\bT\d{3}\b|\{task(?!_id\})", tpl), "template carries only the {task_id} slot"
     assert "not found" in tpl
 
 
@@ -131,7 +131,7 @@ def test_ac4_docs_area_covers_root_markdown_and_site():
 
 def test_ac4_step_budget_attribution_is_stated():
     body = _step("Scan")
-    assert ".claude/hooks/.state/active_task" in body
+    assert "step budget" in body and "each run has its own" in body  # T425: the counter is per run (T285)
 
 
 # AC 5 -------------------------------------------------------------------------------------
@@ -249,9 +249,9 @@ def test_t179_ac1_non_auto_text_of_step_1_is_unchanged():
 # and proposes its own option; see the T221 tests below)
 def test_t179_ac2_advocate_template_slots_and_no_task_identity():
     tpl = _advocate_template()
-    assert set(re.findall(r"\{(\w+)\}", tpl)) == {"question"}
+    assert set(re.findall(r"\{(\w+)\}", tpl)) == {"question", "task_id"}  # T425
     assert "TASK_GUIDE" not in tpl and "tasks/" not in tpl
-    assert not re.search(r"\bT\d{3}\b|\{task", tpl)
+    assert not re.search(r"\bT\d{3}\b|\{task(?!_id\})", tpl)
 
 
 def test_t179_ac2_advocate_answer_shape_and_agents():
@@ -320,9 +320,9 @@ def test_t179_ac6_skill_stays_under_the_codex_skill_body_cap():
 def _t221_template_ok(tpl: str) -> list[str]:
     """Return the AC 1-2 violations of an Advocate template (empty list = conforming)."""
     bad = []
-    if set(re.findall(r"\{(\w+)\}", tpl)) != {"question"}:
-        bad.append("slots are not exactly {question}")
-    if "TASK_GUIDE" in tpl or "tasks/" in tpl or re.search(r"\bT\d{3}\b|\{task", tpl):
+    if set(re.findall(r"\{(\w+)\}", tpl)) != {"question", "task_id"}:  # T425: + the Task ID line
+        bad.append("slots are not exactly {question} and {task_id}")
+    if "TASK_GUIDE" in tpl or "tasks/" in tpl or re.search(r"\bT\d{3}\b|\{task(?!_id\})", tpl):
         bad.append("task identity in template")
     fields = ["WHAT:", "WHY:", "HOW:", "PROPOSAL:", "FOR:", "CITATIONS:", "RISK:", "CONFIDENCE:"]
     pos = [tpl.find(f) for f in fields]
@@ -341,10 +341,10 @@ def test_t221_debate_step_points_to_the_template_file():
 # T221 AC 1
 def test_t221_ac1_template_only_slot_is_question_and_no_task_identity():
     tpl = _advocate_template()
-    assert set(re.findall(r"\{(\w+)\}", tpl)) == {"question"}
+    assert set(re.findall(r"\{(\w+)\}", tpl)) == {"question", "task_id"}  # T425
     assert "{option}" not in tpl and "{other_options}" not in tpl
     assert "TASK_GUIDE" not in tpl and "tasks/" not in tpl
-    assert not re.search(r"\bT\d{3}\b|\{task", tpl)
+    assert not re.search(r"\bT\d{3}\b|\{task(?!_id\})", tpl)
 
 
 # T221 AC 2

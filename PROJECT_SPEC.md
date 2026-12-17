@@ -72,7 +72,7 @@ The supervisor repo (`per-agentic-claude`) is a general framework. A `MANIFEST` 
 | BEFORE capture | The RED-state observation recorded in a Demonstration block **before any implementation commit exists**. The one field in the system that cannot be back-filled from a finished branch, and therefore the load-bearing element of the whole mechanism — every other checklist row in either guide flavor is satisfiable by assertion alone. |
 | Depends on | A TASK_GUIDE field declaring a task-to-task precondition (`Depends on: Txxx — [artifact]`). Verified automatically at spawn time by `pre_agent_validate_guide.py` (warns if the referenced task isn't Done). Distinct from `## Blocked` on `PROJECT_KANBAN.md`, which stays a manual escape hatch for non-task blockers (external people/APIs/decisions) the hook cannot verify. |
 | Entry point | A TASK_GUIDE field declaring the literal, grep-able identifier (route path, button label, function/consumer name) that reaches a task's output (`Entry point: [identifier]` or `Standalone — N/A` with a one-line reason). Checked at Stage 4 review to catch unreachable/dead-code features. Canonical term — do not use "Reachable via" as a synonym. |
-| Base team | The 4 agents every project starts with unconditionally: Common-Infrastructure-Agent, Backend-Implementer, Frontend-Implementer, QA-Automation-Agent (`.claude/agents/*.md`). Canonical term — supersedes the earlier "default core team" wording in the Agent team step (Stage 1) (same concept, renamed for consistency). |
+| Base team | The 2 agents every project starts with unconditionally: implementer and reviewer (`.claude/agents/*.md`; four roles until T414). Canonical term — supersedes the earlier "default core team" wording in the Agent team step (Stage 1) (same concept, renamed for consistency). |
 | Agent Draft | The fenced `.claude/agents/<name>.md` block emitted by `craft-agent` for a role beyond the base team. Not written to disk automatically — user/Supervisor saves it, then follows a Registration checklist (mirrors the `teach` skill's SKILL.md draft lifecycle: drafted → saved → registered). |
 | craft-agent | Optional, supplemental skill — invoked only when a project's requirement implies a role the base team doesn't cover. Never a required step of Stage 1 (Agent team); the base team is always the starting point. |
 | DDR (Design Decision Record) | The **default** decision-record artifact for real design decisions: one file per decision at `docs/ddr/NNNN-title.md`, referenced in cross-links as `DDR-NNNN`. Write-gated at **2-of-3** of the ADR criteria (hard to reverse / surprising without context / genuine trade-off) — looser than ADR's 3-of-3, so it captures the design decisions this project actually produces (e.g. T017's Depends-on/Entry-point field shape, T025's craft-agent scope), which rarely clear ADR's architecture-level bar. |
@@ -135,9 +135,8 @@ The supervisor repo (`per-agentic-claude`) is a general framework. A `MANIFEST` 
 
 | Agent | Role | CLI Spawn Command |
 |---|---|---|
-| Common-Infrastructure-Agent | Worktree setup | `Agent({ subagent_type: "common-infrastructure", prompt: "Create worktree for T001" })` |
-| Backend-Implementer | Write setup.sh, update.sh, MANIFEST, README | `Agent({ subagent_type: "backend-developer", prompt: "T001: tasks/TASK_GUIDE_T001.md" })` |
-| QA-Automation-Agent | Smoke-test scripts, verify idempotency | `Agent({ subagent_type: "qa-expert", prompt: "T004: tasks/TASK_GUIDE_T004.md" })` |
+| Implementer | Write setup.sh, update.sh, MANIFEST, README | `Agent({ subagent_type: "implementer", prompt: "T001: tasks/TASK_GUIDE_T001.md" })` |
+| Reviewer | Smoke-test scripts, verify idempotency, review | `Agent({ subagent_type: "reviewer", prompt: "T004: tasks/TASK_GUIDE_T004.md" })` |
 
 ---
 

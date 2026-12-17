@@ -269,7 +269,7 @@ def test_ac5_the_agent_team_step_asks_only_when_craft_agent_proposes_a_role():
 
 
 def test_ac5_agents_md_craft_agent_and_brainstorming_agree():
-    agents = _read("AGENTS.md")
+    agents = _read("AGENTS.md") + _read("docs/claude-md/supervisor-rules.md")  # T414: moved word for word to docs/claude-md/supervisor-rules.md
     bullet = next(l for l in agents.splitlines() if l.startswith("- **Stage 1, step Agent team**"))
     assert CONDITION.search(bullet), bullet
     craft = _read("skills/craft-agent/SKILL.md")
@@ -320,6 +320,6 @@ def test_ac7_the_docs_page_lists_every_skill_once_under_the_new_stages():
     html = _read("site/docs.html")
     skills = re.search(r'<section id="skills">.*?</section>', html, re.S).group(0)
     chips = re.findall(r'<span class="chip">([^<]+)</span>', skills)
-    assert len(chips) == 39 == len(set(chips)), (len(chips), len(set(chips)))
+    assert len(chips) == 41 == len(set(chips)), (len(chips), len(set(chips)))  # T429: wait-what is skill 40; T430: handoff is 41
     desc = re.search(r'<desc id="pipeline-diagram-desc">(.*?)</desc>', html, re.S).group(1)
     assert desc.startswith("Six steps in order") and "Stage 0 define" in desc

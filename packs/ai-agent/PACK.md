@@ -16,7 +16,7 @@ Select when the project builds on top of LLM APIs — chat interfaces, autonomou
 - MCP (Model Context Protocol) server development
 - LLM-as-judge evaluation systems or golden dataset management
 
-**Do NOT select if:** the project uses an LLM only for a minor utility feature (e.g. a single summarisation call) — the core `backend-developer` is sufficient.
+**Do NOT select if:** the project uses an LLM only for a minor utility feature (e.g. a single summarisation call) — the core `implementer` is sufficient.
 
 ---
 
@@ -29,7 +29,7 @@ Select when the project builds on top of LLM APIs — chat interfaces, autonomou
 | `eval-design` | Skill | Design LLM evaluation rubrics: golden datasets, LLM-as-judge, regression detection |
 
 **Boundary from core agents:**
-- Core `backend-developer` handles: API routing, auth, data persistence, service orchestration
+- Core `implementer` handles: API routing, auth, data persistence, service orchestration
 - This pack's `ai-engineer` handles: prompt engineering, context window management, LLM provider integration, evaluation strategy, output parsing robustness, safety/refusal handling
 
 ---

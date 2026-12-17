@@ -141,9 +141,9 @@ fi
 # Scenario 3: a real local edit triggers update.sh's conflict prompt, both the
 # "overwrite" and "skip" sub-cases are exercised.
 # =============================================================================
-EDIT_FILE="$TARGET1/agents/qa.md"
+EDIT_FILE="$TARGET1/agents/reviewer.md"
 if [ ! -f "$EDIT_FILE" ]; then
-  fail "AC3 setup: expected editable file 'agents/qa.md' not present after install"
+  fail "AC3 setup: expected editable file 'agents/reviewer.md' not present after install"
 else
   ORIGINAL_CONTENT=$(cat "$EDIT_FILE")
 

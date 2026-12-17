@@ -100,6 +100,58 @@ def test_ac5_middle_row_reads_as_extended():
     assert not re.compile(m.group(1), re.IGNORECASE).search(row)
 
 
+# The owner allowed hook and settings changes for T413-T415 only (2026-12-12), extended on 2026-12-14
+# to T422-T425, the sub-tickets of T415, for those tickets only ("The owner answered Q187 with option
+# 1 … extends the hook leave from T413-T415 to T422-T425, for those tickets only"). A changed file
+# passes only when every commit since the fork point that touched it names one of those tickets, so a
+# later branch cannot change these files unseen (review round 1 of T414, F9).
+OWNER_ALLOWED_HOOK_TASKS = ("T413", "T414", "T415", "T422", "T423", "T424", "T425")
+# A narrower leave, for named paths only. T389: the owner, 2026-12-10, "The owner allows the edit of
+# .claude/hooks/pre_bash_block_unsafe_merge.py for rule A (cf712e78)"; the four test files are the
+# ones T389 changed for it (review round 8 of T389, R8-1: a folder prefix would let T389 change the
+# other hooks' tests). A T389 commit to any other hook or settings file still fails.
+OWNER_ALLOWED_HOOK_PATHS = {
+    # T421: the owner, 2026-12-16, "yes" to leave for this one hook file (rule A for an unread
+    # push or pull), plus its own new test file.
+    "T421": (".claude/hooks/pre_bash_block_unsafe_merge.py",
+             ".claude/hooks/tests/test_t421_unread_push_pull.py",
+             ".claude/hooks/tests/merge_gate_guard.py",
+             ".claude/hooks/tests/test_merge_gate_guard.py"),
+    "T389": (".claude/hooks/pre_bash_block_unsafe_merge.py",
+             ".claude/hooks/tests/merge_gate_guard.py",
+             ".claude/hooks/tests/test_merge_gate_guard.py",
+             ".claude/hooks/tests/test_merge_gate_t210.py",
+             ".claude/hooks/tests/test_t389_merged_ref.py"),
+}
+
+
+def _allowed_tasks(rel):
+    """The tickets whose commits may change `rel`: the leave's tickets (T413-T415, T422-T425) for every file, a path leave for its paths."""
+    return list(OWNER_ALLOWED_HOOK_TASKS) + [
+        task for task, paths in OWNER_ALLOWED_HOOK_PATHS.items()
+        if rel in paths]
+
+
+def test_ac6_a_path_leave_covers_only_its_paths():
+    assert "T389" in _allowed_tasks(".claude/hooks/pre_bash_block_unsafe_merge.py")
+    assert "T389" in _allowed_tasks(".claude/hooks/tests/test_t389_merged_ref.py")
+    for rel in (".claude/hooks/stop_review_reminder.py", ".claude/settings.json",
+                ".claude/settings.local.json", ".claude/hooks/pre_bash_block_unsafe_merge.py.bak",
+                ".claude/hooks/lib/verify_record.py", ".claude/hooks/tests/test_locked_oracle.py",
+                ".claude/hooks/tests/conftest.py"):
+        assert "T389" not in _allowed_tasks(rel), rel
+    assert _allowed_tasks(".claude/hooks/stop_review_reminder.py") == list(OWNER_ALLOWED_HOOK_TASKS)
+
+
+def _changed_by_allowed_tasks_only(base, rel):
+    log = subprocess.run(["git", "log", "--format=%s", f"{base}..HEAD", "--", rel], cwd=ROOT,
+                         capture_output=True, text=True)
+    if log.returncode != 0 or not log.stdout.strip():
+        return False  # fail closed; an uncommitted change has no commit to name a task
+    names = re.compile(r"\b(?:%s)\b" % "|".join(_allowed_tasks(rel)))
+    return all(names.search(subject) for subject in log.stdout.splitlines())
+
+
 def test_ac6_no_hook_or_settings_change():
     base = subprocess.run(["git", "merge-base", "HEAD", "main"], cwd=ROOT,
                           capture_output=True, text=True)
@@ -109,4 +161,7 @@ def test_ac6_no_hook_or_settings_change():
         ["git", "diff", "--name-only", base.stdout.strip(), "--",
          ".claude/hooks", ".claude/settings.json", ".claude/settings.local.json"],
         cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    assert out.strip() == "", f"hook or settings files changed: {out}"
+    # T413's two files (`interrupt_trace.py`, the `settings.json` entry) pass by this rule too: their
+    # only commit names T413 (review round 3 of T413, R3-1: a named list would let later tickets in).
+    changed = {rel for rel in out.split() if not _changed_by_allowed_tasks_only(base.stdout.strip(), rel)}
+    assert not changed, f"hook or settings files changed: {sorted(changed)}"

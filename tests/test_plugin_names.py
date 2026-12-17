@@ -27,7 +27,7 @@ REPO = Path(__file__).resolve().parents[1]
 SKILLS = REPO / "skills"
 AGENTS = REPO / "agents"
 SKILL_DIR_VAR = "${CLAUDE_SKILL_DIR}"
-AGENT_NAMES = ("common-infrastructure", "backend-developer", "frontend-developer", "qa-expert")
+AGENT_NAMES = ("implementer", "reviewer")  # T414: four role guides became two
 
 # A command that runs a kit script: `python3 <path>`, `sh <path>`, `bash <path>`. A flag (`-m`) or a
 # `${...}` first argument is no repo-relative path.
@@ -255,7 +255,7 @@ def test_script_project_root_prefers_the_env_then_the_cwd_then_the_file(tmp_path
 def test_agents_md_role_table_names_the_plugin_form_of_each_agent():
     text = (REPO / "AGENTS.md").read_text(encoding="utf-8")
     rows = [l for l in text.splitlines() if re.match(r"\|.*`agents/[\w-]+\.md`", l)]
-    assert len(rows) == 4, rows
+    assert len(rows) == len(AGENT_NAMES), rows
     for name in AGENT_NAMES:
         row = next(l for l in rows if f"`{name}`" in l)
         assert f"`easy-kit:{name}`" in row, row
@@ -441,12 +441,14 @@ SAFE_ARGS = {
     "memory_slice.py": ["tasks/TASK_GUIDE_T900.md"],
     "memory_sections.py": [],
     "dirty_worktrees.py": [],
+    "stop_reasons.py": [],                          # T413: no board in the run folder, prints nothing
     "check_companions.py": [],
     "render.py": ["T900", "tasks/TASK_GUIDE_T900.md", "feat-x", "{out}"],
     "apply_profile.py": ["--help"],                  # the real run writes .claude/settings.json
     "dotfiles.py": ["--help"],                       # the real run writes the user's home folders
     "tap_probe.py": ["--help"],                      # T248: the real run needs a page and an out dir
     "self_review.py": ["pre"],                       # T256: read-only; exit 0 on any git repo with a commit
+    "ticket_model.py": ["pick", "--complexity", "C1", "--risk", "Low"],  # T420: read-only, prints a model id
 }
 CRASH_MARKERS = ("Traceback", "No such file", "ModuleNotFoundError", "can't open file")
 

@@ -6,9 +6,9 @@ A task guide may name its oracle files on one line:
 
     **Locked oracle**: `tests/test_x.py`, `.claude/hooks/tests/test_y.py`
 
-While that task's board row sits under `### In Progress`, a sub-agent that is not `qa-expert`
-(bare or `easy-kit:qa-expert`) is denied an Edit or Write to those files. The Supervisor (the main
-thread: the hook event has no `agent_id`) and `qa-expert` may edit them. When the row leaves In
+While that task's board row sits under `### In Progress`, a sub-agent that is not `reviewer`
+(bare or `easy-kit:reviewer`) is denied an Edit or Write to those files. The Supervisor (the main
+thread: the hook event has no `agent_id`) and `reviewer` may edit them. When the row leaves In
 Progress the lock ends. A path that no guide names is never locked. Why it lasts one task only: a
 permanent lock on `test_agent_guide_dedup.py` would have blocked 52 later edits (T283 spike 1).
 
@@ -49,7 +49,7 @@ import sys
 HOOKS_DIR = os.path.dirname(os.path.abspath(__file__))
 TAG = "[hook:locked-oracle]"
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
-JUDGES = {"qa-expert", "easy-kit:qa-expert"}
+JUDGES = {"reviewer", "easy-kit:reviewer"}
 LOCK_LINE = re.compile(r"^\*\*Locked oracle\*\*:[ \t]*(.*)$", re.MULTILINE)
 BACKTICK_SPAN = re.compile(r"`([^`]+)`")
 GUIDE_ID = re.compile(r"^TASK_GUIDE_([A-Za-z]+-?\d+)")
@@ -207,7 +207,7 @@ def decide(event, root):
         if lock_key == key and in_progress(task_id, kanban):
             return (f"{os.path.relpath(real, root) if is_under(real, root) else real} is the Locked oracle "
                     f"of {guide} while {task_id or 'its task'} is In Progress; {agent} may not edit it. "
-                    "Stop and report to the Supervisor. The Supervisor or qa-expert changes the oracle.")
+                    "Stop and report to the Supervisor. The Supervisor or reviewer changes the oracle.")
     return None
 
 

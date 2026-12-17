@@ -135,6 +135,13 @@ ANCHOR_DENY_RULES = ["Edit(~/.claude/harness-anchors/**)", "Bash(*harness-anchor
                      "Edit(~/.claude/projects/**/*.jsonl)", "Bash(*.claude/projects/*)"]
 
 
+# T415 AC 9 gap 1 (owner, 2026-12-16: "yes"): ask the person before commands that discard work.
+DISCARD_ASK_RULES = ["Bash(git reset --hard*)", "Bash(git -C * reset --hard*)",
+                     "Bash(git branch -D *)", "Bash(git -C * branch -D *)",
+                     "Bash(git branch --delete --force*)", "Bash(git branch -d --force*)",
+                     "Bash(git clean -f*)", "Bash(git clean -*f*)", "Bash(git -C * clean -*f*)"]
+
+
 def supervisor_settings_violations(settings):
     problems = []
     if "sandbox" in settings:
@@ -142,10 +149,12 @@ def supervisor_settings_violations(settings):
     permissions = settings.get("permissions")
     if permissions is None:
         return problems
-    if not isinstance(permissions, dict) or set(permissions) != {"deny"}:
-        problems.append("permissions must hold only 'deny': %r" % (permissions,))
+    if not isinstance(permissions, dict) or set(permissions) - {"ask"} != {"deny"}:
+        problems.append("permissions must hold only 'deny' and 'ask': %r" % (permissions,))
     elif sorted(permissions["deny"]) != sorted(ANCHOR_DENY_RULES):
         problems.append("deny must be exactly the anchor rules: %r" % (permissions["deny"],))
+    elif sorted(permissions.get("ask", DISCARD_ASK_RULES)) != sorted(DISCARD_ASK_RULES):
+        problems.append("ask must be exactly the discard rules: %r" % (permissions["ask"],))
     return problems
 
 
@@ -160,8 +169,8 @@ def test_sc5_supervisor_settings_have_no_permissions_or_sandbox():
         assert "sandbox" not in diff
         changed = [line[1:].strip().rstrip(",") for line in diff.splitlines()
                    if line[:1] in "+-" and not line.startswith(("+++", "---"))]
-        allowed = {'"permissions": {', '"deny": [', "]", "}", "},", ""} | {
-            json.dumps(rule) for rule in ANCHOR_DENY_RULES}
+        allowed = {'"permissions": {', '"deny": [', '"ask": [', "]", "}", "},", ""} | {
+            json.dumps(rule) for rule in ANCHOR_DENY_RULES + DISCARD_ASK_RULES}
         # T180 D8: one Stop hook entry (a hook, not a permission or sandbox setting). Named
         # line by line, so any other settings change still fails here.
         allowed |= {"{", '"hooks": [', '"type": "command"',
@@ -201,6 +210,12 @@ def test_sc5_supervisor_settings_have_no_permissions_or_sandbox():
                     'counts only that record"',
                     '"command": "python3 \\"$CLAUDE_PROJECT_DIR\\"/.claude/hooks/'
                     'subagent_stop_reviewer_done.py"'}
+        # T413 (owner allowed settings changes for T413-T415): one Interrupt hook entry, likewise.
+        allowed |= {'"Interrupt": [',
+                    '"description": "Interrupt trace (T413): write an Interrupt record naming who '
+                    'stopped the turn, so wake can tell why a task stopped"',
+                    '"command": "python3 \\"$CLAUDE_PROJECT_DIR\\"/.claude/hooks/'
+                    'interrupt_trace.py"'}
         assert set(changed) <= allowed, set(changed) - allowed
 
 

@@ -864,7 +864,7 @@ def test_t186_ac3_known_limits_state_d2_and_d3_in_plain_words():
     assert re.search(r"cannot start, and the auto-mode check pauses a Medium or High risk task", limits), limits
     # D3 (b): shared untagged evidence
     assert re.search(r"_untagged\.jsonl` from the last 6 hours for every task", limits), limits
-    assert "Advocate prompts carry no task ID" in limits, limits
+    assert "An Advocate prompt with its `Task ID:` line dropped carries no task ID" in limits, limits  # T425
     # D3 (c): a hand-typed verify row
     assert re.search(r"hand-typed `☑ pass`[^.]*ends the check", limits), limits
     assert re.search(r"merge gate still blocks a hand-typed row at merge", limits), limits

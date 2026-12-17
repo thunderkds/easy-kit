@@ -133,6 +133,17 @@
         ]
       }
     ],
+    "Interrupt": [
+      {
+        "description": "Interrupt trace (T413): write an Interrupt record naming who stopped the turn, so wake can tell why a task stopped",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/interrupt_trace.py"
+          }
+        ]
+      }
+    ],
     "SessionStart": [
       {
         "description": "Session tags (T317): on a resume, record the resume time so a [admin] or [ticket] typed before it no longer holds",
@@ -163,6 +174,17 @@
       "Bash(*harness-anchors*)",
       "Edit(~/.claude/projects/**/*.jsonl)",
       "Bash(*.claude/projects/*)"
+    ],
+    "ask": [
+      "Bash(git reset --hard*)",
+      "Bash(git -C * reset --hard*)",
+      "Bash(git branch -D *)",
+      "Bash(git -C * branch -D *)",
+      "Bash(git branch --delete --force*)",
+      "Bash(git branch -d --force*)",
+      "Bash(git clean -f*)",
+      "Bash(git clean -*f*)",
+      "Bash(git -C * clean -*f*)"
     ]
   }
 }

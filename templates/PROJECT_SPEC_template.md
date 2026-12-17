@@ -67,10 +67,8 @@ The optional `Waived` line is for the user only: a filled one (`user YYYY-MM-DD 
 
 | Agent | Role | CLI Spawn Command |
 |---|---|---|
-| Common-Infrastructure-Agent | Env setup, worktrees, migrations | `Agent({ subagent_type: "common-infrastructure", prompt: "..." })` |
-| Backend-Implementer | Server-side implementation | `Agent({ subagent_type: "backend-developer", prompt: "..." })` |
-| Frontend-Implementer | UI implementation | `Agent({ subagent_type: "frontend-developer", prompt: "..." })` |
-| QA-Automation-Agent | Tests and smoke validation | `Agent({ subagent_type: "qa-expert", prompt: "..." })` |
+| Implementer | Implementation in the project stack (server, client, infrastructure, tests) | `Agent({ subagent_type: "implementer", prompt: "..." })` |
+| Reviewer | Independent review and acceptance verdict | `Agent({ subagent_type: "reviewer", prompt: "..." })` |
 
 ---
 
